@@ -25,7 +25,7 @@ export function driftAll(g) {
   if (g.still) return;
   const f = drifter(g.tick + g.clock), at = (o) => { if (o) { o.x = f(o.x); o.y = f(o.y); } };
   for (const s of g.squads) { at(s); at(s.ord); at(s.home); if (s.fly) { s.fly.X = s.x * 16; s.fly.Y = s.y * 16; } }
-  for (const s of g.stars) if (s.st !== 'gone') { at(s); if (s.st === 'fling') { s.tx = f(s.tx); s.ty = f(s.ty); } }
+  for (const s of g.stars) if (s.st !== 'gone') { at(s); if (s.st === 'fling' || s.st === 'falling') { s.tx = f(s.tx); s.ty = f(s.ty); } }
   for (const c of g.cores) at(c);
   for (const z of g.zones) at(z);
   for (const pl of g.players) { if (pl.will) { at(pl.will); pl.will.tx = f(pl.will.tx); pl.will.ty = f(pl.will.ty); } for (const q of pl.pulled) if (q.at) { q.tx = f(q.tx); q.ty = f(q.ty); } }

@@ -4,14 +4,10 @@ import { isqrt } from './fx.js';
 // one seat's share of the stars: [kind, x, y] in cells, seat at the left (-38, 0). Everything is turned for the others.
 const HOME = [['iron', -34, 6], ['iron', -34, -6], ['white', -27, 1]];
 const MAPS_ = {
-  pair: { seats: 2, share: [...HOME, ['neutron', -2, 5], ['neutron', -15, -9], ['white', -20, 17], ['white', -19, -19], ['white', -14, 2],
-    ['iron', -27, 13], ['iron', -28, -13], ['iron', -10, 24], ['iron', -8, -27], ['iron', -6, 18]] },
-  ring: { seats: 2, share: [...HOME, ['neutron', -4, 3.5], ['neutron', -17, 8], ['white', -21, -14], ['white', -10, -21], ['white', -8, -5],
-    ['iron', -26, 13], ['iron', -28, -14], ['iron', -18, 23], ['iron', -14, -31], ['iron', -7, 14]] },
-  bridge: { seats: 2, share: [...HOME, ['neutron', 0.5, 5.5], ['neutron', -15, -4], ['white', -22, 14], ['white', -21, -13], ['white', -6, -17],
-    ['iron', -28, 13], ['iron', -29, -12], ['iron', -14, 26], ['iron', -13, -27], ['iron', -11, 14]] },
-  three: { seats: 3, share: [...HOME, ['neutron', -7, 0], ['white', -21, 15], ['white', -20, -10], ['white', -13, 25],
-    ['iron', -28, 12], ['iron', -29, -11], ['iron', -14, 9], ['iron', -7, -11], ['iron', -34, 20]] },
+  pair: { seats: 2, share: [...HOME, ['neutron', -2, 5], ['white', -14, 2], ['iron', -27, 13], ['iron', -28, -13]] },
+  ring: { seats: 2, share: [...HOME, ['neutron', -4, 3.5], ['white', -21, -14], ['iron', -26, 13], ['iron', -14, 9]] },
+  bridge: { seats: 2, share: [...HOME, ['neutron', 0.5, 5.5], ['white', -13, -1], ['iron', -28, 13], ['iron', -21, -13]] },
+  three: { seats: 3, share: [...HOME, ['neutron', -7, 0], ['white', -21, 13], ['iron', -28, -12], ['iron', -19, -10]] },
 };
 // The fourth star of every share is the heavy one beside the lamp. The others' stand 9 to 12 cells away: in sight of each other from the first minute.
 export const SKIRMISH_MAPS = ['pair', 'ring', 'bridge', 'three'];

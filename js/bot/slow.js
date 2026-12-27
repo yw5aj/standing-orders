@@ -38,9 +38,9 @@ export function slow(m) {
   if (post && body.length && (post.h === home || post.f < my * 1.6)) { const x = foes.filter((q) => near(q, post.h, 12)).sort((a, b) => dist(a, post.h) - dist(b, post.h))[0]; go(85, body, x ? m.where(x, 30) : post.h, 140); return; }
   // --- ropes cost no thought, but whoever holds one is a limb: only what the body can keep in reach
   if (!P.rush && (!end || m.left < 60)) {
-    const can = m.stars.filter((q) => body.length < 2 || dist(q, c) < reachOf(body.find((s) => s.unit === 'root') || {}) + 1), early = t < sec(25) && L.lead, b = m.pickStar(body.filter((s) => !early || s.unit !== 'root'), end ? 6 : early ? 19.5 : 11);
-    if (b && (early || can.includes(b.q)) && (body.length > 1 || t < sec(70) || near(b.q, home, 12))) { m.pull(82, b); return; }
-    const far = !me.lines || me.lines.used === 0 ? m.pickStar(body, 40) : null; if (far && !end) { go(75, body, toward(far.q, c, 3), 260); return; }
+    const held = (q, s) => near(q, home, 11.5) || live.some((x) => x !== s && near(x, q, x.unit === 'root' ? 18 : 10.8)), early = t < sec(25) && L.lead, b = m.pickStar(body.filter((s) => !early || s.unit !== 'root'), end ? 6 : 19.5);
+    if (b && (early || held(b.q, b.s))) { m.pull(82, b); return; }
+    const far = !me.lines || me.lines.used === 0 ? m.pickStar(body, 40) : null; if (far && !end && !(b && early)) { go(75, body, toward(far.q, c, 3), 260); return; }
   }
   // --- while a rope runs, the body stays close to that limb
   const limb = live.filter((s) => m.rope(s)); if (limb.length && !end && m.urge() < 1) { const l = mid(limb); if (dist(l, c) > 6 && body.length) go(66, body, l, 300); if (!m.stars.some((q) => q.state === 'winched' && q.by !== m.p && q.by >= 0 && near(q, l, 14))) return; }
