@@ -4,6 +4,8 @@ import { mark } from './screens.js';
 import { h, icon, txt, cls, sty } from './dom.js';
 import { clamp, mmss, band, laterBy, beside } from './geom.js';
 import { plates } from './when.js';
+import { layout } from './layout.js';
+import { deckOn, makeDeck } from './skin.js';
 import { FCOL, COL, FONT, rgba } from './theme.js';
 import { numbers, question, stub, bigSum } from './campaign_hud.js';
 import { letterStrip } from './campaign.js';
@@ -28,16 +30,38 @@ export class Hud {
     E.stand = h('button.ab.stand', { type: 'button', 'data-k': 'stand' }, icon('hold', 20), h('span.lb', { text: t('hud.stand') }), h('u.wipe')); E.stand.hidden = true; E.big.prepend(E.stand); { const b = E.stand, u = b.lastChild; let t0 = 0; const off = () => { t0 = 0; u.style.transform = 'scaleX(0)'; }, loop = () => { if (!t0 || !b.isConnected) return; const k = Math.min(1, (performance.now() - t0) / 1200); u.style.transform = `scaleX(${k})`; if (k < 1) return requestAnimationFrame(loop); off(); I().send({ type: 'stand' }, 'strike'); }; b.addEventListener('pointerdown', () => { t0 = performance.now(); app.toast(t('hud.standHow')); loop(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, off); }
     E.acts = h('div.acts', { hidden: true }, ACTS.map(a => { const x = b('act', () => I().setAct(a), icon(a, 20), h('span', { text: t('act.' + a) })); x.dataset.a = a; return x; }), b('act.x', () => { I().ring = null; app.sound('cancel'); this.touch(); }, icon('closex', 18))); E.acts.lastChild.setAttribute('aria-label', t('hud.cancel'));
     E.ruler = h('canvas.ruler', { hidden: F !== 'fall' }); E.toast = h('div.toast', { hidden: true }); E.radio = h('div.radio', { hidden: true }); E.goals = h('div.goals'); E.teach = h('div.teach', { hidden: true }); E.fast = h('span', { text: t('hud.fast') }); E.out = h('div.outbar', { hidden: true }, b('sec', () => app.restart(), t('result.again')), b('sec', () => { s.speed = s.speed === 1 ? 4 : 1; txt(E.fast, t(s.speed === 1 ? 'hud.fast' : 'hud.normal')); }, E.fast));
-    this.root.replaceChildren(res, h('div.top', null, E.bd, this.num.el, this.bigS ? this.bigS.el : '', E.tm = h('div.tms', { hidden: true }), E.fell, E.note, E.teach, E.radio), E.goals, box, h('div.left', null, E.strip, E.all), h('div.right', null, E.big, E.q, E.buy), h('div.foot', null, this.ask.el, E.toast, E.acts, E.ruler), E.out, s.cfg.mission && this.app.missionNo(s.cfg.mission) === 9 ? stub() : ''); this.root.dataset.f = F; this.root.hidden = false; this.touch(); this.miniT = this.bandT = 0; this.span = 0; this.any = null;
+    this.root.replaceChildren(res, h('div.top', null, E.bd, this.num.el, this.bigS ? this.bigS.el : '', E.tm = h('div.tms', { hidden: true }), E.fell, E.note, E.teach, E.radio), E.goals, box, h('div.left', null, E.strip, E.all), h('div.right', null, E.big, E.q, E.buy), h('div.foot', null, this.ask.el, E.toast, ...(deckOn() ? [] : [E.acts, E.ruler])), ...(deckOn() ? [E.acts, E.ruler] : []), E.out, s.cfg.mission && this.app.missionNo(s.cfg.mission) === 9 ? stub() : ''); this.root.dataset.f = F; this.root.hidden = false; this.place(); this.touch(); this.miniT = this.bandT = 0; this.span = 0; this.any = null;
+  }
+  // ---------------------------------------------------------------- the deck: layout.js says where, deck.js draws it, the elements here are the hands' and the words' share of it
+  /** Put every element into its slot. Only when the size, the hand or the people change. */
+  place() {
+    const app = this.app, s = this.s, F = s.faction, E = this.e, on = deckOn(), cv = document.getElementById('dk'); this.root.classList.toggle('deck', on); if (cv) cv.hidden = !on; if (!on) { this.L = null; if (app.r && app.r.setInset) app.r.setInset({ left: 0, top: 0, right: 0, bottom: 0 }); return; }
+    const { w, h } = app.size(), L = this.L = layout(w, h, { faction: F, lefty: app.lefty, foes: Math.max(1, this.riv.length) }), A = L.at; if (app.r && app.r.setInset) app.r.setInset(L.inset);
+    const put = this.put = (e, q) => { if (!e || !q) return; const c = e.style; c.left = q.tx + 'px'; c.top = q.ty + 'px'; c.width = q.tw + 'px'; c.height = q.th + 'px'; for (const [n, v] of [['--l', q.x - q.tx], ['--t', q.y - q.ty], ['--w', q.w], ['--h', q.h]]) c.setProperty(n, v + 'px'); };
+    put(E.all, A.all); put(E.res, A.res); put(E.bd, A.sum); put(E.mini, A.mini); put(E.pause, A.pause); put(E.stand, A.stand); put(E.ruler, A.ruler); this.cells.forEach((c, i) => put(c.el, A['u' + i])); this.riv.forEach((k, i) => put(k.el, A['foe' + i]));
+    if (F === 'man') ['recall', 'board', 'ignite', 'screen'].forEach((n, i) => put(E[n], A['a' + i])); if (F === 'slow') [...E.acts.children].forEach((e, i) => put(e, A['a' + i])); this.order.forEach((id, i) => put((this.cards.get(id) || {}).el, A['b' + i]));
+    const R = this.root.style; R.setProperty('--k', L.k); R.setProperty('--foot', h - L.foot.y + 'px'); R.setProperty('--footw', L.foot.w + 'px'); R.setProperty('--topx', A.sum.x + A.sum.w + 8 + 'px'); this.sk = undefined; this.dirty = true; makeDeck(cv).then(d => { if (this.L !== L || !d) return; this.dk = d; d.place(L, { faction: F, dpr: Math.min(2, devicePixelRatio || 1) }); d.state(this.lit()); this.root.classList.add('drawn'); }).catch(e => console.warn('[so] deck', e));
+  }
+  leave() { const cv = document.getElementById('dk'); if (cv) cv.hidden = true; if (this.dk) this.dk.clear(); }
+  /** Is a point on the deck itself? */
+  onDeck(p) { return !!this.L && p.y > this.L.lip(p.x); }
+  /** What each slot shows now, for the one who draws it. Only facts a player may see. */
+  lit() {
+    const S = {}, E = this.e, s = this.s, I = this.app.input, vis = e => !!e && !e.hidden && !e.classList.contains('off') && !e.closest('.away,[hidden]') && getComputedStyle(e).display !== 'none', down = e => !!e && e.classList.contains('down');
+    for (const q of this.L.slots) S[q.id] = { there: true }; for (let i = 0; i < this.L.berths; i++) { const c = this.cards.get(this.order[i]); if (!c) { S['b' + i] = { there: false }; continue; } const L = c.ids.map(id => s.squad(id)).filter(Boolean), q = L[0] || {}; S['b' + i] = { there: true, unit: q.unit, n: c.ids.length, sel: L.some(q => I && I.sel.includes(q.id)), low: L.some(q => q.hp < q.hpMax * 0.34), fight: L.some(q => q.state === 'fight'), down: down(c.el) }; }
+    this.cells.forEach((c, i) => { S['u' + i] = { there: vis(c.el), unit: c.u, no: c.el.classList.contains('no'), on: c.el.classList.contains('on'), down: down(c.el) }; }); S.res.there = vis(E.res); S.sum.there = vis(E.bd); if (S.all) S.all = { there: vis(E.all), act: s.faction === 'slow' ? 'whole' : 'all', down: down(E.all) }; S.pause.down = down(E.pause);
+    if (s.faction === 'man') ['recall', 'board', 'ignite', 'screen'].forEach((n, i) => { S['a' + i] = { there: vis(E[n]), act: n, no: E[n].classList.contains('no'), on: E[n].classList.contains('aim'), down: down(E[n]) }; }); if (s.faction === 'slow') [...E.acts.children].forEach((e, i) => { S['a' + i] = { there: vis(e), act: e.dataset.a || 'cancel', on: e.classList.contains('on'), down: down(e) }; });
+    S.stand = { there: vis(E.stand), act: 'stand', down: down(E.stand) }; this.riv.forEach((k, i) => { S['foe' + i] = { there: vis(k.el), faction: s.players[k.i].faction, mass: s.view.players[k.i].mass || 0, out: !!s.view.players[k.i].out }; });
+    const one = I && I.sel.length && s.squad(I.sel[0]); if (S.holo) S.holo = one ? { there: true, unit: one.unit, n: one.n, max: one.max } : { there: false }; return S;
   }
   // ---------------------------------------------------------------- places
   /** The plate under a point, if any: letting go there means "never mind". */
   zoneAt(p) { for (const c of this.root.querySelectorAll('.right button,.left button,.mapbox,.acts,.cm-q')) { if (!c.offsetWidth || c.classList.contains('off') || c.closest('.away')) continue; const r = this.app.rectOf(c); if (p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) return c; } return null; }
   overMini(p) { const r = this.app.rectOf(this.e.mini); return Math.hypot(p.x - r.x - r.w / 2, p.y - r.y - r.h / 2) < r.w / 2 + 4; }
-  overLeft(p) { const r = this.app.rectOf(this.e.strip.parentNode); return this.zoneAt(p) !== null && p.x >= r.x && p.x <= r.x + r.w; }
-  stripRect() { return this.order.length ? this.app.rectOf(this.e.strip) : null; }
+  overLeft(p) { if (this.L) return this.onDeck(p) || this.zoneAt(p) !== null && !this.overMini(p); const r = this.app.rectOf(this.e.strip.parentNode); return this.zoneAt(p) !== null && p.x >= r.x && p.x <= r.x + r.w; }
+  stripRect() { if (this.L) { const L = this.L, a = L.at.b0, z = L.at['b' + (L.berths - 1)], x = Math.min(a.tx, z.tx); return { x, y: 0, w: Math.max(a.tx + a.tw, z.tx + z.tw) - x, h: L.H }; } return this.order.length ? this.app.rectOf(this.e.strip) : null; }
   /** The cards a finger has passed, in the column it began in: the strip may have two. */
-  cardsBetween(y0, y1, x) { const lo = Math.min(y0, y1), hi = Math.max(y0, y1); return this.order.filter(id => { const c = this.cards.get(id), r = c && this.app.rectOf(c.el); return r && x >= r.x - 14 && x < r.x + r.w && r.y + r.h > lo && r.y < hi; }).flatMap(id => this.cards.get(id).ids); }
+  cardsBetween(y0, y1, x, x1) { if (this.L) { const a = Math.min(x, x1), b = Math.max(x, x1); return this.order.filter((id, i) => { const q = this.L.at['b' + i]; return q && q.tx + q.tw > a && q.tx < b; }).flatMap(id => this.cards.get(id).ids); } const lo = Math.min(y0, y1), hi = Math.max(y0, y1); return this.order.filter(id => { const c = this.cards.get(id), r = c && this.app.rectOf(c.el); return r && x >= r.x - 14 && x < r.x + r.w && r.y + r.h > lo && r.y < hi; }).flatMap(id => this.cards.get(id).ids); }
   /** The squads behind a card: one, or all of a kind when there are more than the column holds. */
   groupOf(id) { const c = this.cards.get(id); return c ? c.ids : [id]; }
   miniWorld(p) { const r = this.app.rectOf(this.e.mini), R = this.s.view.field.r * 1.04; return { x: clamp((p.x - r.x) / r.w * 2 - 1, -1, 1) * R, y: clamp((p.y - r.y) / r.h * 2 - 1, -1, 1) * R }; }
@@ -62,7 +86,7 @@ export class Hud {
     { const on = !!me.canStand; if (E.stand.hidden === on) E.stand.hidden = !on; } if (E.recall) this.slot(E.recall, I.pendingSel().length > 0);
     if (E.acts.hidden === !!I.ring) E.acts.hidden = !I.ring; if (I.ring) for (const b of E.acts.children) cls(b, 'on', b.dataset.a === I.ring.act); const out = !!(me.out && !v.result); if (E.out.hidden === out) E.out.hidden = !out;
     { const W = plates({ mission: !!M, asks: !!(v.mission && v.mission.ask), talks: !E.radio.hidden || !E.teach.hidden, card: !!this.card, noBuy: s.hides('buy'), noRes: s.hides('res'), full: !me.queue.length && this.cells.length > 0 && this.cells.every(c => s.can({ type: 'buy', unit: c.u }).reason === 'cap') }); cls(E.buy, 'away', !W.buy); cls(E.q, 'away', !W.buy); cls(E.big, 'away', !W.acts); cls(E.res, 'away', !W.res); cls(E.goals, 'away', !W.goals); cls(this.root, 'asking', !W.acts); }
-    this.strip(s, I); this.goals(s);
+    this.strip(s, I); this.goals(s); if (this.dk && this.L) this.dk.state(this.lit());
   }
   /** Mission clocks: a word, the time left, and a thin line that runs out. */
   timers(v) {
@@ -70,14 +94,14 @@ export class Hud {
     L.forEach((q, i) => { this.tmax[q.id] = Math.max(this.tmax[q.id] || 0, q.ticksLeft); txt(this.tmr[i].b, mmss(Math.ceil(q.ticksLeft / 20))); sty(this.tmr[i].u, 'width', (q.ticksLeft / this.tmax[q.id] * 100).toFixed(0) + '%'); });
   }
   strip(s, I) {
-    const L = s.mine().sort((a, b) => (b.unit === 'flagship') - (a.unit === 'flagship') || a.id - b.id), max = Math.max(3, Math.floor((this.app.size().h - 50 - (this.e.all.hidden ? 8 : 54)) / 47)), G = [];
+    const L = s.mine().sort((a, b) => (b.unit === 'flagship') - (a.unit === 'flagship') || a.id - b.id), max = this.L ? this.L.berths : Math.max(3, Math.floor((this.app.size().h - 50 - (this.e.all.hidden ? 8 : 54)) / 47)), G = [];
     // more than one column holds: one card for each kind; a second tap goes through its squads one by one
     if (L.length > max) for (const q of L) { const g = !(q.far > 0) && G.find(g => g.unit === q.unit && !g.far); if (g) g.L.push(q); else G.push({ unit: q.unit, far: q.far > 0, L: [q] }); } else G.push(...L.map(q => ({ unit: q.unit, L: [q] })));
     const k = G.map(g => g.L.map(q => q.id).join('+')).join();
     if (k !== this.sk) {
       this.sk = k; this.order = G.map(g => g.L[0].id); for (const id of [...this.cards.keys()]) if (!this.order.includes(id)) this.cards.delete(id); sty(this.e.strip, '--rows', G.length || 1);
       for (const g of G) { const id = g.L[0].id; let c = this.cards.get(id); if (!c) { c = { hp: h('span.hp'), st: h('i.st'), ag: h('i.ag'), n: h('i.xn'), bars: [] }; c.el = h('button.sq', { type: 'button', 'data-g': 'card', 'data-id': id, 'aria-label': t('unit.' + g.unit) }, icon(g.unit, 22), c.hp, c.st, c.ag, c.n); this.cards.set(id, c); } c.ids = g.L.map(q => q.id); txt(c.n, g.L.length > 1 ? '×' + g.L.length : ''); cls(c.el, 'grp', g.L.length > 1); if (c.bars.length !== g.L.length) { c.bars = g.L.map(() => h('u')); c.hp.replaceChildren(...c.bars.map(u => h('s', null, u))); } }
-      this.e.strip.replaceChildren(...this.order.map(id => this.cards.get(id).el));
+      this.e.strip.replaceChildren(...this.order.map(id => this.cards.get(id).el)); if (this.L) this.order.forEach((id, i) => this.put(this.cards.get(id).el, this.L.at['b' + i]));
     }
     for (const g of G) {
       const q = g.L[0], c = this.cards.get(q.id), one = f => (g.L.every(x => f(x) === f(q)) ? f(q) : ''), st = one(q => (['winch', 'hook', 'back'].includes(q.state) ? q.state : s.faction === 'man' && q.unit !== 'flagship' ? q.then || '' : '')), eta = Math.max(...g.L.map(q => q.eta || 0)), on = g.L.filter(q => I.sel.includes(q.id)).length;
@@ -127,7 +151,7 @@ export class Hud {
   tip(text, ms) { if (!text) { if (this.card && this.card.tip) this.card.until = performance.now() + ms; return; } this.openCard([h('p', { text })]); this.card.tip = true; }
   /** A small plate beside what was tapped; closes by itself. */
   openCard(kids, at, ms) {
-    this.closeCard(); const e = h('div.card', null, kids.filter(Boolean)); this.root.append(e); const st = this.app.size(), w = e.offsetWidth, hh = e.offsetHeight; let p = { x: (st.w - w) / 2, y: 64 };
+    this.closeCard(); const e = h('div.card', null, kids.filter(Boolean)); this.root.append(e); const st = { ...this.app.size() }, w = e.offsetWidth, hh = e.offsetHeight; if (this.L) st.h = this.L.free.y1 + 14; let p = { x: (st.w - w) / 2, y: 64 };
     if (at) p = beside(at, { w, h: hh }, st, [...this.root.querySelectorAll('.strip,.all,.buy,.mapbox,.res,.sum,.cm-num,.cm-q')].filter(k => k.offsetWidth && !k.closest('.away')).map(k => this.app.rectOf(k)));
     e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; this.card = { e, until: ms ? performance.now() + ms : 0 };
   }

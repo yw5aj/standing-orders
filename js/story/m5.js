@@ -19,6 +19,8 @@ talk('more', { at: sec(96) }, [[0, 'marit', 'again'], [3, 'ding', 'boiled']]);
 T('half', { at: sec(T5(30)) }, [say('ruta', 'half')]);
 talk('ship', { at: sec(197) }, [[0, 'ding', 'form'], [0.6, 'feng', 'ship'], [0.4, 'ruta', 'days'], [0.4, 'feng', 'kick'], [0.6, choose('call', key('ask'), [{ id: 'ship', key: key('call') }, { id: 'noship', key: key('leave') }])]]);
 T('sent', { flag: 'ship' }, [{ ring: { id: 'ship', ticks: sec(40), ...P(-20, 0) } }, say('ding', 'sent')]);
+talk('kept', { since: ['sent', sec(5.5)] }, [[0, 'ding', 'keep']]);
+talk('mother', { at: sec(140) }, [[0, 'feng', 'mother']]); // of no use to anybody
 T('fine', any({ flag: 'noship' }, all({ at: sec(LAST - 8) }, not({ flag: 'ship' }))), [say('feng', 'fine')]);
 T('last', { at: sec(LAST + 2) }, [say('ruta', 'last'), { goal: 'last' }, { goal: 'keep' }]);
 triggers.push({ id: 'win', if: done('last'), delay: sec(4), do: { win: 0, why: 'over' } }, mend(2));
@@ -38,5 +40,5 @@ export default {
   goals: [{ id: 'last', key: key('gLast'), count: { flag: 'stones', of: N } }, { id: 'keep', key: key('gKeep') }],
   triggers, lose: any(dead('flag'), dead('winch2'), { out: 0 }),
   open: [{ kind: 'report', day: 1470, oneWay: 307 }, story('open1', { scene: 'fall' }), { kind: 'ledger', page: 'm5' }],
-  close: [story('close1', { scene: 'lamp' })],
+  close: [story('name', { if: 'ship', scene: 'outpost' }), story('close1', { scene: 'lamp' })],
 };

@@ -62,3 +62,6 @@ Man hunts lone squads, falls back before a bigger body, waits for the rear: 13 t
 | **a1: threads share a landing's blow (50 %), blast x 1.5** | 45 | 66 | 42 | 7:53 | 5 % | 45 % |
 Taken: a1. The bots let go far too often; their nerve is lengthened (greedy 0.7 -> 0.4, careful 1 -> 0.65, thief 0.85 -> 0.5 of the other's strength).
 Then the refit came into the rules (hurt squads mend at home for money, the cap counts living ships): new baseline in no. 8.
+
+## 8. Baseline with the refit (b0, 32 a pair)
+Man v Fall 77, Man v Slow 52, Slow v Fall 67; median 8:10; nr 9 %, left 43 %; comebacks 56 %; money idle at 5:00 807 (before the refit 1100 to 1300). The Falling do not profit: hurt squads do not go home by themselves yet (rules lead builds it).

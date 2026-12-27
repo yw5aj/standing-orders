@@ -2,16 +2,17 @@
 import { FCOL } from '../theme.js';
 const C = 256, KIND = { white: '#dfe8ff', iron: '#8a6a5c', brown: '#a8512e', neutron: '#a9c4ff' };
 export function createRenderer(canvas) {
-  const g = canvas.getContext('2d'); let W = 0, H = 0, dpr = 1, lim = 50 * C; const TILT = 0.82;
+  const g = canvas.getContext('2d'); let W = 0, H = 0, dpr = 1, lim = 50 * C, cx = 0, cy = 0, ins = { left: 0, top: 0, right: 0, bottom: 0 }; const TILT = 0.82;
   const px = () => (H / 22) * cam.zoom / C, clamp = () => { cam.zoom = Math.max(cam.minZoom, Math.min(cam.maxZoom, cam.zoom)); const d = Math.hypot(cam.x, cam.y); if (d > lim) { cam.x *= lim / d; cam.y *= lim / d; } };
   const cam = { x: 0, y: 0, zoom: 1, minZoom: 0.3, maxZoom: 2.2, panBy(dx, dy) { const k = px(); cam.x -= dx / k; cam.y -= dy / (k * TILT); clamp(); }, jumpTo(x, y) { cam.x = x; cam.y = y; clamp(); }, update: clamp };
-  const w2s = (x, y) => ({ x: W / 2 + (x - cam.x) * px(), y: H / 2 + (y - cam.y) * px() * TILT }), s2w = (x, y) => ({ x: Math.round(cam.x + (x - W / 2) / px()), y: Math.round(cam.y + (y - H / 2) / (px() * TILT)) });
+  const w2s = (x, y) => ({ x: cx + (x - cam.x) * px(), y: cy + (y - cam.y) * px() * TILT }), s2w = (x, y) => ({ x: Math.round(cam.x + (x - cx) / px()), y: Math.round(cam.y + (y - cy) / (px() * TILT)) });
   const snow = Array.from({ length: 260 }, (_, i) => ({ a: i * 2.399, r: ((i * 97) % 260) / 260 }));
-  function resize(w, h) { W = w || canvas.clientWidth; H = h || canvas.clientHeight; dpr = Math.min(2, devicePixelRatio || 1); canvas.width = W * dpr; canvas.height = H * dpr; clamp(); }
+  function resize(w, h) { W = w || canvas.clientWidth; H = h || canvas.clientHeight; dpr = Math.min(2, devicePixelRatio || 1); canvas.width = W * dpr; canvas.height = H * dpr; mid(); clamp(); }
+  const mid = () => { cx = (W + ins.left - ins.right) / 2; cy = (H + ins.top - ins.bottom) / 2; };
   const dot = (p, r, col) => { g.beginPath(); g.ellipse(p.x, p.y, r, r, 0, 0, 7); g.fillStyle = col; g.fill(); }, ring = (p, r, col) => { g.beginPath(); g.ellipse(p.x, p.y, r, r * TILT, 0, 0, 7); g.strokeStyle = col; g.stroke(); };
   resize();
   return {
-    camera: cam, resize, screenToWorld: s2w, worldToScreen: w2s, setGame() {}, setQuality() {}, dispose() {},
+    camera: cam, resize, setInset(o) { ins = { ...ins, ...o }; mid(); }, screenToWorld: s2w, worldToScreen: w2s, setGame() {}, setQuality() {}, dispose() {},
     frame({ view, prevView, alpha = 1, colors }) {
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#030406'; g.fillRect(0, 0, W, H); if (!view) return; const k = px(), o = w2s(0, 0), R = view.field.r; lim = R;
       for (const s of snow) { const r = R * ((s.r + 1 - (view.tick % 24000) / 24000) % 1), p = w2s(Math.cos(s.a) * r, Math.sin(s.a) * r); dot(p, 0.8, 'rgba(190,140,110,.35)'); }

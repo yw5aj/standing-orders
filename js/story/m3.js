@@ -12,7 +12,7 @@ talk('sill', all(done('pulling'), done('start.')), [[0.5, 'ruta', 'heavy'], [2, 
 talk('plumb', all({ flag: 'in' }, done('sill.')), [
   [2, { rain: [drop(2, 40, 'shard', { dmg: 260, leave: true, shown: 6 })] }, say('plumb', 'curse')], [0.5, 'marit', 'who'],
 ]);
-talk('fell', { since: ['plumb~', sec(42.5)] }, [[0, 'marit', 'oath'], [0.6, 'plumb', 'right'], [0.6, 'ruta', 'reg'], [0.3, 'feng', 'name'],
+talk('fell', { since: ['plumb~', sec(42.5)] }, [[0, 'marit', 'oath'], [0.6, 'plumb', 'right'], [0.6, 'ruta', 'reg'], [0.3, 'feng', 'name'], [0.8, 'ding', 'ahead'], [0.6, 'plumb', 'aim'],
   [2, { rain: [drop(EAST, 100, 'stone', { shown: 20 }), drop(EAST, 100, 'stone', { shown: 20, dx: 3, dy: 2 }), drop(EAST, 101, 'needle', { shown: 20, dx: -3 })] }, say('plumb', 'east', { ...P(22, -2), look: true })], [0.5, 'ruta', 'why'], [0.5, 'plumb', 'fall'], [2, 'plumb', 'first', { x: 0, y: 0 }]]);
 // they land on a star and pull as well. Seven stars lie near, we need six, and they are after two: drive them off a rope, go east after all, or promise not to
 const thieves = (n, i, units) => units.map((unit, k) => at(1, unit, STARS[i][1] + (k ? 1.6 : -1.2), STARS[i][2] + (k ? -1 : 1.2), { tag: `t${n}${k}`, hpPct: 80 }));

@@ -7,14 +7,14 @@ import { squadOf, near, hostile, emit, hurt, dist, d2, idiv } from './core.js';
 // light has to cross the circle, and before that to come from the middle of the body to its far side. far = distance from view.eye to the centre of the circle
 export const willDelay = (r, far = 0) => Math.ceil(Math.max(2 * r, far + r) / LIGHT);
 // whom the circle takes in, as the mind believes them to stand
-export const inCircle = (g, p, q) => { const K = g.players[p].know.squads; return Object.keys(K).filter((id) => K[id].p === p && near(K[id], q, q.r)).map(Number); };
+export const inCircle = (g, p, q) => { const pl = g.players[p], K = pl.know.squads, busy = [pl.will, pl.will2].flatMap((w) => (w ? w.ids : [])); return Object.keys(K).filter((id) => K[id].p === p && near(K[id], q, q.r)).map(Number).filter((id) => !busy.includes(id)); }; // nobody is in two thoughts
 export function think(g, p, c) {
   const ids = inCircle(g, p, c), L = ids.map((id) => squadOf(g, id)).filter((s) => s && s.p === p && !s.dead), t0 = g.tick, t1 = t0 + (g.opt.light ? willDelay(c.r, gap(eyeOf(g, p), c)) : 1);
-  g.players[p].will = { x: c.x, y: c.y, r: c.r, act: c.act, tx: c.tx, ty: c.ty, t0, t1, ids, n: ++g.players[p].thought };
+  g.players[p][g.players[p].will ? 'will2' : 'will'] = { x: c.x, y: c.y, r: c.r, act: c.act, tx: c.tx, ty: c.ty, t0, t1, ids, n: ++g.players[p].thought };
   for (const s of L) s.think = true;
   emit(g, 'willStart', { x: c.x, y: c.y, r: c.r, act: c.act, t1, owner: p }, 'at');
 }
-export function drop(g, p) { const w = g.players[p].will; if (!w) return; for (const id of w.ids) { const s = squadOf(g, id); if (s) s.think = false; } g.players[p].will = null; g.thoughts.push({ x: w.x, y: w.y, r: w.r, t0: w.t0, t1: w.t1, n: w.n, p, end: g.tick }); } // whoever is far away still sees it: its light is under way
+export function drop(g, p, slot = 'will') { const w = g.players[p][slot]; if (!w) return; for (const id of w.ids) { const s = squadOf(g, id); if (s) s.think = false; } g.players[p][slot] = null; g.thoughts.push({ x: w.x, y: w.y, r: w.r, t0: w.t0, t1: w.t1, n: w.n, p, end: g.tick }); } // whoever is far away still sees it: its light is under way
 function act(g, p, w) {
   const L = w.ids.map((id) => squadOf(g, id)).filter((s) => s && !s.dead && s.p === p), sync = L.length >= MIND.sync, t = g.tick;
   const tied = (s) => s.star && s.st === 'winch', some = L.some((s) => !tied(s)); let n = 0;
@@ -39,7 +39,7 @@ function act(g, p, w) {
 }
 export function updateSlow(g) {
   const t = g.tick;
-  for (const pl of g.players) { if (pl.will && t >= pl.will.t1) { const w = pl.will; drop(g, pl.i); act(g, pl.i, w); } }
+  for (const pl of g.players) for (const slot of ['will', 'will2']) { const w = pl[slot]; if (w && t >= w.t1) { drop(g, pl.i, slot); act(g, pl.i, w); } }
   if (t % 10) return;
   for (const s of g.squads) {
     if (s.dead) continue;

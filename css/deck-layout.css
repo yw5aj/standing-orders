@@ -1,0 +1,22 @@
+/* The deck: only places. Every element stands in its slot (left top width height = what a finger may hit, set by hud.js from layout.js); --l --t --w --h = the drawn part inside it. The look is in deck.css. */
+#dk{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#hud.deck :is(.left,.strip,.right,.buy,.big,.mapbox,.mc,.riv,.acts){display:contents}
+#hud.deck :is(.sq,.cell,.ab,.act,.all,.res,.sum,.rv,.pausebtn,.mini,.ruler){position:absolute;margin:0;min-width:0;min-height:0;max-width:none;clip-path:none;background:none;box-shadow:none;padding:0;overflow:visible}
+#hud.deck .rv:after,#hud.deck .qi:after{display:none}
+#hud.deck :is(.sq,.cell,.ab,.act,.all,.pausebtn)>*{pointer-events:none}
+/* inside a slot everything is placed from the drawn part */
+#hud.deck .hp{left:calc(var(--l) + 5px);right:auto;width:calc(var(--w) - 10px);top:calc(var(--t) + var(--h) - 8px);bottom:auto;height:4px}
+#hud.deck .sq>.ico{left:calc(var(--l) + var(--w)/2 - 11px);top:calc(var(--t) + 5px)}#hud.deck .st{right:auto;left:calc(var(--l) + var(--w) - 15px);top:calc(var(--t) + 3px)}#hud.deck .xn{right:auto;left:calc(var(--l) + 4px);top:calc(var(--t) + 2px);bottom:auto}#hud.deck .ag{right:auto;left:calc(var(--l) + 4px);top:calc(var(--t) + var(--h) - 22px)}#hud.deck .grp .st{display:none}
+#hud.deck .cell .ct{right:auto;left:calc(var(--l) + var(--w)*.5);top:calc(var(--t) + var(--h)/2);font-size:calc(15px*var(--k))}#hud.deck .cell .lb{left:calc(var(--l) + var(--w)*.5);top:calc(var(--t) + 3px);bottom:auto;font-size:calc(13px*max(1,var(--k)))}#hud.deck .cell>.ico{left:calc(var(--l) + 8px);top:calc(var(--t) + var(--h)/2 - 12px)}#hud.deck .cell .qn{right:auto;left:calc(var(--l) + 5px);bottom:auto;top:calc(var(--t) + 2px)}#hud.deck .cell .wipe{inset:auto;left:calc(var(--l) + 3px);top:calc(var(--t) + var(--h) - 5px);width:calc(var(--w) - 6px);height:3px}
+#hud.deck :is(.ab,.act,.all){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-size:12px;letter-spacing:0}#hud.deck :is(.ab,.act,.all) .ico{width:18px;height:18px}
+#hud.deck .res{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding-left:calc(var(--l) + 7px)}#hud.deck[data-f=fall] .res{flex-direction:row;align-items:center;justify-content:flex-start;gap:10px}#hud.deck .rw b{font-size:15px}#hud.deck .rw .inc{display:inline}
+#hud.deck .sum{display:grid;padding:2px 8px 0;grid-template-columns:1fr auto;grid-template-rows:24px 1fr}#hud.deck .sum b{font-size:15px}#hud.deck .sum .band{height:16px;margin:0}#hud.deck .sl,#hud.deck .sr{padding-top:1px;gap:5px}
+#hud.deck .rv{display:grid;grid-template-columns:auto 1fr auto;padding:0 8px;height:auto}
+#hud.deck .pausebtn{display:grid;place-items:center}
+#hud.deck .queue{position:absolute;right:26px;bottom:calc(var(--foot) + 34px);width:auto;flex-wrap:nowrap;justify-content:flex-end}#hud.deck.lefty .queue{right:auto;left:26px}
+#hud.deck .foot{left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:var(--footw);bottom:var(--foot)}
+#hud.deck .goals{top:62px;right:128px}#hud.deck .top{top:6px}
+.wheel.deck .top{opacity:1}
+/* no steel yet: thin outlines, so that the places can be judged */
+#hud.deck:not(.drawn) :is(.sq,.cell,.ab,.act,.all,.pausebtn,.res,.sum,.rv):before{content:"";position:absolute;z-index:-1;left:var(--l);top:var(--t);width:var(--w);height:var(--h);background:rgba(8,11,17,.9);outline:1px solid #46505f}
+#hud.deck .sq.sel{color:inherit}#hud.deck:not(.drawn) .sq.sel:before{background:color-mix(in srgb,var(--mine) 70%,#000)}

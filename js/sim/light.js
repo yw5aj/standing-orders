@@ -66,7 +66,7 @@ export function record(g, t = g.tick) {
     const fury = g.players[s.p] && g.players[s.p].fury > g.tick; const fx = (fury ? 128 : 0) | (s.screen > g.tick ? 1 : 0) | (s.close > g.tick ? 2 : 0) | (s.slow > g.tick || s.held > g.tick ? 4 : 0) | (s.pin > g.tick ? 8 : 0) | (s.think ? 16 : 0) | (lit(g, s) ? 32 : 0) | (s.sync > g.tick ? 64 : 0) | (s.fit > g.tick ? 256 : 0);
     const c = s.fly || s.x * s.x + s.y * s.y < LAMP.near * LAMP.near ? 7 : 0; // whoever falls glows, and under the lamp everybody sees you
     put(g, s.id, { t, p: s.p, unit: s.unit, n: s.n, hp: s.hp, x: s.x, y: s.y, face: s.face, st: s.fly ? 'fly' : s.st, fx, fly: s.fly ? { vx: s.fly.vx, vy: s.fly.vy, t0: s.fly.t0, t1: s.fly.t1 } : null, m: maskAt(g, s.x, s.y, s.p) | (s.from !== undefined && s.p === 3 ? 0 : 0) | (s.lent !== undefined ? 1 << s.lent : 0) | c,
-      ord: s.ord ? { type: s.ord.type, x: s.ord.x, y: s.ord.y, star: s.ord.star || 0 } : null, then: s.then, star: s.star, abAt: s.abAt, chargeAt: s.chargeAt, landAt: s.landAt, care: s.care, cutT: s.cutT });
+      ord: s.ord ? { type: s.ord.type, x: s.ord.x, y: s.ord.y, star: s.ord.star || 0 } : null, then: s.then, star: s.star, abAt: s.abAt, chargeAt: s.chargeAt, landAt: s.landAt, care: s.care, cutT: s.cutT, then2: s.then2, againAt: s.againAt });
   }
   for (const s of g.stars) {
     if (s.st === 'gone') { if (!s.told) { s.told = true; put(g, s.id, { t, x: s.x, y: s.y, st: 'gone', m: 7 }); } continue; }
@@ -110,11 +110,14 @@ function learn(g, p, e) { // what a player now knows for good, and what is paid 
   if (e.type === 'cutOff' && e.owner === p) k.apart[e.squad] = e.unit; if ((e.type === 'tookBack' && e.owner === p) || e.type === 'apartLost') delete k.apart[e.squad]; // they still take room in the army, seen or not
   if (e.type === 'stand') { k.stood[e.owner] = 1; pl.fresh = true; }
   if (e.type === 'coreOut') { k.log.push({ t: e.tick, dm: -e.mass }); k.out[e.owner] = 1; k.stars[e.owner] = []; if (e.owner === p) pl.flings = {}; pl.fresh = true; }
+  if (e.type === 'pledge') k.pledge[e.star] = e.owner; if (e.type === 'road') { k.road = e.road; k.sworn = 1; }
+  if ((e.type === 'starTorn' || e.type === 'starOut') && k.pledge[e.star] !== undefined) { delete k.pledge[e.star]; if (e.owner === p) k.road = ''; }
   if (e.type === 'truce') k.truce[e.owner] = e.on ? 1 : 0;
   if (e.type === 'reward' && e.to === p) pl.money += e.pay;
 }
 function soon(g, pl, dm) { const G = pl.guess; if (!G) return; const rest = Math.max(0, G.at - g.tick), m = Math.max(1, G.mass); pl.sooner = Math.max(0, pl.sooner + Math.round(rest * (dm > 0 ? 1 - Math.sqrt(m / (m + dm)) : Math.sqrt(m / Math.max(1, m + dm)) * -1 + 1))); } // out of his own guess, never out of the true door
 export function ownMass(g, p) { const k = g.players[p].know, L = k.stars[p]; let n = 0; for (let i = 0; i < L.length; i++) n = (n * 31 + L[i]) | 0; if (k._key !== n || k._len !== L.length) { k._key = n; k._len = L.length; k._mass = massOfIds(g, L); } return k._mass; }
+export const pledgedMass = (g, p) => { const k = g.players[p].know; let a = 0; for (const id in k.pledge) if (k.pledge[id] === p) a += starOf(g, id).mass; return a; };
 export const massOfIds = (g, L) => { let a = 0; for (const id of L) a += starOf(g, id).mass; return a; }; // of what he knows to have
 // ---- orders
 export function etaTo(g, p, s, eye = null) { // to where he believes the squad to be
