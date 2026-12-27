@@ -66,6 +66,6 @@ export default {
   goals: [{ id: 'two', key: 'story.m7.gTwo', at: [{ ...P(9, 23), off: 'free' }, { ...P(32, 34), off: 'got0' }, { ...P(53, 11), off: 'got1' }], count: { flag: 'knots', of: 2 } }, { id: 'three', key: 'story.m7.gThree', at: [{ ...P(75, 34), off: 'got2' }, P(9, 23)], from: '_knot2' }, { id: 'plug', key: 'story.m7.gPlug', at: [{ squad: 'plug', ...P(14, 30), off: 'gotP' }, P(57, 23)], from: '_tower' }],
   names: { ting: 'ting', s1: 'sleep1', s2: 'sleep2', s3: 'sleep3', plug: 'plug' }, foe: 'harrow', hide: ['res'],
   triggers, lose: { any: [{ all: [dead('ting'), not(done('down'))] }, { all: [done('tower'), dead('plug')] }, { all: [{ any: pair.map(([a, b]) => dead(S[a], S[b])) }, not(done('knot2'))] }] },
-  press: [{ id: 'tie', on: 'askTie', mode: 'hold', text: 'story.pressTie', ms: 1200 }],
+  press: [{ id: 'tie', on: 'askTie', mode: 'hold', text: 'story.pressTie', ms: 1200, open: true, until: '_tower~' }],
   open: cards('open', [['rope'], ['dam'], ['rope']]), close: cards('close', [['rope'], ['dam'], ['river']]),
 };

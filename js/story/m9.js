@@ -69,9 +69,9 @@ after('keeps2', done('keeps'), 5, [{ win: 1, reason: 'silent' }]);
 // every time a finger lands she asks, so that the answer always has its question
 triggers.push({ id: 'asks', if: { all: [{ event: { type: 'answered', id: 'hold_down' } }, not({ flag: 'hold' })] }, repeat: 5, do: [flag('_asks'), say('man', 'until', { ms: 2600, vars: { stay: true } })] });
 T('asks1', { all: [{ flag: 'hold_down' }, not({ flag: '_asks' })] }, [say('man', 'until', { ms: 2600, vars: { stay: true } })]);
-// she lets go: engines, the ships come out of the hinge, the gate begins to fall. Six seconds without a word.
+// she lets go, and the film begins at once: engines, the ships come out of the hinge, the gate falls. All of it without a word.
 talk('today', { flag: 'hold' }, [[0.1, 'you', 'today', { kind: 'player' }], [4, 'man', 'copy'],
-  [4, say('man', 'letGo', HER), { goal: 'today' }], [3.8, { release: 'six' }, flag('sixOut'), go('six', [[95, 28], [88, 30]], 'move')], [2, flag('gateFalls'), ground(2, [101, 15, 103, 18])], [1.6, ground(2, [101, 19, 103, 21])], [1.6, ground(2, [101, 22, 103, 24])], [1.6, { win: 0, reason: 'home' }]]);
+  [4, say('man', 'letGo', HER), { goal: 'today' }], [3, { release: 'six' }, flag('sixOut'), flag('gateFalls'), go('six', [[95, 28], [88, 30]], 'move'), ground(2, [101, 15, 103, 24])], [0.5, { win: 0, reason: 'home' }]]);
 
 export default {
   id: 'm9', map: MAPS.gateWide, teach: true, hud: ['unit', 'slow', 'flag'], hide: ['res'], six: 'grey',
@@ -88,5 +88,5 @@ export default {
   goals: [{ id: 'reach', key: 'story.m9.gReach', at: [{ ...P(28, 31), off: '_first' }, { ...P(43, 31), off: 'open' }, { ...P(62, 32), off: '_crest' }, { ...P(88, 30), off: '_way' }, P(...H)] }],
   triggers, lose: { all: [dead('you'), not({ flag: 'reached' })] },
   press: [{ id: 'hold', on: 'askHold', mode: 'release', text: 'story.press', ms: 1500 }],
-  open: cards('open', [['river'], ['fleet'], ['dam']]), close: cards('close', [['rope'], ['river'], ['disc'], ['wheat'], ['dark']]),
+  open: cards('open', [['river'], ['fleet'], ['dam']]), close: cards('close', [['fleet'], ['disc'], ['wheat'], ['dark']]),
 };

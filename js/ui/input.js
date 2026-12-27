@@ -200,7 +200,7 @@ export class Input {
   quiet(c) { const s = this.s; if (s.can(c).ok) s.issue(c); }
   send(cmd, undo, snd = 'order', pt) {
     this.app.hud.onCommand(cmd.type); const r = this.s.issue(cmd, undo); if (!r.ok) { this.app.toast(t('reason.' + (r.reason || 'invalid'))); this.app.sound('deny'); return false; }
-    const q = cmd.squad ?? cmd.transport, u = q !== undefined && this.s.squad(q); if (r.later) { this.app.toast(t('hud.later')); undo = null; this.s.undo = null; } if (u && !u.linked) undo = null; this.app.pointDone(cmd); // a courier is on its way: nothing left to take back
+    const q = cmd.squad ?? cmd.transport, u = q !== undefined && this.s.squad(q); if (r.later) { this.app.toast(t('hud.later')); undo = null; this.s.undo = null; } if (r.waits) { this.app.toast(t('hud.waking')); undo = null; } if (u && !u.linked) undo = null; this.app.pointDone(cmd); // a courier is on its way: nothing left to take back
     this.app.sound(snd); if (undo) this.app.hud.showUndo(pt); return true;
   }
   orderTo(id, p) { const q = this.s.squad(id); if (!q) return; this.aim = { kind: 'squad', squad: id, pt: p, trail: [p, p], touch: false }; this.refresh(); if (this.aim) { this.aim.cancel = false; this.commit(); } }
