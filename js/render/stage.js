@@ -62,9 +62,9 @@ export class Stage {
       else if (p.streak) { const e = Math.exp(-p.drag * t) * p.streak; M.b(BK.trail, [x, y, z], [x - p.vx * e, y - p.vy * e, z - p.vz * e], p.s, p.c, p.a * (1 - k) * (1 - k) * 2, { p: 1, q: 0, min: .7 }); }
       else if (p.glint) { const g = Math.max(0, Math.sin(t * p.glint + p.q)) ** 14; if (g > .02) M.g(SK.spark, x, y, z, p.s, p.c, p.a * g * Math.min(1, (1 - k) * 3)); }
       else if (p.chunk) { const e = 1 - Math.exp(-t * .9), a = t * p.w1 + p.q, b = t * p.w2 + p.q * 2; if (p.chunk === 'crystal') this.bodies.put('white', x, y, z, p.s, { seed: p.q % 1, spin: a, heat: 0, vis: .8, shadow: 0, hold: [p.c[0], p.c[1], p.c[2], .9 * (1 - k) ** 2] }); else this.ships.put(p.chunk, x, y, z, p.s * Math.min(1, (1 - k) * 5), a, { pitch: b, roll: a * .7, vis: .9, team: p.c, glow: Math.max(0, 1.6 * (1 - e * 1.4)), seed: p.q }); if (t < .7) M.b(BK.trail, [x, y, z], [x - p.vx * .10, y - p.vy * .10, z - p.vz * .10], p.s * .5, [2.4, 1.0, .3], 1 - t / .7, { p: 1, q: 0, min: 1 }); }
-      else if (p.k === SK.burst) M.g(SK.burst, x, y, z, p.s * (1 + t * 1.5), p.c, p.a * h, { p: p.q, near: p.near || 0, back: !!p.back });
+      else if (p.k === SK.burst) M.g(SK.burst, x, y, z, p.s * (1 + t * 1.5), p.c, p.a * h * h, { p: p.q, near: p.near || 0, back: !!p.back });
       else if (p.k === SK.splash || p.k === SK.shell) M.g(p.k, x, y, z, p.s, p.c, p.a, { p: p.from ? mix(p.from, .95, k) : 1 - (1 - k) ** 2.2, q: p.k === SK.shell ? k : p.q || 0, near: p.near || .3 });
-      else if (p.mark !== undefined) M.d(p.mark, x, z, p.s, p.c, p.a, k); else { const s = p.s1 === null ? p.s : mix(p.s, p.s1, Math.sqrt(k)); M.g(p.k, x, y, z, s, p.c, p.a * h, { near: p.near || 0, back: !!p.back }); }
+      else if (p.mark !== undefined) M.d(p.mark, x, z, p.s, p.c, p.mark === DK.shock ? p.a : p.a * h, k); else { const s = p.s1 === null ? p.s : mix(p.s, p.s1, Math.sqrt(k)); M.g(p.k, x, y, z, s, p.c, p.a * h, { near: p.near || 0, back: !!p.back }); }
     } P.length = n;
   }
   /** Something of the Falling hits: X-rays, a point too bright to look at, very short. */
