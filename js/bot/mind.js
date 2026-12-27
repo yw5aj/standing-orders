@@ -175,9 +175,10 @@ export class Mind {
   // ------------------------------------------------------------ hands
   want(w, cmd, tag, at) { this.wish.push({ w, cmd, tag, at }); }
   miss() { return this.L.slip > 0 && this.rnd() < this.L.slip; }
+  due(t) { return t - this.last >= this.L.every || this.pipe.some((q) => q.at <= t); } // for test runs: nothing would happen before
   think(v, plan) {
     this.read(v); const { t, L } = this, out = [];
-    this.tokens = Math.min(L.burst, this.tokens + this.rate);
+    this.tokens = Math.min(L.burst, this.tokens + this.rate * Math.max(1, t - (this.seen || 0))); this.seen = t;
     for (let i = 0; i < this.pipe.length;) if (this.pipe[i].at <= t) out.push(this.pipe.splice(i, 1)[0].cmd); else i++;
     if (v.result || this.me.out || t - this.last < L.every) return out;
     this.last = t; this.wish = []; if (L.idle && this.rnd() < L.idle) return out;
