@@ -13,9 +13,10 @@ OUT = os.environ.get('SO_AUDIO_OUT', '/tmp/audio_out'); os.makedirs(OUT, exist_o
 
 # target loudness (LUFS, loudest 400 ms) for one play at centre
 TARGET = {'ui.': -31, 'ui.back': -29.5, 'ui.open': -28.5, 'ui.close': -29.5, 'ui.deny': -29, 'ui.confirm': -29.5, 'ack.': -27.5, 'ack.slow': -25, 'light.sent': -27.5, 'light.here': -26.5, 'light.run': -38, 'standing': -25.5, 'seen': -29,
-  'shot.': -31, 'shot.man.heavy': -29, 'shot.slow.heavy': -29, 'shot.fall.heavy': -29, 'hit': -34, 'hull': -25.5, 'death': -29, 'squadLost': -23, 'winch.': -24.5, 'winch.stop': -26, 'star.in': -21.5, 'star.fling': -21, 'star.out': -26, 'star.hit': -22.5, 'lamp.on': -18, 'lamp.off': -25, 'screen': -22,
-  'sling.release': -27, 'sling.land': -22.5, 'sling.many': -18, 'slow.think': -28, 'slow.act': -20.5, 'slow.cut': -20.5, 'slow.weak': -27, 'slow.back': -25, 'hook.on': -22.5, 'hook.off': -24, 'grip.low': -21, 'core.out': -13, 'leave.start': -24,
-  'flag.lift': -28, 'flag.set': -25, 'flag.lost': -20, 'trained': -27, 'goal': -25, 'radio': -30, 'air': -36}
+  'shot.': -25, 'shot.man.heavy': -22.5, 'shot.slow.heavy': -22.5, 'shot.fall.heavy': -22.5, 'winch.': -24.5, 'winch.stop': -26, 'star.in': -20, 'star.fling': -19, 'star.out': -25, 'lamp.on': -15, 'lamp.off': -25, 'screen': -19.5,
+  'sling.release': -23, 'slow.think': -28, 'slow.act': -18, 'slow.weak': -27, 'slow.back': -25, 'hook.on': -20, 'hook.off': -21, 'grip.low': -17, 'leave.start': -24, 'flag.lift': -28, 'flag.set': -25, 'flag.lost': -15, 'trained': -26, 'goal': -25, 'radio': -30, 'air': -36,
+  # destruction, in order of size
+  'hit': -26, 'hull': -20.5, 'death': -18.5, 'star.fell': -18, 'death.heavy': -15, 'sling.land': -14.5, 'star.hit': -14.5, 'squadLost': -13.5, 'sling.two': -12.5, 'slow.cut': -13, 'star.torn': -11.5, 'sling.many': -10.5, 'core.stand': -10.5, 'core.out': -8.5}
 # music stems, integrated loudness. A match is a hum with things happening in it: the full mix stays near -26 in a fight, near -33 in peace.
 STEM = {'bed': -35, 'theme': -30, 'theme2': -32, 'kettle': -38, 'tension': -32, 'battle': -27.5, 'lead': -27.5, 'fury': -29, 'piece': -28, 'tone': -39}
 PIECE = {'win': -23, 'lose': -25, 'after': -31, 'report': -26, 'letter': -27, 'lamp': -23, 'crossings': -28, 'm1': -26, 'm2': -28, 'm3': -26, 'm4': -26, 'm5': -25, 'm6': -22, 'm7': -26, 'm8': -26}
@@ -83,6 +84,17 @@ def cmd_trim():
         sr, x = load(k); t[k] = round(target(k) - (loud_max(x, sr) if k[0] == 's' else loud_int(x, sr)), 1)
     open(os.path.join(ROOT, 'js/audio/levels.js'), 'w').write('// Written by tools/audio_check.py: dB that brings each finished buffer to its target loudness. Do not edit by hand.\nexport const TRIM = ' + json.dumps(t, indent=0).replace('\n"', '\n  "') + ';\n')
     print(len(t), 'trims, range', min(t.values()), max(t.values()))
+def cmd_bang(sub=''):
+    """per event, mean of its variants: peak, loudest 400 ms, crest (peak over the rms of the loudest 50 ms after it), share between 200 and 900 Hz, phone loudness; all at the level the engine gives it (sfx 0.8)"""
+    T = trims(); fam = {}
+    for k in keys():
+        if k[:2] == 's/' and sub in k: fam.setdefault(k[2:].split('~')[0], []).append(k)
+    for n, K in sorted(fam.items(), key=lambda q: target(q[1][0])):
+        R = []
+        for k in K:
+            sr, x = load(k); x = x * 10 ** (T[k] / 20) * .64 * 2; m = x if x.ndim > 1 else np.stack([x, x], 1); w = int(.05 * sr); e = np.sqrt(np.convolve((m ** 2).mean(1), np.ones(w) / w, 'valid')).max(); mono = m.mean(1); f, p = signal.welch(mono, sr, nperseg=min(2048, len(mono))); ph = phone(m, sr)
+            R.append([db(np.abs(m).max()), loud_max(m, sr), db(np.abs(m).max() / e), 100 * p[(f > 200) & (f < 900)].sum() / p.sum(), 100 * p[f < 120].sum() / p.sum(), loud_max(ph, sr), db(np.abs(ph).max()), len(m) / sr])
+        r = np.mean(R, 0); print(f'{n:14} x{len(K)} peak {r[0]:6.1f} dBFS  loud {r[1]:6.1f} LUFS  crest {r[2]:5.1f} dB  200-900 Hz {r[3]:3.0f} %  <120 Hz {r[4]:3.0f} %  phone {r[5]:6.1f} LUFS, peak {r[6]:6.1f}  {r[7]:.1f} s')
 def cmd_report():
     T = trims(); print(f"{'key':26}{'sec':>6}{'trim':>7}{'peak':>7}{'loud':>7}{'phone':>7}{'loss':>6}{'centr':>7}{'>4k%':>6}  start/end")
     for k in keys():
@@ -218,6 +230,6 @@ def live_report(fac):
     print('  LUFS each 2 s:', ' '.join(f'{B[i:i+20].max():.0f}' for i in range(0, len(B), 20)))
     P = lu(blocks(phone(x, sr), sr))
     for t, n, g, p in J['log']:
-        if n.split('.')[0] in ('shot', 'hit', 'death', 'hull'): continue
+        if n.split('.')[0] in ('shot', 'hit', 'hull'): continue
         i = int(t * 10); before = np.median(P[max(0, i - 25):max(1, i - 4)]); print(f'  {t:6.2f} {n:16} gain {g:.2f} | phone loudness before {before:6.1f}, during {P[i:i+8].max():6.1f}')
 if __name__ == '__main__': globals()['cmd_' + sys.argv[1]](*sys.argv[2:])

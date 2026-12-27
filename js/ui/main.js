@@ -114,7 +114,7 @@ export class App {
   }
   /** The opening view: home and the first stars lie in the window between the plates, nothing useful under a button. */
   homeView(s) {
-    const c = s.core() || s.mine()[0] || { x: 0, y: 0 }, z = this.r.camera, d = o => Math.hypot(o.x - c.x, o.y - c.y), L = [c, ...s.mine().slice(0, 6), ...s.view.stars.filter(o => o.state === 'free').sort((a, b) => d(a) - d(b)).slice(0, 3)]; z.zoom = 1; z.jumpTo(c.x * 0.78, c.y * 0.78, true); const win = { x0: 150, x1: this.W - (s.faction === 'man' ? 262 : 215), y0: 88, y1: this.H - 44 }, S = new Set(s.mine());
+    const c = s.core() || s.mine()[0] || { x: 0, y: 0 }, z = this.r.camera, d = o => Math.hypot(o.x - c.x, o.y - c.y), L = [c, ...s.mine().slice(0, 6), ...s.view.stars.filter(o => o.state === 'free').sort((a, b) => d(a) - d(b)).slice(0, 3)]; L.push(...s.view.squads.filter(q => s.cfg.mission && q.visible !== false && !s.own(q) && d(q) < 26 * 256).slice(0, 4)); /* others near him are in the first picture, too */ z.zoom = 1; z.jumpTo(c.x * 0.78, c.y * 0.78, true); const win = { x0: 150, x1: this.W - (s.faction === 'man' ? 262 : 215), y0: 88, y1: this.H - (s.faction === 'fall' ? 78 : 44) }, S = new Set(s.mine());
     for (let i = 0; i < 6; i++) { const P = L.map(o => this.r.worldToScreen(o.x, o.y)), X = P.map(p => p.x), Y = P.flatMap((p, i) => (S.has(L[i]) ? [p.y, p.y - 38] : [p.y])) /* a squad is held by its emblem, above it */, x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), k = Math.min(1, (win.x1 - win.x0) / Math.max(1, x1 - x0), (win.y1 - win.y0) / Math.max(1, y1 - y0)); if (k < 0.98) { z.zoom = Math.max(0.6, z.zoom * k); z.update && z.update(); continue; } this.r.camera.panBy((win.x0 + win.x1) / 2 - (x0 + x1) / 2, (win.y0 + win.y1) / 2 - (y0 + y1) / 2); }
   }
   end() { stayAwake(false); this.glLost = 0; if (this.input) this.input.dispose(); this.input = null; this.session = null; this.teach = null; this.radioQ = []; const H = $('hud'); H.hidden = true; H.replaceChildren(); if (this.overlay) this.overlay.clear(); }
@@ -132,7 +132,7 @@ export class App {
   mood(x) { const s = this.session; try { this.audio && this.audio.setMood && this.audio.setMood({ intensity: x, faction: s.faction }); } catch (e) { console.warn('[so] audio', e); } }
 
   onTick(v) {
-    const s = this.session, me = s.me, O = this.overlay; if (this.input && s.live) this.input.tick(); const col = FCOL[s.faction], fs = p => t('faction.' + s.players[p].faction + '.short'), mine = e => !OWN_ONLY.has(e.type) || e.owner === undefined || e.owner === me /* a foreign core that slips, a foreign thought that comes home: no alarm for me */; try { this.audio && this.audio.onEvents((v.events || []).filter(mine), v, this.r.camera); } catch (e) { if (!this.audioErr) console.warn('[so] audio', e); this.audioErr = true; }
+    const s = this.session, me = s.me, O = this.overlay; if (this.input && s.live) this.input.tick(); const col = FCOL[s.faction], fs = p => t('faction.' + s.players[p].faction + '.short'), heard = e => mine(e) && !(e.type === 'cutOff' && e.left) /* left behind on purpose: no loss */, mine = e => !OWN_ONLY.has(e.type) || e.owner === undefined || e.owner === me /* a foreign core that slips, a foreign thought that comes home: no alarm for me */; try { this.audio && this.audio.onEvents((v.events || []).filter(heard), v, this.r.camera); } catch (e) { if (!this.audioErr) console.warn('[so] audio', e); this.audioErr = true; }
     if (v.tick % 20 === 0) this.mood(Math.min(1, s.mine().filter(q => q.state === 'fight').length * 0.45));
     for (const e of (v.events || []).filter(mine)) switch (e.type) {
       case 'standing': if (s.mine().some(q => q.id === e.squad)) O.word(e.x, e.y, t('then.' + e.then), col); break;
@@ -141,7 +141,7 @@ export class App {
       case 'willDone': if (e.n) O.word(e.x, e.y, '×' + e.n, FCOL.slow); break;
       case 'starIn': if (e.owner === me) this.know('in'); if (e.owner !== me && s.cfg.mission) this.toast(t('hud.hauled')); if (e.owner === me) O.word(e.x, e.y, '+' + Math.round(e.mass * 20), '#ffd9b0'); break;
       case 'hookOn': if (e.owner === me) this.toast(t('hud.hookOn')); break;
-      case 'gripLow': case 'cutOff': case 'tookBack': this.toast(t('hud.' + e.type)); break;
+      case 'gripLow': case 'cutOff': case 'tookBack': this.toast(t('hud.' + (e.left ? 'leftBehind' : e.type))); break;
       case 'recalled': if (s.mine().some(q => q.id === e.squad)) { O.word(e.x, e.y, t(e.late ? 'hud.tooLate' : 'hud.recalled'), e.late ? '#ffb27a' : col); if (e.late) this.toast(t('hud.tooLateLong')); } break;
       case 'stand': this.toast(e.owner === me ? t('hud.stood') : t('hud.stoodFoe', { f: fs(e.owner) })); break;
       case 'starTorn': if (e.owner === me) this.toast(t('hud.torn', { m: e.mass })); break;
