@@ -75,7 +75,7 @@ export class Input {
 
   up(e) {
     const P = this.ptrs.get(e.pointerId); if (!P) return; this.drop(P); if (this.pinch && (P === this.pinch.a || P === this.pinch.b)) { this.pinch = null; return; } if (!this.s || this.s.paused || P.dead) return;
-    const a = this.aim; if (a && this.main === P) { this.main = null; if (a.kind === 'pull' && !a.full && !P.moved) { this.aim = null; return this.tapMap(P, P.t0); } if (a.kind === 'retreat') { this.aim = null; return this.tapMap(P, P.t0); } if (a.kind === 'throw' || a.wheel) { const q = settled(P.trail); a.pt = { x: q.x, y: q.y }; } this.refresh(true); return this.commit(); }
+    const a = this.aim; if (a && this.main === P) { this.main = null; if (a.kind === 'pull' && !a.full && !P.moved) { this.aim = null; return this.tapMap(P, P.t0); } if (a.kind === 'retreat') { this.aim = null; return this.tapMap(P, P.t0); } if (a.kind === 'throw' || a.wheel) { const q = settled(P.trail, performance.now()); a.pt = { x: q.x, y: q.y }; } this.refresh(true); return this.commit(); }
     if (P.moved || (this.app.tips && this.app.tips.used.has(P.id))) return;
     if (P.kind === 'all') return this.tapAll(); if (P.kind === 'card') return this.tapSquad(P.squad, P.t0, true); if (P.kind === 'map' || P.kind === 'thing') this.tapMap(P, P.t0);
   }

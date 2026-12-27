@@ -25,7 +25,7 @@ export function player({ style = 'normal', seed = 1, every = 12 } = {}) {
     const want = st.spite && core.grip < core.gripMax * 0.45 ? 99 : st.pull, mass = me.pulled.reduce((a, q) => a + q.mass, 0), aimMass = want * (8 + t / 220), wantsStar = me.lines.used < (st.pull > 5 ? me.lines.max : Math.min(me.lines.max, 2)) && mass < aimMass && (left > S(45) || want > 5);
     if (wantsStar && (army.length > (t < S(60) ? 0 : 1) || f !== 'man')) {
       let best = null, bs = 1e9; for (const w of v.stars) {
-        if (w.state !== 'free' && w.state !== 'winched') continue; if (w.by === me.id && all.some((s) => s.star === w.id)) continue; if (me.money < w.mass * 10 && !(w.kind === 'neutron' && w.by < 0)) continue;
+        if (w.state !== 'free' && w.state !== 'winched') continue; if (w.sent || (w.by === me.id && all.some((s) => s.star === w.id))) continue; if (me.money < w.mass * 10 && !(w.kind === 'neutron' && w.by < 0)) continue;
         const near = army.slice().sort((a, b) => dist(a, w) - dist(b, w))[0]; if (!near) break; if (f !== 'man' && dist(near, w) > (f === 'slow' ? D(11.5) : D(3.6))) continue; if (dist(w, core) > dist(w, foe) * 1.1 && st.pull < 5) continue;
         const danger = eny.filter((e) => e.visible && dist(e, w) < D(9)).length, sc = -(w.mass * 55) / (dist(near, w) / 700 + (w.progMax - w.prog) / 2000 + 3) + dist(w, core) / 256 * (t < S(90) ? 0.03 : 0.08) + danger * 3; if (sc < bs) { bs = sc; best = { w, near }; }
       }

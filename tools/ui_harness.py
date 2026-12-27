@@ -48,5 +48,5 @@ class Phone:
         r = self.js('s=>{const e=document.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,r.width,r.height]}', sel); return r
     def tap_el(self, sel): r = self.box(sel); assert r, sel; self.tap(r[0], r[1])
     def wait(self, ms): self.p.wait_for_timeout(ms)
-    def shot(self, name): self.p.screenshot(path=os.environ.get('SHOTS', '/tmp/uishots') + '/' + name + '.png')
+    def shot(self, name): self.p.screenshot(path=os.environ.get('SHOTS', '/tmp/uiq/s') + '/' + name + '.png')
     def close(self): self.ctx.close()
