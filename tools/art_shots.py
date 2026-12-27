@@ -39,7 +39,7 @@ def main(b):
     def matches():
         for f, foes in (('man', 'slow'), ('slow', 'fall,man'), ('fall', 'man')):
             if not want(f, f + '_hand', 'pause', 'quit'): continue
-            P = Phone(b, base, w, hh, store=store(), dpr=1 if real else 1.5); P.go(f'?skirmish={f},{foes},1&seed=5' + FAKE, UP); P.js(f"()=>{{const a={SO},s=a.session;for(let i=0;i<1500&&!s.over();i++)s.tick();a.input.send({{type:'buy',unit:s.roster()[0]}});a.input.send({{type:'buy',unit:s.roster()[1]}});a.input.select(s.mine().slice(1,2).map(q=>q.id));a.homeView(s)}}"); take(P, f, 1500 if real else 500)
+            P = Phone(b, base, w, hh, store=store()); P.go(f'?skirmish={f},{foes},1&seed=5' + FAKE, UP); P.js(f"()=>{{const a={SO},s=a.session;for(let i=0;i<1500&&!s.over();i++)s.tick();a.input.send({{type:'buy',unit:s.roster()[0]}});a.input.send({{type:'buy',unit:s.roster()[1]}});a.input.select(s.mine().slice(1,2).map(q=>q.id));a.homeView(s)}}"); take(P, f, 1500 if real else 500)
             if want(f + '_hand'):
                 P.js(f"()=>{{const a={SO};a.session.advance=()=>1;if(a.session.faction==='slow')a.input.ringAll()}}"); q = P.js(f"()=>{{const a={SO};const q=a.overlay.badges.find(b=>a.session.own(b.q)&&b.q.unit!=='flagship'&&b.q.unit!=='anchor');return q&&[q.x,q.y]}}")
                 if f == 'slow': c = P.js(f"()=>{{const a={SO},c=a.input.ringAt();return c&&a.r.worldToScreen(c.x,c.y)}}"); q = c and [c['x'], c['y']]

@@ -11,9 +11,10 @@ const will = (tags, x, y, r, tx, ty) => [{ ai: tags.map((tag) => ({ tag, mode: n
 triggers.push({ id: 'image', if: { at: 1 }, do: { reveal: { p: 0, ...P(...IMG), r: U(7), ticks: sec(4.2) } } });
 triggers.push({ id: 'moved', if: { at: sec(4.4) }, do: { order: G1.map((tag, i) => ({ tag, type: 'move', ...P(REAL[0] + (i % 2) * 2.4, REAL[1] + (i >> 1) * 2.4), then: 'ignore' })) } });
 talk('start', { at: sec(1) }, [[0, flag('hud_numbers'), say('ding', 'numbers')], [2, 'ding', 'go', { ...P(...IMG), look: true }], [0.3, '', 'tScout', { vars: { point: 'squad:marit', to: spot(...IMG) }, ...P(...IMG) }]]);
-nag('nagScout', all(done('start.'), not({ fired: 'empty~' })), 13, '', 'tScout', { vars: { point: 'squad:marit', to: spot(...IMG) }, ...P(...IMG) });
-talk('empty', any(near('marit', ...IMG, 5), near('first', ...IMG, 5), near('second', ...IMG, 5)), [[0.3, 'marit', 'empty'], [0.5, 'marit', 'inside'], [1, { reveal: { p: 0, ...P(...REAL), r: U(9), ticks: sec(400) } }, { goal: 'find' }, say('feng', 'asleep', { ...P(...REAL), look: true })]]);
-T('all', done('empty.'), [...will(G1, REAL[0] + 1, REAL[1] + 1, 7, 3, 6)], { delay: sec(4) }); // halfway first: whoever went out to the image has time to come home
+const NONE = dead('marit', 'first', 'second', 'third'); // nobody left to send: then they come for the flagship all the same
+nag('nagScout', all(done('start.'), not({ fired: 'empty~' }), not(NONE)), 13, '', 'tScout', { vars: { point: 'squad:marit', to: spot(...IMG) }, ...P(...IMG) });
+talk('empty', any(near('marit', ...IMG, 5), near('first', ...IMG, 5), near('second', ...IMG, 5), near('third', ...IMG, 5)), [[0.3, 'marit', 'empty'], [0.5, 'marit', 'inside'], [1, { reveal: { p: 0, ...P(...REAL), r: U(9), ticks: sec(400) } }, { goal: 'find' }, say('feng', 'asleep', { ...P(...REAL), look: true })]]);
+T('all', any(done('empty.'), NONE), [...will(G1, REAL[0] + 1, REAL[1] + 1, 7, 3, 6)], { delay: sec(4) }); // halfway first: whoever went out to the image has time to come home
 T('all1', { since: ['all', sec(20)] }, [...will(G1, 3, 6, 11, -7, 0)]);
 triggers.push({ id: 'all1h', if: { since: ['all1', sec(16)] }, do: { ai: G1.map((tag) => ({ tag, mode: 'hunt' })) } });
 T('allSay', { event: { type: 'willDone', owner: 1 } }, [say('marit', 'all')], { delay: sec(1.2) });

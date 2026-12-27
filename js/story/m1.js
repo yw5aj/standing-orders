@@ -18,7 +18,8 @@ STARS.forEach(([, x, y], i) => {
 });
 const T0 = sec(9); // the ring leaves about then
 TUGS.forEach(([tag, wx, wy, route], k) => {
-  T('stop_' + tag, { ringPast: ['stop', tag] }, [{ order: { tag, type: 'retreat' } }, flag('off_' + tag)]);
+  // sunk or not, the order gets there
+  T('stop_' + tag, any({ ringPast: ['stop', tag] }, all({ ring: 'stop' }, dead(tag))), [{ order: { tag, type: 'retreat' } }, flag('off_' + tag)]);
   triggers.push({ id: 'work_' + tag, if: all({ at: sec([12, 70, 120][k]) }, not({ flag: 'off_' + tag })), repeat: 20, do: (q) => {
     const F = q.flags, now = F['on_' + tag] || 0, out = []; // on_: 1 + the star it is at
     if (now && (F['got' + (now - 1)] || F['g' + (now - 1)])) {
