@@ -95,7 +95,7 @@ void main(){
 
   // ---- sight, link, borders
   c += vec3(0.10,0.045,0.02)*dynLight(vec3(g.x, 0.0, g.y), vec3(0.0,1.0,0.0))*(0.35 + smoothstep(-0.03,0.03,hi));
-  float gy = dot(c, vec3(0.35,0.45,0.2)); c = mix(vec3(gy)*vec3(0.80,0.72,0.95), c, 0.45 + 0.55*vis)*(0.42 + 0.58*vis);
+  float gy = dot(c, vec3(0.35,0.45,0.2)); c = mix(vec3(gy)*vec3(0.75,0.72,1.00), c, 0.68 + 0.32*vis)*(0.30 + 0.70*vis);
   if(uLinkOn > 0.0){ float f = (fg.g - 0.5)*32.0, aa = 0.05 + fwidth(f), ed = 1.0 - smoothstep(0.05, 0.05 + aa, abs(f) - 0.05), dash = step(0.32, fract((g.x + g.y)*0.42 - t*0.25)), inner = smoothstep(0.0,0.2,f)*(1.0 - smoothstep(0.0,2.4,f));
     c *= 1.0 - inMap*uLinkOn*(1.0 - smoothstep(-0.3,0.2,f))*0.42; c += inMap*uLinkOn*vec3(0.42,0.78,1.0)*(ed*(0.35 + 0.65*dash) + inner*0.10); }
   float od = max(max(-g.x, g.x - uMap.x), max(-g.y, g.y - uMap.y)); c += vec3(0.16,0.20,0.30)*(1.0 - smoothstep(0.03, 0.03 + px*1.5, abs(od)))*step(0.55, fract((g.x + g.y)*0.5))*0.6; c *= 1.0 - 0.35*smoothstep(0.0, 3.0, od);

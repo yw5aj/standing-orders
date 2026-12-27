@@ -1,426 +1,170 @@
-// Instruments and render helpers. Runs inside an OfflineAudioContext; nothing here plays live.
-// The game only ever plays finished buffers, so the live graph stays tiny on phones.
-
-export const MUSIC_RATE = 24000; // nothing in the score lives above ~9 kHz; saves memory and render time
-export const SFX_RATE = 32000;
-
+// The synthesiser. Plain arithmetic on Float32Arrays: no Web Audio in here, so it runs in a Worker (or in Node for the tests)
+// and never touches the frame rate. The game only ever plays finished buffers.
 export const hz = m => 440 * 2 ** ((m - 69) / 12);
+const TAU = Math.PI * 2, SIZE = 2048, MASK = SIZE - 1;
 
 export function rng(seed) {
   let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-
-// --- cooperative scheduling ------------------------------------------------
-// Behind the title: come straight back after other work. During a match: leave a real gap, the game needs the thread more.
-export const tempo = { gentle: false };
-const wake = []; let port = null;
-function nap() {
-  if (tempo.gentle || typeof MessageChannel === 'undefined') return new Promise(r => setTimeout(r, 1));
-  if (!port) { const c = new MessageChannel(); c.port1.onmessage = () => wake.shift()?.(); port = c.port2; }
-  return new Promise(r => { wake.push(r); port.postMessage(0); });
-}
-let sliceStart = 0;
-export const stats = { worst: 0, where: '' }; // longest main-thread stretch, read by the test tool
-export async function breathe(budget = 8) {
-  if (performance.now() - sliceStart > budget) { await nap(); sliceStart = performance.now(); }
-}
-export async function freshSlice() { await nap(); sliceStart = performance.now(); }
-export function mark(where) {
-  const d = performance.now() - sliceStart;
-  if (d > stats.worst) { stats.worst = d; stats.where = where; }
-}
-
-// --- shared raw material ---------------------------------------------------
 const cache = new Map();
 export function clearCache() { cache.clear(); }
-function mono(rate, n, fill) {
-  const b = new AudioBuffer({ length: n, sampleRate: rate, numberOfChannels: 1 });
-  fill(b.getChannelData(0));
-  return b;
-}
-function cached(key, make) {
-  let v = cache.get(key);
-  if (!v) cache.set(key, v = make());
-  return v;
-}
+const cached = (key, make) => { let v = cache.get(key); if (v === undefined) cache.set(key, v = make()); return v; };
 
-function noiseBuffer(rate, colour) {
-  return cached(`noise/${rate}/${colour}`, () => mono(rate, rate * 3, d => {
-    const r = rng(colour === 'pink' ? 11 : 7);
-    let b0 = 0, b1 = 0, b2 = 0;
-    for (let i = 0; i < d.length; i++) {
-      const w = r() * 2 - 1;
-      if (colour === 'pink') {
-        b0 = 0.997 * b0 + 0.029591 * w; b1 = 0.985 * b1 + 0.032534 * w; b2 = 0.95 * b2 + 0.048056 * w;
-        d[i] = (b0 + b1 + b2 + 0.05 * w) * 2.2;
-      } else d[i] = w * 0.6;
-    }
-  }));
+// ---------------------------------------------------------------- raw material
+const SINE = new Float32Array(SIZE); for (let i = 0; i < SIZE; i++) SINE[i] = Math.sin(TAU * i / SIZE);
+/** one cycle built from harmonics: amp(k, frequency of k). Nothing above 42 % of the sample rate, so nothing folds back. */
+function cycle(f, rate, amp, most = 48) {
+  const d = new Float32Array(SIZE + 1), n = Math.max(1, Math.min(most, Math.floor(rate * 0.42 / f))); let e = 0;
+  for (let k = 1; k <= n; k++) { const a = amp(k, f * k); if (Math.abs(a) < 1e-4) continue; e += a * a; for (let i = 0; i < SIZE; i++) d[i] += a * SINE[(i * k) & MASK]; }
+  const g = 1 / Math.sqrt(e || 1); for (let i = 0; i < SIZE; i++) d[i] *= g; d[SIZE] = d[0]; return d;
 }
-
-/** The two rooms. Built in pauses, then kept. Loading an impulse is one uninterruptible step for the browser, so the long one is handed
- *  over in two pieces, the second on a delay: the same sound. The scale is the one the node would apply itself (Web Audio spec, 'normalize'). */
-async function impulse(rate, kind) {
-  const key = `ir/${rate}/${kind}`; if (cache.has(key)) return cache.get(key);
-  // 'ice': long and dark, the crevasse. 'hull': short, boxy.
-  const [len, rt, dark, pre] = kind === 'hull' ? [0.9, 0.8, 2600, 0.006] : [2.7, 2.9, 3400, 0.028];
-  const n = Math.floor(rate * len), step = Math.ceil(rate * 1.36), parts = []; let e = 0;
-  for (let at = 0; at < n; at += step) parts.push({ b: new AudioBuffer({ length: Math.min(step, n - at), sampleRate: rate, numberOfChannels: 2 }), at: at / rate });
-  for (let ch = 0; ch < 2; ch++) {
-    const r = rng(100 + ch), p = Math.floor(pre * rate); let y = 0, z = 0, c = 0, env = 0; const fall = Math.exp(-6.9 / (rt * rate));
-    parts.forEach(q => { q.d = q.b.getChannelData(ch); });
-    for (let i = p; i < n; i++) {
-      const x = i / n, t = (i - p) / rate;
-      if (!((i - p) & 31)) { c = 1 - Math.exp(-2 * Math.PI * dark * (1 - 0.8 * Math.sqrt(x)) / rate); env = Math.exp(-6.9 * t / rt); }
-      y += c * ((r() * 2 - 1) - y); z += 0.035 * (y - z); // takes the mud out below ~130 Hz
-      const v = (y - z) * env * Math.min(1, t / 0.012) * Math.min(1, (1 - x) * 12); env *= fall; e += v * v;
-      const k = i < step ? 0 : 1; parts[k].d[i - k * step] = v;
-      if (!(i & 4095)) { mark('ir'); await breathe(4); }
-    }
-  }
-  const scale = 0.00125 / Math.sqrt(e / (2 * n)) * 44100 / rate;
-  for (const q of parts) { for (let ch = 0; ch < 2; ch++) { const d = q.b.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] *= scale; } delete q.d; mark('ir'); await breathe(4); }
-  cache.set(key, parts); return parts;
-}
-/** connect a room between two nodes, a piece at a time */
-async function room(c, kind, from, to) {
-  for (const p of await impulse(c.sampleRate, kind)) {
-    await freshSlice(); const v = c.createConvolver(); v.normalize = false; v.buffer = p.b; let s = from;
-    if (p.at) { const d = c.createDelay(p.at + 0.1); d.delayTime.value = p.at; s.connect(d); s = d; }
-    s.connect(v); v.connect(to); mark('room');
-  }
-  await freshSlice();
-}
-
-// Plucked string. ring = seconds to fall 60 dB, bright 0..1.
-function pluckBuffer(rate, m, ring, bright) {
-  return cached(`pluck/${rate}/${m}/${ring}/${bright}`, () => {
-    const f = hz(m), P = rate / f, damp = 0.5, N = Math.floor(P - damp - 0.1), frac = P - damp - N;
-    const ap = (1 - frac) / (1 + frac), loss = 10 ** (-3 / (ring * f));
-    const n = Math.floor(rate * Math.min(ring * 0.75, 3.2));
-    return mono(rate, n, d => {
-      const r = rng(m * 31 + 5), line = new Float32Array(N), exc = new Float32Array(N);
-      let lp = 0;
-      for (let i = 0; i < N; i++) { lp += (0.12 + 0.8 * bright) * ((r() * 2 - 1) - lp); exc[i] = lp; }
-      const pick = Math.max(1, Math.floor(N * 0.19));
-      let mean = 0;
-      for (let i = 0; i < N; i++) { line[i] = exc[i] - exc[(i + pick) % N]; mean += line[i]; }
-      mean /= N;
-      for (let i = 0; i < N; i++) line[i] -= mean;
-      let p = 0, x1 = 0, a1 = 0, y1 = 0, pk = 0;
-      for (let i = 0; i < n; i++) {
-        const x = line[p];
-        const avg = loss * 0.5 * (x + x1); x1 = x;
-        const y = ap * avg + a1 - ap * y1; a1 = avg; y1 = y;
-        line[p] = y; if (++p === N) p = 0;
-        const fade = i < 24 ? i / 24 : i > n - 900 ? (n - i) / 900 : 1;
-        d[i] = x * fade; const q = Math.abs(d[i]); if (q > pk) pk = q;
-      }
-      for (let i = 0; i < n; i++) d[i] *= 0.8 / pk;
-    });
-  });
-}
-
-// Sum of decaying partials: felt piano, marimba-like drops, bells, hull metal.
-const MODES = {
-  felt: { p: Array.from({ length: 9 }, (_, i) => [(i + 1) * Math.sqrt(1 + 0.0006 * (i + 1) ** 2), 1 / (i + 1) ** 1.45, 2.6 / (1 + 0.5 * i)]), len: 3.2, att: 0.005 },
-  drop: { p: [[1, 1, 0.9], [2.0, 0.22, 0.6], [3.98, 0.2, 0.22], [9.2, 0.07, 0.07]], len: 1.6, att: 0.003 },
-  bell: { p: [[0.5, 0.35, 3.4], [1, 1, 2.8], [1.19, 0.32, 1.9], [2, 0.5, 1.5], [2.74, 0.24, 0.9], [4.1, 0.1, 0.45]], len: 3.4, att: 0.003 },
-  hull: { p: [[1, 1, 0.8], [1.51, 0.7, 0.62], [2.17, 0.62, 0.45], [2.93, 0.42, 0.3], [3.61, 0.3, 0.22], [5.13, 0.14, 0.12]], len: 1.3, att: 0.002 },
+const bump = (f, at, width, g) => g * Math.exp(-(((f - at) / width) ** 2));
+const SHAPE = {
+  sine: k => (k === 1 ? 1 : 0), triangle: k => (k & 1 ? (k & 2 ? -1 : 1) / (k * k) : 0), sawtooth: k => 1 / k, square: k => (k & 1 ? 1 / k : 0),
+  string: (k, f) => (1 / k) * (0.35 + bump(f, 290, 110, 0.8) + bump(f, 720, 220, 0.8) + bump(f, 1350, 420, 0.7)) / (1 + (f / 2600) ** 4),
+  brassDark: (k, f) => 1 / k ** 1.9, brassLit: (k, f) => (0.4 + bump(f, 620, 330, 1.1) + bump(f, 1250, 500, 0.6)) / k ** 0.55 / (1 + (f / 2300) ** 3),
+  voice: (k, f) => (0.12 + bump(f, 460, 150, 1) + bump(f, 860, 170, 0.6) + bump(f, 2450, 280, 0.2)) / k ** 0.5,
+  padDark: k => 1 / k ** 2.4, padLit: (k, f) => 1 / k / (1 + (f / 1500) ** 2), glass: k => [0, 1, 0.26, 0.1, 0.03][k] || 0,
+  low: k => [0, 0.45, 0.75, 0.7, 0.2, 0.12][k] || 0, high: k => [0, 0, 0, 0, 0.6, 0.1, 0.5, 0, 0.3][k] || 0, radio: k => (k & 1 ? 1 / k : 0.25 / k),
 };
-function modalBuffer(rate, kind, m) {
-  return cached(`modal/${rate}/${kind}/${m}`, () => {
-    const { p, len, att } = MODES[kind], n = Math.floor(rate * len), f = hz(m);
-    return mono(rate, n, d => {
-      for (const [ratio, amp, rt] of p) {
-        if (f * ratio > rate * 0.42) continue;
-        const T = rt * Math.min(1.5, Math.sqrt(400 / f) * 0.6 + 0.5);
-        const w = 2 * Math.PI * f * ratio / rate, dec = 10 ** (-3 / (T * rate)), c = 2 * Math.cos(w) * dec, dd = dec * dec;
-        let y1 = 0, y2 = -amp * Math.sin(w) / dec; // resonator, no trig in the loop
-        for (let i = 0; i < n; i++) { const y = c * y1 - dd * y2; y2 = y1; y1 = y; d[i] += y; }
-      }
-      const a = att * rate; let pk = 0;
-      for (let i = 0; i < n; i++) { if (i < a) d[i] *= i / a; if (i > n - 800) d[i] *= (n - i) / 800; pk = Math.max(pk, Math.abs(d[i])); }
-      for (let i = 0; i < n; i++) d[i] *= 0.8 / pk;
-    });
-  });
-}
+const tableOf = (shape, f, rate) => { const q = Math.round(12 * Math.log2(f / 440) * 2) / 2; return cached(`t/${shape}/${rate}/${q}`, () => cycle(440 * 2 ** (q / 12), rate, SHAPE[shape])); };
+const noiseOf = (rate, colour) => cached(`n/${rate}/${colour}`, () => {
+  const d = new Float32Array(rate * 3 | 0), r = rng(colour === 'pink' ? 11 : 7); let a = 0, b = 0, c = 0;
+  for (let i = 0; i < d.length; i++) { const w = r() * 2 - 1; if (colour === 'pink') { a = 0.997 * a + 0.029591 * w; b = 0.985 * b + 0.032534 * w; c = 0.95 * c + 0.048056 * w; d[i] = (a + b + c + 0.05 * w) * 2.2; } else d[i] = w * 0.6; }
+  return d;
+});
+const settle = (d, top = 0.8, tail = 900) => { let pk = 0; const n = d.length; for (let i = 0; i < n; i++) { const q = Math.abs(d[i]); if (q > pk) pk = q; } const g = top / (pk || 1); for (let i = 0; i < n; i++) d[i] *= n - i < tail ? g * (n - i) / tail : g; return d; };
 
-const REED = new Float32Array([0, 1, 0.62, 0.5, 0.34, 0.26, 0.15, 0.12, 0.06, 0.04]);
-const satCurve = amt => cached(`sat/${amt}`, () => {
-  const c = new Float32Array(513);
-  for (let i = 0; i < 513; i++) c[i] = Math.tanh((i / 256 - 1) * amt) / Math.tanh(amt);
-  return c;
+/** plucked filament: ring = seconds to fall 60 dB, bright 0..1 */
+const pluckOf = (rate, m, ring, bright) => cached(`p/${rate}/${m}/${ring}/${bright}`, () => {
+  const f = hz(m), P = rate / f, N = Math.floor(P - 0.6), frac = P - 0.5 - N, ap = (1 - frac) / (1 + frac), loss = 10 ** (-3 / (ring * f)), n = Math.floor(rate * Math.min(ring * 0.75, 3.2)), d = new Float32Array(n), r = rng(m * 31 + 5), e = new Float32Array(N), line = new Float32Array(N);
+  let lp = 0, mean = 0; for (let i = 0; i < N; i++) { lp += (0.12 + 0.8 * bright) * ((r() * 2 - 1) - lp); e[i] = lp; }
+  const pick = Math.max(1, Math.floor(N * 0.19)); for (let i = 0; i < N; i++) { line[i] = e[i] - e[(i + pick) % N]; mean += line[i] / N; } for (let i = 0; i < N; i++) line[i] -= mean;
+  let p = 0, x1 = 0, a1 = 0, y1 = 0; for (let i = 0; i < n; i++) { const x = line[p], avg = loss * 0.5 * (x + x1); x1 = x; const y = ap * avg + a1 - ap * y1; a1 = avg; y1 = y; line[p] = y; if (++p === N) p = 0; d[i] = i < 24 ? x * i / 24 : x; }
+  return settle(d);
+});
+const MODES = { // [ratio, level, seconds]
+  felt: { p: Array.from({ length: 8 }, (_, i) => [(i + 1) * Math.sqrt(1 + 0.0006 * (i + 1) ** 2), 1 / (i + 1) ** 1.45, 2.8 / (1 + 0.5 * i)]), len: 3.2, att: 0.006 },
+  drop: { p: [[1, 1, 0.9], [2, 0.22, 0.6], [3.98, 0.2, 0.22]], len: 1.4, att: 0.004 },
+  bell: { p: [[0.5, 0.35, 3.4], [1, 1, 2.8], [1.19, 0.32, 1.9], [2, 0.5, 1.5], [2.74, 0.24, 0.9], [4.1, 0.1, 0.45]], len: 3.2, att: 0.003 },
+  hull: { p: [[1, 1, 0.8], [1.51, 0.7, 0.62], [2.17, 0.62, 0.45], [2.93, 0.42, 0.3], [3.61, 0.3, 0.22]], len: 1.2, att: 0.002 },
+  wood: { p: [[1, 1, 0.16], [1.62, 0.7, 0.11], [2.9, 0.4, 0.07]], len: 0.35, att: 0.002 }, // a block on a mast
+};
+const modalOf = (rate, kind, m) => cached(`m/${rate}/${kind}/${m}`, () => {
+  const { p, len, att } = MODES[kind], n = Math.floor(rate * len), f = hz(m), d = new Float32Array(n), long = Math.min(1.5, Math.sqrt(400 / f) * 0.6 + 0.5);
+  for (const [ratio, amp, rt] of p) {
+    if (f * ratio > rate * 0.42) continue; const T = rt * long, w = TAU * f * ratio / rate, dec = 10 ** (-3 / (T * rate)), c = 2 * Math.cos(w) * dec, dd = dec * dec, end = Math.min(n, Math.ceil(T * 1.4 * rate));
+    let y1 = 0, y2 = -amp * Math.sin(w) / dec; for (let i = 0; i < end; i++) { const y = c * y1 - dd * y2; y2 = y1; y1 = y; d[i] += y; }
+  }
+  const a = att * rate; for (let i = 0; i < a; i++) d[i] *= i / a; return settle(d);
 });
 
-// --- the kit: one per offline render --------------------------------------
+// ---------------------------------------------------------------- the kit: one per piece. Notes are written round a loop, so the seam is exact.
 export class Kit {
-  constructor(c, { space = 'ice', wet = 1, seed = 1, drive = 0, split = false } = {}) {
-    this.c = c; this.r = rng(seed); this.space = space; this.wet = wet;
-    let end = c.destination;
-    if (drive) { const w = c.createWaveShaper(); w.curve = satCurve(drive); w.connect(end); end = w; }
-    this.out = c.createGain(); this.out.connect(end);
-    this.send = c.createGain(); this.send.gain.value = wet; this.end = end;
-    if (split) { // four channels: dry left and right, then what goes to the room; the room is added once, to the finished piece
-      this.out.disconnect(); const m = c.createChannelMerger(4); m.connect(c.destination);
-      [this.out, this.send].forEach((g, i) => { g.channelCount = 2; g.channelCountMode = 'explicit'; const s = c.createChannelSplitter(2); g.connect(s); s.connect(m, 0, i * 2); s.connect(m, 1, i * 2 + 1); });
+  constructor(rate, len, { loop = false, wet = 0.5, seed = 1, mono = false } = {}) {
+    this.rate = rate; this.len = len; this.loop = loop; this.wet = wet; this.r = rng(seed); this.L = new Float32Array(len); this.R = mono ? this.L : new Float32Array(len); this.S = wet > 0 ? new Float32Array(len) : null; this.mono = mono; this.pool = new Float32Array(rate * 4);
+  }
+  buf(sec) { const n = Math.max(8, Math.ceil(sec * this.rate)); if (this.pool.length < n) this.pool = new Float32Array(n); const x = this.pool.subarray(0, n); x.fill(0); return x; }
+  /** add a finished voice to left, right and the send to the room */
+  put(x, t, g, { pan = 0, send = 0.3 } = {}) {
+    const { L, R, S, len, loop } = this, a = (pan + 1) * Math.PI / 4, gl = this.mono ? g : g * Math.cos(a) * Math.SQRT2, gr = g * Math.sin(a) * Math.SQRT2, gs = S ? g * send * this.wet : 0; let q = Math.max(0, Math.round(t * this.rate));
+    for (let i = 0; i < x.length; i++, q++) { if (q >= len) { if (!loop) break; q %= len; } const v = x[i]; L[q] += v * gl; if (!this.mono) R[q] += v * gr; if (gs) S[q] += v * gs; }
+  }
+  // --- building blocks, all in place on x
+  wave(x, shape, f, g, { cents = 0, f2 = 0, slide = 0, vib = 0, depth = 0, late = 0, scoop = 0, fm = null } = {}) { // f..f2 is exponential over slide seconds
+    const { rate } = this, tab = tableOf(shape, Math.max(f, f2 || 0), rate), n = x.length, base = f * 2 ** (cents / 1200) * SIZE / rate, k = f2 ? Math.log(f2 / f) : 0, sl = (slide || n / rate) * rate; let ph = this.r() * SIZE, inc = base, mp = 0; const lp = this.r() * TAU;
+    for (let i = 0; i < n; i++) {
+      if (!(i & 31)) { inc = base; const t = i / rate; if (k) inc *= Math.exp(k * Math.min(1, i / sl)); if (vib) { const w = Math.min(1, Math.max(0, (t - late) / 0.6)); inc *= 1 + depth * w * 0.000578 * Math.sin(lp + TAU * vib * t); } if (scoop && t < 0.09) inc *= 1 - scoop * 0.000578 * (1 - t / 0.09); }
+      let d = inc; if (fm) { mp += inc * fm[0]; d += inc * fm[1] * Math.exp(-3.9 * i / (fm[2] * rate)) * SINE[mp & MASK]; }
+      const j = ph | 0, a = tab[j]; x[i] += g * (a + (tab[j + 1] - a) * (ph - j)); ph += d; while (ph >= SIZE) ph -= SIZE; while (ph < 0) ph += SIZE;
     }
   }
-  async open() { if (this.wet > 0) await room(this.c, this.space, this.send, this.end); return this; }
-  gain(v = 0) { const g = this.c.createGain(); g.gain.value = v; return g; }
-  filter(type, f, q = 0.7, g = 0) {
-    const b = this.c.createBiquadFilter(); b.type = type; b.frequency.value = Math.min(f, this.c.sampleRate * 0.45); b.Q.value = q; b.gain.value = g; return b;
+  hiss(x, colour, g) { const d = noiseOf(this.rate, colour), n = d.length; let j = (this.r() * n) | 0; for (let i = 0; i < x.length; i++) { x[i] += d[j] * g; if (++j === n) j = 0; } }
+  filt(x, type, f, { f2 = 0, slide = 0, back = false, q = 0.7 } = {}) { // state-variable filter; sweeps f..f2, or there and back
+    const { rate } = this, n = x.length, k = 1 / Math.max(q, 0.3), top = rate * 0.45, sl = (slide || n / rate) * rate, L = f2 ? Math.log(f2 / f) : 0; let g = 0, a1 = 0, a2 = 0, a3 = 0, c1 = 0, c2 = 0;
+    for (let i = 0; i < n; i++) {
+      if (i === 0 || (L && !(i & 31))) { let u = Math.min(1, i / sl); if (back) u = u < back ? u / back : 1 - (u - back) / (1 - back); g = Math.tan(Math.PI * Math.min(top, f * Math.exp(L * u)) / rate); a1 = 1 / (1 + g * (g + k)); a2 = g * a1; a3 = g * a2; }
+      const v0 = x[i], v3 = v0 - c2, v1 = a1 * c1 + a2 * v3, v2 = c2 + a2 * c1 + a3 * v3; c1 = 2 * v1 - c1; c2 = 2 * v2 - c2; x[i] = type === 'low' ? v2 : type === 'band' ? k * v1 : v0 - k * v1 - v2;
+    }
   }
-  osc(type, f, t, end, cents = 0) {
-    const o = this.c.createOscillator();
-    if (type === 'reed') o.setPeriodicWave(this.reedWave ??= this.c.createPeriodicWave(new Float32Array(REED.length), REED));
-    else o.type = type;
-    o.frequency.value = f; o.detune.value = cents; o.start(Math.max(0, t)); o.stop(end); return o;
-  }
-  buf(b, t, rate = 1, loop = false, end = 0) {
-    const s = this.c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate; s.loop = loop;
-    s.start(Math.max(0, t), loop ? this.r() * 2 : 0); if (end) s.stop(end); return s;
-  }
-  // route a finished voice to dry + reverb, with pan
-  place(node, pan = 0, send = 0.3) {
-    let n = node;
-    if (pan) { n = this.c.createStereoPanner(); n.pan.value = pan; node.connect(n); }
-    n.connect(this.out);
-    if (send > 0) { const s = this.gain(send); n.connect(s); s.connect(this.send); }
-  }
-  chain(...n) { for (let i = 1; i < n.length; i++) n[i - 1].connect(n[i]); return n[n.length - 1]; }
-  // attack / hold / release, all click-free
-  ahr(p, t, a, hold, r, peak) {
-    p.setValueAtTime(0, Math.max(0, t)); p.linearRampToValueAtTime(peak, t + a);
-    p.setValueAtTime(peak, t + a + hold); p.setTargetAtTime(0, t + a + hold, r / 5);
-    p.linearRampToValueAtTime(0, t + a + hold + r + 0.02);
-    return t + a + hold + r + 0.03;
-  }
-  decay(p, t, a, d, peak) {
-    p.setValueAtTime(0, Math.max(0, t)); p.linearRampToValueAtTime(peak, t + a);
-    p.exponentialRampToValueAtTime(peak * 0.001, t + a + d); p.linearRampToValueAtTime(0, t + a + d + 0.01);
-    return t + a + d + 0.02;
-  }
-  vibrato(targets, t, end, rate, cents, delay) {
-    const l = this.osc('sine', rate, t, end), g = this.gain(0);
-    g.gain.setValueAtTime(0, t); g.gain.setValueAtTime(0, t + delay); g.gain.linearRampToValueAtTime(cents, t + delay + 0.7);
-    l.connect(g); for (const o of targets) g.connect(o.detune);
-  }
+  sat(x, a) { const g = 1 / Math.tanh(a); for (let i = 0; i < x.length; i++) x[i] = Math.tanh(x[i] * a) * g; }
+  ahr(x, a, hold, r) { const { rate } = this, A = Math.max(1, a * rate), H = A + hold * rate, k = Math.exp(-5 / (r * rate)), n = x.length; let e = 1; for (let i = 0; i < n; i++) { if (i < A) x[i] *= i / A; else if (i > H) { e *= k; x[i] *= n - i < 300 ? e * (n - i) / 300 : e; } } }
+  fall(x, a, d) { const A = Math.max(1, a * this.rate), k = 10 ** (-3 / (d * this.rate)), n = x.length; let e = 1; for (let i = 0; i < n; i++) { if (i < A) x[i] *= i / A; else { e *= k; x[i] *= n - i < 60 ? e * (n - i) / 60 : e; } } }
+  arch(x, peak = 0.5) { const n = x.length, p = n * peak; for (let i = 0; i < n; i++) { const u = i < p ? i / p : (n - i) / (n - p); x[i] *= u * u * (3 - 2 * u); } }
 
-  // ---- sustained instruments: (t, midi, seconds, velocity, opts)
-  glass(t, m, dur, v, o) { // Ebb's lead: bowed ice
-    const f = hz(m), a = Math.min(0.07, dur * 0.3), g = this.gain(), end = this.ahr(g.gain, t, a, Math.max(0, dur - a - 0.05), o.rel ?? 0.9, 0.3 * v);
-    const s = [this.osc('sine', f, t, end), this.osc('sine', f * 2, t, end, 3), this.osc('sine', f * 3, t, end, -4), this.osc('triangle', f, t, end, 5)];
-    [1, 0.26, 0.1, 0.35].forEach((x, i) => { const k = this.gain(x); s[i].connect(k); k.connect(g); });
-    this.vibrato(s, t, end, 4.6, 9, 0.45);
-    const n = this.buf(noiseBuffer(this.c.sampleRate, 'white'), t, 1, true, end), nf = this.filter('bandpass', f * 2, 9), ng = this.gain(0.10);
-    this.chain(n, nf, ng, g);
-    this.place(g, o.pan, o.send ?? 0.55);
-    this.modal(t, m, dur, v * 0.32, { ...o, kind: 'drop', send: 0.4 });
+  // --- sustained: (t, midi, seconds, velocity, opts)
+  glass(t, m, dur, v, o) { const f = hz(m), rel = o.rel ?? 0.9, a = o.att ?? Math.min(0.07, dur * 0.3), x = this.buf(dur + rel); this.wave(x, 'glass', f, 1, { vib: 4.6, depth: 7, late: 0.45 }); this.wave(x, 'triangle', f, 0.3, { cents: 5 }); this.ahr(x, a, Math.max(0, dur - a), rel); this.put(x, t, 0.3 * v, { pan: o.pan, send: o.send ?? 0.55 }); }
+  voice(t, m, dur, v, o) { // the Swell's people: many mouths, half of it air
+    const f = hz(m), rel = o.rel ?? 0.8, a = o.att ?? Math.min(0.4, dur * 0.35), x = this.buf(dur + rel); this.hiss(x, 'pink', 0.9 * (o.air ?? 1)); this.filt(x, 'band', Math.max(900, f * 2), { q: 1.2 });
+    this.wave(x, 'voice', f, 0.55, { cents: -7, vib: 4.7, depth: 14, late: 0.4 }); this.wave(x, 'voice', f, 0.55, { cents: 6, vib: 5.3, depth: 12, late: 0.3 }); this.ahr(x, a, Math.max(0, dur - a), rel); this.put(x, t, 0.26 * v, { pan: o.pan, send: o.send ?? 0.6 });
   }
-  voice(t, m, dur, v, o) { // wordless, close to "oh"
-    const f = hz(m), g = this.gain(), end = this.ahr(g.gain, t, Math.min(0.35, dur * 0.35), Math.max(0, dur * 0.65), o.rel ?? 0.8, 0.5 * v);
-    const s = [this.osc('sawtooth', f, t, end, -6), this.osc('sawtooth', f, t, end, 7)], mix = this.gain(0.5);
-    s.forEach(x => x.connect(mix));
-    this.vibrato(s, t, end, 5.1, 16, 0.4);
-    for (const [ff, q, a] of [[Math.max(430, f), 5, 1], [860, 7, 0.55], [2450, 9, 0.13], [260, 2, 0.35]]) { const b = this.filter('bandpass', ff, q), k = this.gain(a); this.chain(mix, b, k, g); }
-    const n = this.buf(noiseBuffer(this.c.sampleRate, 'pink'), t, 1, true, end), k = this.gain(0.06); this.chain(n, this.filter('bandpass', 1500, 1), k, g);
-    this.place(g, o.pan, o.send ?? 0.6);
+  bow(t, m, dur, v, o) { const f = hz(m), rel = o.rel ?? 0.35, a = o.att ?? Math.min(0.16, dur * 0.35), x = this.buf(dur + rel); this.wave(x, 'string', f, 0.6, { cents: -4, vib: 5.2, depth: 12, late: 0.35 }); this.wave(x, 'string', f, 0.6, { cents: 4, vib: 4.6, depth: 10, late: 0.5 }); this.hiss(x, 'white', 0.02); this.ahr(x, a, Math.max(0, dur - a), rel); this.put(x, t, 0.26 * v, { pan: o.pan, send: o.send ?? 0.35 }); }
+  brass(t, m, dur, v, o) { // worn: a scoop into the note, a pitch that is not quite steady, more metal the harder it is blown
+    const f = hz(m), rel = o.rel ?? 0.3, a = o.att ?? 0.07, lit = o.lit ?? 0.5, x = this.buf(dur + rel), w = { vib: 3.1, depth: 9, late: 0.1, scoop: 45 }; this.wave(x, 'brassLit', f, lit, w); this.ahr(x, a * 1.6, Math.max(0, dur * 0.55 - a), dur * 0.45 + rel); this.wave(x, 'brassDark', f, 0.9 - lit * 0.4, w); this.hiss(x, 'pink', 0.012);
+    this.ahr(x, a, Math.max(0, dur - a), rel); this.put(x, t, 0.27 * v, { pan: o.pan, send: o.send ?? 0.35 });
   }
-  bow(t, m, dur, v, o) { // Wane's cello
-    const f = hz(m), a = o.att ?? Math.min(0.16, dur * 0.35), g = this.gain(), end = this.ahr(g.gain, t, a, Math.max(0, dur - a), o.rel ?? 0.35, 0.34 * v);
-    const s = [this.osc('sawtooth', f, t, end, -3), this.osc('sawtooth', f, t, end, 4)], mix = this.gain(0.5);
-    s.forEach(x => x.connect(mix));
-    const lp = this.filter('lowpass', Math.min(2600, f * 6), 0.5);
-    lp.frequency.setValueAtTime(f * 2.2, Math.max(0, t)); lp.frequency.linearRampToValueAtTime(Math.min(2700, f * 6), t + a + 0.12);
-    this.chain(mix, lp, this.filter('peaking', 290, 2, 5), this.filter('peaking', 720, 2, 4), this.filter('peaking', 1350, 2.5, 4), this.filter('highpass', 110, 0.6), g);
-    this.vibrato(s, t, end, 5.4, 13, 0.35);
-    const n = this.buf(noiseBuffer(this.c.sampleRate, 'white'), t, 1, true, end), k = this.gain(0.05); this.chain(n, this.filter('bandpass', 1900, 1.2), k, g);
-    this.place(g, o.pan, o.send ?? 0.35);
-  }
-  reed(t, m, dur, v, o) { // harmonium
-    const f = hz(m), g = this.gain(), end = this.ahr(g.gain, t, Math.min(0.4, dur * 0.3), Math.max(0, dur - 0.4), 0.5, 0.17 * v);
-    const s = [this.osc('reed', f, t, end, -5), this.osc('reed', f, t, end, 5)], lp = this.filter('lowpass', 1700, 0.5);
-    s.forEach(x => x.connect(lp)); this.chain(lp, this.filter('highpass', 120, 0.5), g);
-    this.place(g, o.pan, o.send ?? 0.3);
-  }
+  horn(t, m, dur, v, o) { const f = hz(m), rel = 0.22, x = this.buf(dur + rel); for (const c of [-8, 7]) this.wave(x, 'brassLit', f, 0.55, { cents: c, scoop: 30 }); this.wave(x, 'brassDark', f, 0.35); this.ahr(x, 0.04, Math.max(0, dur - 0.04), rel); this.put(x, t, 0.27 * v, { pan: o.pan, send: o.send ?? 0.3 }); }
   pad(t, m, dur, v, o) { // swells in, swells out: one breath
-    const f = hz(m), g = this.gain(), end = t + dur + 0.1, p = g.gain;
-    p.setValueAtTime(0, Math.max(0, t)); p.linearRampToValueAtTime(0.12 * v, t + dur * 0.55); p.linearRampToValueAtTime(0, t + dur);
-    const lp = this.filter('lowpass', 500, 0.8);
-    lp.frequency.setValueAtTime(420, Math.max(0, t)); lp.frequency.linearRampToValueAtTime(o.open ?? 1500, t + dur * 0.55); lp.frequency.linearRampToValueAtTime(420, t + dur);
-    for (const c of [-8, 7]) this.osc('sawtooth', f, t, end, c + this.r() * 3).connect(lp);
-    this.chain(lp, this.filter('highpass', 130, 0.5), g); this.place(g, o.pan, o.send ?? 0.6);
+    const f = hz(m), x = this.buf(dur), pk = o.peak ?? 0.55; for (const c of [-8, 7]) this.wave(x, 'padLit', f, 0.5, { cents: c + this.r() * 3 }); this.arch(x, pk); for (const c of [-5, 6]) this.wave(x, 'padDark', f, 0.45, { cents: c }); this.arch(x, pk); this.put(x, t, 0.2 * v, { pan: o.pan, send: o.send ?? 0.6 });
   }
-  horn(t, m, dur, v, o) { // battle voice; has its weight at 300-1200 Hz, so phones can say it
-    const f = hz(m), a = 0.045, g = this.gain(), end = this.ahr(g.gain, t, a, Math.max(0, dur - a), 0.22, 0.3 * v);
-    const lp = this.filter('lowpass', 500, 0.9);
-    lp.frequency.setValueAtTime(f * 1.5, Math.max(0, t)); lp.frequency.linearRampToValueAtTime(Math.min(2400, f * 5.5), t + 0.09); lp.frequency.setTargetAtTime(Math.min(1500, f * 3.4), t + 0.12, 0.25);
-    for (const c of [-9, 1, 8]) { const x = this.gain(0.36); this.chain(this.osc('sawtooth', f, t, end, c), x, lp); }
-    this.chain(lp, this.filter('peaking', 640, 1.2, 4), this.filter('highpass', 140, 0.5), g);
-    this.place(g, o.pan, o.send ?? 0.3);
+  drone(t, m, dur, v, o) { const f = hz(m), x = this.buf(dur), n = x.length; this.wave(x, 'high', f, 0.8, { cents: 3 }); const w = TAU * (0.1 + this.r() * 0.1) / this.rate, p = this.r() * 6; for (let i = 0; i < n; i++) x[i] *= 0.6 + 0.4 * Math.sin(p + w * i); this.wave(x, 'low', f, 0.6, { cents: -2 }); this.wave(x, 'low', f, 0.4, { cents: 2.5 }); const e = Math.min(2, dur * 0.25) * this.rate; for (let i = 0; i < e; i++) { x[i] *= i / e; x[n - 1 - i] *= i / e; } this.put(x, t, 0.15 * v, { pan: o.pan, send: o.send ?? 0.3 }); }
+  air(t, m, dur, v, o) { const x = this.buf(dur), pk = o.peak ?? 0.5; this.hiss(x, 'pink', 1); this.filt(x, 'band', o.f0 ?? 450, { f2: o.f1 ?? 1300, back: pk, q: o.q ?? 0.9 }); this.arch(x, pk); this.put(x, t, 0.4 * v, { pan: o.pan, send: o.send ?? 0.3 }); }
+  creak(t, m, dur, v, o) { // rope under load: stick and slip, a run of tiny knocks that speeds up, then lets go
+    const x = this.buf(dur + 0.12), b = modalOf(this.rate, 'wood', m); let at = 0, i = 0; const total = dur * this.rate; while (at < total) { const u = at / total, g = (0.25 + 0.75 * Math.sin(Math.PI * Math.min(1, u * 1.1))) * (0.6 + 0.4 * this.r()); const n = Math.min(b.length, x.length - (at | 0), 900); for (let j = 0; j < n; j++) x[(at | 0) + j] += b[j] * g * (1 - j / n); at += this.rate / ((o.r0 ?? 22) + ((o.r1 ?? 70) - (o.r0 ?? 22)) * u) * (0.8 + 0.4 * this.r()); if (++i > 400) break; }
+    this.put(x, t, 0.32 * v, { pan: o.pan, send: o.send ?? 0.3 });
   }
-  drone(t, m, dur, v, o) { // partials drift separately; the upper ones carry it on small speakers
-    const f = hz(m), end = t + dur + 0.1, g = this.gain(), p = g.gain, e = Math.min(2, dur * 0.25);
-    p.setValueAtTime(0, Math.max(0, t)); p.linearRampToValueAtTime(0.16 * v, t + e); p.setValueAtTime(0.16 * v, t + dur - e); p.linearRampToValueAtTime(0, t + dur);
-    [1, 2, 3, 4, 6, 8].forEach((k, i) => {
-      const a = [0.45, 0.7, 0.65, 0.5, 0.32, 0.16][i], x = this.gain(a * 0.6), l = this.osc('sine', 0.07 + this.r() * 0.16, t, end), lg = this.gain(a * 0.4);
-      this.chain(l, lg); lg.connect(x.gain); this.chain(this.osc('sine', f * k, t, end, (this.r() - 0.5) * 7), x, g);
-    });
-    this.place(g, o.pan, o.send ?? 0.3);
-  }
-  air(t, m, dur, v, o) { // tide breathing, or wind over a hull; m unused
-    const g = this.gain(), end = t + dur + 0.05, f = this.filter('bandpass', o.f0 ?? 450, o.q ?? 0.9);
-    g.gain.setValueAtTime(0, Math.max(0, t)); g.gain.linearRampToValueAtTime(0.3 * v, t + dur * (o.peak ?? 0.5)); g.gain.linearRampToValueAtTime(0, t + dur);
-    f.frequency.setValueAtTime(o.f0 ?? 450, Math.max(0, t)); f.frequency.linearRampToValueAtTime(o.f1 ?? 1300, t + dur * (o.peak ?? 0.5)); f.frequency.linearRampToValueAtTime(o.f0 ?? 450, t + dur);
-    this.chain(this.buf(noiseBuffer(this.c.sampleRate, 'pink'), t, 1, true, end), f, g); this.place(g, o.pan, o.send ?? 0.3);
-  }
-
-  // ---- struck instruments (buffers computed once per pitch)
-  modal(t, m, dur, v, o) {
-    const g = this.gain(v * 0.5); this.buf(modalBuffer(this.c.sampleRate, o.kind, m), t).connect(g);
-    this.place(g, o.pan, o.send ?? 0.35);
-  }
+  // --- struck and plucked
+  modal(t, m, d, v, o) { this.put(modalOf(this.rate, o.kind, m), t, v * 0.5, { pan: o.pan, send: o.send ?? 0.35 }); }
   felt(t, m, d, v, o) { this.modal(t, m, d, v, { ...o, kind: 'felt' }); }
   drop(t, m, d, v, o) { this.modal(t, m, d, v, { ...o, kind: 'drop' }); }
   bell(t, m, d, v, o) { this.modal(t, m, d, v, { ...o, kind: 'bell' }); }
   hull(t, m, d, v, o) { this.modal(t, m, d, v, { ...o, kind: 'hull' }); }
-  pluck(t, m, dur, v, o) {
-    const g = this.gain(v * 0.5), b = pluckBuffer(this.c.sampleRate, m, o.ring ?? 1.6, o.bright ?? 0.4);
-    if (o.damp) { g.gain.setValueAtTime(v * 0.5, t + dur); g.gain.setTargetAtTime(0, t + dur, 0.04); }
-    this.chain(this.buf(b, t), this.filter('peaking', 520, 1, 3), g); this.place(g, o.pan, o.send ?? 0.25);
+  wood(t, m, d, v, o) { this.modal(t, m, d, v, { ...o, kind: 'wood' }); }
+  pluck(t, m, dur, v, o) { let x = pluckOf(this.rate, m, o.ring ?? 1.6, o.bright ?? 0.4); if (o.damp) { const y = this.buf(dur + 0.15), h = dur * this.rate, k = Math.exp(-1 / (0.03 * this.rate)); let e = 1; for (let i = 0; i < y.length && i < x.length; i++) { if (i > h) e *= k; y[i] = x[i] * e; } x = y; } this.put(x, t, v * 0.55, { pan: o.pan, send: o.send ?? 0.25 }); }
+  beep(t, m, dur, v, o) { const x = this.buf(dur + 0.02); this.wave(x, 'radio', hz(m), 1, { vib: 6, depth: 8 }); this.hiss(x, 'white', 0.25); this.filt(x, 'band', 1300, { q: 1.4 }); this.ahr(x, 0.004, dur, 0.015); this.put(x, t, 0.3 * v, { pan: o.pan, send: o.send ?? 0.3 }); }
+  pulse(t, m, dur, v, o) { const f = hz(m), d = o.len ?? 0.34, x = this.buf(d); this.wave(x, 'sawtooth', f, 0.6, { cents: 5 }); this.wave(x, 'square', f, 0.4, { cents: -6 }); this.filt(x, 'low', (o.cut ?? 1300) * 1.6, { f2: 420, slide: 0.22, q: 1.8 }); this.fall(x, 0.008, d); this.put(x, t, 0.42 * v, { pan: o.pan, send: o.send ?? 0.15 }); }
+  tom(t, m, dur, v, o) { const f = hz(m), d = o.len ?? 0.42, x = this.buf(d); this.wave(x, 'sine', f * 2.1, 1, { f2: f, slide: 0.07 }); this.wave(x, 'triangle', f * 4.2, 0.45, { f2: f * 2.02, slide: 0.07 }); this.fall(x, 0.004, d); this.put(x, t, 0.6 * v, { pan: o.pan, send: o.send ?? 0.2 }); const y = this.buf(0.09); this.hiss(y, 'white', 1); this.filt(y, 'band', 620, { q: 0.8 }); this.fall(y, 0.002, 0.09); this.put(y, t, 0.5 * v, { pan: o.pan, send: 0.2 }); }
+  tick(t, m, dur, v, o) { const x = this.buf(o.len ?? 0.045); this.hiss(x, 'white', 1); this.filt(x, 'band', hz(m), { q: o.q ?? 3 }); this.fall(x, 0.002, o.len ?? 0.045); this.put(x, t, 0.6 * v, { pan: o.pan, send: o.send ?? 0.12 }); }
+
+  // --- free-form layers for effects
+  tone(t, { type = 'sine', f, f2 = 0, slide = 0, a = 0.004, hold = 0, d = 0.2, g = 0.3, lp, lp2, q = 0.8, hp, bp, sat, pan = 0, send = 0.1, det = 0, fm, vib }) {
+    const x = this.buf(a + hold + d + 0.02); this.wave(x, type, f, type === 'sine' ? 1.41 : 1.1, { f2, slide: slide || a + hold + d, cents: det, vib: vib?.[0], depth: vib?.[1], late: vib?.[2] ?? 0, fm }); this.finish(x, t, { a, hold, d, g: g * 0.75, lp, lp2, q, hp, bp, sat, pan, send });
   }
-  pulse(t, m, dur, v, o) { // short, dark, pitched: tension ostinato
-    const f = hz(m), g = this.gain(), end = this.decay(g.gain, t, 0.008, o.len ?? 0.34, 0.42 * v), lp = this.filter('lowpass', 900, 2);
-    lp.frequency.setValueAtTime((o.cut ?? 1300) * 1.5, Math.max(0, t)); lp.frequency.exponentialRampToValueAtTime(420, t + 0.22);
-    this.osc('sawtooth', f, t, end, 5).connect(lp); this.osc('sawtooth', f * 2, t, end, -3).connect(lp); this.osc('square', f, t, end, -6).connect(lp);
-    lp.connect(g); this.place(g, o.pan, o.send ?? 0.15);
+  noise(t, { colour = 'white', type = 'band', f = 1000, f2 = 0, slide = 0, a = 0.003, hold = 0, d = 0.2, g = 0.3, q = 0.8, hp, sat, pan = 0, send = 0.1, am }) {
+    const x = this.buf(a + hold + d + 0.02); this.hiss(x, colour, 1); this.filt(x, type, f, { f2, slide: slide || a + hold + d, q });
+    if (am) { const n = x.length; let p = 0; for (let i = 0; i < n; i++) { p += TAU * (am[0] + ((am[1] || am[0]) - am[0]) * i / n) / this.rate; x[i] *= 0.5 + 0.5 * Math.sin(p); } }
+    this.finish(x, t, { a, hold, d, g, hp, sat, pan, send });
   }
-  tom(t, m, dur, v, o) {
-    const f = hz(m), g = this.gain(), end = this.decay(g.gain, t, 0.004, o.len ?? 0.42, 0.8 * v), s = this.osc('sine', f, t, end), k = this.osc('triangle', f * 2.02, t, end), kg = this.gain(0.4);
-    for (const [x, q] of [[s, 1], [k, 2.02]]) { x.frequency.setValueAtTime(f * q * 2.1, Math.max(0, t)); x.frequency.exponentialRampToValueAtTime(f * q, t + 0.07); }
-    s.connect(g); this.chain(k, kg, g);
-    const n = this.gain(), ne = this.decay(n.gain, t, 0.002, 0.09, 0.55 * v); this.chain(this.buf(noiseBuffer(this.c.sampleRate, 'white'), t, 1, true, ne), this.filter('bandpass', 620, 0.8), n);
-    this.place(g, o.pan, o.send ?? 0.2); this.place(n, o.pan, o.send ?? 0.2);
-  }
-  tick(t, m, dur, v, o) { // m sets the band, not a pitch
-    const g = this.gain(), end = this.decay(g.gain, t, 0.002, o.len ?? 0.045, 0.6 * v);
-    this.chain(this.buf(noiseBuffer(this.c.sampleRate, 'white'), t, 1, true, end), this.filter('bandpass', hz(m), o.q ?? 3), g); this.place(g, o.pan, o.send ?? 0.12);
+  finish(x, t, { a, hold, d, g, lp, lp2, q, hp, bp, sat, pan, send }) { if (lp) this.filt(x, 'low', lp, { f2: lp2 || 0, q }); if (bp) this.filt(x, 'band', bp, { q }); if (sat) this.sat(x, sat); if (hp) this.filt(x, 'high', hp, { q: 0.7 }); if (hold) this.ahr(x, a, hold, d); else this.fall(x, a, d); this.put(x, t, g, { pan, send }); }
+  string(t, m, { ring = 0.6, bright = 0.5, g = 0.4, rate = 1, rate2 = 0, slide = 0.2, pan = 0, send = 0.12 }) { // a pluck whose pitch bends
+    const b = pluckOf(this.rate, m, ring, bright), x = this.buf(b.length / this.rate / Math.min(rate, rate2 || rate) + 0.01), k = rate2 ? Math.log(rate2 / rate) : 0, sl = slide * this.rate; let p = 0; for (let i = 0; i < x.length; i++) { const j = p | 0; if (j + 1 >= b.length) break; x[i] = b[j] + (b[j + 1] - b[j]) * (p - j); p += k ? rate * Math.exp(k * Math.min(1, i / sl)) : rate; } this.put(x, t, g, { pan, send });
   }
 
-  // ---- free-form layers for effects
-  tone(t, { type = 'sine', f, f2, slide, a = 0.004, hold = 0, d = 0.2, g = 0.3, lp, lp2, q = 0.8, hp, bp, sat, pan = 0, send = 0.1, det = 0, fm, vib }) {
-    const amp = this.gain(), end = hold ? this.ahr(amp.gain, t, a, hold, d, g) : this.decay(amp.gain, t, a, d, g), o = this.osc(type, f, t, end, det);
-    if (f2) { o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + (slide ?? a + hold + d)); }
-    if (fm) { const mo = this.osc('sine', f * fm[0], t, end), mg = this.gain(); mg.gain.setValueAtTime(f * fm[1], t); mg.gain.exponentialRampToValueAtTime(Math.max(0.01, f * fm[1] * 0.02), t + (fm[2] ?? d)); mo.connect(mg); mg.connect(o.frequency); }
-    if (vib) this.vibrato([o], t, end, vib[0], vib[1], vib[2] ?? 0);
-    this.shape(o, amp, t, end, { lp, lp2, q, hp, bp, sat, pan, send });
-  }
-  noise(t, { colour = 'white', type = 'bandpass', f = 1000, f2, slide, a = 0.003, hold = 0, d = 0.2, g = 0.3, q = 0.8, hp, sat, pan = 0, send = 0.1, am }) {
-    const amp = this.gain(), end = hold ? this.ahr(amp.gain, t, a, hold, d, g) : this.decay(amp.gain, t, a, d, g), n = this.buf(noiseBuffer(this.c.sampleRate, colour), t, 1, true, end), b = this.filter(type, f, q);
-    if (f2) { b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f2, t + (slide ?? a + hold + d)); }
-    let x = this.chain(n, b);
-    if (am) { const v = this.gain(0.5), l = this.osc('sine', am[0], t, end), lg = this.gain(0.5); if (am[1]) { l.frequency.setValueAtTime(am[0], t); l.frequency.linearRampToValueAtTime(am[1], end); } this.chain(l, lg); lg.connect(v.gain); x = this.chain(x, v); }
-    this.shape(x, amp, t, end, { hp, sat, pan, send });
-  }
-  shape(src, amp, t, end, { lp, lp2, q, hp, bp, sat, pan, send }) {
-    let x = src;
-    if (lp) { const b = this.filter('lowpass', lp, q); if (lp2) { b.frequency.setValueAtTime(lp, t); b.frequency.exponentialRampToValueAtTime(lp2, end); } x = this.chain(x, b); }
-    if (bp) x = this.chain(x, this.filter('bandpass', bp, q));
-    if (sat) { const w = this.c.createWaveShaper(); w.curve = satCurve(sat); x = this.chain(x, w); }
-    if (hp) x = this.chain(x, this.filter('highpass', hp, 0.7));
-    x.connect(amp); this.place(amp, pan, send);
-  }
-  string(t, m, { ring = 0.6, bright = 0.5, g = 0.4, rate = 1, rate2, slide = 0.2, pan = 0, send = 0.12, hp, lp }) { // pluck with a pitch bend
-    const s = this.buf(pluckBuffer(this.c.sampleRate, m, ring, bright), t, rate); if (rate2) { s.playbackRate.setValueAtTime(rate, t); s.playbackRate.exponentialRampToValueAtTime(rate2, t + slide); }
-    this.shape(s, this.gain(g), t, t + 1, { hp, lp, q: 0.7, pan, send });
-  }
-}
-
-const NEEDS = { felt: 'felt', drop: 'drop', bell: 'bell', hull: 'hull', glass: 'drop' };
-async function warm(rate, n) { // compute the buffers a note will need, with pauses between
-  if (NEEDS[n.i]) modalBuffer(rate, NEEDS[n.i], n.m);
-  else if (n.i === 'pluck') pluckBuffer(rate, n.m, n.o.ring ?? 1.6, n.o.bright ?? 0.4);
-  mark('warm ' + n.i);
-  await breathe();
-}
-
-export async function warmShared(rate) {
-  await freshSlice(); noiseBuffer(rate, 'white'); mark('noise'); await breathe(); noiseBuffer(rate, 'pink'); mark('noise'); await breathe();
-  await impulse(rate, 'ice'); await impulse(rate, 'hull');
-}
-
-/** Render a piece in small slices and overlap-add. Tails wrap round the loop point, so the seam is exact. */
-export async function renderPiece(def, pace = 0) {
-  const rate = MUSIC_RATE, spb = 60 / def.bpm, loop = def.loop !== false, tailMax = 2.4;
-  const total = def.beats * spb, len = Math.round((total + (loop ? 0 : 4.4)) * rate);
-  await warmShared(rate);
-  const r = rng(def.seed ?? 5), still = { tick: 1, air: 1, drone: 1, pad: 1 };
-  const notes = def.notes.map(n => {
-    let t = n.t * spb; if (loop) t = ((t % total) + total) % total;
-    const j = still[n.i] ? 0 : (r() - 0.5) * 0.012;
-    return { ...n, o: n.o ?? {}, t: Math.max(0, t + j), d: n.d * spb, v: n.v * (still[n.i] ? 1 : 0.94 + r() * 0.12) };
-  }).sort((a, b) => a.t - b.t);
-  const stereo = () => new AudioBuffer({ length: len, sampleRate: rate, numberOfChannels: 2 }), out = stereo(), wet = stereo(), L = [...[out, wet].flatMap(b => [b.getChannelData(0), b.getChannelData(1)])];
-  const add = async (b, at) => {
-    for (let ch = 0; ch < b.numberOfChannels; ch++) {
-      const s = b.getChannelData(ch), d = L[ch];
-      for (let x = 0; x < s.length; x += 32768) {
-        const e = Math.min(s.length, x + 32768);
-        for (let y = x; y < e; y++) { let q = at + y; if (q >= len) { if (!loop) break; q %= len; } d[q] += s[y]; }
-        mark('mix'); await breathe(4);
-      }
+  /** The room, once, on everything together: eight delays that feed each other. 'deep' is the dark between two stars, 'hull' a steel box. */
+  * room(kind) {
+    if (!this.S) return; const { S, L, R, len, rate, mono, loop } = this, [rt, damp, size, g0] = kind === 'hull' ? [0.75, 2600, 0.45, 0.5] : [2.9, 3000, 1, 0.34], N = 8, D = [0.0297, 0.0371, 0.0411, 0.0437, 0.0533, 0.0617, 0.0709, 0.0823].map(s => Math.round(s * size * rate)), B = D.map(n => new Float32Array(n)), P = new Int32Array(N), Y = new Float32Array(N), G = D.map(n => 10 ** (-3 * n / (rt * rate))), c = 1 - Math.exp(-TAU * damp / rate), hc = 1 - Math.exp(-TAU * 130 / rate);
+    const A = [0.0051, 0.0127].map(s => new Float32Array(Math.round(s * rate))); let p0 = 0, p1 = 0, hl = 0, hr = 0; const pre = loop ? Math.min(len, Math.round(rt * 0.9 * rate)) : 0;
+    for (let i = -pre; i < len; i++) {
+      let x = S[i < 0 ? i + len : i]; let z = A[0][p0], y = z - 0.6 * x; A[0][p0] = x + 0.6 * y; if (++p0 === A[0].length) p0 = 0; x = y; z = A[1][p1]; y = z - 0.6 * x; A[1][p1] = x + 0.6 * y; if (++p1 === A[1].length) p1 = 0; x = y;
+      let sum = 0, l = 0, r = 0; for (let k = 0; k < N; k++) { const v = B[k][P[k]] * G[k]; Y[k] += c * (v - Y[k]); sum += Y[k]; if (k & 1) r += k & 2 ? -Y[k] : Y[k]; else l += k & 2 ? -Y[k] : Y[k]; }
+      sum *= 2 / N; for (let k = 0; k < N; k++) { B[k][P[k]] = Y[k] - sum + (k & 1 ? -x : x); if (++P[k] === D[k]) P[k] = 0; }
+      if (i >= 0) { hl += hc * (l - hl); hr += hc * (r - hr); if (mono) L[i] += (l - hl + r - hr) * 0.5 * g0; else { L[i] += (l - hl) * g0; R[i] += (r - hr) * g0; } } if (!(i & 8191)) yield;
     }
-  };
-  let i = 0, slice = 0;
-  while (i < notes.length) {
-    const start = Math.floor(notes[i].t * rate) / rate; let j = i, end = 0;
-    while (j < notes.length && j - i < 22 && notes[j].t - start < 9) { end = Math.max(end, notes[j].t - start + notes[j].d + 1.2); await warm(rate, notes[j]); j++; }
-    await freshSlice();
-    const c = new OfflineAudioContext(4, Math.ceil((end + tailMax) * rate), rate), k = new Kit(c, { split: true, wet: def.wet ?? 0.5, seed: (def.seed ?? 5) * 100 + slice++ });
-    mark('kit');
-    for (; i < j; i++) { const n = notes[i]; k[n.i](n.t - start + 0.0001, n.m, n.d, n.v, n.o); mark('build'); await breathe(4); }
-    await freshSlice();
-    const p = c.startRendering(); mark('start');
-    const b = await p; await freshSlice(); await add(b, Math.round(start * rate));
-    if (pace) await new Promise(z => setTimeout(z, pace));
   }
-  if ((def.wet ?? 0.5) > 0) { // the room, once
-    await freshSlice(); const c = new OfflineAudioContext(2, len + (loop ? Math.ceil(2.8 * rate) : 0), rate), s = c.createBufferSource(); s.buffer = wet; s.start(0); mark('kit');
-    await room(c, def.space ?? 'ice', s, c.destination); const p = c.startRendering(); mark('start'); const b = await p; await freshSlice(); await add(b, 0);
-  }
-  if (!loop) { const n = rate * 0.8 | 0; for (const d of L) for (let x = 0; x < n; x++) d[len - 1 - x] *= x / n; }
-  return out;
 }
 
-/** Dry run of a recipe: the list of calls it makes, so the graph can be built a piece at a time. */
-function record(def) {
-  const calls = [], k = { r: rng(def.seed ?? 3) };
-  for (const n of ['tone', 'noise', 'bow', 'horn', 'reed', 'voice', 'pad', 'modal', 'glass', 'string']) k[n] = (...a) => { calls.push([n, a]); };
-  def.make(k); return calls;
+/** Render a piece of the score. Yields often, so the page itself can do the work in small slices where there is no Worker. */
+export function* renderPiece(def) {
+  const rate = def.rate ?? 16000, spb = 60 / def.bpm, loop = def.loop !== false, total = def.beats * spb, len = Math.round((total + (loop ? 0 : 3.6)) * rate), r = rng(def.seed ?? 5), still = { tick: 1, air: 1, drone: 1, pad: 1 }, k = new Kit(rate, len, { loop, wet: def.wet ?? 0.5, seed: (def.seed ?? 5) * 100 });
+  for (const n of def.notes) { let t = n.t * spb; if (loop) t = ((t % total) + total) % total; const s = still[n.i]; k[n.i](Math.max(0, t + (s ? 0 : (r() - 0.5) * 0.012)), n.m, n.d * spb, n.v * (s ? 1 : 0.94 + r() * 0.12), n.o ?? {}); yield; }
+  yield* k.room(def.space); if (!loop && !def.cut) { const n = rate * 0.8 | 0; for (const d of [k.L, k.R]) for (let x = 0; x < n; x++) d[len - 1 - x] *= x / n; }
+  if (def.cut) { const c = Math.round(def.cut * spb * rate); for (const d of [k.L, k.R]) for (let x = 0; x < len - c; x++) d[c + x] *= x < 90 ? 1 - x / 90 : 0; } // stopped dead, room and all
+  return { rate, data: [k.L, k.R] };
 }
-
-/** Render one effect. def: {len, ch, space, wet, make(k)} */
-export async function renderEffect(def) {
-  await warmShared(SFX_RATE);
-  const calls = record(def);
-  for (const [n, [, m, a, b, o]] of calls) {
-    if (n === 'string') pluckBuffer(SFX_RATE, m, a.ring ?? 0.6, a.bright ?? 0.5); else if (n === 'modal') modalBuffer(SFX_RATE, o.kind, m); else if (n === 'glass') modalBuffer(SFX_RATE, 'drop', m); else continue;
-    mark('warm ' + n); await breathe(4);
-  }
-  await freshSlice();
-  const c = new OfflineAudioContext(def.ch ?? 1, Math.ceil(def.len * SFX_RATE), SFX_RATE), k = new Kit(c, { space: def.space ?? 'hull', wet: def.wet ?? 0.4, seed: def.seed ?? 3, drive: def.drive });
-  mark('effect kit'); await freshSlice(); await k.open();
-  for (const [n, a] of calls) { k[n](...a); mark('effect ' + n); await breathe(4); }
-  await freshSlice(); const p = c.startRendering(); mark('effect start'); const b = await p; await freshSlice();
-  const n = Math.min(b.length, SFX_RATE * 0.03 | 0);
-  for (let ch = 0; ch < b.numberOfChannels; ch++) { const d = b.getChannelData(ch); for (let x = 0; x < n; x++) d[b.length - 1 - x] *= x / n; }
-  return b;
+/** Render one effect. def: {len, ch, space, wet, drive, make(k)} */
+export function* renderEffect(def) {
+  const rate = def.rate ?? 24000, k = new Kit(rate, Math.ceil(def.len * rate), { wet: def.wet ?? 0.4, seed: def.seed ?? 3, mono: (def.ch ?? 1) === 1 }); def.make(k); yield; yield* k.room(def.space ?? 'hull');
+  const out = k.mono ? [k.L] : [k.L, k.R], n = Math.min(k.len, rate * 0.03 | 0); for (const d of out) { if (def.drive) k.sat(d, def.drive); for (let x = 0; x < n; x++) d[k.len - 1 - x] *= x / n; } return { rate, data: out };
 }
+export function drain(gen) { let r; do r = gen.next(); while (!r.done); return r.value; }

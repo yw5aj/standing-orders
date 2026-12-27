@@ -16,22 +16,22 @@ export const LANES = ['army', 'expand', 'tech'];
 export const UNITS = {
   // Ebb
   warden:    { faction: 'ebb', cls: 'heavy',   n: [6, 7, 9],   hp: 980,  dmg: 94, cd: 20, range: D(1.2), speed: V(2.45), r: 92,  sight: D(8),  power: 120, ability: 'brace' },
-  slinger:   { faction: 'ebb', cls: 'ranged',  n: [8, 10, 12], hp: 470,  dmg: 64, cd: 22, range: D(6),   speed: V(2.6), r: 70,  sight: D(9),  power: 120, ability: 'volley' },
+  slinger:   { faction: 'ebb', cls: 'ranged',  n: [8, 10, 12], hp: 470,  dmg: 60, cd: 22, range: D(6),   speed: V(2.6), r: 70,  sight: D(9),  power: 120, ability: 'volley' },
   ferry:     { faction: 'ebb', cls: 'fast',    n: [4, 5, 6],   hp: 960,  dmg: 92, cd: 18, range: D(2.2), speed: V(4.2), r: 110, sight: D(9),  power: 120, ability: 'surge', transport: true, hover: true },
-  caller:    { faction: 'ebb', cls: 'special', n: [4, 5, 6],   hp: 520,  dmg: 64, cd: 24, range: D(5),   speed: V(2.7), r: 76,  sight: D(9),  power: 100, ability: 'vortex' },
-  leviathan: { faction: 'ebb', cls: 'siege',   n: [2, 3, 3],   hp: 2350, dmg: 315, cd: 44, range: D(7),  speed: V(1.8), r: 170, sight: D(8),  power: 140, ability: 'jet' },
+  caller:    { faction: 'ebb', cls: 'special', n: [4, 5, 6],   hp: 620,  dmg: 64, cd: 24, range: D(5),   speed: V(2.7), r: 76,  sight: D(9),  power: 100, ability: 'vortex' },
+  leviathan: { faction: 'ebb', cls: 'siege',   n: [2, 3, 3],   hp: 2200, dmg: 235, cd: 44, range: D(7),  speed: V(1.8), r: 170, sight: D(8),  power: 140, ability: 'jet' },
   // Wane
   hulk:      { faction: 'wane', cls: 'heavy',   n: [5, 6, 8],   hp: 1150, dmg: 106, cd: 20, range: D(1.2), speed: V(2.4), r: 100, sight: D(8),  power: 120, ability: 'rage' },
-  thrower:   { faction: 'wane', cls: 'ranged',  n: [7, 9, 11],  hp: 500,  dmg: 78, cd: 24, range: D(5.5), speed: V(2.6), r: 72,  sight: D(9),  power: 120, ability: 'scorch' },
+  thrower:   { faction: 'wane', cls: 'ranged',  n: [7, 9, 11],  hp: 500,  dmg: 73, cd: 24, range: D(5.5), speed: V(2.6), r: 72,  sight: D(9),  power: 120, ability: 'scorch' },
   tinder:    { faction: 'wane', cls: 'fast',    n: [9, 11, 13], hp: 400,  dmg: 42, cd: 16, range: D(1.1), speed: V(4.0), r: 66,  sight: D(9),  power: 110, ability: 'flash', hover: true },
-  stripper:  { faction: 'wane', cls: 'special', n: [4, 5, 6],   hp: 560,  dmg: 62, cd: 22, range: D(4),   speed: V(2.8), r: 76,  sight: D(9),  power: 100, ability: 'strip' },
-  furnace:   { faction: 'wane', cls: 'siege',   n: [2, 2, 3],   hp: 2400, dmg: 275, cd: 44, range: D(6.5), speed: V(2.0), r: 170, sight: D(8), power: 150, ability: 'kindle' },
+  stripper:  { faction: 'wane', cls: 'special', n: [4, 5, 6],   hp: 660,  dmg: 62, cd: 22, range: D(4),   speed: V(2.8), r: 76,  sight: D(9),  power: 100, ability: 'strip' },
+  furnace:   { faction: 'wane', cls: 'siege',   n: [2, 2, 3],   hp: 2300, dmg: 205, cd: 44, range: D(6.5), speed: V(2.0), r: 170, sight: D(8), power: 150, ability: 'kindle' },
   // Chord
   piler:     { faction: 'chord', cls: 'heavy',   n: [6, 7, 9],   hp: 1000, dmg: 92, cd: 20, range: D(1.2), speed: V(2.45), r: 94,  sight: D(8),  power: 120, ability: 'root' },
-  arbalest:  { faction: 'chord', cls: 'ranged',  n: [7, 9, 11],  hp: 480,  dmg: 72, cd: 22, range: D(6),   speed: V(2.5), r: 70,  sight: D(9),  power: 120, ability: 'pin' },
+  arbalest:  { faction: 'chord', cls: 'ranged',  n: [7, 9, 11],  hp: 480,  dmg: 67, cd: 22, range: D(6),   speed: V(2.5), r: 70,  sight: D(9),  power: 120, ability: 'pin' },
   glider:    { faction: 'chord', cls: 'fast',    n: [8, 10, 12], hp: 450,  dmg: 48, cd: 17, range: D(1.2), speed: V(3.9), r: 68,  sight: D(9),  power: 115, ability: 'dash', hover: true },
-  mender:    { faction: 'chord', cls: 'special', n: [4, 5, 6],   hp: 540,  dmg: 58, cd: 24, range: D(5),   speed: V(2.7), r: 76,  sight: D(9),  power: 100, ability: 'mend' },
-  bell:      { faction: 'chord', cls: 'siege',   n: [2, 3, 3],   hp: 2250, dmg: 285, cd: 44, range: D(7),  speed: V(1.8), r: 165, sight: D(8),  power: 140, ability: 'toll' },
+  mender:    { faction: 'chord', cls: 'special', n: [4, 5, 6],   hp: 640,  dmg: 58, cd: 24, range: D(5),   speed: V(2.7), r: 76,  sight: D(9),  power: 100, ability: 'mend' },
+  bell:      { faction: 'chord', cls: 'siege',   n: [2, 3, 3],   hp: 2100, dmg: 215, cd: 44, range: D(7),  speed: V(1.8), r: 165, sight: D(8),  power: 140, ability: 'toll' },
 };
 export const UNIT_IDS = Object.keys(UNITS);
 export const ROSTER = Object.fromEntries(FACTIONS.map((f) => [f, UNIT_IDS.filter((u) => UNITS[u].faction === f)]));
@@ -44,7 +44,7 @@ export const COMBAT = {
   flank: 15, flankWindow: S(1.5),
   highGround: 15, cover: 15, coverMinDist: D(2.5),
   maxBonus: 50, maxCut: 35,
-  siegeVsStruct: 260, vsStruct: 55, minerDmg: 100,
+  siegeVsStruct: 350, vsStruct: 55, minerDmg: 100,
   fireStop: 10, meleeStop: 2, // 0.5 s rooted after a shot; blows are struck on the run
   autoFocusMax: 4,        // at most four members pick the same target by themselves
   outOfCombat: S(3),
@@ -104,7 +104,7 @@ export const TIDE = {
 export const ECON = {
   split: [70, 15],                   // chosen lane / each other lane
   laneCap: 240,                      // a lane that holds this much passes the rest on to the chosen lane
-  start: { ebb: 280, wane: 500, chord: 200 },
+  start: { ebb: 280, wane: 470, chord: 220 },
   startSplit: { army: 50, expand: 35, tech: 15 },
   waneReserve: 560, waneReserveTime: S(240),
   core: { ebb: 260, wane: 100, chord: 200 },      // 1/100 per second
@@ -121,7 +121,7 @@ export const ECON = {
   relay: 50, relayTime: S(6), relayAgain: S(20), relayMax: 6, relayReach: D(2), relayGap: D(4),
   upgrade: [80, 110],
   refillEvery: S(2.5), refillReach: D(5),          // must stand in link; one member at a time
-  chordQueue: { base: 200, perWell: 135, army: 120 }, // 1/100 power per second; percent when army is chosen
+  chordQueue: { base: 200, perWell: 150, army: 120 }, // 1/100 power per second; percent when army is chosen
   queueMax: 3,
   raidStop: S(60), raidSteal: 60, raidImmune: S(60), evacBonus: 30,
   miners: 4, minerHp: 260, minerRing: D(1.5),

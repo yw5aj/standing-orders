@@ -9,18 +9,19 @@ import numpy as np
 from scipy import signal
 from scipy.io import wavfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.environ.get('SO_AUDIO_OUT', '/tmp/so_audio'); os.makedirs(OUT, exist_ok=True)
+OUT = os.environ.get('SO_AUDIO_OUT', '/tmp/audio_out'); os.makedirs(OUT, exist_ok=True)
 
 # target loudness (LUFS, loudest 400 ms) for one play at centre
-TARGET = {'ui.': -31, 'ui.open': -29.5, 'ui.close': -29.5, 'ui.deny': -29, 'ui.confirm': -29.5, 'ack.': -27, 'slingLand': -24, 'endgame': -20, 'shot.': -29, 'shot.ebb.ranged': -27.5, 'shot.ebb.fast': -27.5, 'shot.ebb.caster': -27.5, 'hit': -33, 'death': -28, 'squadLost': -22, 'coreHit': -21, 'linkLost': -24, 'linkBack': -25, 'shaken': -26, 'rout': -23, 'minersAttacked': -23,
-  'minersKilled': -23, 'claimed': -24, 'techDone': -24, 'seenTech': -26, 'gate': -23, 'burned': -22, 'sacrifice': -21, 'sling': -24, 'overload': -23, 'lineCut': -22, 'retreat': -24.5, 'vortexOmen': -23, 'vortex': -18,
-  'cast.': -24, 'cast.ebb': -22.5, 'tideWarning': -21, 'tideFlood': -23, 'tideEbb': -23, 'strikeCalled': -23, 'pulse.': -28.5, 'pulse.heard': -25, 'strikeWarning': -17, 'strikeLand': -8.5, 'mission': -28,
-  'shot.ebb.siege': -24, 'shot.wane.siege': -25, 'shot.chord.siege': -25, 'shot.ebb.heavy': -25.5, 'shot.wane.heavy': -27, 'shot.chord.heavy': -27}
+TARGET = {'ui.': -31, 'ui.back': -29.5, 'ui.open': -28.5, 'ui.close': -29.5, 'ui.deny': -29, 'ui.confirm': -29.5, 'ack.': -27, 'light.sent': -30, 'light.here': -33, 'flag.lift': -28, 'flag.set': -25, 'flag.lost': -20, 'firewave': -18, 'starflash': -15, 'slingLand': -24, 'endgame': -20,
+  'shot.': -29, 'hit': -31.5, 'death': -28, 'squadLost': -22, 'coreHit': -21, 'linkLost': -24, 'linkBack': -25, 'shaken': -26, 'rout': -23, 'minersAttacked': -23, 'minersKilled': -23, 'claimed': -24, 'techDone': -24, 'seenTech': -26, 'gate': -23, 'burned': -22, 'sacrifice': -21, 'sling': -24, 'overload': -23, 'lineCut': -22, 'retreat': -24.5,
+  'vortexOmen': -23, 'vortex': -18, 'cast.': -24, 'cast.ebb': -23, 'tideWarning': -21, 'tideFlood': -22, 'tideEbb': -23, 'strikeCalled': -23, 'pulse.': -27.5, 'pulse.heard': -25, 'strikeWarning': -17, 'strikeLand': -8.5, 'mission': -29, 'shot.ebb.siege': -24.5, 'shot.wane.siege': -25, 'shot.chord.siege': -25, 'shot.ebb.heavy': -26.5, 'shot.wane.heavy': -27, 'shot.chord.heavy': -27}
 # music stems, integrated loudness
-STEM = {'bed': -30, 'theme': -24.5, 'flood': -31, 'ebbing': -35, 'organ': -31, 'strings': -32, 'piano': -31, 'hands': -29, 'tension': -27, 'battle': -22, 'last': -27, 'piece': -23, 'win': -20, 'lose': -22}
+STEM = {'bed': -30, 'theme': -24.5, 'flood': -30, 'held': -31, 'horns': -31.5, 'strings': -32, 'radio': -35, 'hands': -29, 'tension': -27, 'battle': -22, 'last': -27, 'piece': -24, 'march': -25, 'reef': -27, 'swell': -26, 'drive': -24}
+PIECE = {'win': -20, 'lose': -22, 'after': -27, 'dawn': -20, 'until': -23, 'asleep': -23, 'threat': -21, 'please': -24, 'refused': -25, 'question': -24, 'today': -24, 'homeA': -24, 'homeB': -21}
 
 def target(key):
     kind, name = key.split('/', 1); name = name.split('~')[0]
+    if kind == 'p': return PIECE[name]
     if kind != 's': return STEM[name.split('/')[-1]]
     return TARGET.get(name, next((v for k, v in TARGET.items() if k.endswith('.') and name.startswith(k)), None))
 
@@ -72,20 +73,11 @@ class Page:
         x = np.frombuffer(base64.b64decode(r['d']), np.float32).reshape(-1, r['ch']); wavfile.write(path(key), r['sr'], x if r['ch'] > 1 else x[:, 0]); return x
 HELP = """window.pack=b=>{const n=b.length,c=b.numberOfChannels,o=new Float32Array(n*c);for(let k=0;k<c;k++){const d=b.getChannelData(k);for(let i=0;i<n;i++)o[i*c+k]=d[i]}
  const u=new Uint8Array(o.buffer);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return {d:btoa(s),ch:c,sr:b.sampleRate}};0"""
-KEYS = """()=>[...Object.entries(SO.score.SETS).flatMap(([s,v])=>Object.keys(v.stems).map(n=>`m/${s}/${n}`)),...Object.keys(SO.score.PIECES).map(n=>'p/'+n),...Object.keys(SO.effects.EFFECTS).map(n=>'s/'+n)]"""
-RENDER = """async k=>{const [a,b,c]=k.split('/');const t=performance.now();SO.kit.stats.worst=0;const r=a==='m'?await SO.kit.renderPiece(SO.score.SETS[b].stems[c]):a==='p'?await SO.kit.renderPiece(SO.score.PIECES[b]):await SO.kit.renderEffect(SO.effects.EFFECTS[b]);
- const o=pack(r);o.ms=performance.now()-t;o.worst=SO.kit.stats.worst;o.where=SO.kit.stats.where;return o}"""
-
 def cmd_render(sub=''):
-    with Page() as pg:
-        tot = 0; worst = (0, '')
-        for k in pg.p.evaluate(KEYS):
-            if sub not in k: continue
-            r = pg.p.evaluate(RENDER, k); pg.save(k, r); tot += r['ms']; worst = max(worst, (r['worst'], k + ' ' + r['where']))
-        print(f'render time {tot/1000:.1f} s, longest main-thread stretch {worst[0]:.1f} ms in {worst[1]}'); print('\n'.join(pg.errors))
+    import subprocess; subprocess.run(['node', os.path.join(ROOT, 'tools/audio_render.mjs'), OUT, sub], check=True)
 def keys(): return sorted(f[:-4].replace('__', '/') for f in os.listdir(OUT) if f.endswith('.wav') and f[1:3] == '__')
 def cmd_trim():
-    t = trims()
+    t = {}
     for k in keys():
         sr, x = load(k); t[k] = round(target(k) - (loud_max(x, sr) if k[0] == 's' else loud_int(x, sr)), 1)
     open(os.path.join(ROOT, 'js/audio/levels.js'), 'w').write('// Written by tools/audio_check.py: dB that brings each finished buffer to its target loudness. Do not edit by hand.\nexport const TRIM = ' + json.dumps(t, indent=0).replace('\n"', '\n  "') + ';\n')
@@ -110,7 +102,7 @@ def stemmix(fac, state, tide='flood', lost=0, last=False, skip=()):
     T = trims(); out = {}
     for n, lv in m.items():
         if lv is None or n in skip: continue
-        k = f'm/{fac}/{n}'; sr, x = load(k); out[n] = x * 10 ** ((lv + T.get(k, 0)) / 20)
+        k = f'm/{fac}/{n}'; sr, x = load(k); x = signal.resample_poly(x, 24000 // 1000, sr // 1000, axis=0) if sr != 24000 else x; sr = 24000; out[n] = x * 10 ** ((lv + T.get(k, 0)) / 20)
     L = max(len(v) for v in out.values()); return sr, {n: np.tile(v, (int(np.ceil(L / len(v))), 1))[:L] for n, v in out.items()}
 def band(x, sr, f, t0, t1, w=0.03):
     s = x[int(max(0, t0) * sr):int(t1 * sr)].mean(1); n = len(s)
@@ -120,7 +112,7 @@ def motif():
     print('\nMOTIF: each note against everything else in the mix, in the third-octave around it (dB, + = above), through the phone filter')
     for fac, bpm, root in [('ebb', 60, 74), ('wane', 72, 62), ('chord', 96, 74)]:
         for state in ('calm', 'tension', 'battle'):
-            sr, st = stemmix(fac, state); lead = 'battle' if state == 'battle' else 'theme'; sc, off, rt = (.5, 4, 62) if state == 'battle' else (1, 0, root); spb = 60 / bpm; row = []
+            sr, st = stemmix(fac, state); lead = 'battle' if state == 'battle' else 'theme'; sc, off, rt = (1, 0, 62) if state == 'battle' and fac == 'chord' else (.5, 4, 62) if state == 'battle' else (1, 0, root); spb = 60 / bpm; row = []
             A = phone(st[lead], sr); B = phone(sum(v for n, v in st.items() if n != lead) , sr); tot = A + B; tl = len(A) / sr
             for d, (b, l) in zip(DEG, HAL):
                 t = ((off + b * sc) * spb) % tl; e = t + max(.12, l * sc * spb * .8); best = -99
@@ -143,18 +135,18 @@ def motif():
 def cmd_collide():
     import subprocess
     r = json.loads(subprocess.check_output(['node', '-e', f"import('{ROOT}/js/audio/score.js').then(s=>console.log(JSON.stringify({{sets:s.SETS,pieces:s.PIECES}})))"]))
-    P = {'glass', 'voice', 'bow', 'reed', 'pad', 'horn', 'pluck', 'felt', 'bell', 'drop', 'pulse'}
-    groups = {('title',): r['sets']['title']['stems'], ('win',): {'p': r['pieces']['win']}, ('lose',): {'p': r['pieces']['lose']}}
+    P = {'glass', 'voice', 'bow', 'brass', 'beep', 'pad', 'horn', 'pluck', 'felt', 'bell', 'drop', 'pulse'}
+    groups = {('title',): r['sets']['title']['stems'], ('city',): r['sets']['city']['stems'], ('approach',): r['sets']['approach']['stems'], **{(n,): {'p': d} for n, d in r['pieces'].items()}, ('swell asleep',): {k: v for k, v in r['sets']['ebb']['stems'].items() if k == 'held'}}
     for f in ('ebb', 'wane', 'chord'):
         S = r['sets'][f]['stems']
-        for name, drop in (('calm', ('battle', 'last', 'tension')), ('tension', ('battle', 'last')), ('battle', ('last', 'theme')), ('last', ())): groups[(f, name)] = {k: v for k, v in S.items() if k not in drop}
+        for name, drop in (('calm', ('battle', 'last', 'tension')), ('tension', ('battle', 'last')), ('battle', ('last', 'theme')), ('last', ())): groups[(f, name)] = {k: v for k, v in S.items() if k not in drop and k != 'held'}
     for g, stems in groups.items():
         L = max(s['beats'] for s in stems.values()); N = []
         for sn, s in stems.items():
-            for rep in range(L // s['beats']):
+            for rep in range(int(L // s['beats'])):
                 for n in s['notes']:
                     if n['i'] in P:
-                        d = n['d'] if n['i'] in ('glass', 'voice', 'bow', 'reed', 'pad', 'horn') else max(n['d'], 1.0); N.append(((n['t'] + rep * s['beats']) % L, d, n['m'], sn, n['i'], n['v']))
+                        d = n['d'] if n['i'] in ('glass', 'voice', 'bow', 'brass', 'beep', 'pad', 'horn') else max(n['d'], 1.0); N.append(((n['t'] + rep * s['beats']) % L, d, n['m'], sn, n['i'], n['v']))
         bad = {}
         for i, a in enumerate(N):
             for b in N[i + 1:]:
@@ -190,9 +182,24 @@ def cmd_decoy():
         o = sorted(sco, key=sco.get, reverse=True); true = (tuple(DEG), 2); r = o.index(true) + 1; other = sco[o[1] if r == 1 else o[0]]; return r, sco[true] - other, o[0]
     for fac, bpm in (('ebb', 60), ('wane', 72), ('chord', 96)):
         for state in ('calm', 'tension', 'battle', 'last'):
-            sr, st = stemmix(fac, 'battle' if state == 'last' else state, last=state == 'last'); X = phone(sum(st.values()), sr); b = state in ('battle', 'last'); r, m, top = spell(sr, X, 60 / bpm, 4 if b else 0, .5 if b else 1)
+            sr, st = stemmix(fac, 'battle' if state == 'last' else state, last=state == 'last'); X = phone(sum(st.values()), sr); b = state in ('battle', 'last'); r, m, top = spell(sr, X, 60 / bpm, 4 if b and fac != 'chord' else 0, .5 if b and fac != 'chord' else 1)
             print(f'  {fac:6}{state:8} rank {r}  margin {m:+.2f}', '' if r == 1 else f'best {top}')
-    for k, off in (('m/title/piece', 4), ('p/win', 1), ('p/lose', 1.5)): sr, x = load(k); r, m, top = spell(sr, phone(x, sr), 1, off, 1); print(f'  {k:14} rank {r}  margin {m:+.2f}', '' if r == 1 else f'best {top}')
+    for k, off, sp in (('m/title/piece', 4, 1), ('m/city/piece', 1, 60/66), ('m/approach/march', 1, 60/88), ('p/win', 1, 60/66), ('p/lose', 1.5, 1), ('p/after', 5, 1), ('p/question', .6, 1), ('p/today', .6, 1), ('p/refused', .6, 60/72), ('p/homeB', 2, 1)): sr, x = load(k); r, m, top = spell(sr, phone(x, sr), sp, off, 1); print(f'  {k:14} rank {r}  margin {m:+.2f}', '' if r == 1 else f'best {top}')
+def cmd_home():
+    """The rule of the score: 2 then 1 (home) happens once, in homeB. Looks at every instrument line of every piece, and at the effects' last pitch."""
+    import subprocess
+    r = json.loads(subprocess.check_output(['node', '-e', f"import('{ROOT}/js/audio/score.js').then(s=>console.log(JSON.stringify({{sets:s.SETS,pieces:s.PIECES}})))"])); found = {}
+    P = [(f'{a}/{b}', d) for a, v in r['sets'].items() for b, d in v['stems'].items()] + list(r['pieces'].items())
+    for name, d in P:
+        for ins in {n['i'] for n in d['notes']} & {'felt', 'brass', 'voice', 'bow', 'pluck', 'glass', 'horn', 'beep', 'bell'}:
+            N = [n for n in d['notes'] if n['i'] == ins and n['v'] > .3]
+            if d.get('loop', True): N = N + [dict(n, t=n['t'] + d['beats']) for n in N if n['t'] < 4]
+            for a in N:
+                if a['m'] % 12 != 4 or a['d'] < 1.2: continue      # a held 2 ...
+                for b in N:                                        # ... then 1 in the same line, that stays
+                    if b['m'] % 12 == 2 and abs(b['m'] - a['m']) <= 14 and b['d'] >= 1.5 and -.3 < b['t'] - (a['t'] + a['d']) < 2.6: found.setdefault(name, set()).add((ins, round(a['t'], 1), round(b['t'], 1)))
+        if any(n['m'] % 12 == 6 and n['i'] not in ('air', 'tick', 'tom', 'creak') for n in d['notes']): found.setdefault(name + ' (F sharp)', set())
+    for k, v in found.items(): print(' ', k, sorted(v)[:6])
 def cmd_apart():
     """Can the factions be told apart by ear-like features alone? 24 log bands x 4 time slices after the phone filter, level removed; nearest neighbour, never its own variant family."""
     def feat(k):
@@ -204,7 +211,19 @@ def cmd_apart():
             n = min((j for j in K if j.split('~')[0] != k.split('~')[0]), key=lambda j: np.linalg.norm(F[j] - F[k])); a, b = k.split('.')[1], n.split('.')[1]; ok += a == b; a != b and bad.append(f'{k[2:]} ~ {n[2:]}')
         D = lambda f, g: np.mean([np.linalg.norm(F[a] - F[b]) for a in K for b in K if a.split('.')[1] == f and b.split('.')[1] == g and a != b]); print(f'{fam}: nearest other sound is of the same faction {ok}/{len(K)}', bad); print('   mean distance', ', '.join(f'{f}-{g} {D(f,g):.0f}' for f, g in (('ebb','ebb'),('wane','wane'),('chord','chord'),('ebb','wane'),('ebb','chord'),('wane','chord'))))
 
-LIVE = """async ({fac,secs,script})=>{ const sr=48000, c=new OfflineAudioContext(2,sr*secs,sr), log=[]; const a=SO.createAudio({context:c,log,pace:0}); a.unlock(); await a.prepareEffects(); await a.prepare(fac);
+STORYJS = """async ({fac,mission,secs,lines,ev=[],win,cards=[],title,phase='flood',mood=0})=>{ const sr=24000,c=new OfflineAudioContext(2,sr*secs,sr),log=[],trace=[],a=SO.createAudio({context:c,log}); a.unlock(); a.scene('silence'); const V=(t)=>({tick:t,me:{id:0,faction:fac},players:[{faction:fac},{faction:'chord'}],squads:[],tide:{phase},mission:{id:mission}});
+ a.setMood({intensity:0,faction:fac,tide:phase}); a.onEvents([],V(0),{x:12288,y:6912,zoom:1}); while(a.ready.waiting) await new Promise(r=>setTimeout(r,20));
+ let over=false,last=''; for(let k=1;k<secs*10;k++) c.suspend(k/10).then(()=>{ const s=k/10; for(const l of lines) if(Math.abs(l[0]-s)<.04) a.onEvents([{type:'missionEvent',key:'story.'+mission+'.'+l[1],who:'x'}],V(k*2),null); for(const l of ev) if(Math.abs(l[0]-s)<.04){ if(l[1].type==='tideTurn')phase=l[1].phase; a.onEvents([l[1]],V(k*2),null);} for(const l of cards) if(Math.abs(l[0]-s)<.04) a.cue('story.'+mission+'.'+l[1]); if(win&&Math.abs(win-s)<.04){ over=true; a.onEvents([{type:'gameOver',winner:0}],V(k*2),null); a.scene('win'); } if(title&&Math.abs(title-s)<.04) a.scene('title'); if(!over){ a.setMood({intensity:mood,tide:phase,faction:fac}); if(k%2===0) a.onEvents([],V(k*2+1),null);} else a.update(); const r=a.ready,q=(r.set||'-')+':'+Object.entries(r.stems).filter(z=>z[1]!==null).map(z=>z[0]).join('+')+(r.hushed?'(hushed)':'')+(r.pieces.length?' ['+r.pieces+']':''); if(q!==last){trace.push(s+' '+q);last=q} c.resume(); });
+ const o=pack(await c.startRendering()); o.log=log;o.trace=trace;return o }"""
+STORY = {
+ 'm1': dict(fac='wane', mission='m1', secs=60, lines=[[8, 'open'], [32, 'until']], ev=[[32, {'type': 'wave'}]], win=36.5),
+ 'm3': dict(fac='ebb', mission='m3', secs=50, lines=[[14.5, 'asleep1'], [44, 'alone']], ev=[[14, {'type': 'tideTurn', 'phase': 'ebb'}], [37, {'type': 'tideTurn', 'phase': 'flood'}]]),
+ 'm5': dict(fac='wane', mission='m5', secs=62, mood=.5, lines=[[2, 'old'], [16, 'old3'], [25, 'please'], [30, 'flash'], [44, 'quiet']]),
+ 'm6': dict(fac='wane', mission='m6', secs=60, lines=[[4, 'morning'], [46, 'line2'], [50, 'pass'], [54, 'fire']]),
+ 'm8': dict(fac='chord', mission='m8', secs=60, mood=.4, lines=[[12, 'shut'], [16, 'learn'], [23.5, 'when2'], [33, 'tCarry']]),
+ 'm9': dict(fac='wane', mission='m9', secs=190, mood=.8, lines=[[25, 'part'], [40, 'sails'], [55, 'way'], [75, 'stop'], [79, 'who'], [90, 'until'], [96, 'today'], [100, 'copy'], [104, 'letGo']], win=108.5, cards=[[111, 'close1'], [118, 'close2'], [125, 'close3'], [132, 'close4'], [140, 'close5']], title=150),
+ 'm9 untouched cards': dict(fac='wane', mission='m9', secs=95, lines=[], win=4)}
+LIVE = """async ({fac,secs,script})=>{ const sr=48000, c=new OfflineAudioContext(2,sr*secs,sr), log=[]; const a=SO.createAudio({context:c,log,pace:0}); a.unlock(); a.scene('match',{faction:fac}); a.onEvents([],{tick:0,me:{id:0},players:[{faction:fac},{faction:{ebb:'wane',wane:'chord',chord:'ebb'}[fac]}],tide:{phase:'flood'},squads:[]},{x:12288,y:6912,zoom:1}); while(a.ready.waiting) await new Promise(r=>setTimeout(r,20));
  a.scene('match',{faction:fac}); const cam={x:12288,y:6912,zoom:1}; let r=1; const rnd=()=>(r=(r*16807)%2147483647)/2147483647; const U={ebb:['warden','slinger','ferry','caller','leviathan'],wane:['hulk','thrower','tinder','stripper','furnace'],chord:['piler','arbalest','glider','mender','bell']};
  const foe={ebb:'wane',wane:'chord',chord:'ebb'}[fac]; const trace=[]; let tide='flood';
  for(let k=0;k<secs*20;k++) c.suspend(Math.max(k/20,0.001)).then(()=>{ const s=k/20, ev=[]; let mood=0; for(const x of script){ if(x.at!==undefined&&Math.abs(x.at-s)<0.024) ev.push(x.e); if(x.from<=s&&s<x.to){ mood=Math.max(mood,x.mood||0); if(x.fire) for(let q=0;q<x.fire;q++) if(rnd()<0.6){ const f=rnd()<.5?fac:foe; ev.push({type:'shot',unit:900+(rnd()*99|0),kind:U[f][rnd()*5|0],owner:f===fac?0:1,x:cam.x+(rnd()-.5)*9000,y:cam.y+(rnd()-.5)*4000}); if(rnd()<.6)ev.push({type:'hit',x:cam.x+(rnd()-.5)*9000,y:cam.y}); if(rnd()<.05)ev.push({type:'death',unit:7,squad:3,kind:U[f][0],owner:1,x:cam.x,y:cam.y}); } } if(x.tick0!==undefined&&!x.done&&s>=x.when){} }
@@ -222,12 +241,12 @@ def cmd_live(only=''):
             if only not in fac: continue
             r = pg.p.evaluate(LIVE, {'fac': fac, 'secs': secs, 'script': script}); pg.save('live/' + fac, r); json.dump({'log': r['log'], 'trace': r['trace']}, open(f'{OUT}/live_{fac}.json', 'w')); live_report(fac)
         print('\n'.join(pg.errors))
-MATCH = """async ({facs,secs,t0})=>{ const S=await import('/js/sim/index.js'), D=await import('/js/sim/data.js'), g=S.createGame({seed:7,map:'narrows',players:facs.map((f,i)=>({faction:f,controller:'human',team:i})),options:{units:'stance',link:true,fear:true}}), F=[], count={};
+MATCH = """async ({facs,secs,t0})=>{ const S=await import('/js/sim/index.js'), D=await import('/js/sim/data.js'), g=S.createGame({seed:7,map:'ford',players:facs.map((f,i)=>({faction:f,controller:'human',team:i})),options:{units:'stance',link:true,fear:true}}), F=[], count={};
  for(let t=0;t<(t0+secs)*20;t++){ const cmds=[]; if(t%200===5) for(const p of [0,1]){ const v=S.view(g,p), mine=v.squads.filter(s=>s.owner===p), wells=v.structures.filter(s=>s.kind==='well'&&s.owner!==p), e=v.squads.find(q=>q.owner!==p);
    mine.forEach((s,i)=>{ const T=i%2&&wells.length?wells[i%wells.length]:{x:48*256,y:27*256}; if(t%800<600) cmds.push({p,type:'move',squad:s.id,path:[{x:T.x+(t%7)*40,y:T.y}],mode:'attack'}); else if(!i) cmds.push({p,type:'retreat',squad:s.id}); if(e) cmds.push({p,type:'ability',squad:s.id,x:e.x,y:e.y}); });
    for(const w of wells.slice(0,3)) cmds.push({p,type:'claim',well:w.id}); cmds.push({p,type:'buy',unit:D.ROSTER[facs[p]][(t/200|0)%5]}); if(t>3700) cmds.push({p,type:'strike',x:48*256,y:27*256}); if(t%1000===5) cmds.push({p,type:'faction',slot:(t/1000|0)%2,x:0,y:0,squad:mine[0]?.id,target:mine[1]?.id}); }
   S.step(g,cmds); const v=S.view(g,0); if(t>=t0*20){ const ev=v.events.filter(e=>e.type!=='rejected'); ev.forEach(e=>count[e.type]=(count[e.type]||0)+1); F.push({ev,v:{tick:v.tick,me:v.me,tide:v.tide,players:v.players,squads:v.squads.map(({id,owner,unit,x,y,linked,order,state})=>({id,owner,unit,x,y,linked,order,state}))}}); } if(v.result) break; }
- const sr=24000,c=new OfflineAudioContext(2,sr*secs,sr),log=[],a=SO.createAudio({context:c,log,pace:0}); a.unlock(); await a.prepareEffects(); await a.prepare(facs[0]); a.scene('match',{faction:facs[0]}); const cam={x:12288,y:6912,zoom:1},trace=[];
+ const sr=24000,c=new OfflineAudioContext(2,sr*secs,sr),log=[],a=SO.createAudio({context:c,log,pace:0}); a.unlock(); a.scene('match',{faction:facs[0]}); a.onEvents([],{...F[0].v,tick:F[0].v.tick-1},{x:12288,y:6912,zoom:1}); while(a.ready.waiting) await new Promise(r=>setTimeout(r,20)); const cam={x:12288,y:6912,zoom:1},trace=[];
  F.forEach((f,k)=>{ if(k/20<secs) c.suspend(Math.max(k/20,.001)).then(()=>{ const m=f.v.squads.find(s=>s.owner===0); if(m){cam.x+=(m.x-cam.x)*.1;cam.y+=(m.y-cam.y)*.1} a.onEvents(f.ev,f.v,cam); if(k%20===0){ a.setMood({intensity:Math.min(1,f.v.squads.filter(s=>s.owner===0&&s.state==='fight').length*.45),tide:f.v.tide.phase,faction:facs[0]}); trace.push([k/20,a.ready.state,Object.entries(a.ready.stems).filter(z=>z[1]!==null).map(z=>z[0]).join('+'),a.ready.voices]); } c.resume(); }) });
  const o=pack(await c.startRendering()); o.log=log; o.trace=trace; o.count=count; return o }"""
 def cmd_match(secs='300', t0='0'):
@@ -239,15 +258,23 @@ def cmd_match(secs='300', t0='0'):
             st = [t[1] for t in r['trace']]; print(f"\nMATCH {facs[0]} v {facs[1]}: peak {db(np.abs(x).max()):.1f} dBFS, over 0.9: {(np.abs(x)>.9).sum()}, integrated {loud_int(x,sr):.1f} LUFS, voices up to {max(t[3] for t in r['trace'])}, calm/tension/battle {[round(st.count(q)/len(st)*100) for q in ('calm','tension','battle')]} %, mood changes {sum(a!=b for a,b in zip(st, st[1:]))}")
             print('  sim events', r['count']); print('  heard     ', dict(sorted(n.items()))); L = [t[0] for t in r['log'] if t[1].startswith('ack.')]; print('  answers per minute', round(len(L) / int(secs) * 60, 1), ' LUFS each 10 s:', ' '.join(f'{B[i:i+100].max():.0f}' for i in range(0, len(B), 100)))
         print('\n'.join(pg.errors[:20]))
+def cmd_story():
+    """plays each mission's moments through the real engine: what sounds when"""
+    with Page() as pg:
+        for name, script in STORY.items():
+            r = pg.p.evaluate(STORYJS, script); x = pg.save('story/' + name, r); sr = r['sr']; B = lu(blocks(x, sr)); print(f"\n{name}: peak {db(np.abs(x).max()):.1f}; LUFS per s", ' '.join(f'{max(B[i:i+10].max(), -99):.0f}' for i in range(0, len(B), 10)))
+            print('   ', '; '.join(f'{t} {n}' for t, n, g, p in r['log'])); print('   ', r['trace'])
+        print('\n'.join(pg.errors))
 def cmd_phone(rate='4'):
-    """real AudioContext, main thread slowed: does it start, keep to the 50 ms promise, and stay quiet about errors"""
+    """real AudioContext and Workers in the page, main thread slowed. Worker time is not slowed by Chrome, so CPU ms are given to multiply."""
     with Page() as pg:
         cdp = pg.p.context.new_cdp_session(pg.p); cdp.send('Emulation.setCPUThrottlingRate', {'rate': float(rate)})
-        r = pg.p.evaluate('''async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),out={},t0=performance.now(),long=[];new PerformanceObserver(l=>l.getEntries().forEach(e=>long.push([Math.round(e.duration),Math.round(e.startTime-t0)]))).observe({entryTypes:['longtask']});
-          const a=SO.createAudio();const u0=performance.now();a.unlock();out.unlockCall=Math.round(performance.now()-u0);const until=async(k)=>{while(!a.bank.has(k)&&performance.now()-t0<150000)await w(50);return Math.round(performance.now()-t0)};
-          out.ui=await until('s/ui.tap');out.title=await until('m/title/piece');await w(1500);out.titleState=a.ready;const t1=performance.now();a.scene('match',{faction:'ebb'});let tick=0;const cam={x:12288,y:6912,zoom:1};const iv=setInterval(()=>{a.onEvents(tick%3?[]:[{type:'shot',unit:'slinger',x:12000,y:7000}],{tick:tick++,me:{index:0},tide:{phase:'flood'}},cam);a.setMood({intensity:.9,faction:'ebb'})},50);
-          await until('m/ebb/bed');out.bed=Math.round(performance.now()-t1);out.matchAt=Math.round(t1-t0);await until('m/ebb/last');out.allFaction=Math.round(performance.now()-t1);while(a.ready.waiting)await w(100);out.everything=Math.round(performance.now()-t1);await w(3000);out.match=a.ready;out.endAt=Math.round(performance.now()-t0);a.prepare('wane');a.prepare('chord');await w(200);a.onEvents([{type:'gameOver',winner:0}],{tick:tick++,me:{index:0}},cam);await w(4000);clearInterval(iv);out.end=a.ready;a.suspend();a.resume();a.scene('title');await w(500);out.back=a.ready;a.dispose();out.long=long.sort((x,y)=>y[0]-x[0]).slice(0,10);let mb=0;for(const b of a.bank.values())mb+=b.length*b.numberOfChannels*4/1e6;return out}''')
-        print(json.dumps(r, indent=1)); print('\n'.join(pg.errors))
+        r = pg.p.evaluate('''async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),out={},long=[],t0=performance.now(),el=t=>Math.round(performance.now()-t);new PerformanceObserver(l=>l.getEntries().forEach(e=>long.push([Math.round(e.duration),Math.round(e.startTime-t0)]))).observe({entryTypes:['longtask']});
+          const a=SO.createAudio(),u=performance.now();a.unlock();out.unlockCall=el(u);const until=async k=>{while(!a.bank.has(k)&&el(t0)<90000)await w(10)};
+          await until('s/ui.tap');out.ui=el(t0);await until('m/title/piece');out.title=el(t0);while(a.ready.waiting)await w(10);out.titleAll=el(t0);out.titleCpu=a.ready.cpu;
+          for(const [f,m] of [['ebb',null],['wane',null],['chord',null],['wane','m9']]){const c0=a.ready.cpu,t=performance.now(),q={};let k=0;const V=()=>({tick:k++,me:{id:0,faction:f},players:[{faction:f},{faction:f==='wane'?'chord':'wane'}],squads:[],tide:{phase:'flood'},mission:m?{id:m}:null});a.scene('silence');a.setMood({intensity:0,faction:f});a.onEvents([],V(),{x:0,y:0,zoom:1});const s=m?'approach':f;await until(`m/${s}/${m?'march':'bed'}`);q.first=el(t);const all=Object.keys(SO.score.SETS[s].stems);for(const n of all)await until(`m/${s}/${n}`);q.set=el(t);while(a.ready.waiting)await w(10);q.all=el(t);q.cpu=a.ready.cpu-c0;let mb=0;for(const b of a.bank.values())mb+=b.length*b.numberOfChannels*4/1048576;q.MB=Math.round(mb);out[m||f]=q;}
+          out.workers=a.ready.workers;out.ctx=a.ready.set;a.dispose();await w(200);out.long=long.sort((x,y)=>y[0]-x[0]).slice(0,6);return out}''')
+        print(json.dumps(r)); print('\n'.join(pg.errors))
 def live_report(fac):
     sr, x = load('live/' + fac); J = json.load(open(f'{OUT}/live_{fac}.json')); B = lu(blocks(x, sr)); m = np.abs(x).max()
     print(f'\nLIVE {fac}: peak {db(m):.1f} dBFS, samples over 0.9: {(np.abs(x)>.9).sum()}, integrated {loud_int(x,sr):.1f} LUFS, most voices {max(t[3] for t in J["trace"])}')
