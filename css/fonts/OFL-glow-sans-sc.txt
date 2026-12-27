@@ -1,8 +1,9 @@
-Copyright 2019 The Oxanium Project Authors (https://github.com/sevmeyer/oxanium)
+Glow Sans SC (未来荧黑) 0.93, (c) 2021 Project Welai, https://github.com/welai/glow-sans. Built on Source Han Sans: Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. Cut down to the characters of this game.
+
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
-https://scripts.sil.org/OFL
+http://scripts.sil.org/OFL
 
 
 -----------------------------------------------------------
@@ -18,7 +19,7 @@ with others.
 
 The OFL allows the licensed fonts to be used, studied, modified and
 redistributed freely as long as they are not sold by themselves. The
-fonts, including any derivative works, can be bundled, embedded,
+fonts, including any derivative works, can be bundled, embedded, 
 redistributed and/or sold with any software provided that any reserved
 names are not used by derivative works. The fonts and derivatives,
 however, cannot be released under any other type of license. The

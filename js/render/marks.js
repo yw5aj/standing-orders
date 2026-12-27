@@ -36,7 +36,7 @@ void main(){ float r = length(vP), k = floor(fC.x + 0.5), px = max(fwidth(r), 1e
   else if(k < 8.5){ float d = r - pr; a = (exp(-d*d*220.0)*1.0 + step(r, pr)*0.02)*(1.0 - pr)*(1.0 - pr); }
   else if(k < 9.5){ a = ln(r - 1.0, px, w*1.5) + exp(-abs(r - 1.0)*R*6.0)*0.05; }
   else { float g = step(0.5, fract(an/6.28318*12.0)); a = ln(r - 1.0, px, w*1.5)*g + exp(-abs(r - 1.0)*R*6.0)*0.04; }
-  if(r > 1.09) a = 0.0; a *= fB.a; o = vec4(outc(c*a), dk); }`;
+  a *= smoothstep(1.095, 1.05, r)*fB.a; o = vec4(outc(c*a), dk); }`;
 const SV = HEAD + /* glsl */`
 in vec3 position; in vec4 iA, iB, iC; uniform mat4 viewMatrix, projectionMatrix; out vec2 vP; flat out vec4 fB; flat out vec4 fC; flat out float fS;
 void main(){ vec3 X = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), Y = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), Z = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); vP = position.xy; float D = length(uCam - iA.xyz), s = iA.w, m = 2.0*uPx*D, k = 1.0; if(iC.x < 0.5 || iC.x > 1.5 && iC.x < 2.5){ k = min(1.0, s/m); s = max(s, m); } fB = iB; fB.a *= k*k; fC = iC; fS = s/(uPx*D); gl_Position = projectionMatrix*viewMatrix*vec4(iA.xyz + (X*position.x + Y*position.y)*s + Z*iC.w, 1.0); }`;

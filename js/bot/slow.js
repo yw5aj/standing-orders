@@ -38,8 +38,8 @@ export function slow(m) {
   if (post && body.length && (post.h === home || post.f < my * 1.6)) { const x = foes.filter((q) => near(q, post.h, 12)).sort((a, b) => dist(a, post.h) - dist(b, post.h))[0]; go(85, body, x ? m.where(x, 30) : post.h, 140); return; }
   // --- ropes cost no thought, but whoever holds one is a limb: only what the body can keep in reach
   if (!P.rush && (!end || m.left < 60)) {
-    const can = m.stars.filter((q) => body.length < 2 || dist(q, c) < reachOf(body.find((s) => s.unit === 'root') || {}) + 1), b = m.pickStar(body, end ? 6 : 11);
-    if (b && can.includes(b.q) && (body.length > 1 || t < sec(70) || near(b.q, home, 12))) { m.pull(82, b); return; }
+    const can = m.stars.filter((q) => body.length < 2 || dist(q, c) < reachOf(body.find((s) => s.unit === 'root') || {}) + 1), early = t < sec(25) && L.lead, b = m.pickStar(body.filter((s) => !early || s.unit !== 'root'), end ? 6 : early ? 19.5 : 11);
+    if (b && (early || can.includes(b.q)) && (body.length > 1 || t < sec(70) || near(b.q, home, 12))) { m.pull(82, b); return; }
     const far = !me.lines || me.lines.used === 0 ? m.pickStar(body, 40) : null; if (far && !end) { go(75, body, toward(far.q, c, 3), 260); return; }
   }
   // --- while a rope runs, the body stays close to that limb
