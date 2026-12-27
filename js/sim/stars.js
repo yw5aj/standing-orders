@@ -81,7 +81,7 @@ function tear(g, c) {
 }
 function pull(g, c, by, amount) {
   const b = c.grip; c.grip -= amount; c.calm = g.tick; c.last = by; if (by < g.players.length) c.hurtBy.push({ t: g.tick, p: by, a: amount });
-  for (const f of CORE.tear) if (b * 100 > c.max * f && c.grip * 100 <= c.max * f) tear(g, c);
+  while (c.torn < CORE.tear.length && c.grip * 100 <= c.max * CORE.tear[c.torn]) { c.torn++; tear(g, c); }
   for (const f of [50, 25]) if (b * 100 > c.max * f && c.grip * 100 <= c.max * f) emit(g, 'gripLow', { core: c.id, pct: f, x: c.x, y: c.y, owner: c.p }, 'at');
 }
 export function updateCores(g) {
@@ -99,7 +99,7 @@ export function updateCores(g) {
       return true;
     });
     if (t - c.calm > CORE.calm) c.grip += CORE.regen;
-    c.grip = Math.min(c.grip, c.max);
+    c.grip = Math.min(c.grip, c.max); if (c.torn && c.grip * 100 >= c.max * (CORE.tear[c.torn - 1] + 10)) c.torn--;
     if (c.grip <= 0) out(g, c.p, 'flung', c.last);
     else if (pl.leaveAt && t >= pl.leaveAt) out(g, c.p, 'left', -1);
   }
