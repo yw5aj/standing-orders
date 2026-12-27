@@ -1,63 +1,74 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,"><title>天还亮着 · 听音台 / Standing Orders audio bench</title>
+<link rel="icon" href="data:,"><title>一切正常 · 听音台 / All Nominal audio bench</title>
 <style>
-body{margin:0 auto;padding:16px 16px 72px;max-width:960px;background:#0a0708;color:#f1e9e4;font:16px/1.5 system-ui,"Noto Sans SC",sans-serif}
-h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 8px;color:#c9b5aa;font-weight:600}p{margin:4px 0;color:#c9b5aa}
-.r{display:flex;flex-wrap:wrap;gap:8px}button{min-height:44px;padding:0 14px;background:#1b1214;border:1px solid #5a3d38;border-radius:8px;color:#f1e9e4;font:inherit;cursor:pointer;text-align:left}
-button.on{background:#6b2f1c;border-color:#ff9a5c}label{display:flex;gap:10px;align-items:center;margin:6px 0}input[type=range]{flex:1;min-width:0;height:36px;accent-color:#ff9a5c}output{min-width:3.5em;text-align:right;font-variant-numeric:tabular-nums}
-#s{position:fixed;left:0;right:0;bottom:0;background:#160d0f;padding:8px 16px;font-size:13px;color:#c9b5aa}details summary{min-height:44px;display:flex;align-items:center;color:#c9b5aa;cursor:pointer}
+body{margin:0 auto;padding:16px 16px 72px;max-width:960px;background:#050607;color:#e8e6e1;font:16px/1.5 system-ui,"Noto Sans SC",sans-serif}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 8px;color:#a9b0b4;font-weight:600}p{margin:4px 0;color:#a9b0b4}
+.r{display:flex;flex-wrap:wrap;gap:8px}button{min-height:44px;padding:0 14px;background:#101518;border:1px solid #34424a;border-radius:8px;color:#e8e6e1;font:inherit;cursor:pointer;text-align:left}
+button.on{background:#5a2a1a;border-color:#ff8a4c}label{display:flex;gap:10px;align-items:center;margin:6px 0}input[type=range]{flex:1;min-width:0;height:36px;accent-color:#ff8a4c}output{min-width:3.5em;text-align:right;font-variant-numeric:tabular-nums}
+#s{position:fixed;left:0;right:0;bottom:0;background:#0a0e10;padding:8px 16px;font-size:13px;color:#a9b0b4}details summary{min-height:44px;display:flex;align-items:center;color:#a9b0b4;cursor:pointer}
 </style></head><body>
-<h1>听音台 <small>Audio bench</small></h1><p>点一下就响。第一次点要等一两秒。 Tap to listen; the first tap takes a second or two.</p>
+<h1>听音台 <small>Audio bench</small></h1><p>点一下就响。第一次点要等一两秒。戴耳机听一遍，再用手机喇叭听一遍。 Tap to listen; the first tap takes a second or two.</p>
+<h2>主要的曲子 The score</h2><div class="r" id="scenes"></div>
+<h2>局势 How the match stands <small>（先点一个种族 choose a people first）</small></h2><div class="r" id="moods"></div>
+<h2>单听一层 One layer alone</h2><div class="r" id="layers"></div>
+<h2>那一个长音 The one held note <small>（九关降一个八度 an octave in nine missions）</small></h2><div class="r" id="tone"></div>
+<h2>九关开场 The nine openings</h2><div class="r" id="story"></div>
+<h2>从一光年外听 Heard from one light year out <small>（剧透 spoilers）</small></h2><div class="r" id="far"></div>
+<h2>一道命令 An order</h2><div class="r" id="order"></div>
+<h2>战场 In a match</h2><div class="r" id="acts"></div>
 <h2>界面 Interface</h2><div class="r" id="ui"></div>
-<h2>音乐 Music</h2><div class="r" id="scenes"></div>
-<h2>局势 Mood</h2><div class="r" id="moods"></div>
-<label>第几分钟 Minute<input type="range" id="min" min="0" max="10" step="0.25" value="0"><output id="mo">0:00</output></label>
 <label>音乐 Music<input type="range" id="vm" min="0" max="1" step="0.05" value="0.75"></label><label>音效 Effects<input type="range" id="vs" min="0" max="1" step="0.05" value="0.9"></label>
-<h2>战役里的时刻 Campaign moments <small>（剧透 spoilers）</small></h2><div class="r" id="story"></div>
-<h2>对战里的事 In a match</h2><div class="r" id="acts"></div>
 <details><summary>全部音效 All effects</summary><div class="r" id="fx"></div></details><div id="s">—</div>
 <script type="module">
-import { createAudio, mix } from '../js/audio/index.js';
+import { createAudio, mix, OUTSIDE } from '../js/audio/index.js';
 import * as score from '../js/audio/score.js';
 import * as effects from '../js/audio/effects.js';
-window.SO = { createAudio, mix, score, effects };
-const $ = i => document.getElementById(i), cam = { x: 48 * 256, y: 27 * 256, zoom: 1 }, wait = s => new Promise(r => setTimeout(r, s * 1000));
-let a = null, tick = 0, run = 0, st = { intensity: 0, tide: 'flood', faction: null }, mission = null;
-const view = () => ({ tick, me: { id: 0, faction: st.faction }, players: [{ faction: st.faction }, { faction: st.faction === 'chord' ? 'wane' : 'chord' }], squads: [], tide: { phase: st.tide }, mission: mission ? { id: mission } : null });
-const audio = () => { if (!a) { a = window.demo = createAudio(); a.scene('silence'); a.setVolume({ music: +$('vm').value, sfx: +$('vs').value }); a.unlock(); setInterval(() => { if (st.faction) { tick++; step([]); } }, 50); } return a; };
-const step = ev => a.onEvents(ev, view(), cam), fire = (...ev) => { tick++; step(ev); }, say = k => fire({ type: 'missionEvent', key: `story.${mission}.${k}`, who: 'x' });
+import { TRIM } from '../js/audio/levels.js';
+window.SO = { createAudio, mix, score, effects, TRIM };
+const $ = i => document.getElementById(i), cam = { x: 0, y: 0, zoom: 1, halfW: 5000 }, wait = s => new Promise(r => setTimeout(r, s * 1000));
+let a = null, tick = 0, run = 0, faction = null, mission = null, level = 0, burn = 0, solo = null;
+const UNITS = { man: ['picket', 'frigate', 'lancer'], slow: ['mote', 'bulk', 'spine'], fall: ['shard', 'stone', 'needle'] }, FOE = { man: 'slow', slow: 'fall', fall: 'man' };
+const view = () => ({ tick, me: { id: 0, faction }, players: [{ faction }, { faction: FOE[faction] }], squads: [], mission: mission ? { id: mission } : null });
+const step = ev => a.onEvents(ev, view(), cam), fire = (...ev) => { tick++; step(ev); };
+/** a fight at one or two places, thirty cells apart */
+function brawl() { const ev = [], u = UNITS[Math.random() < 0.5 ? faction : FOE[faction]], side = burn > 1 && Math.random() < 0.5 ? 1 : -1, x = burn > 1 ? side * 3800 : 0; if (Math.random() < 0.35) ev.push({ type: 'shot', unit: u[Math.random() * 3 | 0], owner: 1, x: x + Math.random() * 1500, y: Math.random() * 1500, x1: x, y1: 0 }); if (Math.random() < 0.012) ev.push({ type: 'death', owner: 1, x, y: 0 }); return ev; }
+const audio = () => { if (!a) { a = window.demo = createAudio(); a.scene('silence'); a.setVolume({ music: +$('vm').value, sfx: +$('vs').value }); a.unlock(); setInterval(() => { if (faction) { tick++; step(burn ? brawl() : []); if (tick % 10 === 0) a.setMood({ intensity: level, faction }); } }, 50); } return a; };
 const btn = (box, text, f) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => { audio(); f(b); }; $(box).append(b); return b; };
-const only = (...on) => { for (const box of ['scenes', 'story']) for (const x of $(box).children) x.classList.toggle('on', on.includes(x)); };
-function match(faction, m = null, o = {}) { run++; tick = 0; $('min').value = 0; mission = m; st = { intensity: 0, tide: 'flood', faction, ...o }; a.scene('match', { faction, mission: m }); a.setMood(st); step([]); return run; }
-const stop = n => { run++; st.faction = null; mission = null; a.scene(n); };
-const ready = async () => { for (let i = 0; i < 100 && a.ready.waiting; i++) await wait(0.05); };
-for (const [t, n] of [['标题 Title', 'title'], ['穗 The Sheaf', 'wane'], ['礁 The Reef', 'chord'], ['汐 The Swell', 'ebb'], ['胜 Victory', 'win'], ['败 Defeat', 'lose'], ['停 Stop', 'silence']]) btn('scenes', t, b => { only(b); if (['wane', 'chord', 'ebb'].includes(n)) match(n); else { stop('silence'); a.scene(n); } });
-for (const [t, v] of [['平静 Calm', 0], ['紧张 Tense', 0.4], ['交战 Battle', 0.9]]) btn('moods', t, () => { st.intensity = v; a.setMood({ intensity: v }); }); // quietens only after 12 s, as in a match
-for (const [t, v] of [['涨 Flood', 'flood'], ['落（汐全体睡着）Ebb', 'ebb']]) btn('moods', t, () => { st.tide = v; fire({ type: 'tideTurn', phase: v }); });
-$('min').oninput = e => { audio(); tick = Math.max(1, e.target.value * 1200 | 0); if (st.faction) step([]); };
+const only = on => { for (const box of ['scenes', 'layers', 'tone', 'story', 'far']) for (const x of $(box).children) x.classList.toggle('on', x === on); };
+const hushSolo = () => { if (solo) { const { c, s } = solo; solo = null; try { s.stop(); } catch (e) { /* done */ } c.close(); } };
+function halt(n = 'silence') { run++; hushSolo(); faction = null; mission = null; level = burn = 0; a.scene(n); return run; }
+function match(f, m = null) { halt(); faction = f; mission = m; tick = 0; a.scene('match', { faction: f, mission: m }); a.setMood({ intensity: 0, faction: f }); step([]); return run; }
+const ready = async k => { for (let i = 0; i < 160 && (k ? !a.bank.has(k) : a.ready.waiting); i++) await wait(0.05); };
+/** one buffer by itself, at the level it has in the game */
+async function alone(key, rate = 1, loop = true, lamp = 0) { hushSolo(); const { renderPiece, drain } = await import('../js/audio/kit.js'), { recipe } = await import('../js/audio/recipes.js'), c = new AudioContext(), r = drain(renderPiece(recipe(key))), b = c.createBuffer(r.data.length, r.data[0].length, r.rate); r.data.forEach((d, i) => b.copyToChannel(d, i)); const g = c.createGain(); g.gain.value = 1.1 * 10 ** ((TRIM[key] ?? 0) / 20) * (lamp ? 1.8 : 1); g.connect(c.destination); const s = c.createBufferSource(); s.buffer = b; s.loop = loop; s.playbackRate.value = rate; s.connect(g); s.start(); if (lamp) { const h = c.createBufferSource(), q = c.createGain(); h.buffer = b; h.loop = true; h.playbackRate.value = 2 * lamp; q.gain.value = 0.25; h.connect(q).connect(g); h.start(0, 5); } solo = { c, s }; }
+
+btn('scenes', '标题 Title', b => { halt('title'); only(b); });
+for (const [t, n] of [['人类 · 四十瓦 Mankind', 'man'], ['迟 · 一个和弦 The Slow', 'slow'], ['垂 · 三道弧线 The Falling', 'fall']]) btn('scenes', t, b => { match(n); only(b); });
+for (const [t, n] of [['胜 Victory', 'win'], ['败 Defeat', 'lose']]) btn('scenes', t, b => { halt(n); only(b); });
+btn('scenes', '停 Stop', () => { halt(); only(null); });
+const need = f => { if (!faction || (f && faction !== f)) match(f ?? 'man'); };
+for (const [t, v, n] of [['平静 Calm', 0, 0], ['紧张 Tense', 0.4, 0], ['交战 Battle', 0.9, 1], ['两线都在打 Two fronts', 1, 2]]) btn('moods', t, () => { need(); level = v; burn = n; }); // quietens only after 12 s, as in a match
+btn('moods', '跳到第 5 分钟 To minute 5', () => { need(); tick = Math.max(tick, 6000); });
+for (const [f, set] of [['人 Man', 'man'], ['迟 Slow', 'slow'], ['垂 Fall', 'fall']]) for (const n of Object.keys(score.SETS[set].stems)) btn('layers', `${f} · ${n}`, async b => { halt(); only(b); await wait(0.3); alone(`m/${set}/${n}`); });
+score.SINK.forEach((s, i) => btn('tone', `${i + 1}`, async b => { halt(); only(b); alone('m/tone/tone', 2 ** (s / 12), true, 2 ** (score.LAMP[i] / 12)); }));
+const NAMES = ['松手 Let go', '旧光 Old light', '那张表 The table', '切 The cut', '雨 Rain', '抢中央 The middle', '停火 Ceasefire', '期限 The date', '一切正常 All nominal'];
+NAMES.forEach((t, i) => btn('story', `${i + 1} · ${t}`, b => { match('man', `m${i + 1}`); only(b); }));
+btn('far', '报数，在里面听 The report, inside', b => { halt(); only(b); a.report({}); });
+for (const d of [2886, 3100, 3160, 3200, 3215, 3219]) btn('far', `第 ${d} 天的报数 Day ${d}`, b => { halt(); only(b); a.report({ day: d, outside: true }); });
+btn('far', '整个结局，约 75 秒 The whole ending', b => { halt(); only(b); a.outside(OUTSIDE); });
+btn('far', '无记录 No record', b => { halt('noRecord'); only(b); });
+btn('far', '骆英来信 A letter from outside', b => { halt(); only(b); a.letter({ day: 2900 }); });
+btn('far', '最后三趟光 Three crossings', b => { halt(); only(b); a.cue('crossings'); });
+btn('far', '外岗点灯 They light a lamp', b => { halt(); only(b); a.cue('lamp'); });
+btn('far', '不点 They do not', b => { halt(); only(b); a.cue('dark'); });
+for (const s of [1, 3, 6]) btn('order', `光走 ${s} 秒 ${s} s of light`, async () => { need(); await ready('s/ack.man.go~2'); const f = faction; fire({ type: 'orderSent', id: 1, squad: 1, eta: s * 20, owner: 0 }); await wait(s); if (faction !== f) return; fire({ type: 'orderHere', id: 1, squad: 1, owner: 0, x: 3000, y: 0 }); a.ack(UNITS[f][1], 'go', { x: 3000, y: 0 }); });
+btn('order', '预令自己响了 A standing order goes off', async () => { need('man'); await ready('s/standing'); fire({ type: 'standing', squad: 1, owner: 0, x: 2500, y: 0 }); });
+const ACTS = [['绞索吃劲 The winch strains', 'winch.start'], ['星收进来了 A star comes in', 'star.in'], ['甩出一颗星 A star flung out', 'star.fling'], ['两星相撞，点灯 Two stars, a lamp', 'lamp.on'], ['出手 A sling lets go', 'sling.release'], ['落地 One lands', 'sling.land'], ['三发同到 Three land together', 'sling.many'], ['迟在想 The Slow thinks', 'slow.think'], ['迟同时动手 It acts, everywhere', 'slow.act'], ['迟被切开 It is cut', 'slow.cut'], ['被钩住 A hook takes hold', 'hook.on'], ['脚下松动 The ground gives', 'grip.low'], ['打在自己船上 A blow on your hull', 'hull'], ['船毁 A ship dies', 'death'], ['一队没了 A squad is lost', 'squadLost'], ['旗舰没了 The flagship is lost', 'flag.lost'], ['一族被甩出去 A whole people flung out', 'core.out']];
+const sound = async n => { for (let i = 0; i < 60 && !a.play(n); i++) await wait(0.05); };
+for (const [t, n] of ACTS) btn('acts', t, () => sound(n));
+for (const [t, n] of [['点 Tap', 'tap'], ['选中 Select', 'select'], ['下令 Order', 'order'], ['确认、购买 Confirm, buy', 'confirm'], ['撤回 Pull back', 'back'], ['不行 Refused', 'deny'], ['打开 Open', 'open'], ['关上 Close', 'close'], ['慢下来 Slow on', 'focusOn'], ['恢复 Slow off', 'focusOff']]) btn('ui', t, async () => { await ready('s/ui.' + n); a.ui(n); });
+for (const n of Object.keys(effects.VARIANTS)) btn('fx', n, () => sound(n));
 $('vm').oninput = e => audio().setVolume({ music: +e.target.value }); $('vs').oninput = e => audio().setVolume({ sfx: +e.target.value });
-/** a scene: [seconds to wait, what to do]... ; another tap ends it */
-const moment = (text, faction, m, o, list) => btn('story', text, async b => { only(b); const id = match(faction, m, o); await wait(0.3); await ready(); for (const [s, f] of list) { await wait(s); if (id !== run) return; typeof f === 'string' ? say(f) : f(); } });
-const win = () => { st.faction = null; a.scene('win'); };
-moment('一 · 开闸，天亮了 Daylight', 'wane', 'm1', {}, [[3, 'open']]);
-moment('一 · 「守到——」 "Hold until—"', 'wane', 'm1', { intensity: 0.4 }, [[5, () => { say('until'); fire({ type: 'wave' }); }], [6, win]]);
-moment('三 · 都睡了 Everyone asleep', 'ebb', 'm3', {}, [[8, () => { st.tide = 'ebb'; fire({ type: 'tideTurn', phase: 'ebb' }); }], [0.5, 'asleep1']]);
-moment('五 · 「求你。」 "Please."', 'wane', 'm5', { intensity: 0.4 }, [[2, 'old'], [8, 'old3'], [8, 'please'], [4, 'flash'], [9, 'quiet']]);
-moment('六 · 天还亮着 Still light', 'wane', 'm6', {}, [[30, 'line2']]);
-moment('八 · 学来的声音 A learned voice', 'chord', 'm8', { intensity: 0.4 }, [[6, 'shut'], [11.5, 'when2'], [10, 'tCarry']]);
-moment('九 · 最后一段路 The last approach', 'wane', 'm9', { intensity: 0.8 }, [[14, 'part'], [14, 'sails'], [14, 'way'], [16, 'stop'], [5, 'until'], [4, 'today'], [13, win], [16, () => a.cue('story.m9.close5')]]);
-moment('九 · 只听到家 Only the homecoming', 'wane', 'm9', {}, [[0.2, win], [12, () => a.cue('story.m9.close5')]]);
-const need = f => { if (!st.faction) match(f); };
-btn('acts', '下令，光到了 Order out, light lands', async () => { need('wane'); await ready(); fire({ type: 'orderSent', squad: 1, x: cam.x, y: cam.y, eta: 40 }); await wait(2); fire({ type: 'orderHere', squad: 1, x: cam.x + 3000, y: cam.y }); a.ack({ wane: 'thrower', chord: 'arbalest', ebb: 'slinger' }[st.faction], 'go', { x: cam.x + 3000, y: cam.y }); });
-btn('acts', '移旗 Flag moved', async () => { need('wane'); await ready(); fire({ type: 'flagMoving', squad: 1 }); await wait(3); tick += 60; fire({ type: 'flagSet', squad: 1 }); });
-btn('acts', '旗丢了，静默 8 秒 Flag lost', async () => { need('wane'); await ready(); fire({ type: 'flagLost', squad: 1 }); });
-btn('acts', '断联，5 秒后接回 Lost, then back', async () => { need('wane'); await ready(); fire({ type: 'linkLost', owner: 0 }); await wait(5); fire({ type: 'linkBack', owner: 0 }); });
-btn('acts', '耀斑，20 秒 Flare, 20 s', async () => { need('wane'); await ready(); const t0 = tick; fire({ type: 'strikeCalled', at: t0 + 400 }); while (tick < t0 + 400) await wait(0.02); fire({ type: 'strikeLand', owner: 0, x: cam.x, y: cam.y }); });
-btn('acts', '一场混战 A brawl', async () => { need('wane'); await ready(); for (let i = 0; i < 70; i++) { fire({ type: 'shot', kind: ['slinger', 'thrower', 'arbalest', 'warden', 'ferry', 'tinder'][i % 6], x: cam.x + (Math.random() - .5) * 8000, y: cam.y + (Math.random() - .5) * 3000 }, { type: 'hit', x: cam.x, y: cam.y }); await wait(0.09); } });
-btn('acts', '漩涡 Eddy', async () => { need('ebb'); await ready(); fire({ type: 'abilityCast', ability: 'vortex', x: cam.x, y: cam.y }); });
-for (const [t, n] of [['点 Tap', 'tap'], ['选中 Select', 'select'], ['下令 Order', 'order'], ['确认、购买 Confirm, buy', 'confirm'], ['撤回 Pull back', 'back'], ['不行 Refused', 'deny'], ['打开 Open', 'open'], ['关上 Close', 'close'], ['慢下来 Slow on', 'focusOn'], ['恢复 Slow off', 'focusOff']]) btn('ui', t, async () => { for (let i = 0; i < 60 && !a.bank.has('s/ui.' + n); i++) await wait(0.05); a.ui(n); });
-btn('ui', '连着听一遍 All in turn', async () => { for (let i = 0; i < 60 && !a.bank.has('s/ui.focusOff'); i++) await wait(0.05); for (const n of ['tap', 'tap', 'tap', 'select', 'order', 'confirm', 'back', 'deny', 'open', 'close', 'focusOn', 'focusOff']) { a.ui(n); await wait(n === 'tap' ? 0.25 : 0.9); } });
-for (const n of Object.keys(effects.VARIANTS)) btn('fx', n, async () => { if (!a.play(n)) { for (let i = 0; i < 40 && !a.play(n); i++) await wait(0.05); } });
-setInterval(() => { const m = tick / 1200; $('mo').textContent = `${m | 0}:${String((tick / 20 | 0) % 60).padStart(2, '0')}`; if (a) { const r = a.ready; $('s').textContent = `已合成 ${r.bank}，排队 ${r.waiting}，用时 ${(r.cpu / 1000).toFixed(1)} 秒 · ${r.set || '—'} ${r.state} · ${[...Object.entries(r.stems).filter(x => x[1] !== null).map(x => x[0]), ...r.pieces].join(' + ')}${r.hushed ? ' · 音乐让开' : ''}`; } }, 300);
+setInterval(() => { if (!a) return; const r = a.ready; $('s').textContent = `已合成 ${r.bank}，排队 ${r.waiting}，用时 ${(r.cpu / 1000).toFixed(1)} 秒 · ${r.set || '—'} ${faction ? `${r.state} ${tick / 1200 | 0}:${String((tick / 20 | 0) % 60).padStart(2, '0')}` : ''} · ${[...Object.entries(r.stems).filter(x => x[1] !== null).map(x => x[0]), ...r.pieces].join(' + ')}${r.hushed ? ' · 音乐让开 hushed' : ''}`; }, 300);
 </script></body></html>

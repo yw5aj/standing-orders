@@ -10,6 +10,7 @@
 // same recording at the rate redshift.js gives. RULE: nothing in the score knows the date of the door. F sharp, the warm third, is kept for the outpost's lamp ('lamp').
 export const REPORT = [[0, 1, 2], [1, 1, 7], [2, 1, 5], [3, 4, 0]]; // [beat, length, semitones over D]
 export const SINK = [0, -2, -4, -5, -7, -9, -10, -11, -12];
+export const LAMP = [0, 0, 0, 2, 2, 2, 5, 7, 10]; // and high above it, faintly, the lamp as they see it, which climbs: its light turns blue on the way down to them
 
 const N = (i, t, m, d, v, o = {}) => ({ i, t, m, d, v, o });
 const each = (n, f) => Array.from({ length: n }, (_, i) => f(i)).flat();
@@ -69,7 +70,7 @@ const landing = (t, v, m = 50, boom = 0.7) => [N('stone', t, m, 1, v, { boom, se
 const together = (t, from, v, m = 50) => [...from.map(([dt, top, pan], k) => arc(t - dt, t, top - 9 + k, top, 45 + k * 2, v * 0.75, { pan, near: 0.96 })), ...landing(t, v, m)]; // several throws, one arrival
 const rain = (len, n, seed, v) => { let a = seed; const r = () => (a = a * 16807 % 2147483647) / 2147483647; return each(n, () => { const t = r() * (len - 1.2), d = 0.35 + 0.6 * r(), p = r() * 1.6 - 0.8, top = [93, 88, 86, 91, 81][r() * 5 | 0]; return [arc(t, t + d, top, top, top - 20 - 8 * r(), v * (0.4 + 0.5 * r()), { pan: p, near: 0.9, wind: 0.5 }), N('stone', t + d, [62, 67, 69, 74, 57][r() * 5 | 0], 0.4, v * (0.25 + 0.3 * r()), { pan: p, boom: 0.35 })]; }); };
 const fall = { bpm: 60, bar: 2, stems: {
-  bed: { beats: 41, wet: 0.3, notes: [N('endless', 0, 26, 41, 1, { octaves: 1, at: 330, width: 1 }), N('air', 6, 0, 17, 0.35, { f0: 900, f1: 260, peak: 0.3, pan: -0.5 }), N('air', 25, 0, 15, 0.3, { f0: 700, f1: 200, peak: 0.25, pan: 0.5 })] },
+  bed: { beats: 41, rate: 12000, wet: 0.3, notes: [N('endless', 0, 26, 41, 1, { octaves: 1, at: 330, width: 1 }), N('air', 6, 0, 17, 0.35, { f0: 900, f1: 260, peak: 0.3, pan: -0.5 }), N('air', 25, 0, 15, 0.3, { f0: 700, f1: 200, peak: 0.25, pan: 0.5 })] },
   theme: { beats: 67, wet: 0.65, notes: [ // three throws, each comes back; the tops are E, A, G. The fourth is let go from the top and does not come back until D.
     arc(1, 7.4, 62, 76, 50, 0.85, { pan: -0.3 }), ...landing(7.4, 0.4, 50, 0.4), arc(9.2, 17.1, 62, 81, 50, 0.95, { pan: 0.3 }), ...landing(17.1, 0.45, 50, 0.4), arc(19.3, 26.7, 62, 79, 50, 0.9, { pan: -0.1 }), ...landing(26.7, 0.45, 50, 0.4), arc(30, 42.5, 81, 86, 38, 1, { pan: 0, sub: 0.3, near: 0.95 }), ...landing(42.5, 0.9, 50, 1),
     arc(48.5, 54.8, 64, 76, 50, 0.4, { pan: 0.6 }), arc(50.1, 56.9, 64, 81, 50, 0.4, { pan: -0.6 }), ...landing(56.9, 0.3, 57, 0)] },
@@ -88,7 +89,7 @@ const title = { bpm: 60, bar: 4, stems: { piece: { beats: 60, rate: 12000, wet: 
 const tone = { bpm: 60, bar: 4, stems: { tone: { beats: 16, rate: 12000, wet: 0, notes: [N('held', 0, 50, 16, 1, {})] } } };
 export const SETS = { title, man, slow, fall, tone };
 /** the last mission has all three on the field, so it borrows: 'slow/bed' = that part of another set */
-export const LAST = ['slow/bed', 'fall/bed', 'slow/battle'];
+export const LAST = ['slow/bed', 'fall/bed'];
 
 // ---------------------------------------------------------------- one-off pieces
 const once = (bpm, beats, notes, o = {}) => ({ bpm, beats, loop: false, wet: 0.55, notes, ...o });
@@ -99,7 +100,7 @@ export const PIECES = {
   // from Luo Ying, one light year out: 这边都好。你们那边亮吗？ A statement, a question; the question stays up.
   letter: once(66, 9, [N('tick', 0, 84, 0.05, 0.3), ...tune('whistle', 0.3, [[0, 1, 74], [1, 1, 76], [2, 2.4, 74, 0.9], [5, 0.5, 69], [5.5, 0.5, 74], [6, 1, 76], [7, 3, 81, 0.95]], 0.9, {})], { rate: 12000 }),
 
-  // the nine openings, played under the first words of each mission
+  // the openings, played under the first words of each mission
   m1: once(66, 16, [...swell(0, [50, 57, 62], 8, 0.55), ...tune('reed', 1, SONG.slice(0, 9), 0.8, { pan: 0.1 }), ...swell(8.5, [45, 57, 64], 7.5, 0.5), N('strain', 11, 57, 4, 0.4, { pan: -0.5, r0: 50, r1: 22, up: 0.85 }), N('stone', 15.2, 50, 1, 0.6), arc(15.2, 19, 81, 81, 50, 0.6, { pan: 0.4, near: 0.6 })]), // 松手: the rope is let go on the last note
   m2: once(66, 15, [...report('reed', 1, 62, 0.85, { pan: -0.5 }), ...report('reed', 4, 62, 0.5, { pan: 0.55, dark: 1500, send: 0.7 }), ...report('reed', 9, 62, 0.7, { pan: -0.5 }, 1, [5, 10, 7, 2]), ...report('reed', 9, 62, 0.4, { pan: 0.55, dark: 1100, send: 0.8 })]), // 旧光: what answers is only what one said before
   m3: once(66, 18, [...report('reed', 0.5, 62, 0.85, {}), ...cross(6, 3, 0.4), ...act(10, 6, 0.75, 81), arc(12, 14.4, 62, 76, 50, 0.6, { pan: -0.4 }), arc(12.8, 15.4, 62, 81, 50, 0.6, { pan: 0.4 }), arc(13.6, 16.2, 62, 79, 50, 0.6, {}), ...landing(16.2, 0.7)]), // 那张表: three peoples, one table, not one figure different
@@ -108,11 +109,13 @@ export const PIECES = {
   m6: once(72, 18, [...swell(0, [48, 55, 60, 64], 8, 0.7, { dark: 2400 }), ...swell(8, [50, 57, 62, 69], 9, 0.75, { dark: 2400 }), ...tune('reed', 0.5, [[0, 1.5, 76], [1.5, 0.5, 74], [2, 1, 72], [3, 1, 69], [4, 2, 67], [6, 1, 69], [7, 1, 72], [8, 3, 74], [11, 1, 76], [12, 4, 74]], 1, { sub: 0.4 }), ...tune('voice', 4.5, [[0, 3.4, 64], [4, 3, 69], [8, 4, 69]], 0.7, { att: 0.2, rel: 1 }), N('hull', 8.5, 62, 1, 0.5)]), // 抢中央: the only time the harmonium is played with all the stops out
   m7: once(60, 17, [...swell(0.5, [50, 57, 62, 64], 6, 0.6), ...act(0.5, 7, 0.5, 74), ...tune('reed', 1, [[0, 2, 69], [2, 2, 67], [4, 4, 62]], 0.7, {}), arc(4, 10.8, 81, 86, 45, 0.35, { near: 0.97, pan: 0.5 }), ...landing(10.8, 0.9, 45, 1), arc(9, 13.1, 81, 84, 43, 0.4, { near: 0.97, pan: -0.5 }), ...landing(13.1, 0.7, 50, 0.7), N('reed', 13.8, 57, 2, 0.35, { dark: 900 })]), // 停火: everybody agrees; what was thrown before still arrives
   m8: once(60, 15, [...each(13, b => N('wood', b, b % 4 ? 64 : 57, 0.2, 0.4 + b * 0.03, { pan: b % 2 ? 0.3 : -0.3 })), ...report('reed', 2, 62, 0.7, { dark: 1700 }, 1, [2, 7, 5, 1]), ...report('reed', 8, 62, 0.8, { sub: 0.3 }, 1, [2, 7, 5, 1]), N('strain', 5, 51, 7, 0.45, { r0: 24, r1: 48, pan: 0.4 })]), // 期限: the report, and for once its last note is a half step off
-  m9: once(66, 9, [...report('reed', 1, 62, 0.85, {})]), // 一切正常
+  // m9 has none. After its report nothing is said for a while.
 
   win: once(66, 17, [...swell(0, [48, 55, 60, 64], 8, 0.7, { dark: 2200 }), ...swell(8, [50, 57, 62], 11, 0.7, { dark: 1900 }), ...tune('reed', 0.5, [[0, 1.5, 72], [1.5, 0.5, 69], [2, 1, 67], [3, 1, 69], [4, 2.5, 72], [7, 1, 64], [8, 1, 69], [9, 1, 67], [10, 5, 62]], 0.95, { sub: 0.3 }), ...tune('voice', 7.5, [[0, 1, 64], [1, 1, 69], [2, 1, 67], [3, 5, 62]], 0.5, { att: 0.1, rel: 1.2, pan: 0.3 }), arc(9, 17, 74, 76, 30, 0.35, { pan: 0.8, near: 0.2 })]), // and somebody is leaving
   lose: once(60, 14, [N('stone', 0.2, 45, 1, 0.8), N('arc', 0.3, 81, 12, 0.7, { top: 81, end: 36, near: 0.12, sub: 0.4, pan: 0.2 }), ...tune('reed', 2.5, [[0, 1, 64], [1, 1, 69], [2, 1.6, 67, 0.7]], 0.7, { dark: 1500, send: 0.7 })]), // flung out: three notes, and too far for the fourth
   after: { bpm: 60, beats: 40, rate: 12000, wet: 0.6, notes: [...swell(0, [50, 57, 62], 10, 0.5), ...swell(10, [48, 55, 60], 10, 0.5), ...swell(20, [45, 57, 60], 10, 0.5), ...swell(30, [43, 55, 62], 10, 0.5), ...report('voice', 4, 62, 0.5, { att: 0.15, rel: 0.8, pan: -0.2 }), ...tune('reed', 24, [[0, 1, 64], [1, 1, 69], [2, 1, 72], [3, 4, 69]], 0.45, { dark: 1700, pan: 0.2 }), ...lungs(40, 0.25, -0.3)] },
+  // after the door light still crosses three times: the order goes out, the answer comes back, and the next order arrives together with the end. 30 : 10.7 : 2.5, a quarter of its length.
+  crossings: once(60, 13, [...[[0, 76, 81], [7.5, 79, 74], [10.2, 76, 81]].flatMap(([t, a, b]) => [N('glass', t, a, 0.16, 0.8, { rel: 0.3, send: 0.7 }), N('glass', t + 0.2, b, 0.5, 0.9, { rel: 1.2, send: 0.7 })])], { cut: 10.8, wet: 0.8, rate: 12000 }),
   // the outpost strikes its lamp: two brown stars, one blow, and the only F sharp in the game
   lamp: once(60, 20, [arc(0, 3.6, 69, 74, 50, 0.6, { pan: -0.6, near: 0.97 }), arc(0.4, 3.6, 69, 74, 50, 0.6, { pan: 0.6, near: 0.97 }), ...landing(3.6, 0.9, 50, 1), ...[50, 57, 62, 66, 69, 74].map((m, k) => N('reed', 4.2 + k * 0.5, m, 13 - k * 0.5, 0.5, { swell: 0.45, pan: k * 0.3 - 0.75, dark: 2200, send: 0.5 })), ...tune('whistle', 8, [[0, 1, 76], [1, 1, 81], [2, 1, 79], [3, 5, 78, 0.8]], 0.7, {})]),
 };

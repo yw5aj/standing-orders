@@ -1,5 +1,5 @@
 // Dead stars, the winch, the sum, the door, the cores and their hooks.
-import { STAR, WINCH, FLING, DOOR, CORE, ECON, LEAVE, LAMP, UNITS, STRAY, S, D } from './data.js';
+import { WINCH, FLING, DOOR, CORE, ECON, STRAY, S, D } from './data.js';
 import { squadOf, starOf, near, hostile, emit, hurt, kill, massOf, thin, radiusAt, idiv, isqrt, dist, fac } from './core.js';
 
 export const sumOf = (g) => { let m = g.base; for (const pl of g.players) if (!pl.gone) m += massOf(pl); return m; };
@@ -104,4 +104,3 @@ export function updateDoor(g) { // nobody is told. Only the record knows
   g.prog += rate(g, 2 * sumOf(g));
   if (!g.shutAt && g.prog >= FULL) g.shutAt = g.tick;
 }
-export { STAR, LEAVE, LAMP, UNITS };
