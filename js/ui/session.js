@@ -34,7 +34,8 @@ export class Session {
   trace(a) { return this.sim('trace', this.view, a); }
   aim(a) { return this.sim('aim', this.view, a); }
   pullInfo(star) { return this.sim('pullInfo', this.view, star); }
-  willDelay(r) { return this.sim('willDelay', r) ?? Math.round(2 * r / (this.view.field.light || 123)); }
+  /** The light has to reach the circle and cross it. */
+  willDelay(r, at) { const e = this.view.eye, far = at && e ? Math.round(Math.hypot(at.x - e.x, at.y - e.y)) : 0; return this.sim('willDelay', r, far) ?? Math.round(2 * r / (this.view.field.light || 123)); }
   /** Advance by real milliseconds. Returns the interpolation factor. */
   advance(ms) {
     if (this.paused || this.over()) return 1; this.acc += Math.min(ms, 250) * this.speed; let n = 0; const most = 5 * this.speed;

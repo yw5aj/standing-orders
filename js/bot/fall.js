@@ -8,7 +8,7 @@ export function fall(m) {
   m.buy({ stone: 3, shard: 2.4, needle: 2.4, anchor: live.some((s) => s.unit === 'anchor') || t < sec(60) ? 0.2 : 1 }, P.rush ? ['shard', 'stone'] : []);
   m.gone = m.gone || new Map(); const ground = live.filter((s) => s.state !== 'fly' && t > (m.gone.get(s.id) || 0) && !s.cd), idle = ground.filter((s) => !m.rope(s)); if (!ground.length) return;
   // flight for one squad to a place; hard: 0..1 of the strongest pull
-  const shot = (s, to, hard = 0.8) => { const a = SIM.aim && SIM.aim(v, { squad: s.id, x: Math.round(to.x + (L.lead ? 0 : (m.rnd() - 0.5) * 5 * C)), y: Math.round(to.y + (L.lead ? 0 : (m.rnd() - 0.5) * 5 * C)), speed: Math.round(vmin + (vmax - vmin) * hard) }); return a && { s, a, eta: (s.eta || 0) + a.ticks }; };
+  const shot = (s, to, hard = 0.8) => { const a = SIM.aim && SIM.aim(v, { squad: s.id, x: Math.round(to.x + (L.lead ? 0 : (m.rnd() - 0.5) * 5 * C)), y: Math.round(to.y + (L.lead ? 0 : (m.rnd() - 0.5) * 5 * C)), speed: Math.round(vmin + (vmax - vmin) * hard) }); return a && a.vx * a.vx + a.vy * a.vy > 256 * 0.51 * vmin * vmin && { s, a, eta: (s.eta || 0) + a.ticks }; };
   const send = (w, plans, why) => { // the slowest first; the others wait, so that all come down together
     const last = Math.max(...plans.map((q) => q.eta)); for (const q of plans) { const hold = L.lead >= 1 ? last - q.eta : 0, at = t + L.delay + hold; m.want(w, { type: 'launch', squad: q.s.id, vx: q.a.vx, vy: q.a.vy, ticks: q.a.ticks }, () => { m.gone.set(q.s.id, at + q.eta + 20); const j = m.job(q.s); j.sig = why; j.at = t; j.rope = 0; }, at); idle.splice(idle.indexOf(q.s), 1); }
   };
@@ -24,7 +24,7 @@ export function fall(m) {
   if (!P.rush && (!end || m.left < 60)) { const b = m.pickStar(idle.filter((s) => s.state !== 'fight'), 3.8); if (b) { m.pull(84, b); idle.splice(idle.indexOf(b.s), 1); } }
   if (!P.rush && !end && idle.length) { // or is thrown to one
     let b = null, bv = -INF; const lines = me.lines || { used: 0, max: 2 }, coming = live.filter((s) => m.job(s).sig === 'star' && t - m.job(s).at < 260).length;
-    if (lines.used + coming < Math.min(lines.max, L.lines)) for (const q of m.stars) { if (q.state === 'winched' && q.by === m.p || !m.mayPull(q.mass) || t - (m.asked.get(q.id) || -999) < 300 || live.some((s) => near(s, q, 3.6))) continue; for (const s of idle) { if (s.state === 'fight' || m.foeAt(q, 6) > worth(s) * 0.6) continue; const k = m.starValue(q, s); if (k > bv) { bv = k; b = { q, s }; } } }
+    if (lines.used + coming < Math.min(lines.max, L.lines)) for (const q of m.stars) { if (q.state === 'winched' && q.by === m.p || q.sent || !m.mayPull(q.mass) || t - (m.asked.get(q.id) || -999) < 300 || live.some((s) => near(s, q, 3.6))) continue; for (const s of idle) { if (s.state === 'fight' || m.foeAt(q, 6) > worth(s) * 0.6) continue; const k = m.starValue(q, s); if (k > bv) { bv = k; b = { q, s }; } } }
     if (b) { const p = shot(b.s, b.q, 0.8); if (p) { m.asked.set(b.q.id, t - 300 + Math.min(290, p.eta)); send(80, [p], 'star'); } }
   }
   if (!idle.length) return;

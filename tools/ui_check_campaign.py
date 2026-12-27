@@ -42,7 +42,7 @@ with chrome() as b:
                     P.wait(1000); P.tap(300, 100); P.wait(1000); P.tap(300, 100); P.wait(3200); P.shot(g + '_ship'); P.tap(300, 100); P.wait(400); P.tap(300, 100); P.wait(200)
                 else:
                     P.wait(700); P.tap(300, 100); P.p.wait_for_selector('.cm-slipb', timeout=15000); P.wait(1500); P.shot(f'{g}_{how}_ask'); P.tap_el('.cm-slipb' + ('' if how == 'meet' else ':last-child'))
-                    for ms in ((3400, 6500, 9500, 6500) if how == 'meet' else (4000, 8000)): P.wait(ms); P.shot(f'{g}_{how}_{ms}')
+                    for ms in ((3400, 5200, 9600, 7000) if how == 'meet' else (4000, 8000)): P.wait(ms); P.shot(f'{g}_{how}_{ms}')
                     P.tap(300, 100)
                 P.p.wait_for_function('T.done===1', timeout=20000); ok(P.js('T.C.lampOut()'), f'{g} {how}: ends, and the lamp is gone'); P.js("()=>{const c=T.h('canvas.bg');T.root.replaceChildren(c);T.C.darkTitle(c)}"); P.wait(400); P.shot(g + '_title') if how == 'meet' else None
         if 'hud' in want and w == 740:

@@ -13,15 +13,16 @@ T_(2981, 'soon', say('largo', 'soon')); T_(3031, 'plumb', say('feng', 'plumb'));
 T_(3151, 'stones', [say('plumb', 'stones'), { rain: [[-6, -5, 'stone'], [6, -4, 'shard'], [0, 7, 'needle']].map(([x, y, unit]) => ({ x: U(x), y: U(y), x0: U(30), y0: U(-20), ticks: sec(20), shown: sec(20), unit, p: 1, dmg: 260, leave: true })) }]);
 T_(3174, 'hooked', say('feng', 'hooked')); T_(3182, 'nine', say('feng', 'nine'));
 T_(3189, 'slot', [flag('slot'), choose('order', key('slot'), [{ id: 'o_fling', key: key('oFling') }, { id: 'o_leave', key: key('oLeave') }, { id: 'o_letgo', key: key('oLetGo') }])]);
-T_(3205, 'jar', say('ding', 'jar'));
+T_(3195, 'checked', say('ruta', 'checked'));
+T_(3208, 'jar', say('ding', 'jar'));
 triggers.push({ id: 'report', if: { at: tickOf(3221) }, do: say('ding', 'report') });
 // the order. Given in time it leaves by itself at 22:31; later it leaves when it is given, arrives, is carried out, and the answer is too late
 const given = any({ flag: 'o_fling' }, { flag: 'o_leave' }, { flag: 'o_letgo' });
 T('send', all({ at: SEND }, given), [{ ring: { id: 'order', ticks: RIM - SEND, x: 0, y: 0 } }, flag('sent')]);
 triggers.push({ id: 'onTime', if: { at: SEND }, do: [(q) => (q.flags.o_fling || q.flags.o_leave || q.flags.o_letgo ? flag('prompt') : {})] });
 [['o_fling', 'feng', 'gone'], ['o_leave', 'marit', 'days'], ['o_letgo', 'feng', 'loose']].forEach(([f, who, k]) => triggers.push({ id: 'back_' + f, if: all({ at: BACK }, { flag: f }, { flag: 'prompt' }), do: [say(who, k), ...(f === 'o_fling' ? [flag('departing', 2), flag('bigWin')] : f === 'o_letgo' ? [flag('departing', 1)] : [])] }));
-triggers.push({ id: 'going', if: all({ flag: 'rest_free' }, { at: SEND + sec(6) }), do: [say('rest', 'going'), flag('restGone')] });
-triggers.push({ id: 'twenty', if: { at: SEND + sec(13) }, do: say('ruta', 'twenty') }, { id: 'landed', if: { at: SEND + sec(24) }, do: [{ rain: { id: 'first', x: 0, y: 0, x0: U(20), y0: U(-20), ticks: sec(1), shown: sec(1), unit: 'needle', p: 1, r: U(0.4), dmg: 1 } }, say('plumb', 'landed')] });
+triggers.push({ id: 'going', if: all({ flag: 'rest_free' }, { at: SEND + sec(14) }), do: [say('rest', 'going'), flag('restGone')] });
+triggers.push({ id: 'twenty', if: { at: tickOf(3225.4) }, do: say('ruta', 'twenty') }, { id: 'landed', if: { at: SEND + sec(24) }, do: [{ rain: { id: 'first', x: 0, y: 0, x0: U(20), y0: U(-20), ticks: sec(1), shown: sec(1), unit: 'needle', p: 1, r: U(0.4), dmg: 1 } }, say('plumb', 'landed')] });
 letter(3240.6, 'let2', 'bright', 'bright12');
 triggers.push({ id: 'cut', if: { at: END }, do: { win: 0, why: 'cut' } });
 

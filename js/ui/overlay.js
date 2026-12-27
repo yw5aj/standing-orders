@@ -63,7 +63,7 @@ export class Overlay {
       if (q.fx & 1) { g.strokeStyle = '#eaf4ff'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 19, -2.4, -0.7); g.stroke(); }
       if (own && q.cutIn > 0) { g.globalAlpha = 0.45 + 0.55 * Math.abs(Math.sin(this.now / (q.cutIn < 120 ? 170 : 420))); g.lineWidth = 2; g.strokeStyle = '#fff'; g.beginPath(); g.arc(x, y, 19, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(q.cutIn / 400, 0, 1)); g.stroke(); g.globalAlpha = 1; }
       if (own && q.pending > 0) { g.fillStyle = '#ffeccb'; g.beginPath(); g.arc(x - S, y - S, 3, 0, TAU); g.fill(); }
-      if (q.age >= 30 && (sel || !own)) { g.font = `500 11px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(200,214,236,.85)'; g.fillText(`−${Math.round(q.age / 20)}s`, x, y - S - 9); } g.globalAlpha = 1; // how old this picture is
+      if (q.age >= 30 && (q.age <= 300 || !own) && (sel || !own)) { g.font = `500 11px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(200,214,236,.85)'; g.fillText(`−${Math.round(q.age / 20)}s`, x, y - S - 9); } g.globalAlpha = 1; // how old this picture is
       if (sel && q.order && q.order.x !== undefined) { const e = this.p(q.order.x, q.order.y); g.setLineDash([2, 6]); g.lineWidth = 1.4; g.strokeStyle = rgba(this.mine, 0.6); g.beginPath(); g.moveTo(k.x, k.y); g.lineTo(e.x, e.y); g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(e.x, e.y, 5, 0, TAU); g.stroke(); }
     }
   }

@@ -1,35 +1,18 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { isCurved, flankRoute, linkExit, simplify, mmss } from '../js/ui/geom.js';
-import { turningPoint } from '../js/ui/turning.js';
-import { dict, t, setLang } from '../js/ui/i18n.js';
-import { Session } from '../js/ui/session.js';
-import * as fake from '../js/ui/fake/sim.js';
-
-const arc = (h, n = 20) => Array.from({ length: n + 1 }, (_, i) => ({ x: i * 400 / n, y: -Math.sin(Math.PI * i / n) * h }));
-test('a natural thumb arc is a straight attack, a clear curve is a flank', () => { assert.equal(isCurved(arc(0)), false); assert.equal(isCurved(arc(70)), false); assert.equal(isCurved(arc(130)), true); });
-test('the flank swings to the side the finger drew, whichever way the squad faces', () => {
-  for (const B of [{ x: 500, y: 200 }, { x: -300, y: 200 }]) { const r = flankRoute(arc(150), { x: 100, y: 200 }, B); assert.ok(r[1].y < 200 - 50); assert.deepEqual({ x: Math.round(r[3].x), y: Math.round(r[3].y) }, B); }
-});
-test('link exit lies on the ring and is null inside', () => {
-  const L = [{ x: 0, y: 0, r: 1000 }], e = linkExit([{ x: 0, y: 0 }, { x: 3000, y: 0 }], L); assert.ok(Math.abs(e.x - 1000) < 160); assert.equal(linkExit([{ x: 0, y: 0 }, { x: 900, y: 0 }], L), null);
-});
-test('simplify keeps ends and caps points', () => { const s = simplify(arc(200, 200), 1, 8); assert.ok(s.length <= 8); assert.equal(s[0].x, 0); assert.equal(s.at(-1).x, 400); });
-test('both languages have the same keys and the same blanks', () => {
-  for (const [a, b] of [['zh', 'en'], ['en', 'zh']]) for (const [k, v] of dict[a]) { assert.ok(dict[b].has(k), `${b} lacks ${k}`); const m = s => (String(s).match(/\{\w+\}/g) || []).sort().join(); assert.equal(m(v), m(dict[b].get(k)), k); }
-});
-test('interface tone: no exclamation marks, no emoji; hints stay within 12 characters', () => {
-  for (const l of ['zh', 'en']) for (const [k, v] of dict[l]) assert.ok(!/[!！]|\p{Extended_Pictographic}/u.test(v), `${l} ${k}: ${v}`);
-  for (const [k, v] of dict.zh) if (k.startsWith('hint.')) assert.ok([...String(v).replace(/[，。、\s]/g, '')].length <= 12, `${k}: ${v}`);
-});
-test('t falls back instead of failing', () => { setLang('en'); assert.equal(t('no.such.key'), 'key'); assert.equal(t('hud.turnIn', { s: 3 }), 'Turns in 3s'); });
-const mk = () => new Session({ mods: { sim: fake, data: fake.data, bot: { createBot: () => ({ think: () => [] }) } }, cfg: { me: 'ebb', foe: 'wane', seed: 1 }, settings: { units: 'stance', link: true, fear: true } });
-test('the sim gets the same ticks whatever the frame rate', () => { const a = mk(), b = mk(); for (let i = 0; i < 600; i++) a.advance(16.6666667); for (let i = 0; i < 100; i++) b.advance(100); while (a.view.tick < b.view.tick) a.tick(); while (b.view.tick < a.view.tick) b.tick(); assert.equal(fake.hash(a.game), fake.hash(b.game)); });
-test('pause takes no orders, undo restores the earlier one', () => {
-  const s = mk(), q = s.mine()[0]; s.paused = true; assert.equal(s.issue({ type: 'retreat', squad: q.id }).reason, 'paused'); s.paused = false;
-  s.issue({ type: 'move', squad: q.id, path: [{ x: 9000, y: 9000 }], mode: 'attack' }); s.tick(); const undo = s.restore(s.squad(q.id)); s.issue({ type: 'move', squad: q.id, path: [{ x: 100, y: 100 }], mode: 'attack' }, undo); s.tick(); assert.ok(s.takeUndo()); s.tick(); assert.equal(s.squad(q.id).order.path.at(-1).x, 9000);
-});
-test('turning point names the event before the swing, not the last blow', () => {
-  const samples = []; for (let k = 0; k <= 8000; k += 40) samples.push({ tick: k, a: k < 3000 ? 400 : 700, b: k < 3000 ? 420 : Math.max(50, 420 - (k - 3000) / 8) });
-  const events = [{ tick: 1000, key: 'wellBy', side: 1, w: 0.6 }, { tick: 2950, key: 'minersKilledBy', side: 1, w: 1.2 }, { tick: 7950, key: 'squadLostBy', side: 1, w: 1.1 }]; assert.equal(turningPoint({ samples, events }, true, 8000).tick, 2950);
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
+import { petal, sling, meet, settled, band, laterBy, mmss } from '../js/ui/geom.js'; import { dict, t, setLang } from '../js/ui/i18n.js'; import { Session } from '../js/ui/session.js'; import { sideColours } from '../js/ui/theme.js';
+import * as sim from '../js/sim/index.js'; import * as data from '../js/sim/data.js'; import * as fake from '../js/ui/fake/sim.js';
+const zh = (await import('../js/i18n/zh.js')).default, en = (await import('../js/i18n/en.js')).default, flat = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? flat(v, p + k + '.') : [[p + k, v]]));
+test('the wheel: a slip chooses nothing, far out closes it', () => { assert.equal(petal(15, -20), null); assert.equal(petal(0, -60), 0); assert.equal(petal(60, 10), 1); assert.equal(petal(5, 60), 2); assert.equal(petal(-60, 5), 3); assert.equal(petal(130, 0), -1); });
+test('the sling pulls the other way and forgives', () => { assert.equal(sling(-20, 5), null); const s = sling(-80, 0); assert.ok(s.ux > 0.99 && s.k > 0.5 && s.k < 0.7); assert.equal(sling(-400, 0).k, 1); });
+test('a throw meets only marks it can reach', () => { assert.equal(meet([40, 100], 60, 120, 70), 100); assert.equal(meet([40], 60, 120, 70), null); assert.equal(meet([66, 100], 60, 120, 70), 66); });
+test('a lifting finger does not count, a resting one does', () => { const T = [{ x: 0, t: 0 }, { x: 50, t: 100 }, { x: 60, t: 190 }]; assert.equal(settled(T, 200).x, 50); assert.equal(settled(T, 400).x, 60); });
+test('the band says "any time" and nothing after it', () => { assert.deepEqual(band({ etaLo: 200, etaHi: 400 }), { lo: 10, hi: 20, any: false }); assert.equal(band({ etaLo: 0, etaHi: 90 }).any, true); assert.equal(laterBy({ etaLo: 0, etaHi: 90, mass: 50 }, 4), null); assert.equal(laterBy(null, 4), null); assert.ok(laterBy({ etaLo: 2000, etaHi: 2400, mass: 50 }, 8) > 5); assert.equal(mmss(75), '1:15'); });
+test('two sides of one people do not look alike', () => { const c = sideColours([{ faction: 'man' }, { faction: 'man' }, { faction: 'slow' }], 0); assert.equal(new Set(c).size, 3); });
+test('both languages have the same keys and the same blanks', () => { const A = new Map(flat(zh)), B = new Map(flat(en)), m = s => (String(s).match(/\{\w+\}/g) || []).sort().join(); for (const [k, v] of A) { assert.ok(B.has(k), `en lacks ${k}`); assert.equal(m(v), m(B.get(k)), k); } for (const k of B.keys()) assert.ok(A.has(k), `zh lacks ${k}`); });
+test('tone: no exclamation marks, no emoji; a first lesson says at most 14 characters', () => { for (const d of [zh, en]) for (const [k, v] of flat(d)) assert.ok(!/[!！]|\p{Extended_Pictographic}/u.test(v), `${k}: ${v}`); for (const [k, v] of Object.entries(zh.teach)) assert.ok([...v].length <= 14, `${k}: ${v}`); });
+test('every refusal and every unit of the rules has a word', () => { const src = readdirSync(new URL('../js/sim/', import.meta.url)).map(f => readFileSync(new URL('../js/sim/' + f, import.meta.url), 'utf8')).join('\n'), R = new Set([...src.matchAll(/\bno\('(\w+)'/g)].map(m => m[1])); for (const r of R) assert.ok(zh.reason[r], `no word for ${r}`); for (const u of Object.keys(data.UNITS)) assert.ok(zh.unit[u] && en.unit[u], u); for (const k of Object.keys(data.STAR)) if (data.STAR[k].time) assert.ok(zh.star[k], k); });
+test('t falls back instead of failing', () => { setLang('en'); assert.equal(t('no.such.key'), 'key'); assert.equal(t('hud.secs', { s: 3 }), 'moves in 3 s'); });
+for (const [name, m] of [['rules', { sim, data }], ['stand-in', { sim: fake, data: fake.data }]]) test(`a session plays on the ${name}: orders, clock, honest refusals`, () => {
+  const s = new Session({ mods: { ...m, bot: { createBot: () => ({ think: () => [] }) } }, cfg: { me: 'man', foes: ['slow'], seed: 5, map: 'pair' } }); for (let i = 0; i < 12; i++) s.advance(100); assert.ok(s.view.tick >= 20); assert.ok(s.mine().length >= 3); const q = s.mine().find(q => q.unit !== 'flagship');
+  assert.ok(s.issue({ type: 'move', squads: [q.id], x: 0, y: 0 }).ok); const st = s.view.stars.find(o => o.state === 'free'); assert.ok(s.pullInfo(st.id).now > 0); assert.ok(s.issue({ type: 'winch', star: st.id }).ok, 'a star held with no squad named'); s.paused = true; assert.equal(s.issue({ type: 'buy', unit: 'picket' }).reason, 'paused'); const T = s.view.tick; s.advance(500); assert.equal(s.view.tick, T);
 });

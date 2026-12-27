@@ -47,7 +47,7 @@ export function createGame({ seed = 1, map, players, options = {}, mission = nul
 function scatter(g, m) { // the same field for every seat, a little different every time
   const N = m.seats, per = m.stars.length / N, out = m.stars.map((q) => ({ ...q })), T = N === 2 ? [[1024, 0], [-1024, 0]] : [[1024, 0], [-512, 887], [-512, -887]];
   if (g._mission) return out;
-  for (let k = 3; k < per; k++) { const dx = rnd(g, D(5)) - D(2.5), dy = rnd(g, D(5)) - D(2.5); for (let i = 0; i < N; i++) { const o = out[i * per + k], [c, s] = T[i]; o.x += Math.round((dx * c - dy * s) / 1024); o.y += Math.round((dx * s + dy * c) / 1024); } }
+  for (let k = 3; k < per; k++) { const j = k === 3 ? 1 : 5, dx = rnd(g, D(j)) - D(j / 2), dy = rnd(g, D(j)) - D(j / 2); for (let i = 0; i < N; i++) { const o = out[i * per + k], [c, s] = T[i]; o.x += Math.round((dx * c - dy * s) / 1024); o.y += Math.round((dx * s + dy * c) / 1024); } }
   return out;
 }
 function produce(g) {

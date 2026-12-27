@@ -14,7 +14,7 @@ createGame({seed, map, players:[{faction, controller, team}], options, mission, 
 step(game, [{p, type, ...}])      view(game, p)      canDo(game, p, cmd) -> {ok, reason?, eta?, cost?}      hash(game)
 trace(view, {squad, vx, vy, ticks}) -> {path:[{x,y,t}...every 5 ticks], x, y, ticks}      where a throw goes; pure, uses only the view
 aim(view, {squad, x, y, speed}) -> {vx, vy, ticks} | null       solves a throw that lands on x,y; speed in units per tick, THROW.min..THROW.max
-willDelay(r) -> ticks             shipsOf(squad) -> [{i, x, y}]  (where to draw the n ships of a squad; cosmetic)
+willDelay(r, far) -> ticks (far = distance from view.eye to the centre of the circle)            shipsOf(squad) -> [{i, x, y}]  (where to draw the n ships of a squad; cosmetic)
 pullInfo(view, starId) -> {cost, now, perSec, cap, ticks, sooner}     for the long press: +now, +perSec, door sooner by `sooner` ticks
 SKIRMISH_MAPS, getMap(id)         js/sim/data.js: UNITS, ROSTER, ACTS, THEN, STAR, CORE, DOOR, THROW ...
 ```
@@ -26,16 +26,18 @@ Tools: `node tools/match.mjs man man normal greed 7` prints a match, `node tools
 ## 3. Commands ({p, type, ...}); illegal ones come back as event `rejected {cmd, reason}`
 Everybody
 - `buy {unit}` (energy taken at once, up to 5 in the queue), `cancel {i}` (money back).
-- `winch {star, squad?}` pull a star in. The squad (else the nearest free one that can) goes there and must **stay within 4 cells** until it is in; it holds its ground meanwhile. Costs 10 x mass at the start, gives 20 x mass on arrival, then income and cap for good. Two at a time.
-- `fling {star, x, y}` throw out a star already pulled in (me.pulled), 12 s, along the line from your core through x,y; it hits what it meets and is gone. `unfling {star}` stops it.
-- `leave {on}` let go, 松手离开: from 5:00 on, takes 20 s.
+- `winch {star, squad?}` pull a star in. The squad (else the nearest free one that can) goes there and must **stay within 4 cells** until it is in; it holds its ground meanwhile. Costs 10 x mass when the order leaves (comes back as `reward`, why 'back', if it comes to nothing), gives 20 x mass on arrival, then income and cap for good. Heavy stars carry old ropes (`roped`): half the way is done and they cost nothing. Two at a time, three from 12 pulled mass on, four from 28 (me.lines.max). While it pulls a squad takes 25 % less damage. The Slow can send a squad within 12 cells of the star, the Falling pull where they have landed.
+- `fling {star, x, y}` throw out a star already pulled in (me.pulled), 12 s, along the line from your core through x,y; it hits what it meets and is gone; one at a time per side. `unfling {star}` stops it, half the price is lost.
+- `leave {on}` let go, 松手离开: from 5:00 on, takes 20 s; stands still while a hook is on.
 
 `man`
-- `move {squad | squads:[ids], x, y, then?:'fight'|'back'|'hold'|'surround'|'ignore'}`; `then` = standing order 预令, default: the last one of that squad. `retreat {squad}` (to the flagship, or home), `ability {squad}` (frigate `screen`), `flag {squad|null}` (go aboard another squad, 3 s), `ignite {x, y}` (two small stars of me.pulled become a lamp there, 60 s).
+- `move {squad | squads:[ids], x, y, then?:'fight'|'back'|'hold'|'surround'|'ignore'}`; `then` = standing order 预令, default: the last one of that squad. `retreat {squad}` (to the flagship, or home), `ability {squad}` (frigate `screen`), `flag {squad|null}` (go aboard another squad: 3 s + the way of the light), `ignite {x, y}` (two small stars of me.pulled become a lamp there, 60 s).
 `slow`
-- `will {x, y, r, act:'go'|'strike'|'close'|'hold', tx, ty}` one circle, one act for everybody inside; happens when light has crossed the circle: `willDelay(r)`. `unwill {}` drops it. go = march, fighting on the way; strike = all fire one blow at tx,ty in the same tick; close = draw together at tx,ty, armoured, no fire.
+- `will {x, y, r, act:'go'|'strike'|'close'|'hold', tx, ty}` one circle, one act for everybody inside; happens when light has come from view.eye and crossed the circle: `willDelay(r, far)`. `unwill {}` drops it. go = march, fighting on the way; strike = all fire one blow at tx,ty in the same tick; close = draw together at tx,ty, armoured, no fire.
 `fall`
 - `launch {squad, vx, vy, ticks}` throw a landed squad (vx, vy in units per tick x 16). Nothing can change it. It lands after `ticks`, hits everything within 2.5 cells, then fights whatever is near by itself. Squads cannot walk. An order to throw also has to travel to a far squad at light speed (`eta`).
+
+`rejected` may also come late, by light, from a squad that found its star taken. Everything is decided from what you know, not from the truth.
 
 Reasons: money, cap, queue, notYours, noTarget, noSquad, thinking, tooFar, cooldown, busy, lines, early, off, dead, faction, light (lamp needs two small stars).
 
@@ -48,7 +50,7 @@ me: {id, faction, money, income (per s), power (value of living squads), cap, qu
 players: [{faction, team, out, left, pulled:[ids known], mass}]
 squads: [{id, owner, unit, n, max, hp, hpMax, x, y, face (0..31), state:'idle'|'move'|'fight'|'hold'|'back'|'winch'|'hook'|'fly', age, visible (false = ghost where last seen), fx,
      own only: order:{type, x, y, then, star}|null, then, pending, cd, cdMax, star, flag, tag, cutIn (slow: ticks until it thinks for itself, 0 = safe), eta (ticks for an order from you)}]      fx bits UNIT_FX {screen 1, armour 2, slowed 4, pincer 8, thinking 16, lit 32, sync 64}
-stars: [{id, kind:'iron'|'white'|'neutron', mass, x, y, r, state:'free'|'winched'|'core'|'fling'|'gone', by (whose rope, -1), prog, progMax, age, stale (true = not looked at for 15 s)}]
+stars: [{id, kind:'iron'|'white'|'neutron', mass, x, y, r, state:'free'|'winched'|'core'|'fling'|'gone', by (whose rope, -1), prog, progMax, age, stale (true = not looked at for 15 s), roped, sent (your order is on its way), slot (state 'core': its place in the ring round the core; x, y move with it: draw it there)}]
 cores: [{id, owner, x, y, grip, gripMax, r, hooks:[{squad, owner, prog, progMax, on}], age, out, leaveAt}]
 flying: [{id (squad), owner, unit, n, x, y, vx, vy, age, own only: ticksLeft, path, tx, ty}]     squads of the Falling in flight, and flung stars (unit:'star')
 links: [{a, b, x0, y0, x1, y1, weak}]     threads of the Slow
@@ -63,10 +65,10 @@ canLeave, clock, still (for trace and aim), events, mission, result
 A squad of yours whose death light has not told you yet still stands in view and still takes orders (they arrive nowhere). Same for a star that somebody has already pulled in.
 **Nothing in view() tells that the door has closed.** No event, no field, no change of rhythm. UI, audio, renderer: no reaction to etaLo = 0 beyond the word.
 `result` (only when over): `{winner (-1 = nobody), reason:'flung'|'left'|'noRecord'|'mission', apparent (who looked like the winner, -1), record}`.
-`record = {doorTick|null, endTick, base, sum:[[tick, mass]...], mass:[[tick, m0, m1, m2]...], power:[[tick, p0, p1, p2]...], pulls:[{tick, p, star, mass, kind:'in'|'out'|'gone', sooner (ticks)}], outs:[{tick, p, how:'flung'|'left'}], firstShot, flings, hooks, ranks:['won'|'flung'|'left'|'noRecord'...]}`. Only here `doorTick` is told.
+`record = {doorTick|null, endTick, base, sum:[[tick, mass]...], mass:[[tick, m0, m1, m2]...], power:[[tick, p0, p1, p2]...], pulls:[{tick, p, star, mass, kind:'in'|'out'|'gone'|'torn', sooner (ticks)}], outs:[{tick, p, how:'flung'|'left'}], firstShot, flings, hooks, ranks:['won'|'flung'|'left'|'noRecord'...]}`. Only here `doorTick` is told.
 
 ## 5. Events (after light): {tick (when it happened), type, x, y, ...}
-shot {squad, target, owner, x1, y1, unit}, death {unit, owner}, squadLost {squad, unit, owner}, trained {squad, unit}, winchStart {star, owner}, winchStop {star, owner, why}, starIn {star, owner, mass}, flingStart {star, owner, tx, ty}, starOut {star, owner, mass}, starHit {star, squad|core}, reward {amount, why:'star'|'winch'|'out'}, hookOn {core, owner, squad}, hookOff {core, squad}, gripLow {core} (own, at half and quarter), leaveStart, leaveStop, coreOut {owner, by, how}, lampOn {owner}, lampOff, screen {squad}, launch {squad, unit, owner, vx, vy}, land {squad, unit, owner, dmg, together (1, 2, 3)}, willStart {r, act, t1}, willDone {act, n, sync}, strike {squad, x1, y1}, linkWeak {squad, ticksLeft}, cutOff {squad}, tookBack {squad}, orderSent {id, squad, kind, eta}, orderHere {id, squad, kind}, standing {squad, then, target}, flagMoving, flagSet, flagLost, seen {squad, unit, owner}, rejected, gameOver, missionEvent, ask, goalDone.
+shot {squad, target, owner, x1, y1, unit}, death {unit, owner}, squadLost {squad, unit, owner}, trained {squad, unit}, winchStart {star, owner}, winchStop {star, owner, why}, starIn {star, owner, mass}, flingStart {star, owner, tx, ty}, starOut {star, owner, mass}, starTorn {star, owner, mass} (torn off a core at 75, 50, 25 % grip; it lies free in front of it), flingStop, starHit {star, squad|core}, reward {amount, why:'winch'|'out'|'back'}, hookOn {core, owner, squad}, hookOff {core, squad}, gripLow {core} (own, at half and quarter), leaveStart, leaveStop, coreOut {owner, by, how}, lampOn {owner}, lampOff, screen {squad}, fed {squad, hp} (the Falling: a landing beside a star or at home mends), launch {squad, unit, owner, vx, vy}, land {squad, unit, owner, dmg, together (1, 2, 3)}, willStart {r, act, t1}, willDone {act, n, sync}, strike {squad, x1, y1}, linkWeak {squad, ticksLeft}, cutOff {squad}, tookBack {squad}, orderSent {id, squad, kind, eta}, orderHere {id, squad, kind}, standing {squad, then, target}, flagMoving, flagSet, flagLost, seen {squad, unit, owner}, rejected, gameOver, missionEvent, ask, goalDone.
 
 ## 6. Units: fast beats far beats heavy beats fast, 25 % each. About 100 energy a squad
 | | fast | heavy | far | special |
@@ -75,7 +77,7 @@ shot {squad, target, owner, x1, y1, unit}, death {unit, owner}, squadLost {squad
 | slow | `mote` | `bulk` (slows what is near) | `spine` | `root` (thread 20 cells instead of 12, mends) |
 | fall | `shard` | `stone` | `needle` | `anchor` (after landing it holds what is near in place) |
 
-Man also has one `flagship`. Core: grip 1000 + 5 x mass; any squad that stands within 5 cells for 10 s hangs a hook, 10 grip per s each, 3 at most; 3 s under fire cuts it. From 6:00 to 10:00 every grip shrinks to half.
+Man also has one `flagship`. Core: grip 1000 + 10 x mass, home repair and home damage grow with mass; any squad that stands within 5 cells for 10 s hangs a hook, 10 grip per s each, 3 at most; 3 s under fire cuts it. From 6:00 to 10:00 every grip shrinks to half.
 
 ## 7. Missions (live)
 The full grammar is the comment at the top of js/sim/mission.js. Everything of docs/world/story_needs.md "Rules" is in: `ring` + `ringPast` (`view.rings:[{id,x,y,r,max,t0,t1}]`), api functions, tagged stars (`start.bare:true` + `start.stars:[{kind,x,y,tag,p}]`), tags instead of ids in `order` and `command`, free scripted pulls, `ceasefire` per player, `lend:{tag,p}` / p:-1, `throw:{p,unit,x0,y0,x,y,ticks,land,known}`, `standing`, `keep`, `spare`, `start.campaign` (tenths of a day; day, oneWay and asks then come from fall.js and there is no sum and no door), `start.end` (cut), `win` with `why` (`result.why`).

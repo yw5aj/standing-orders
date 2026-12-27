@@ -25,7 +25,7 @@ export const LEVELS = {
 // floor: seconds to the door below which it stops pulling. save: seconds below which it flings one out if that buys a win.
 // quota: mass it allows itself beyond what the others have. trust: how it reads the band (0 = the early end, 1 = the late end).
 export const PERSONAS = {
-  greedy: { floor: 45, save: 0, quota: 99, trust: 0.8, bold: 1.15, from: 120, spite: 0.2 },
+  greedy: { floor: 90, save: 30, quota: 99, trust: 0.8, bold: 1.15, from: 120, spite: 0.2 },
   careful: { floor: 150, save: 80, quota: 8, trust: 0.15, bold: 1.05, from: 70, spite: 0 },
   spiteful: { floor: 100, save: 40, quota: 12, trust: 0.5, bold: 0.9, from: 55, spite: 1 },
   trusting: { floor: 110, save: 60, quota: 4, trust: 0.5, bold: 1.1, from: 95, spite: 0, copies: 1 },
@@ -97,7 +97,7 @@ export class Mind {
   // ------------------------------------------------------------ the lever
   behind() { return !!this.rival && this.home.grip < this.home.gripMax * 0.5 && this.foePower() > this.power * 1.4; }
   mayPull(mass = 2) {
-    const { P, me } = this, lines = me.lines || { used: 0, max: 2 }; if (this.no.has('winch') || lines.used >= Math.min(lines.max, this.L.lines) || me.money < mass * 10) return false;
+    const { P, me } = this, lines = me.lines || { used: 0, max: 2 }; if (this.no.has('winch') || lines.used >= Math.min(lines.max, this.L.lines) || me.money < (mass >= 8 ? 0 : mass * 10)) return false; // old ropes hang on the heavy ones: they cost nothing
     if (P.spite >= 1 && this.behind()) return true; const quota = P.quota === 99 ? 999 : P.quota === 0 ? 0 : (P.copies ? this.theirs : Math.max(6, this.theirs)) + P.quota;
     return this.left > P.floor + mass * 4 && this.mass + mass <= quota;
   }
@@ -108,7 +108,7 @@ export class Mind {
   // the best star for one of these squads. reach: how far a squad may go for it
   pickStar(list, reach = 99) {
     let b = null, bv = -INF; for (const q of this.stars) {
-      if (q.by === this.p && q.state === 'winched' || this.t - (this.asked.get(q.id) || -999) < 300 || !this.mayPull(q.mass)) continue;
+      if (q.by === this.p && q.state === 'winched' || q.sent || this.t - (this.asked.get(q.id) || -999) < 300 || !this.mayPull(q.mass)) continue;
       for (const s of list) { if (this.rope(s) || dist(s, q) > reach || this.foeAt(q, 7) > worth(s) * 0.7) continue; const k = this.starValue(q, s) + (U(s.unit).pull > 100 ? 5 : 0) - (s.unit === 'flagship' ? 6 : 0); if (k > bv) { bv = k; b = { q, s }; } }
     }
     return b;
@@ -118,12 +118,12 @@ export class Mind {
     const { P, me, t } = this, spite = P.spite >= 1 && this.behind(), r = this.rival;
     if (!spite && P.save && this.left < P.save && (me.pulled || []).length && t - this.lastFling > sec(20) && r && !this.no.has('fling')) { // winning, and the day is too short: throw one out, at the rival
       const big = me.pulled.filter((q) => !q.fling).sort((a, b) => b.mass - a.mass)[0], winning = this.power > this.foePower(r.owner) * 0.8 || r.grip < r.gripMax * 0.6;
-      if (winning && big && me.money >= big.mass * 10) this.want(74, { type: 'fling', star: big.id, ...int(r) }, () => { this.lastFling = t; });
+      if (winning && big && !me.pulled.some((q) => q.fling) && me.money >= big.mass * 10) this.want(74, { type: 'fling', star: big.id, ...int(r) }, () => { this.lastFling = t; });
     }
     if (this.v.canLeave && !me.leaveAt && this.level > 1 && !P.spite && !P.home && this.home.grip < this.home.gripMax * 0.35 && this.power < this.foePower() * 0.35 && !this.no.has('leave')) this.want(91, { type: 'leave', on: true });
   }
   // how much we want to end it now: 0 not yet, 1 everything goes
-  urge() { const { t, P, L } = this; if (P.home) return 0; if (t < sec(Math.max(P.from, L.from))) return 0; if (P.rush || (this.left < 150 && this.level > 1)) return 1; return 0.5; }
+  urge() { const { t, P, L } = this; if (P.home) return 0; if (t < sec(Math.max(P.from, L.from))) return 0; if (P.rush || (this.left < 200 && this.level > 1)) return 1; return 0.5; }
   ready() { const r = this.rival, u = this.urge(); if (!r || !u) return false; if (u === 1) return true; return this.power > Math.max(this.foePower(r.owner), this.power * 0.5) * this.P.bold * this.L.bold; }
   // ------------------------------------------------------------ hands
   want(w, cmd, tag, at) { this.wish.push({ w, cmd, tag, at }); }
