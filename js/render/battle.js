@@ -29,7 +29,7 @@ const SIZE = { iron: .64, white: .864 };
 
 export class Battle {
   /** cam: {camera, sees(x,z,margin), toScreen(X,Y,Z)} */
-  constructor(st, badges, cam) { this.st = st; this.badges = badges; this.cam = cam; this.labels = []; this.badgePos = new Map(); this.blasts = new Blasts(st); this.kick = [0, 0]; this.reset(); }
+  constructor(st, badges, cam) { this.st = st; this.badges = badges; this.cam = cam; this.labels = []; this.badgePos = new Map(); this.blasts = new Blasts(st); for (const k of ['man_chunk', 'fall_stone']) st.ships.get(k); /* built now, not in the middle of the first death */ this.kick = [0, 0]; this.reset(); }
   reset() { this.recs = new Map(); this.trails = new Map(); this.stars = new Map(); this.beams = []; if (this.blasts) this.blasts.clear(); this.strands = new Map(); this.warm = false; this.sweeps = []; this.pSq = new Map(); this.pSt = new Map(); this.pFl = new Map(); this.pRi = new Map(); this.badgePos.clear(); this.st.parts.length = 0; this.tick = -1; this.ref = null; this.time = 0; this.key = ''; this.rimT = 0; this.rimF = 0; if (this.rim) this.rim.set(0, 0); }
   dispose() { if (this.rim) this.rim.dispose(); this.rim = null; }
   hex(o) { const c = this.colours && this.colours[o]; if (c) return typeof c === 'string' ? parseInt(c.slice(1), 16) : c; if (o === 3) return 0xe6ffb0; const f = this.fac[o]; return f ? (o !== this.me && this.fac[this.me] === f ? FACTIONS[f].alt : FACTIONS[f].team) : NEUTRAL.team; }

@@ -36,3 +36,21 @@ Whoever is first everywhere must not pull fastest too. Two or three together now
 ## BASE (27 Dec 14:11), in the tree
 blast x 0.35 (shard 133, stone 168, needle 151, anchor 84), more 100/150/200, feed 25 -> 10, rope man 100 -> 115, slow 115 -> 100, fall 130 -> 80, door 750 -> 900 s.
 60 a pair: Man v Fall 68, Man v Slow 24, Slow v Fall 31; nr 34; median 8:21; first shot 0:24; comebacks 65 %; decided to end 0:56; money idle at 5:00 1178. Factions: Falling 51, Mankind 46, Slow 54.
+
+## 4. One kind of squad must not pay (nasty suite: an army of one class against the ordinary bots, 48 to 96 matches)
+| change | far | fast | heavy | M v F | M v S | S v F |
+|---|---|---|---|---|---|---|
+| base | 78 | 25 | 37 | 75 | 14 | 34 |
+| far range 7 -> 5.5 | 66 | 22 | 43 | 66 | 6 | 14 |
+| counters 125 -> 150 % | 67 | 19 | 12 | 77 | 14 | 26 |
+| range 5.5, far damage x 0.88 | 55 | 32 | 48 | 52 | 30 | 7 |
+| **the same, fast damage x 1.2** | 45 | 31 | 53 | 76 | 17 | 7 |
+| the same, fast hull x 1.15 instead | 55 | 31 | 38 | 76 | 19 | 7 |
+(The last four rows include the shorter threads of no. 5.) Taken: the fourth row. The claim "pickets are nearly always best" is not true with these bots.
+Rest of the suite on the base, wins of the decided: allPull 55, harass 50, spite 48, all0 11 (Slow 31), centre 5, rush 4, stars, turtle, noPull 0. 48 matches each, so +-14.
+
+## 5. The counter to the Slow (Man v Slow, 48 each; base 14)
+strike 27 -> 20: 11 (80 matches). Reach of the rope 20 -> 12 cells: 3. No `surround`: 13. Core hooks 10 -> 16 a second: 13. Cut off after 10 s: 15. **Threads 12 -> 8 cells, root 20 -> 14, cut off after 12 s: 28.** Taken, with the warning at 4 s instead of 8.
+
+## 6. Bots, same numbers (Man v Slow)
+Man hunts lone squads, falls back before a bigger body, waits for the rear: 13 to 16. Marching in steps, so that pickets do not arrive before frigates: 36 (60 matches, with a trial refit). Man had been ahead in army and mass until 5:00 and lost it on the last march.
