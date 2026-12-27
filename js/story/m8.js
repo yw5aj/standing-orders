@@ -47,6 +47,7 @@ export default {
     ],
   },
   names: { flag: 'flagship', marit: 'marit', p1: 'first', p2: 'second', p3: 'first', p4: 'second', p5: 'first', p6: 'first', p7: 'second', out1: 'outpost', out2: 'outpost' },
+  ships: { marit: { tags: ['marit'], there: ['say'], saved: ['marit', 'story.saved.leave'] } },
   goals: [{ id: 'sum', key: key('gSum') }, { id: 'minute', key: key('gMinute'), from: 'under' }],
   triggers, lose: any(dead('flag'), { out: 0 }, { at: sec(720) }), bigWin: true,
   open: [{ kind: 'report', day: 2526, oneWay: 189 }, story('letter', { kind: 'letter', by: key('letterBy'), day: 2180, ifNot: 'ship' }), story('letter12', { kind: 'letter', by: key('letterBy'), day: 2180, if: 'ship' }), { kind: 'ledger', page: 'm8' }],

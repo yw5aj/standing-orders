@@ -46,6 +46,7 @@ export default {
     squads: [at(0, 'flagship', -16, 0, { tag: 'flag', then: 'hold' }), at(0, 'picket', -12, -3, { tag: 'marit' }), at(0, 'frigate', -12, 3, { tag: 'first' }), at(0, 'tug', -16, 5, { tag: 'tug' })],
   },
   names: { flag: 'flagship', marit: 'marit', first: 'first', tug: 'feng', t10: 'plumb', t11: 'plumb', t20: 'plumb', t21: 'plumb' },
+  ships: { marit: { tags: ['marit'], saved: ['ding', 'story.saved.cup'] }, feng: { tags: ['tug'], saved: ['feng', 'story.saved.feng'] } },
   goals: [{ id: 'pull', key: key('gPull'), count: { flag: 'in', of: 6 } }],
   triggers, lose: any({ out: 0 }, all(dead('flag', 'marit', 'first', 'tug'), { fewer: [0, 1] }), { at: sec(900) }),
   wonKey: [{ if: 'east', key: key('wonEast') }],

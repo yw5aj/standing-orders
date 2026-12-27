@@ -49,3 +49,16 @@ Faults, m6:
 3. Rest arrives, says "顺路", and is dead within 15 s; nobody says a word.
 4. Marit's boat was lost at about 3:15; at 4:14 she sits on the flagship with a peeling face and speaks.
 5. The hold runs to 0:00 and nothing happens, because the flagship is not at the lamp; the hint comes 5 s later. It belongs at the start of the hold.
+
+# m7 停火
+Won first time, 7:36, one squad of Largo's lost and one half hit. Lent squads could not be dragged (bug, fixed since); from 1:44 on it was patched in the page.
+- **First understanding**: 1:16, "别家的队，今天也听你的。拖开。" Pulling your enemy's ships out from under a stone, 3 s of light away, and Plumb's own squad out from under Plumb's own stone, is the best idea in the game so far.
+- **First loss**: Largo's mote, 5:02.
+- **Over 20 s with nothing to decide**: 0:18 to 0:58, not a word, nothing moves (shorter now, the list comes at 0:36). **5:04 to 6:11: 67 s of complete stillness** after "二十二。完了。" The tester thought the mission had hung. About 20 s would be as strong.
+- **Covered**: boats, lancers and flagship under the radio plate and the strip; "守住自己的星 0:48" lies over a badge and a star.
+- **Is it HIS order?** Yes, beyond doubt. m6: "挂上了。他们会照做的。" m7: "停火令 2300 号到。七号艇队 2298 号开的火。" "照您挂的令。" "它们。很听话。" It hits like nothing else. No explaining needed.
+- **But it is scripted, whatever the player does**: the winch is taken away at 6:15 in every case (`kill lwinch`, m7.js `ours`). Seven is on the strip and obeys. 全队 dragged at 0:36 took it off its place at once (checked: 7680,8192 -> 6655,5489 before the cease-fire had even been sent). The attentive player who changes the order, and everybody who uses 全队 to dodge a stone, is then blamed for a shot that nobody fired. Seven has to be outside 全队 and outside orders in this mission, with an answer: "他们远。话到那儿要一百多天。"
+- **The player's order to Largo is sometimes swallowed**: 3 s after each stone the script sends la, lb, lc back to their places. An order that arrives just before is overwritten; the bulk was ordered away 10 s ahead and never moved.
+- The goal has a count (22) that is drawn nowhere. That three hits lose the mission is said nowhere.
+- The epilogue says "二十二颗，一个人也没砸着" after a squad was destroyed by one.
+- **The next one tonight?** Yes, though one wants to sit still for a minute first.
