@@ -18,7 +18,7 @@ export const beats = (a, b) => { const x = U(a).cls, y = U(b).cls; if (DATA.BEAT
 // every: ticks between thoughts. delay: thought to touch. idle: chance to be looking elsewhere. slip: chance to miss a good moment.
 export const LEVELS = {
   1: { every: 80, delay: 34, apm: 6, burst: 2, idle: 0.45, slip: 0.8, from: 270, bold: 1.8, lead: 0, slots: 3, lines: 1 },
-  2: { every: 44, delay: 20, apm: 12, burst: 3, idle: 0.2, slip: 0.45, from: 170, bold: 1.4, lead: 0.5, slots: 5, lines: 1 },
+  2: { every: 30, delay: 16, apm: 20, burst: 4, idle: 0.1, slip: 0.35, from: 80, bold: 1.2, lead: 0.6, slots: 7, lines: 2 },
   3: { every: 10, delay: 6, apm: 40, burst: 6, idle: 0, slip: 0, from: 0, bold: 1, lead: 1, slots: 99, lines: 9 },
 };
 // How a character holds the lever.
@@ -119,7 +119,7 @@ export class Mind {
   }
   starValue(s, from) { // mass now, the way there, who else is there
     const P = this.P, c = Math.sqrt(s.x * s.x + s.y * s.y) / C; if (P.centre && s.mass < 8) return -INF;
-    if ((this.opening === 'raid' || this.opening === 'home') && this.t < sec(40) && s.mass >= 8 && !s.land) return -INF; // that is the other opening
+    if ((this.opening === 'raid' && U(from.unit).cls !== 'fast' || this.opening === 'home') && this.t < sec(40) && s.mass >= 8 && !s.land) return -INF; // that is the other opening
     return s.mass * 3.2 + (s.land ? 8 + s.mass : 0) - dist(s, from) * 0.75 - dist(s, this.home) * 0.25 - this.foeAt(s, 8) * 0.12 - this.grave(s, 8) * 0.12 + (s.prog && s.by !== this.p ? 6 : 0) + (P.centre ? 20 - c * 0.2 : 0) + (s.mass >= 8 && this.t < sec(45) && this.L.lead && (this.faction !== 'man' || !this.stars.some((q) => q.mass >= 8 && q !== s && (q.sent || q.by === this.p))) ? 16 : 0); // the race for the roped ones in the middle
   }
   // the best star for one of these squads. reach: how far a squad may go for it
