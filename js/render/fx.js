@@ -124,7 +124,7 @@ void main(){ vec2 l = vec2(mix(-1.35, 2.9, position.x + 0.5), position.z*2.7); v
   gl_Position = projectionMatrix*viewMatrix*vec4(w.x, min(y, iA.w + 0.3) + 0.04, w.y, 1.0); gl_Position.z -= 0.0018*gl_Position.w; }`;
 const BLOB_FRAG = FCOMMON + /* glsl */`
 in vec2 vP; in vec4 vB; out vec4 o; uniform vec2 uShDir; uniform float uRing;
-void main(){ vec2 q = vec2(vP.x - 0.55, vP.y*1.25); q.x *= q.x > 0.0 ? 0.52 : 1.0; float s = 1.0 - smoothstep(0.35, 1.12, length(q)); float cr = 1.0 - smoothstep(0.2,1.0,length(vP)); float sh = max(s*0.62, cr*0.70)*abs(vB.w); if(uFall.z > 0.5) sh = cr*0.55*abs(vB.w);   // no ground, no shadow: only a quiet pool so the hull stands off the fire
+void main(){ vec2 q = vec2(vP.x - 0.55, vP.y*1.25); q.x *= q.x > 0.0 ? 0.52 : 1.0; float s = 1.0 - smoothstep(0.35, 1.12, length(q)); float cr = 1.0 - smoothstep(0.2,1.0,length(vP)); float sh = max(s*0.62, cr*0.70)*abs(vB.w); if(uFall.z > 0.5) sh = cr*0.72*abs(vB.w);   // no ground, no shadow: only a quiet pool so the hull stands off the fire
  
   float r = length(vP), aa = fwidth(r); float ring = vB.w > 0.0 ? (1.0 - smoothstep(0.055, 0.055+aa*1.3, abs(r - 1.12))) : 0.0; ring *= 0.80; float halo = vB.w > 0.0 ? smoothstep(1.3,0.6,r)*0.16 : 0.0;
   if(uRing > 1.5){ if(vB.w < 0.0 || r > 1.12) discard; float a = 0.80; o = vec4(vB.rgb*a, a); return; }   // rim: everything the mask left free

@@ -7,7 +7,7 @@ export const ANIM = { none: 0, leg: 1, spin: 2, wheel: 3, recoil: 4, sway: 5, hi
 const _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _s = new T.Vector3();
 
 export class Kit {
-  constructor() { this.pos = []; this.nor = []; this.col = []; this.mat = []; this.ani = []; this.base = _identity(); this.st = { c: 0xffffff, team: 0, em: 0, gl: 0, a: 0, ph: 0, pv: [0, 0, 0] }; }
+  constructor(minSize = 0) { this.min = minSize; this.pos = []; this.nor = []; this.col = []; this.mat = []; this.ani = []; this.base = _identity(); this.st = { c: 0xffffff, team: 0, em: 0, gl: 0, a: 0, ph: 0, pv: [0, 0, 0] }; }
   /** Set the current surface and animation; unspecified fields reset to defaults. */
   set(o) { this.st = { c: 0xffffff, team: 0, em: 0, gl: 0, a: 0, ph: 0, pv: [0, 0, 0], ...o }; return this; }
   /** Add a three geometry with position p, euler r, scale s; opt overrides surface for this piece. */
@@ -18,6 +18,7 @@ export class Kit {
     const pv = _p.set(...st.pv).applyMatrix4(this.base).toArray();
     const ng = g.index ? g.toNonIndexed() : g.clone();
     ng.applyMatrix4(_m);
+    if (this.min && !st.em) { g.computeBoundingBox(); const b = g.boundingBox, q = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z].map((v, i) => v * Math.abs(s[i])).sort((a, c) => c - a); if (q[0] < this.min || q[1] < this.min * .16) { g.dispose(); return this; } }   // far away: leave the small parts out
     const part = ((this.parts = (this.parts || 0) + 1) * .61803) % 1;
     const a = ng.attributes.position.array, c = lin(st.c), flip = s[0] * s[1] * s[2] < 0;
     for (let i = 0; i < a.length; i += 9) {

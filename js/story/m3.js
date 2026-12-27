@@ -1,7 +1,7 @@
 // m3 Holding the Rope. The Swell: move at flood, sleep at ebb, leave the next order before you do.
 import { MAPS } from './maps.js';
-import { book, at, near, go, dead, flag, done, not, P, sec, truce, beacon } from './kit.js';
-const { triggers, say, T, talk, nag, after, cards } = book('m3');
+import { book, at, near, go, dead, flag, done, not, P, sec, truce } from './kit.js';
+const { triggers, say, T, talk, nag, after, cards, beacon } = book('m3');
 const SITES = [[34, 9], [36, 34], [57, 12], [61, 33], [69, 22]];
 const CREW = ['shield', 'mirror', 'eddy', 'ferry'];
 const EBB = { all: [{ event: { type: 'tideTurn', phase: 'ebb' } }, not(done('four'))] }, FLOOD = { event: { type: 'tideTurn', phase: 'flood' } };

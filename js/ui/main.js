@@ -31,7 +31,7 @@ class App {
   resize() {
     const vw = innerWidth, vh = innerHeight, touch = matchMedia('(pointer:coarse)').matches; this.rot = vh > vw * 1.05 && (touch || vw < 700);
     this.W = this.rot ? vh : vw; this.H = this.rot ? vw : vh; this.vw = vw; const s = this.stage.style; s.width = this.W + 'px'; s.height = this.H + 'px'; s.transform = this.rot ? `translateX(${vw}px) rotate(90deg)` : 'none';
-    this.stage.classList.toggle('short', this.H < 385 || this.W < 800); this.stage.classList.toggle('lefty', settings.lefty); this.stage.classList.toggle('keys', this.keyboard && !touch);
+    this.stage.classList.toggle('short', this.H < 385 || this.W < 800); this.stage.classList.toggle('tight', this.W < 790); this.stage.classList.toggle('lefty', settings.lefty); this.stage.classList.toggle('keys', this.keyboard && !touch);
     const rot = $('rot'); rot.hidden = !this.rot || this.rotSeen; if (!rot.hidden && !this.rotT) this.rotT = setTimeout(() => { this.rotSeen = true; rot.hidden = true; }, 9000); if (!rot.hidden) rot.replaceChildren(h('span', { text: t('app.rotate') }), h('button', { type: 'button', 'aria-label': t('hud.close'), on: { click: () => { this.rotSeen = true; rot.hidden = true; } } }, icon('close', 18)));
     if (this.r) this.r.resize(this.W, this.H); if (this.overlay) this.overlay.resize(); if (this.hud) { this.hud.rects = null; this.hud.touch(); }
   }

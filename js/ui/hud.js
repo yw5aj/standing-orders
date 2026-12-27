@@ -90,7 +90,7 @@ export class Hud {
     const an = q ? s.unit(q.unit).ability : null; txt(e.unit.querySelector('.lb'), an ? t('ability.' + an) : t('hud.empty')); cls(e.unit, 'ghost', !an);
     const pk = this.pickupFor(q); if (pk !== this._pk) { this._pk = pk; e.retreat.replaceChildren(icon(pk ? 'pickup' : 'retreat'), h('span.lb', { text: t(pk ? 'hud.pickup' : 'hud.retreat') })); cls(e.retreat, 'pick', !!pk); }
     const lane = m.priority || (m.lanes && (typeof m.lanes === 'string' ? m.lanes : m.lanes.priority || m.lanes.chosen)) || m.lane || (m.lanes && ['army', 'expand', 'tech'].reduce((a, b) => (laneShare(m, b) > laneShare(m, a) ? b : a)));
-    this.curLane = lane; for (const l in this.laneB) { const b = this.laneB[l]; cls(b, 'on', l === lane); if (b._a !== (l === lane)) { b._a = l === lane; b.setAttribute('aria-checked', b._a); } const pot = m.purse && m.purse[l]; txt(b.querySelector('.pc'), pot !== undefined ? Math.floor(pot) : l === lane ? '70%' : '15%'); }
+    this.curLane = lane; for (const l in this.laneB) { const b = this.laneB[l]; cls(b, 'on', l === lane); if (b._a !== (l === lane)) { b._a = l === lane; b.setAttribute('aria-checked', b._a); b.setAttribute('aria-label', t('hud.' + l)); } const pot = m.purse && m.purse[l]; txt(b.querySelector('.pc'), pot !== undefined ? Math.floor(pot) : l === lane ? '70%' : '15%'); }
     sty(e.fbar, 'width', Math.round(s.focusNow * 100) + '%'); cls(e.slow, 'on', s.slow); cls(e.slow, 'low', s.focusNow < 0.12);
     this.cores(v); this.goals(v); this.flag(v); this.sixth(); this.reveal();
     if (e.tide) cls(e.tide, 'on', this.inp.tide);

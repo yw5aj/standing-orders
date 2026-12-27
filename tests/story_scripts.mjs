@@ -108,7 +108,7 @@ export const scripts = {
     win: (pace) => every(1.5, (a) => {
       const f = a.flag, palm = a.sq('palm'), T = a.mine().filter((q) => q !== palm), all = (x, y, r = 4, mode) => T.map((q, i) => idle(q) && far(q, x, y, r) ? a.move(q.id, x, y + (i % 3) - 1, mode) : null);
       if (f('_hail') && !f('_ask')) return [];
-      if (f('_ask')) { const out = a.foes().some((e) => a.is(e, 57, 9, 5)); return out ? [...all(56, 9), to(a, 'palm', 47, 11)] : [to(a, 'palm', 66, 27, 4, 'move')]; }
+      if (f('_ask')) { const there = T.some((q) => a.is(q, 57, 35, 7)), out = a.foes().some((e) => a.is(e, 57, 35, 6)); if (there && !out) a.once.south = 1; return a.once.south ? [to(a, 'palm', 66, 27, 4, 'move')] : [...all(57, 35, 2), to(a, 'palm', 50, 28, 2)]; }
       const use = [hit(a, 'lash'), hit(a, 'palm', 6)].filter(Boolean); if (use.length) return use;
       if (!f('_south')) return [...all(47, 35), to(a, 'palm', 57, 35)];
       if (!f('_mid')) return [...all(45, 28), to(a, 'palm', 57, 35)]; if (!f('_north')) return [...all(47, 10), to(a, 'palm', 57, 9)];

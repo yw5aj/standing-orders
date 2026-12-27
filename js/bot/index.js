@@ -33,7 +33,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
   let tokens = L.burst, last = -99, map = null, me, p, t, V;
   const pipe = [], foes = new Map(), jobs = new Map(), deaths = [], bad = new Map(), raided = new Map(), graves = [];
   let army = { state: 'gather', target: null, since: 0, until: 0, ids: new Set(), stage: 0 }, raid = null, side = 0, lastFlag = 0, lastRelay = 0, opened = 0, lastSaw = 0;
-  let mineIds = new Set(), mine, live, enemies, own, wells, theirs, home, foeHome, front, wish;
+  let foeGuess = 0, mineIds = new Set(), mine, live, enemies, own, wells, theirs, home, foeHome, front, wish;
 
   // ------------------------------------------------------------ what we know
   function remember(v) {
@@ -415,7 +415,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
     }
     const goals = V.structures.filter((s) => s.owner !== p && (s.owner === 1 - p || s.kind === 'gate' || s.kind === 'centre') && !(st.leash && !V.links.some((l) => near(l, s, l.r / C + 2))));
     let best = null, bv = -INF; for (const x of goals) { const v = targetValue(x, my); if (v > bv) { bv = v; best = x; } }
-    let foeAll = 0; for (const f of foes.values()) foeAll += strOf(f) * (t - f.seen < 900 ? 1 : 0.6); foeAll = Math.max(foeAll, Math.min(me.cap, me.power) * 0.62);
+    let foeAll = 0; for (const f of foes.values()) foeAll += strOf(f) * (t - f.seen < 900 ? 1 : 0.6); foeAll = Math.max(foeAll, Math.min(me.cap, me.power) * 0.62, no.has('guess') || t > 4200 ? 0 : foeGuess * 0.9);
     const bold = st.bold * L.bold, target = best && bv > 0 ? best : null;
     if (army.state === 'gather') {
       army.target = target ? target.id : null;
@@ -486,6 +486,8 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
     home = own.find((s) => s.kind === 'core') || me.core; foeHome = v.structures.find((s) => s.kind === 'core' && s.owner === 1 - p) || { x: home.x < 48 * C ? 88 * C : 8 * C, y: 27 * C };
     // the gathering place: our foremost safe node on the way to the enemy
     const total = live.reduce((a, s) => a + strOf(s), 0); let known = 0; for (const f of foes.values()) if (t - f.seen < 700) known += strOf(f);
+    if (!no.has('guess') && t < 4200) { const F = v.players && v.players[1 - p] ? v.players[1 - p].faction : ''; known = Math.max(known, F === 'wane' ? 430 - t / 40 : 0); } // Wane starts rich: expect it
+    foeGuess = known;
     const weak = level > 1 && !no.has('mass') && total < known * 0.8;
     const nodes = own.filter((s) => s.linked && s.done && s.kind !== 'tech' && dist(s, foeHome) > 30 && foeStr(s, weak ? 15 : 10, null, 300) < (weak ? 40 : 120)); front = nodes.length ? nodes.map((s) => ({ s, v: dist(s, foeHome) + 0.5 * Math.abs(s.y - 27 * C) / C })).sort((a, b) => a.v - b.v)[0].s : home;
     { const d = dist(front, foeHome) || 1; front = { id: front.id, x: front.x + (foeHome.x - front.x) * 2 / d, y: front.y + (foeHome.y - front.y) * 2 / d }; }

@@ -19,7 +19,7 @@ export const UNITS = {
   slinger:   { faction: 'ebb', cls: 'ranged',  n: [8, 10, 12], hp: 470,  dmg: 64, cd: 22, range: D(6),   speed: V(2.6), r: 70,  sight: D(9),  power: 120, ability: 'volley' },
   ferry:     { faction: 'ebb', cls: 'fast',    n: [4, 5, 6],   hp: 960,  dmg: 92, cd: 18, range: D(2.2), speed: V(4.2), r: 110, sight: D(9),  power: 120, ability: 'surge', transport: true, hover: true },
   caller:    { faction: 'ebb', cls: 'special', n: [4, 5, 6],   hp: 520,  dmg: 64, cd: 24, range: D(5),   speed: V(2.7), r: 76,  sight: D(9),  power: 100, ability: 'vortex' },
-  leviathan: { faction: 'ebb', cls: 'siege',   n: [2, 3, 3],   hp: 2200, dmg: 300, cd: 44, range: D(7),  speed: V(1.8), r: 170, sight: D(8),  power: 140, ability: 'jet' },
+  leviathan: { faction: 'ebb', cls: 'siege',   n: [2, 3, 3],   hp: 2350, dmg: 315, cd: 44, range: D(7),  speed: V(1.8), r: 170, sight: D(8),  power: 140, ability: 'jet' },
   // Wane
   hulk:      { faction: 'wane', cls: 'heavy',   n: [5, 6, 8],   hp: 1150, dmg: 106, cd: 20, range: D(1.2), speed: V(2.4), r: 100, sight: D(8),  power: 120, ability: 'rage' },
   thrower:   { faction: 'wane', cls: 'ranged',  n: [7, 9, 11],  hp: 500,  dmg: 78, cd: 24, range: D(5.5), speed: V(2.6), r: 72,  sight: D(9),  power: 120, ability: 'scorch' },
@@ -31,7 +31,7 @@ export const UNITS = {
   arbalest:  { faction: 'chord', cls: 'ranged',  n: [7, 9, 11],  hp: 480,  dmg: 72, cd: 22, range: D(6),   speed: V(2.5), r: 70,  sight: D(9),  power: 120, ability: 'pin' },
   glider:    { faction: 'chord', cls: 'fast',    n: [8, 10, 12], hp: 450,  dmg: 48, cd: 17, range: D(1.2), speed: V(3.9), r: 68,  sight: D(9),  power: 115, ability: 'dash', hover: true },
   mender:    { faction: 'chord', cls: 'special', n: [4, 5, 6],   hp: 540,  dmg: 58, cd: 24, range: D(5),   speed: V(2.7), r: 76,  sight: D(9),  power: 100, ability: 'mend' },
-  bell:      { faction: 'chord', cls: 'siege',   n: [2, 3, 3],   hp: 2000, dmg: 265, cd: 44, range: D(7),  speed: V(1.8), r: 165, sight: D(8),  power: 140, ability: 'toll' },
+  bell:      { faction: 'chord', cls: 'siege',   n: [2, 3, 3],   hp: 2250, dmg: 285, cd: 44, range: D(7),  speed: V(1.8), r: 165, sight: D(8),  power: 140, ability: 'toll' },
 };
 export const UNIT_IDS = Object.keys(UNITS);
 export const ROSTER = Object.fromEntries(FACTIONS.map((f) => [f, UNIT_IDS.filter((u) => UNITS[u].faction === f)]));
@@ -96,7 +96,7 @@ export const TIDE = {
   half: S(45), warn: S(5),
   slowFoe: 70, fastEbb: 115,         // percent speed on low ground at flood, only when an Ebb player is in the match
   deepAtEbb: 40,                     // transports over drained deep lanes, percent speed
-  leviathanStrand: 50,
+  leviathanStrand: 70,
   fordSpeed: 45, fordBurn: 3,        // on a ford under fire: percent speed, percent of full health per second (light craft: neither)
 };
 
@@ -104,10 +104,10 @@ export const TIDE = {
 export const ECON = {
   split: [70, 15],                   // chosen lane / each other lane
   laneCap: 240,                      // a lane that holds this much passes the rest on to the chosen lane
-  start: { ebb: 220, wane: 460, chord: 200 },
+  start: { ebb: 280, wane: 500, chord: 200 },
   startSplit: { army: 50, expand: 35, tech: 15 },
   waneReserve: 560, waneReserveTime: S(240),
-  core: { ebb: 220, wane: 100, chord: 200 },      // 1/100 per second
+  core: { ebb: 260, wane: 100, chord: 200 },      // 1/100 per second
   well: {                            // 1/100 per second, low ground at flood / ebb, high ground
     ebb:   { lowFlood: 300, lowEbb: 100, high: 150 },
     wane:  { lowFlood: 150, lowEbb: 150, high: 150 },
@@ -121,7 +121,7 @@ export const ECON = {
   relay: 50, relayTime: S(6), relayAgain: S(20), relayMax: 6, relayReach: D(2), relayGap: D(4),
   upgrade: [80, 110],
   refillEvery: S(2.5), refillReach: D(5),          // must stand in link; one member at a time
-  chordQueue: { base: 200, perWell: 145, army: 120 }, // 1/100 power per second; percent when army is chosen
+  chordQueue: { base: 200, perWell: 135, army: 120 }, // 1/100 power per second; percent when army is chosen
   queueMax: 3,
   raidStop: S(60), raidSteal: 60, raidImmune: S(60), evacBonus: 30,
   miners: 4, minerHp: 260, minerRing: D(1.5),

@@ -1,7 +1,7 @@
 // m5 What They Said. A battle that is won by stopping it.
 import { MAPS } from './maps.js';
-import { book, at, near, anyNear, go, dead, flag, done, not, P, sec, truce, STILL, beacon, timer, calm, hunt, longDay } from './kit.js';
-const { triggers, say, T, talk, nag, after, cards } = book('m5');
+import { book, at, near, anyNear, go, dead, flag, done, not, P, sec, truce, STILL, timer, calm, hunt, longDay } from './kit.js';
+const { triggers, say, T, talk, nag, after, cards, beacon } = book('m5');
 const OURS = ['ada', 'old', 'fire'], home = (t) => near(t, 9, 25, 12);
 
 talk('start', { at: 20 }, [[0.1, 'reef', 'old'], [3.5, 'ada', 'again'], [3, 'ada', 'wayIn', { ...P(38, 36), look: true }], [3.5, '', 'tInner', { vars: { point: 'pt' }, ...P(38, 36) }]]);
@@ -13,14 +13,16 @@ after('gap', done('t2'), 3, [{ spawn: [at(1, 'glider', 56, 24, { tag: 'e3', n: 5
 after('turn', done('lane'), 14, [go('n1', [[24, 14], [22, 25], [24, 40], [38, 40]]), ...hunt('n1'), say('ada', 'turning')]);
 T('lane', { any: OURS.map((t) => near(t, 38, 34, 3)) }, [say('ada', 'fast')]);
 T('palm1', { all: [done('lane'), { any: OURS.map((t) => near(t, 45, 31, 5)) }] }, [say('palm', 'know')]);
-T('close', { all: [done('t1'), done('t2'), dead('e3', 'e4'), done('gap'), anyNear(0, 62, 25, 11)] }, [truce(1), ...calm('n1', 'n2'), flag('_heard')]);
+T('close', { all: [done('t1'), done('t2'), done('gap'), { any: [anyNear(0, 66, 25, 9), { all: [dead('e3', 'e4'), anyNear(0, 62, 25, 11)] }] }] }, [truce(1), ...calm('n1', 'n2'), flag('_heard')]);
 talk('hear', done('close'), [
   [0.5, 'reef', 'old3'], [3, 'palm', 'missing'], [3.5, 'ada', 'which'], [2, 'palm', 'please'],
   [3.5, 'ada', 'flash', { ...P(38, 25), look: true }], [3.5, 'palm', 'full'], [4, 'palm', 'howFar'], [2.5, flag('askCease'), say('', 'tCease')],
 ]);
 nag('nagCease', { all: [done('hear'), not({ flag: 'cease' })] }, 12, 'palm', 'please2');
 after('tooLate', done('hear'), 60, []);
-T('deaf', { any: [{ all: [done('tooLate'), not({ flag: 'cease' })] }, down(2)] }, [{ win: 1, reason: 'deaf' }]);
+T('deaf', { any: [{ all: [done('tooLate'), not({ flag: 'cease' })] }, { all: [{ flag: 'askCease' }, not({ flag: 'cease' }), down(2)] }] }, [{ win: 1, reason: 'deaf' }]);
+// until the player has been told what it is for, the last tower cannot be lost by accident
+triggers.push({ id: 'stands', if: { all: [down(2), not({ flag: 'askCease' })] }, repeat: 5, do: { well: [2, 1] } });
 T('ceased', { flag: 'cease' }, [truce(0), { goal: 'cease' }, timer('flash', 95, 'story.m5.timer')]);
 talk('run', done('ceased'), [
   [1.5, 'ada', 'quiet'],
@@ -38,7 +40,7 @@ T('caught', { all: [done('boom'), not({ any: OURS.map(home) })] }, [{ win: 1, re
 talk('end', { any: [done('homeAll'), { all: [done('boom'), { any: OURS.map(home) }] }] }, [[0.3, 'ada', 'burst', { ...P(38, 25), look: true }], [3.5, 'palm', 'notYet'], [8, { goal: 'out' }, { win: 0, reason: 'heard' }]]);
 
 export default {
-  id: 'm5', map: MAPS.disc, teach: true, hud: ['unit', 'retreat', 'slow', 'stance', 'flag', 'f1'], six: 'grey',
+  id: 'm5', map: MAPS.disc, teach: true, hud: ['unit', 'retreat', 'slow', 'stance', 'flag'], six: 'grey',
   players: [{ faction: 'wane', controller: 'human', team: 0 }, { faction: 'chord', controller: 'bot', team: 1, passive: true }],
   options: { tech: false, strike: false, endgame: false, units5: false },
   start: {

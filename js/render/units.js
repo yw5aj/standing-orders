@@ -116,4 +116,4 @@ export function registerUnits(table) { // {typeId:{faction, role|class}}
 }
 export function roleOf(r) { return { heavy: 'heavy', ranged: 'ranged', range: 'ranged', fast: 'fast', caster: 'caster', special: 'caster', siege: 'siege' }[r]; }
 export function modelOf(type, faction) { if (MODELS[type]) return type; const a = ALIAS.get(type); if (a) return a; const r = roleOf(type); return r && faction ? faction + '_' + r : 'ebb_ranged'; }
-export function buildModel(id) { const k = new Kit(); MODELS[id](k); return k.build(); }
+export function buildModel(id, minSize = 0) { const k = new Kit(minSize); MODELS[id](k); return k.build(); }

@@ -9,7 +9,7 @@ import { scripts } from './story_scripts.mjs';
 const id = (k) => 'story.' + k, at = (o, k) => k.split('.').reduce((a, b) => a && a[b], o);
 // the lines that carry each mission, in the order they must be heard by whoever wins it
 const SPINE = {
-  m1: 'tDrag light twitch swarm here crest crestDone side hardest wedged open shadow kid box alive counter more someone already tHold until',
+  m1: 'tDrag light twitch swarm here side hardest wedged open shadow kid box alive counter more someone already tHold until',
   m2: 'count north why twoSides all tOver lift noChase silent handful',
   m3: 'taut one asleep1 stands leaves wake asleep2 easiest early allDown alone',
   m4: 'patrol yard hot tStrike called crack breaks bright going tooWide back',

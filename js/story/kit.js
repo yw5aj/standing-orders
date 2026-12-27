@@ -21,7 +21,6 @@ export const flag = (name, value) => ({ flag: name, ...(value === undefined ? {}
 export const done = (id) => ({ flag: '_' + id });
 export const not = (c) => ({ not: c });
 export const truce = (p, on = true) => ({ command: { p, type: 'ceasefire', on } });
-export const beacon = (x, y, p = 0) => ({ command: { p, type: 'buildRelay', ...P(x, y) } }); // tugs plant one: it costs the usual 50 and takes the usual six seconds
 export const wave = (x0, y0, x1, y1, dx, dy, s, o = {}) => ({ wave: { x0: U(x0), y0: U(y0), x1: U(x1), y1: U(y1), dx: U(dx), dy: U(dy), ticks: sec(s), ...o } });
 export const ground = (to, ...rects) => ({ terrain: { rects, to } }); // 0 open, 2 wall, 3 fire
 export const timer = (id, s, key) => ({ timer: { id, ticks: sec(s), key } });
@@ -47,7 +46,9 @@ export function book(id) {
   // nag(name, while, every seconds, who, key): says it again and again as long as the player has not done it
   const nag = (name, cond, every, who, key, o) => { triggers.push({ id: name + '~', if: cond, delay: sec(every), do: [flag('_' + name + '~')] }, { id: name, if: { all: [done(name + '~'), cond] }, do: [say(who, key, o)], repeat: sec(every) }); };
   const after = (name, cond, s, acts) => T(name, cond, acts, { delay: Math.max(1, sec(s)) });
+  // tugs plant a beacon here, and plant it again when it has been shot down and the place is quiet
+  const beacon = (x, y) => { const k = `bc_${x}_${y}`, r = { relay: { p: 0, ...P(x, y), building: true } }; triggers.push({ id: k, if: { all: [{ flag: k }, not({ relay: { p: 0, ...P(x, y), r: U(1.5) } }), not({ area: { p: 1, ...P(x, y), r: U(9) } })] }, repeat: 240, delay: 160, do: [r] }); return { ...r, flag: k }; };
   const cards = (kind, list) => list.map(([scene, who], i) => ({ text: `story.${id}.${kind}${i + 1}`, scene, ...(who ? { who } : {}) }));
-  return { triggers, say, T, talk, nag, after, cards };
+  return { triggers, say, T, talk, nag, after, cards, beacon };
 }
 export { P, U };

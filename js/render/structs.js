@@ -66,6 +66,11 @@ export const STRUCTS = {
   rubble(k) { // splinters of hull and slag: thin, dark, many
     sd = 77; for (let i = 0; i < 12; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * .72, q = rnd(), sz = .05 + q * q * .17; k.set({ c: i % 3 ? 0x24222a : 0x3d2820, gl: .3 }); if (i % 2) k.add(new T.TetrahedronGeometry(sz * 1.5, 0), [Math.cos(a) * d, rnd() * .5, Math.sin(a) * d], [rnd() * 6, rnd() * 6, rnd() * 6], [1.7, .35, .8]); else k.box(sz * 2.6, sz * .22, sz * .9, [Math.cos(a) * d, rnd() * .5, Math.sin(a) * d], [rnd() * 6, rnd() * 6, rnd() * 6]); } k.set({ c: 0xff5a20, em: .8, a: A.blink, ph: .6 }).box(.05, .03, .03, [.1, .25, .1]);
   },
+  wheat(k) { // the field itself, wherever the story puts it: radius 1.6 at scale 1
+    k.set({ c: 0x8a6018, em: .13 }).cyl(1.62, 1.62, .04, 28, [0, 0, 0]); k.set(pale).ring(1.68, .05, [0, .03, 0], [PI / 2, 0, 0], undefined, 36); sd = 9; for (let i = 0; i < 900; i++) { const r = 1.56 * Math.sqrt(rnd()), a = rnd() * TAU, x = Math.cos(a) * r, z = Math.sin(a) * r, q = rnd(); if (Math.abs(x * .8 + z * .6) < .04 || Math.abs(x * .6 - z * .8) < .03) continue; k.cone(.030 + q * .014, .075 + q * .05, 3, [x, .05, z], [(rnd() - .5) * .3, a, (rnd() - .5) * .3], { c: q > .5 ? 0xffd873 : q > .2 ? 0xe8b23c : 0xb9b048, em: .55, a: A.sway, ph: q, pv: [x, 0, z] }); }
+    for (let i = 0; i < 6; i++) { const a = ang(i, 6, .3); k.set(core).ball(.025, [Math.cos(a) * 1.68, .16, Math.sin(a) * 1.68], 1, undefined, undefined, 0); }
+  },
+  block(k) { sd = 33; for (let i = 0; i < 5; i++) { const h = .25 + rnd() * .7; k.set(i % 2 ? plate : rust).taper(.36, h, .34, .8, .8, [(rnd() - .5) * .7, h / 2 - .1, (rnd() - .5) * .7]); } k.set({ ...lamp, a: A.blink }).ball(.035, [.1, .9, .1], 1, undefined, undefined, 0); },
   flag(k) { // the commander's flag: a white lamp on a tall mast with a long pennant
     k.bar([0, 0, 0], [0, 1.45, 0], .03, { c: 0xe8ecf4, gl: .5 }, 5, .015); k.sheet((u, v) => [-.02 - u * 1.05, 1.40 - v * .34 * (1 - u * .85) - u * .02, .0], 6, 1, { c: 0xffffff, em: .55, a: A.sway, pv: [0, 1.3, 0] }); k.sheet((u, v) => [-.02 - u * .55, 1.34 - v * .22 * (1 - u * .85), .012], 4, 1, { c: 0xffffff, team: 1, em: .5, a: A.sway, pv: [0, 1.3, 0] }); k.set({ c: 0xffffff, em: 2 }).ball(.075, [0, 1.52, 0], 1, undefined, undefined, 0);
   },

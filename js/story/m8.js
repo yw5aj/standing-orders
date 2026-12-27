@@ -1,14 +1,15 @@
 // m8 Our Own. You attack the gate you took in m1. It cannot be stormed. It can be asked.
 import { MAPS } from './maps.js';
-import { book, at, near, anyNear, go, dead, flag, done, not, P, sec, truce, STILL, beacon } from './kit.js';
-const { triggers, say, T, talk, nag, after, cards } = book('m8');
+import { book, at, near, anyNear, go, dead, flag, done, not, P, sec, truce, STILL } from './kit.js';
+const { triggers, say, T, talk, nag, after, cards, beacon } = book('m8');
 const H = [50.5, 25]; // Palmful rides with the weaver. The rest can be lost and grown again; that one cannot.
 
 talk('start', { at: 20 }, [[0.1, 'reef', 'three', { ...P(46, 9), look: true }], [4, 'palm', 'mine'], [3.5, '', 'tBreak', { vars: { point: 'pt' }, ...P(53, 9) }]]);
 triggers.push({ id: 'hers', if: done('hail'), repeat: 10, do: { heal: { tag: 'six', pct: 100 } } }); // she has held for thirty years; an afternoon does not change that
+triggers.push({ id: 'mend', if: { at: 20 }, repeat: 20, do: { heal: { tag: 'palm', pct: 8 } } });
 T('north', dead('bn'), [beacon(48, 9), say('reef', 'oneDown')]);
 T('south', dead('bs'), [beacon(48, 36), say('reef', 'oneDown2')]);
-after('north2', done('north'), 8, [beacon(42, 20)]); after('south2', done('south'), 8, [beacon(44, 32)]);
+
 T('door', { any: [done('north'), done('south')] }, []);
 T('all3', { all: [done('north'), done('south'), done('mid')] }, [{ goal: 'door' }, say('reef', 'quiet')]);
 talk('after', done('door'), [[4, flag('hud_f0'), say('', 'tSling', { vars: { point: 'f0' } })], [7, { spawn: [at(1, 'tinder', 30, 26, { tag: 'f1', n: 8 })] }, go('f1', [[46, 28]]), say('reef', 'drill')]]);
@@ -17,8 +18,11 @@ T('hail', { all: [done('all3'), near('palm', ...H, 6)] }, [truce(0), truce(1), {
 nag('nagNear', { all: [done('all3'), not(done('hail'))] }, 20, '', 'tNear', { vars: { point: 'squad:palm' }, ...P(...H) });
 talk('ask', done('hail'), [
   [1, 'echo', 'shut', { ...P(...H), look: true }], [4, 'man', 'learn'], [3.5, 'man', 'himself'], [4, 'man', 'when2'],
-  [3.5, 'palm', 'noAnswer'], [2.5, truce(1, false), truce(0, false), { spawn: [at(1, 'hulk', 32, 27, { level: 2, tag: 'g1' }), at(1, 'thrower', 30, 29, { tag: 'g2' }), at(1, 'tinder', 28, 14, { level: 2, tag: 'g3' })] }, go('g1', [[46, 29]]), go('g2', [[43, 30]]), go('g3', [[46, 11]]), { spawn: [at(1, 'thrower', 57, 9, { n: 6, stance: 'hold', tag: 'r1' }), at(1, 'hulk', 57, 35, { n: 5, stance: 'hold', tag: 'r2' })] }, say('', 'tCarry', { vars: { point: 'pt' }, ...P(66, 28) })],
+  [3.5, 'palm', 'noAnswer'], [3, 'man', 'ten'],
+  [3, { spawn: [at(1, 'hulk', 57, 35, { n: 3, stance: 'hold', tag: 'r2' })] }, say('', 'tCarry', { vars: { point: 'pt' }, ...P(66, 28) })],
 ]);
+// she counts to ten and puts her lamp out. What comes then are Harrow's guns, not hers.
+after('ten', done('ask'), 10, [truce(1, false), truce(0, false), { remove: 'six' }, { spawn: [at(1, 'hulk', 32, 27, { n: 5, tag: 'g1' }), at(1, 'thrower', 30, 29, { n: 4, tag: 'g2' }), at(1, 'tinder', 12, 14, { n: 5, tag: 'g3' })] }, go('g1', [[46, 29]]), go('g2', [[43, 30]]), go('g3', [[46, 11]])]);
 // they come out by the clock, one break and then the other, as they were taught
 [['dn', 14, 8, [[30, 12], [47, 10]]], ['ds', 14, 36, [[30, 38], [47, 36]]]].forEach(([t, x, y, path], i) => triggers.push({ id: 'drill' + i, if: { all: [done('after'), not(done('hail'))] }, repeat: 1500, times: 4, delay: 100 + i * 700, do: [{ spawn: at(1, i ? 'thrower' : 'hulk', x, y, { n: 4, tag: t }) }, go(t, path)] }));
 nag('nagCarry', done('ask'), 25, 'reef', 'carry');
@@ -39,7 +43,7 @@ export default {
     players: [{ money: { army: 0, expand: 390, tech: 0 } }, { money: 0 }], relays: [{ p: 0, ...P(60, 13) }, { p: 0, ...P(60, 33) }],
     wells: [{ i: 0, p: 0 }, { i: 1, p: 0 }],
     squads: [
-      at(0, 'piler', 62, 24, { level: 2, tag: 'pillar' }), at(0, 'arbalest', 64, 26, { level: 2, tag: 'lash' }), at(0, 'glider', 63, 30, { level: 2, tag: 'thread' }), at(0, 'mender', 66, 28, { level: 3, stance: 'preserve', tag: 'palm' }),
+      at(0, 'piler', 62, 24, { level: 2, tag: 'pillar' }), at(0, 'arbalest', 64, 26, { level: 2, tag: 'lash' }), at(0, 'glider', 63, 30, { level: 2, tag: 'thread' }), at(0, 'mender', 66, 28, { level: 3, tag: 'palm' }),
       at(1, 'thrower', 46, 9, { stance: 'hold', tag: 'bn' }), at(1, 'thrower', 46, 35, { stance: 'hold', tag: 'bs' }), at(1, 'hulk', 47, 33, { n: 3, stance: 'hold', tag: 'es' }), at(1, 'hulk', 47, 12, { n: 3, stance: 'hold', tag: 'en' }),
     ],
   },
