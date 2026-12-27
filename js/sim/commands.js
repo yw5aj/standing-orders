@@ -22,7 +22,7 @@ function guardFor(g, p, c) { // which squad goes to that star
 }
 export function usedBy(g, p) { // room taken in the army, as far as he knows; what cut itself off still counts
   const pl = g.players[p], K = pl.know.squads; let a = 0;
-  for (const id in K) if (K[id].unit !== 'flagship' && K[id].p === p && !pl.know.apart[id]) a += UNITS[K[id].unit].cost;
+  for (const id in K) if (K[id].unit !== 'flagship' && K[id].p === p && !pl.know.apart[id]) a += idiv(UNITS[K[id].unit].cost * K[id].n, UNITS[K[id].unit].n);
   for (const id in pl.know.apart) a += UNITS[pl.know.apart[id]].cost;
   for (const q of pl.queue) if (q.unit !== 'flagship') a += UNITS[q.unit].cost;
   return a + pl.born.reduce((x, q) => x + UNITS[q.unit].cost, 0);
