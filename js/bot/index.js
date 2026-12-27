@@ -249,6 +249,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
     return best;
   }
   function wellsWanted() { const k = t < 1200 ? 0 : t < 3000 ? 1 : t < 5400 ? 2 : 3; return Math.max(1, Math.round(st.wells[k] * L.expand)); }
+  const soft = (s) => (cls(s.unit) === 'special' ? 1 : 0); // casters fight with their trick, not with their level: line squads first
   const them60 = (s) => foeStr(s, 10, null, 80) > 0 || t - (bad.get('repair') || -999) < 60;
   function money() {
     const P = me.purse, q = (lane) => me.queue.filter((x) => x.lane === lane).length;
@@ -265,7 +266,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
       const full = slots >= ECON.maxSquads || (me.power + 120 > me.cap && P.army > 140);
       const thin = slots < 3 && t < 2400 && !live.some((x) => cls(x.unit) === 'ranged' || cls(x.unit) === 'heavy'); // a transport and a caster are no army: save for a line first
       if (full && !thin && t >= L.upAt && !no.has('upgrade')) {
-        const s = live.filter((x) => x.linked && x.level < 3 && !x.aboard && x.n >= x.max * 0.6 && P.army >= ECON.upgrade[x.level - 1] + 25 && me.power + UNITS[x.unit].power / 2 <= me.cap).sort((a, b) => (Math.abs(answer(a.unit) - answer(b.unit)) > 0.5 ? answer(b.unit) - answer(a.unit) : 0) || a.level - b.level || (st.mix[b.unit] || 0) - (st.mix[a.unit] || 0) || a.id - b.id)[0];
+        const s = live.filter((x) => x.linked && x.level < 3 && !x.aboard && x.n >= x.max * 0.6 && P.army >= ECON.upgrade[x.level - 1] + 25 && me.power + UNITS[x.unit].power / 2 <= me.cap).sort((a, b) => (Math.abs(answer(a.unit) - answer(b.unit)) > 0.5 ? answer(b.unit) - answer(a.unit) : 0) || soft(a) - soft(b) || a.level - b.level || (st.mix[b.unit] || 0) - (st.mix[a.unit] || 0) || a.id - b.id)[0];
         if (s) want(65, { type: 'upgrade', squad: s.id });
       }
       if (me.late && me.late.on && level > 1 && t > 6000) { // nothing left to recruit: hulls back first, then levels beyond the cap

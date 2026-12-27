@@ -183,3 +183,4 @@ html[lang=en] .cards .say{line-height:1.42;font-size:clamp(19px,5.3vh,28px)}
 .facts{margin-top:14px;display:flex;flex-direction:column;gap:9px}.facts p{display:flex;gap:10px;font-size:16px;line-height:1.45}.facts i{flex:none;width:20px;height:20px;margin-top:2px;background:var(--call);color:var(--ink);font-size:12px;font-weight:700;display:grid;place-items:center}.short .facts{margin-top:9px;gap:6px}.short .facts p{font-size:14px}
 .epi{justify-content:center;align-items:flex-start;gap:26px;padding-left:max(56px,11vw)}.epi h1.own{font-size:clamp(28px,9vh,40px);line-height:1.4;max-width:15em;text-wrap:balance}.epi .btns{margin:0}
 .cine .press,.cine .veil{display:none}.cine .radio{bottom:26px!important}
+.sq .nm.long{font-size:9.5px;letter-spacing:-.04em}

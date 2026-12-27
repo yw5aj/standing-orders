@@ -174,7 +174,7 @@ function crest() {
     gates: [pt(48, 8), pt(48, 46)], centre: pt(48, 27), starts: [pt(8, 27), pt(88, 27)],
     relays: both(W, H, [pt(23, 21), pt(33, 21), pt(25, 34), pt(37, 32)]),
     techSites: [[pt(4, 23), pt(4, 31)], [pt(92, 31), pt(92, 23)]],
-    flow: flowOf((X, Y, x, y) => { const a = Math.abs(X), s = X < 0 ? -1 : 1, t = k.t[y * W + x]; return t === DEEP ? [s * 20, 0] : t === HIGH && a > 1 ? [s * (a < 12 ? 12 : 8), 0] : null; }),
+    flow: flowOf((X, Y, x, y) => { const a = Math.abs(X), s = X < 0 ? -1 : 1, t = k.t[y * W + x]; return t === DEEP ? [s * 10, 0] : t === HIGH && a > 1 ? [s * (a < 12 ? 6 : 4), 0] : null; }),
   };
 }
 
@@ -212,7 +212,7 @@ function disc() {
     const X = 2 * x + 1 - W, Y = 2 * y + 1 - H, r = R(X, Y), ax = Math.abs(X), ay = Math.abs(Y), i = y * W + x;
     if (r < 24) k.t[i] = HIGH;
     else if (r < 46) k.t[i] = ax <= 5 ? LOW : DEEP;             // two spokes lead in, from the north and the south
-    else if (r >= 80 && r < 88 && !(ay <= 7 || ax <= 9 || Math.abs(ax - 31) <= 5)) k.t[i] = CLIFF; // a broken wall of wrecks with eight gaps
+    else if (r >= 80 && r < 88 && !(ax <= 9 || Math.abs(ax - 31) <= 5)) k.t[i] = CLIFF; // a broken wall of wrecks with eight gaps
   }
   k.oval(33.5, 30.5, 2.5, 2.5, HIGH); k.oval(12, 46, 4, 3, HIGH); k.oval(17, 11, 2, 2, CLIFF); k.oval(16, 35, 1.5, 2, CLIFF);
   k.frame();
@@ -223,7 +223,7 @@ function disc() {
     relays: both(W, H, [pt(18, 25), pt(28, 26), pt(26, 36), pt(27, 17)]),
     techSites: [[pt(4, 23), pt(4, 31)], [pt(92, 31), pt(92, 23)]],
     flow: flowOf((X, Y, x, y) => {
-      const r = R(X, Y), t = k.t[y * W + x], v = t === CLIFF || r < 24 || r >= 126 ? 0 : r < 46 ? 30 : r < 80 ? 15 : 6;
+      const r = R(X, Y), t = k.t[y * W + x], v = t === CLIFF || r < 24 || r >= 126 ? 0 : r < 46 ? 24 : r < 80 ? 10 : 4;
       if (!v) return null;
       const tx = -9 * Y, ty = 4 * X, l = isqrt(tx * tx + ty * ty) || 1; // clockwise on the screen
       return [Math.trunc(tx * v / l), Math.trunc(ty * v / l)];

@@ -31,10 +31,11 @@ export class Overlay {
   /** The story's people by name. Plain white on a thin shadow, above the badge, never on top of one another. */
   names(list) {
     const g = this.g, used = []; g.font = `600 12px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3.5; g.strokeStyle = 'rgba(6,5,8,.85)'; g.lineJoin = 'round';
-    for (const b of list) { const n = b.q.owner === this.s.me || b.q.label ? this.s.nameOf(b.q) : ''; if (!n || b.x < 0 || b.x > this.W || b.y < 0 || b.y > this.H) continue; const w = g.measureText(n).width; let y = b.y - 31; while (used.some(u => Math.abs(u.x - b.x) < (u.w + w) / 2 + 4 && Math.abs(u.y - y) < 15)) y -= 15; used.push({ x: b.x, y, w }); g.strokeText(n, b.x, y); g.fillStyle = b.q.linked ? '#fff' : '#cfc5bf'; g.fillText(n, b.x, y); }
+    for (const b of list) { const n = this.s.nameOf(b.q); if (!n || b.x < 0 || b.x > this.W || b.y < 0 || b.y > this.H) continue; const w = g.measureText(n).width; let y = b.y - 31; while (used.some(u => Math.abs(u.x - b.x) < (u.w + w) / 2 + 4 && Math.abs(u.y - y) < 15)) y -= 15; used.push({ x: b.x, y, w }); g.strokeText(n, b.x, y); g.fillStyle = b.q.linked ? '#fff' : '#cfc5bf'; g.fillText(n, b.x, y); }
   }
   /** The open objective: a mark on the ground, or an arrow on the edge when it lies outside. */
   goal(o, now) {
+    for (const m of o.more || []) { const p = this.w(m.x, m.y); if (p.x > 150 && p.x < this.W - 190 && p.y > 50 && p.y < this.H - 60) { const h = this.g; h.beginPath(); h.moveTo(p.x, p.y - 12); h.lineTo(p.x - 8, p.y - 25); h.lineTo(p.x + 8, p.y - 25); h.closePath(); h.lineWidth = 3; h.strokeStyle = 'rgba(6,5,8,.85)'; h.stroke(); h.fillStyle = 'rgba(201,222,255,.75)'; h.fill(); } }
     const g = this.g, p = this.w(o.x, o.y), x0 = 172, x1 = this.W - 206, y0 = 74, y1 = this.H - 84, k = (now / 1400) % 1;
     if (p.x > x0 - 14 && p.x < x1 + 14 && p.y > 52 && p.y < this.H - 62) {
       g.strokeStyle = COL.call; g.lineWidth = o.pulse ? 3 : 2; for (const r of o.pulse ? [k, (k + 0.5) % 1] : [k]) { g.globalAlpha = (1 - r) * (o.pulse ? 1 : 0.6); g.beginPath(); g.ellipse(p.x, p.y, 12 + r * (o.pulse ? 46 : 26), (12 + r * (o.pulse ? 46 : 26)) * 0.72, 0, 0, 7); g.stroke(); } g.globalAlpha = 1;

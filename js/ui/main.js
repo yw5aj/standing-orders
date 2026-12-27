@@ -117,7 +117,7 @@ class App {
       this.session = s; const me = s.faction; this.stage.style.setProperty('--mine', FCOL[me]); { const M = s.cfg.mission, O = s.game.options || {}; this.simple = !!M && (M.simple ?? (O.tech === false && O.units5 === false)); }
       this.resize(); this.rev = undefined; this.r.setGame(this.map, this.gameInfo());
       this.overlay = new Overlay($('ov')); this.alerts = new Alerts(s, id => this.hud.no(id)); this.rec = new Recorder(s.me);
-      $('hud').hidden = false; this.hud = new Hud(this, $('hud')); this.input = new Input(this); this.press = new Press(this); this.point = null; this.radioUntil = 0; this.radioQ = []; this.look = null; this.movedAt = -1e9; this.goalId = null; this.goalPulse = 0; this.coreHit = {}; this.coreHp = {}; this.askLine = null; this.cine = null; this.seen = new Set(); this.prepared = false; this.scene(false); this.alerts.hold = () => this.storyUp() || this.quietScene; this.alerts.name = id => this.hud.name(id); this.alerts.onChange = a => this.hud.setAlert(a);
+      $('hud').hidden = false; this.hud = new Hud(this, $('hud')); this.input = new Input(this); this.press = new Press(this); this.point = null; this.radioUntil = 0; this.radioQ = []; this.look = null; this.movedAt = -1e9; this.goalId = null; this.goalPulse = 0; this.coreHit = {}; this.coreHp = {}; this.askLine = null; this.cine = null; this.seen = new Set(); this.prepared = false; this.scene(false); this.alerts.hold = () => { const F = s.flags; return this.storyUp() || this.quietScene || !!(F._close && !F.cease) || !!F.reached; }; this.alerts.name = id => this.hud.name(id); this.alerts.onChange = a => this.hud.setAlert(a);
       s.onTick = (v, p) => this.onTick(v, p); const c = s.mine()[0] || s.view.structures.find(k => k.owner === s.me); if (c) this.r.camera.jumpTo(c.x + (c.x < this.map.w * 128 ? 6 : -6) * 256, c.y, true);
       this.screens.show(null); progress.started = true; progress.matches++; saveProgress(); this.colors = s.players.map(p => FCOL[p.faction]); this.doneAt = 0;
       if (this.liteNote) { this.liteNote = false; this.toast(t('app.lite')); }
@@ -187,7 +187,7 @@ class App {
     const c = this.cine; c.t0 ||= now; let on = false; try { on = this.r.cinema(c.name, (now - c.t0) / 1000); } catch (e) { console.warn('[so] cinema', e); } this.radio(now); if (on && !c.skip) return true;
     if (c.hold) { c.done = true; return true; } this.cine = null; this.hud.root.classList.remove('cine'); this.scene(false); return false;
   }
-  goalMark(now) { const g = this.session.cfg.mission && this.goalNow(); return g ? { ...this.session.goalPos(g), pulse: now - this.goalPulse < 4000 } : null; }
+  goalMark(now) { const g = this.session.cfg.mission && this.goalNow(); return g ? { ...this.session.goalPos(g), more: this.session.goalPlaces(g).slice(1), pulse: now - this.goalPulse < 4000 } : null; }
   /** What the 3D view should draw for the order being aimed, in its own terms. */
   preview(a) {
     const s = this.session, sel = this.input.sel, q = sel !== null && s.squad(sel), p = { select: sel, lines: [] }, linkOff = s.game.options && s.game.options.link === false || !settings.link;

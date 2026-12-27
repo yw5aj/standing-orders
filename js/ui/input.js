@@ -132,7 +132,7 @@ export class Input {
       a.route = a.route.map(p => this.clampW(p)); a.flank = curved;
       const mine = v.links.filter(l => l.owner === s.me); a.out = mine.length > 0 && !mine.some(l => (dst.x - l.x) ** 2 + (dst.y - l.y) ** 2 <= l.r * l.r);
       a.burn = s.faction === 'wane' && a.out && !this.tide; a.land = !!(q.cargo || q.miners);
-      const act = a.cancel ? t('hud.cancel') : a.land ? t('hud.land') : a.well ? t('hud.claim') : t(curved ? 'hud.flank' : 'hud.attack');
+      const act = a.cancel ? t('hud.cancel') : a.land ? t('hud.land') : a.well ? (s.renamed ? t('hud.claimX', { x: s.word('well') }) : t('hud.claim')) : t(curved ? 'hud.flank' : 'hud.attack');
       a.eta = !a.cancel ? s.eta(q.id) : 0;
       a.text = this.tide && !a.cancel ? `${t('hud.tideOrder')} ${act}` : a.match !== undefined && !a.cancel ? `${act} ${t(a.odds.m === 1 ? 'hud.good' : a.odds.m === -1 ? 'hud.bad' : 'hud.even')}${a.odds.fog ? (t('hud.fog').charCodeAt(0) > 255 ? '，' : ', ') + t('hud.fog') : ''}` : act; if (this.whole && !a.cancel) a.text = `${t('hud.all')} ${a.text}`; else if (this.group && !a.cancel) a.text = `×${this.group.length} ${a.text}`; if (a.eta > 10 && !a.cancel) a.text += ` ${t(q.linked ? 'hud.light' : 'hud.boat', { s: Math.max(1, Math.round(a.eta / 20)) })}`;
       return;

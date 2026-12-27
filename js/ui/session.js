@@ -68,8 +68,16 @@ export class Session {
   /** Objectives in play: one with `from: flag` waits for that flag, so nothing is told too early. */
   goals() { const M = this.cfg.mission, F = this.flags; return ((this.view.mission || {}).goals || []).filter(g => { const d = M && (M.goals || []).find(x => x.id === g.id); return g.done || !d || !d.from || F[d.from]; }); }
   /** Where an objective is, or null: {x,y} | {squad: tag|id} | {structure: id|kind, no?} | {well: i} | {gate: i}. */
-  goalPos(g) {
-    const M = this.cfg.mission, d = M && (M.goals || []).find(x => x.id === g.id), at = g.at || (d && d.at); if (!at) return null; const S = this.view.structures, pick = f => { const k = S.find(f); return k ? { x: k.x, y: k.y } : null; };
+  goalPos(g) { return this.goalPlaces(g)[0] || null; }
+  /** Every place of an objective that is still to do. */
+  goalPlaces(g) { const M = this.cfg.mission, d = M && (M.goals || []).find(x => x.id === g.id), at = g.at || (d && d.at), F = this.flags; return !at ? [] : (Array.isArray(at) ? at.filter(a => !a.off || !F[a.off]) : [at]).map(a => this.place(a)).filter(Boolean); }
+  /** "2/5" for an objective that counts. */
+  goalCount(g) { const M = this.cfg.mission, d = M && (M.goals || []).find(x => x.id === g.id), c = d && d.count; return c && !g.done ? ` ${Math.min(c.of, Number(this.flags[c.flag]) || 0)}/${c.of}` : ''; }
+  /** What a thing is called here: some missions call the wells towers. */
+  word(kind) { const R = (this.cfg.mission || {}).rename; return R && R[kind] && has(R[kind]) ? t(R[kind]) : t('struct.' + kind); }
+  get renamed() { return !!((this.cfg.mission || {}).rename || {}).well; }
+  place(at) { const S = this.view.structures, pick = f => { const k = S.find(f); return k ? { x: k.x, y: k.y } : null; };
+    if (typeof at === 'object' && at.squad !== undefined && at.x !== undefined) { const id = ((this.view.mission || {}).tags || {})[at.squad], q = id && this.squad(id); return q ? { x: q.x, y: q.y } : { x: at.x, y: at.y }; }
     if (typeof at === 'object' && at.x !== undefined) return { x: at.x, y: at.y }; if (at.well !== undefined) return pick(k => k.kind === 'well' && k.no === at.well); if (at.gate !== undefined) return pick(k => (at.gate === 'centre' ? k.kind === 'centre' : k.kind === 'gate' && k.no === at.gate));
     const st = at.structure; if (st !== undefined) return pick(k => k.id === st || (k.kind === st && (at.no === undefined || k.no === at.no))); const tag = typeof at === 'string' ? at.replace(/^squad:/, '') : at.squad; const id = typeof tag === 'number' ? tag : ((this.view.mission || {}).tags || {})[tag], q = id && this.squad(id); return q ? { x: (q.linked ? q : q.lastSeen || q).x, y: (q.linked ? q : q.lastSeen || q).y } : null;
   }
