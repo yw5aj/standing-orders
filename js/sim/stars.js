@@ -100,7 +100,7 @@ export function updateCores(g) {
     if (c.out) continue; const pl = g.players[c.p];
     c.max = Math.round((CORE.grip + CORE.perMass * massOf(pl)) * 20 * (g.opt.thin === false ? 100 : thin(t + g.clock)) / 100);
     for (const s of g.squads) if (!s.dead && !s.fly && s.p !== STRAY && hostile(g, c.p, s.p) && near(c, s, CORE.hookR) && c.hooks.length < CORE.hooks && !c.hooks.some((h) => h.squad === s.id) && !(s.ord && s.ord.type === 'back') && s.unit !== 'flagship' && !(s.hookWait > t)) c.hooks.push({ squad: s.id, owner: s.p, prog: 0, cut: 0, on: false });
-    if (t % 10 === 0) { let own = 0, foe = 0; for (const s of g.squads) if (!s.dead && !s.fly && near(c, s, SLIP.r)) { const v = UNITS[s.unit].cost * s.hp / hpMaxOf(s); if (s.p === c.p) own += v; else if (s.p !== STRAY && hostile(g, c.p, s.p)) foe += v; } c.slipT = c.hooks.length && foe >= own * SLIP.odds ? c.slipT + 10 : 0; }
+    if (t % 10 === 0) { let own = 0, foe = 0; for (const s of g.squads) if (!s.dead && !s.fly && near(c, s, SLIP.r)) { const v = UNITS[s.unit].cost * s.hp / hpMaxOf(s); if (s.p === c.p) own += v; else if (s.p !== STRAY && hostile(g, c.p, s.p)) foe += v; } c.slipT = t + g.clock > S(90) && c.hooks.length && foe >= own * SLIP.odds ? c.slipT + 10 : 0; }
     const slip = c.slipT >= SLIP.after;
     c.hooks = c.hooks.filter((h) => {
       const s = squadOf(g, h.squad), off = !s || s.dead || s.fly || !near(c, s, CORE.hookR + D(0.5));
