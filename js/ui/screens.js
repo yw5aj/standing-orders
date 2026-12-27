@@ -6,7 +6,7 @@ import { mmss } from './geom.js';
 import { backdrop } from './backdrop.js';
 import { LESSONS } from './teach.js';
 import * as Camp from './campaign.js';
-import { isEnding } from './ending.js';
+import { kept } from './keep.js';
 const FACTIONS = ['man', 'slow', 'fall'];
 /** The mark of a people: a window, a closed ring, a curve that falls. */
 export function mark(f, size = 30) {
@@ -16,19 +16,21 @@ export function mark(f, size = 30) {
 
 export class Screens {
   constructor(app, root) { this.app = app; this.root = root; this.cur = null; }
-  show(name, arg) { this.stop && this.stop(); this.stop = null; this.cur = name; this.arg = arg; this.root.replaceChildren(); if (name) this.root.append(this[name](arg)); const f = this.root.querySelector('[autofocus]'); if (f && this.app.keyboard) f.focus(); }
+  show(name, arg) { this.stop && this.stop(); this.stop = null; this.cur = name; this.arg = arg; this.root.replaceChildren(); if (name) this.root.append(this[name](arg)); const f = this.root.querySelector('[autofocus]'); if (f && this.app.keyboard) f.focus(); this.app.light(); }
   redraw() { if (this.cur) { const l = this.root.querySelector('.list'), y = l ? l.scrollTop : 0; this.show(this.cur, this.arg); const n = this.root.querySelector('.list'); if (n) n.scrollTop = y; } }
   b(c, kids, go, extra) { return h('button.' + c, { type: 'button', on: { click: () => { this.app.sound('tap'); go(); } }, ...extra }, kids); }
   head(title, back) { return h('div.head', null, h('button.lnk', { type: 'button', on: { click: () => { this.app.sound('back'); back(); } } }, icon('prev', 20), t('setup.back')), h('h1', { text: title }), h('span.hs')); }
   /** Our own picture at once; on the title the 3D view takes over as soon as it has one. */
   scene(cv, live) { const bg = backdrop(cv); let shot = null; this.stop = () => { bg.stop(); shot && shot(); }; if (live) shot = this.app.titleShot(() => { cv.classList.add('gone'); setTimeout(() => bg.stop(), 900); }); }
-  black() { return h('div.scr.black'); }
+  /** Coming back to a match: how much of it has been played again. */
+  joining() { return h('div.scr.join', null, h('p', { text: t('app.join') }), h('u', null, h('i'))); }
+  joined(k) { const e = this.root.querySelector('.join i'); if (e) e.style.width = Math.round(k * 100) + '%'; }
 
   title() {
-    const a = this.app, ms = a.missions(), cur = a.currentMission(), cv = h('canvas.bg'), any = Object.keys(progress.done).length > 0, L = progress.lesson, first = L < LESSONS.length, it = (c, k, note, go) => this.b(c, [h('span', { text: t(k) }), note ? h('i', { text: note }) : ''], go);
-    const menu = h('div.menu', null, first ? it('hot', L ? 'title.lesson' : 'title.first', t('teach.l' + L), () => a.startLesson(L)) : null, ms.length ? it(first ? 'm' : 'hot', any ? 'title.continue' : 'title.campaign', cur ? a.mText(cur, 'title', true) : '', () => this.show('campaign')) : null,
-      it(first || ms.length ? 'm' : 'hot', L ? 'title.skirmish' : 'title.veteran', L ? '' : t('title.veterand'), () => this.show('setup')), it('m', 'title.options', '', () => this.show('options', 'title')));
-    const foot = h('div.foot', null, a.updateReady ? [h('span', { text: t('app.update') }), this.b('u', t('app.updateGo'), () => a.applyUpdate())] : a.offlineReady ? h('span', { text: t('app.offline') }) : null, this.b('lnk.apb', t('title.appendix'), () => this.show('appendix')));
+    const a = this.app, ms = a.missions(), cur = a.currentMission(), cv = h('canvas.bg'), any = Object.keys(progress.done).length > 0, L = progress.lesson, K = kept(), owed = a.endingOwed(), first = L < LESSONS.length && !K && !owed, km = K && K.cfg.mission && ms.find(m => m.id === K.cfg.mission), it = (c, k, note, go) => this.b(c, [h('span', { text: t(k) }), note ? h('i', { text: note }) : ''], go);
+    const menu = h('div.menu', null, K ? it('hot', 'title.rejoin', `${km ? a.mText(km, 'title', true) : [K.cfg.me, ...(K.cfg.foes || [])].map(f => t('faction.' + f + '.short')).join(' · ')}　${mmss(K.tick / 20)}`, () => a.rejoin(K)) : null, owed ? it(K ? 'm' : 'hot', 'title.continue', a.mText(ms[8], 'title', true), () => a.openEnding()) : null, first ? it('hot', L ? 'title.lesson' : 'title.first', t('teach.l' + L), () => a.startLesson(L)) : null, ms.length && !(K && owed) ? it(first || K || owed ? 'm' : 'hot', any && !owed ? 'title.continue' : 'title.campaign', cur && !owed ? a.mText(cur, 'title', true) : '', () => this.show('campaign')) : null,
+      it(first || ms.length || K ? 'm' : 'hot', L ? 'title.skirmish' : 'title.veteran', L ? '' : t('title.veterand'), () => this.show('setup')), it('m', 'title.options', '', () => this.show('options', 'title')));
+    const foot = h('div.foot', null, a.updateReady && !K ? [h('span', { text: t('app.update') }), this.b('u', t('app.updateGo'), () => a.applyUpdate())] : a.offlineReady ? h('span', { text: t('app.offline') }) : null, this.b('lnk.apb', t('title.appendix'), () => this.show('appendix')));
     if (Camp.lampOut()) { const d = Camp.darkTitle(cv); this.stop = () => d.stop(); } else this.scene(cv, true); return h('div.scr.ttl', null, cv, h('div.col', null, h('h1', { text: t('app.name') }), h('p', { text: t('app.sub') }), menu), this.b('lnk.lang', settings.lang === 'zh' ? 'English' : '中文', () => a.setLang(settings.lang === 'zh' ? 'en' : 'zh')), foot);
   }
   appendix() { return h('div.scr', null, this.head(t('title.appendix'), () => this.show('title')), h('div.list.apx', null, [1, 2, 3, 4, 5, 6].map(i => h('p', { text: t('apx.' + i) })))); }
@@ -43,7 +45,7 @@ export class Screens {
   }
 
   campaign() {
-    const a = this.app, ms = a.missions(), cur = a.currentMission(), rows = ms.map((m, i) => { const done = !!progress.done[m.id], open = a.unlocked(i); return this.b('mis' + (m === cur ? '.cur' : done ? '.done' : ''), [h('span.num', { text: i + 1 }), h('b', { text: open ? a.mText(m, 'title') : '' }), h('p', { text: i === 8 && done ? t('result.noRecord') : open ? a.mText(m, 'line', true) : '' })], () => (i === 8 && done ? this.show('recordScreen', { then: () => this.show('campaign') }) : a.startMission(m)), { disabled: !open, 'aria-label': open ? null : t('campaign.locked') }); });
+    const a = this.app, ms = a.missions(), cur = a.currentMission(), rows = ms.map((m, i) => { const done = !!progress.done[m.id], open = a.unlocked(i); return this.b('mis' + (m === cur ? '.cur' : done ? '.done' : ''), [h('span.num', { text: i + 1 }), h('b', { text: open ? a.mText(m, 'title') : '' }), h('p', { text: i === 8 && done && !a.endingOwed() ? t('result.noRecord') : open ? a.mText(m, 'line', true) : '' })], () => (i === 8 && a.endingOwed() ? a.openEnding() : i === 8 && done ? this.show('recordScreen', { then: () => this.show('campaign') }) : a.startMission(m)), { disabled: !open, 'aria-label': open ? null : t('campaign.locked') }); });
     return h('div.scr', null, this.head(t('title.campaign'), () => this.show('title')), h('div.list', null, rows.length ? h('div.nine', null, rows) : h('p.sub', { text: t('campaign.empty') })));
   }
 
@@ -55,7 +57,7 @@ export class Screens {
   }
   /** How it runs on this phone, and a report to send when it does not. */
   diag() {
-    const P = this.app.perf, line = h('p'), box = h('textarea.rep', { readonly: true, hidden: true, rows: 5 }), show = () => { const q = t('opt.q' + P.tier); line.textContent = (P.fps ? t('opt.perfNow', { f: P.fps, q }) : t('opt.perfNone', { q })) + (settings.quality === 'auto' && P.auto === 'low' ? t('opt.perfDown') : ''); }; show();
+    const P = this.app.perf, line = h('p'), box = h('textarea.rep', { readonly: true, hidden: true, rows: 5 }), show = () => { const q = t('opt.q' + P.tier); line.textContent = (P.fps ? t('opt.perfNow', { f: P.fps, q }) : t('opt.perfNone', { q })) + (settings.quality === 'auto' && P.steps.length ? t('opt.perfDown') : ''); }; show();
     const tm = setInterval(() => { if (!line.isConnected) return clearInterval(tm); show(); }, 500), btn = this.b('v.copy', t('opt.copy'), async () => { const r = await P.copy(); btn.textContent = t(r.ok ? 'opt.copied' : 'opt.copyBy'); if (!r.ok) { box.value = r.text; box.hidden = false; } });
     return h('div.opts.diag', null, h('div.opt.wide', null, h('div', null, h('b', { text: t('opt.perf') }), line), h('div.seg', null, btn)), box);
   }
@@ -76,7 +78,7 @@ export class Screens {
   // ---------------------------------------------------------------- the campaign's screens live in campaign.js
   cards(x) { return Camp.cards(this, x); }
   epilogue(R) { return Camp.epilogue(this, R); }
-  ending(x) { const R = this.app.lastResult; if (!(R && isEnding(R.mission, R.mission && this.app.missionNo(R.mission), R.result)) && !this.app.finishedCampaign()) { console.warn('[so] the ending was asked for by something that is not mission 9'); return this.title(); } return Camp.ending(this, x); }
+  ending(x) { if (!this.app.endingOwed()) { console.warn('[so] the ending was asked for by something that is not mission 9'); return this.title(); } return Camp.ending(this, x); }
   recordScreen(x) { return Camp.recordScreen(this, x); }
   call(n, x) { const A = this.app.audio; try { return A && A[n] ? A[n](x) : null; } catch (e) { console.warn('[so] audio', e); return null; } }
 

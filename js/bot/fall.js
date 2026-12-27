@@ -14,7 +14,10 @@ export function fall(m) {
   };
   m.chores(toward(home, m.rival || { x: 0, y: 0 }, P.home ? 3 : 10));
   const plan = (list, to, hard, slack = 160) => { const l = list.map((s) => shot(s, to, hard)).filter(Boolean).sort((a, b) => a.eta - b.eta); return l.filter((q) => q.eta - l[0].eta < slack); };
-  const foes = [...m.foes.values()].filter((f) => t - f.at < 200);
+  const siege = P.rush && m.rival && (P.begin === 0 || t > sec(60)); // whoever has landed at the core stays there and hangs on
+  const foes = [...m.foes.values()].filter((f) => t - f.at < 200 && !(siege && !near(f, m.rival, 9)));
+  if (P.begin === 0 && P.rush && !m.opened && m.rival) { // everybody at once onto the squads as they stand in the first second
+    m.opened = true; const d = (DATA.START_AT[v.players[m.rival.owner].faction] || 800) / C, pl = plan(idle.slice(), toward(m.rival, home, d), 1, 400); if (pl.length) { send(99, pl, 'core'); return; } }
   // --- out of a losing fight: up and away
   for (const s of idle.slice()) { if (s.state !== 'fight' || P.rush || near(s, home, 6) || m.miss()) continue; const f = m.foeAt(s, 6, 140), o = m.ourAt(s, 6); if (f > 60 && (o < f * 0.5 || s.hp < s.hpMax * 0.3)) { const q = shot(s, toward(home, { x: 0, y: 0 }, 3), 1); if (q) send(90, [q], 'away'); } }
   // --- they hang on our core or stand at our rope: land on their heads
@@ -33,8 +36,8 @@ export function fall(m) {
   }
   if (!idle.length) return;
   // --- together, on somebody who cannot leave: at a rope, on a hook, or simply standing
-  if (!P.home && t > sec(L.lead ? 25 : L.from * 0.6) && !m.miss()) {
-    const ready = idle.filter((s) => s.state !== 'fight'), my = ready.reduce((a, s) => a + worth(s), 0); let b = null, bv = 45;
+  if (!P.home && m.begun(25) && !m.miss()) {
+    const ready = idle.filter((s) => s.state !== 'fight' && !(siege && near(s, m.rival, 5))), my = ready.reduce((a, s) => a + worth(s), 0); let b = null, bv = 45;
     for (const f of foes) { const calm = f.at - f.still, tied = f.state === 'winch' || f.state === 'hook', at = m.where(f, tied ? 0 : 60); let k = 0; for (const g of foes) if (near(m.where(g, tied ? 0 : 60), at, 2.5)) k += worth(g); const all = m.foeAt(at, 7, 200); if (all > my * 1.3) continue; k *= (tied ? 1.7 : calm > 60 ? 1.1 : 0.5) * (all > my ? 0.6 : 1); if (k > bv) { bv = k; b = at; } }
     if (b && ready.length) { const pl = plan(ready, b, 0.9).slice(0, 4), need = Math.min(3, ready.length); if (pl.length >= Math.max(1, Math.min(2, need))) { send(76, pl, 'blow'); return; } }
     // the core: three hooks, once nobody is there to cut them; hardest first, then stand

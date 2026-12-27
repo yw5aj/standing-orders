@@ -15,6 +15,8 @@ export class Session {
   /** May the player give orders now? */
   get live() { return !this.paused && !this.over() && !this.view.me.out && !this.cfg.watch; }
   over() { return !!this.view.result; }
+  /** One number for the whole state of the match. */
+  sum() { try { return this.m.sim.hash ? this.m.sim.hash(this.game) : 0; } catch { return 0; } }
   own(q) { return q.owner === this.me; }
   mine() { return this.view.squads.filter(q => this.own(q)); }
   squad(id) { return this.view.squads.find(q => q.id === id); }

@@ -37,6 +37,13 @@ export const NASTY = {
   turtle: { floor: 45, save: 0, quota: 99, trust: 1, bold: 99, from: 99999, spite: 0, home: 1 },
   rush: { floor: 9999, save: 0, quota: 0, trust: 0, bold: 0, from: 60, spite: 0, rush: 1 },
   spite: { floor: 110, save: 0, quota: 99, trust: 0.5, bold: 1, from: 60, spite: 3 },
+  // the standing suite (veteran.md): everything at once from the first second, stars and nothing else, never let them pull, one kind of squad
+  all0: { floor: 9999, save: 0, quota: 0, trust: 0, bold: 0, from: 0, spite: 0, rush: 1, begin: 0 },
+  stars: { floor: 0, save: 0, quota: 99, trust: 1, bold: 99, from: 99999, spite: 0, calm: 1 },
+  harass: { floor: 60, save: 0, quota: 4, trust: 0.5, bold: 1.3, from: 240, spite: 0, steal: 2, begin: 6 },
+  fast: { floor: 80, save: 25, quota: 12, trust: 0.5, bold: 1, from: 70, spite: 0, steal: 0.5, only: 'fast' },
+  heavy: { floor: 80, save: 25, quota: 12, trust: 0.5, bold: 1, from: 70, spite: 0, steal: 0.5, only: 'heavy' },
+  far: { floor: 80, save: 25, quota: 12, trust: 0.5, bold: 1, from: 70, spite: 0, steal: 0.5, only: 'far' },
   centre: { floor: 45, save: 0, quota: 99, trust: 0.5, bold: 1.1, from: 110, spite: 0, centre: 1 },
   peace: { floor: 100, save: 60, quota: 8, trust: 0.5, bold: 99, from: 99999, spite: 0, home: 1 },
 };
@@ -132,10 +139,12 @@ export class Mind {
   }
   // of the ropes of others: which one to hit. The thief waits until most of the work is done
   prey(c, my) {
-    let b = null, bv = 0; const st = this.P.steal || 0;
+    let b = null, bv = 0; const st = this.P.steal || 0; if (this.P.calm) return { b, bv };
     for (const q of this.stars) if (q.state === 'winched' && q.by !== this.p && q.by >= 0) { const done = q.prog / (q.progMax || 1), k = 26 + q.mass * 2 + st * (6 + 14 * done) - dist(q, c) * (0.6 - st * 0.2) - Math.max(0, this.foeAt(q, 8) - my * 0.8) * 0.4; if (k > bv) { bv = k; b = q; } }
     return { b, bv };
   }
+  // when it first goes for somebody
+  begun(late) { const { P, L, t } = this; return !P.calm && t > sec(P.begin !== undefined ? P.begin : L.lead ? late : L.from * 0.6); }
   // what the house does by itself once it is told
   chores(front) {
     const { me, t } = this; if (this.no.has('chores') || this.level < 2 || !front) return;
@@ -175,6 +184,7 @@ export class Mind {
   }
   // buy so that the army keeps the shares asked for, leaning against what has been seen
   buy(mix, open = []) {
+    if (this.P.only) mix = Object.fromEntries(Object.keys(mix).filter((u) => U(u).cls === this.P.only).map((u) => [u, 1]));
     const { me } = this, slots = this.mine.length + (me.queue || []).length; if (!me.queue || me.queue.length >= (this.L.lead >= 1 ? 4 : 1) || slots >= this.L.slots || this.no.has('buy')) return;
     if (this.bad.has('buy') && this.t - this.bad.get('buy').t < 60) return;
     const have = {}; for (const s of this.mine.concat(me.queue)) have[s.unit] = (have[s.unit] || 0) + 1;

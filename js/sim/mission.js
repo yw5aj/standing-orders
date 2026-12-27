@@ -28,14 +28,17 @@ import { makeFall, at as fallAt } from './fall.js';
 const list = (v) => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]), copy = (v) => JSON.parse(JSON.stringify(v));
 const starBy = (g, q) => (q === undefined ? null : typeof q === 'string' ? starOf(g, g.mission.stars[q]) : starOf(g, q)), resolve = (g, c) => { const o = { ...c }; if (typeof o.star === 'string') o.star = g.mission.stars[o.star]; if (typeof o.squad === 'string') o.squad = g.mission.tags[o.squad]; if (o.squads) o.squads = o.squads.map((q) => (typeof q === 'string' ? g.mission.tags[q] : q)); return o; };
 const byTag = (g, tag) => { const id = g.mission.tags[tag]; return id ? squadOf(g, id) : null; };
-export function setupMission(g, m) {
+const FALL = makeFall(1000), wayAt = (g) => { const q = fallAt(FALL, Math.round((g.day0 + g.tick * 0.3) * 100)); if (q.oneWay >= 0 || !g.oneWay) g.oneWay = Math.max(0, Math.round(q.oneWay / 30)); /* no order arrives any more: the last number stays */ g.asks = q.asks; };
+// carried: what was chosen in earlier missions. A mission's own keepFlags are never given back to itself, and its own start.flags win
+export function setupMission(g, m, carried) {
   const st = m.start || {}, set = (L) => Object.fromEntries(list(L).map((k) => [k, 1]));
-  g.mission = { id: m.id, flags: { ...(st.flags || {}) }, tags: {}, stars: {}, why: '', fired: {}, due: {}, count: {}, goals: list(m.goals).map((q) => ({ id: q.id, key: q.key || q.id, done: false })), timers: [], rings: [], ask: null, deny: set(st.deny), may: set(st.may) };
+  g.mission = { id: m.id, flags: { ...Object.fromEntries(Object.entries(carried || {}).filter(([k]) => !list(m.keepFlags).includes(k))), ...(st.flags || {}) }, tags: {}, stars: {}, why: '', fired: {}, due: {}, count: {}, goals: list(m.goals).map((q) => ({ id: q.id, key: q.key || q.id, done: false })), timers: [], rings: [], ask: null, deny: set(st.deny), may: set(st.may) };
   if (st.sum !== undefined) g.base = st.sum; if (st.clock) g.clock = st.clock; if (st.still) g.still = true; if (st.day !== undefined) g.day0 = st.day;
   g.fall = !!st.fall; if (st.campaign !== undefined) { g.day0 = st.campaign; g.fall = true; g.opt.door = false; }
   if (st.bare) g.stars = [];
   list(st.stars).forEach((q) => { if (q.i === undefined) star(g, q); else { const w = g.stars[q.i]; if (q.x !== undefined) { w.x = q.x; w.y = q.y; } if (q.off) { w.st = 'gone'; for (const pl of g.players) pl.know.in[w.id] = 1; } } });
-  list(st.players).forEach((q, p) => { if (!q) return; const pl = g.players[p]; if (q.money !== undefined) pl.money = q.money * 100; if (q.cap) pl.capPlus = q.cap; if (q.income) pl.incomePlus = q.income * 100; if (q.ceasefire) pl.ceasefire = true; });
+  list(st.players).forEach((q, p) => { if (!q) return; const pl = g.players[p]; if (q.money !== undefined) pl.money = q.money * 100; if (q.cap) pl.capPlus = q.cap; if (q.income) pl.incomePlus = q.income * 100; if (q.ceasefire) { pl.ceasefire = true; for (const z of g.players) z.know.truce[p] = 1; } });
+  if (g.fall) wayAt(g);
   for (const q of list(st.pulled)) take(g, q.star, q.p);
   for (const q of list(st.timers)) addTimer(g, q);
   for (const q of list(st.squads)) spawn(g, q);
@@ -87,7 +90,7 @@ function act(g, a) {
   for (const o of list(a.order)) each(o.tag, (s) => { const { tag, ...c } = o; apply(g, s.p === STRAY ? 0 : s.p, { ...resolve(g, c), squad: s.id }, true); });
   for (const c of list(a.command)) apply(g, c.p, resolve(g, c), true);
   for (const q of list(a.ai)) each(q.tag, (s) => { const { tag, ...o } = q; s.ai = o.mode ? copy(o) : null; if (!s.ai) s.ord = null; });
-  each(a.wake, (s) => { s.asleep = false; }); each(a.remove, (s) => { s.dead = true; s.gone = true; g.anyDead = true; g._hist.delete(s.id); }); each(a.kill, (s) => kill(g, s));
+  each(a.wake, (s) => { s.asleep = false; }); each(a.remove, (s) => { s.dead = true; s.fly = null; g.anyDead = true; }); each(a.kill, (s) => kill(g, s));
   if (a.give) each(a.give[0], (s) => { s.p = a.give[1]; s.ord = null; s.star = 0; s.cutT = 0; });
   for (const q of list(a.lend)) for (const s of some(g, q)) { const to = q.to === undefined ? (q.tag !== undefined && q.p !== undefined ? q.p : 0) : q.to; s.lent = q.off || to < 0 ? undefined : to; }
   for (const q of list(a.hurt)) for (const s of some(g, q)) scale(s, -idiv(hpMaxOf(s) * q.pct, 100)); for (const q of list(a.heal)) for (const s of some(g, q)) scale(s, idiv(hpMaxOf(s) * q.pct, 100));
@@ -112,7 +115,7 @@ export function updateRain(g) {
 }
 export const ringsView = (g) => (g.mission ? g.mission.rings.filter((r) => g.tick < r.t1 + 40).map((r) => ({ id: r.id, x: r.x, y: r.y, r: ringR(g, r), max: r.max, t0: r.t0, t1: r.t1 })) : []);
 export function missionView(g, p) {
-  const M = g.mission, tags = {}; for (const k in M.tags) { const s = squadOf(g, M.tags[k]); if (s && !s.dead && (s.p === p || s.lent === p || g.players[p].know.squads[s.id])) tags[k] = s.id; }
+  const M = g.mission, tags = {}; for (const k in M.tags) { const s = squadOf(g, M.tags[k]); if (s && (g.players[p].know.squads[s.id] || (!s.dead && s.p === p))) tags[k] = s.id; }
   return { id: M.id, goals: copy(M.goals), flags: { ...M.flags }, tags, ask: M.ask ? copy(M.ask) : null, deny: Object.keys(M.deny), rings: ringsView(g), stars: { ...M.stars }, timers: M.timers.map((q) => ({ id: q.id, key: q.key, at: q.at, ticksLeft: Math.max(0, q.at - g.tick) })), rain: g.rain.filter((r) => r.shown <= g.tick).map((r) => ({ id: r.id, name: r.name, key: r.key, x: r.x, y: r.y, r: r.r, p: r.p, ticksLeft: r.t1 - g.tick })) };
 }
 function runAi(g) {
@@ -124,19 +127,18 @@ function runAi(g) {
     if (a.mode === 'hunt') { let b = null, bd = 1e18; for (const q of g.squads) if (!q.dead && !q.fly && hostile(g, s.p, q.p)) { const d = (q.x - s.x) ** 2 + (q.y - s.y) ** 2; if (d < bd) { bd = d; b = q; } } if (b) go(b.x, b.y); }
   }
 }
-const FALL = makeFall(1000);
 export function updateMission(g) {
-  const m = g._mission, M = g.mission; if (!m || g.result) return;
-  if (g.fall && g.tick % 10 === 0) { const q = fallAt(FALL, Math.round((g.day0 + g.tick * 0.3) * 100)); g.oneWay = q.oneWay < 0 ? 0 : Math.round(q.oneWay / 30); g.asks = q.asks; }
+  const m = g._mission, M = g.mission; if (!m || g.over) return;
+  if (g.fall && g.tick % 10 === 0) wayAt(g);
   if (g.tick % 10 === 0) runAi(g);
   list(m.triggers).forEach((q, i) => {
-    if (g.result) return; const id = q.id || 't' + i;
+    if (g.over) return; const id = q.id || 't' + i;
     if (M.due[id]) { if (g.tick >= M.due[id]) { M.due[id] = 0; for (const a of list(q.do)) act(g, a); } return; }
     if (M.fired[id] && (!q.repeat || g.tick < M.fired[id] + q.repeat || (q.times && M.count[id] >= q.times))) return;
     if (q.until && test(g, q.until)) return; if (!test(g, q.if || { at: 0 })) return;
     M.fired[id] = g.tick; M.count[id] = (M.count[id] || 0) + 1; if (q.delay) { M.due[id] = g.tick + q.delay; return; } for (const a of list(q.do)) act(g, a);
   });
-  if (g.tick % 5 || g.result) return;
+  if (g.tick % 5 || g.over) return;
   for (const q of list(m.goals)) if (q.if && test(g, q.if)) act(g, { goal: q.id });
   if (test(g, m.lose)) g.finish(m.enemy === undefined ? 1 : m.enemy, 'mission'); else if (test(g, m.win)) g.finish(m.hero || 0, 'mission');
 }
