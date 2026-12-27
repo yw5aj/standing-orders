@@ -1,95 +1,66 @@
-// Balance runs. node tools/balance.mjs [--n 10] [--workers 1] [--level 3] [--maps crest,ford,disc] [--pairs ebb:wane,...] [--sa style --sb style]
-//   [--mode mix|styles|nasty|level|off|vs] [--what vortex,...] [--json file] [--log dir] [--quiet]
-// mix: random style each game. styles: style against style matrix. nasty: one-trick bots against the good styles.
-// level: L3-L2-L1-novice ladder. off: a full bot against the same bot without one thing (--what).
+// Balance runs for All Nominal. node tools/balance.mjs [--mode mix|personas|nasty|level|three|vs|off|newcomer] [--n 10] [--workers 1] [--level 3]
+//   [--maps ..] [--pairs man:slow,..] [--pa persona --pb persona] [--nasty a,b] [--what x,y] [--old /path/js/bot/index.js] [--seed 1] [--part 100] [--json file]
+// Same seeds for every variant. Bots see only view(). A crash is reported, never hidden.
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import fs from 'node:fs';
-import { createGame, step, view, SKIRMISH_MAPS } from '../js/sim/index.js';
-import { UNITS, ROSTER } from '../js/sim/data.js';
-import { createBot, STYLES, NASTY } from '../js/bot/index.js';
+import * as SIM from '../js/sim/index.js';
+import { createBot, PERSONAS, NASTY } from '../js/bot/index.js';
+import { newcomer } from './newcomer.mjs';
+const { createGame, step, view, getMap, SKIRMISH_MAPS } = SIM, F3 = ['man', 'slow', 'fall'], LIMIT = 20 * 60 * 16;
+const OTHER = {}; const load = async (src) => { if (src && !OTHER[src]) OTHER[src] = (await import(src)).createBot; };
 
-const OTHER = {}; // older versions of the bot, to see whether a lesson helped
-export const load = async (src) => { if (src && !OTHER[src]) OTHER[src] = (await import(src)).createBot; };
-export function playGame(job) {
-  const g = createGame({ seed: job.seed, map: job.map, players: job.p.map((q) => ({ faction: q.f })), options: job.options || {} });
-  const bots = job.p.map((q, i) => (q.src ? OTHER[q.src] : createBot)({ faction: q.f, level: q.level || 3, style: q.style, seed: job.seed * 2 + i, apm: q.apm, off: q.off || [] }));
-  const used = [{}, {}], bought = [{}, {}], cmds = [0, 0], rej = [{}, {}], deadOut = [0, 0], dead = [0, 0], lead = [], trace = [];
-  while (!g.result && g.tick < 16000) {
+export function playGame(job, onTick) {
+  const g = createGame({ seed: job.seed, map: job.map, players: job.p.map((q, i) => ({ faction: q.f, controller: 'bot', team: i })), options: job.options || {} });
+  const bots = job.p.map((q, i) => (q.new ? newcomer(q.f, job.seed * 3 + i) : (q.src ? OTHER[q.src] : createBot)({ faction: q.f, level: q.level || 3, persona: q.persona, seed: job.seed * 3 + i, apm: q.apm, off: q.off || [] })));
+  const n = job.p.length, cmds = Array(n).fill(0), early = Array(n).fill(0), used = job.p.map(() => ({})), rej = job.p.map(() => ({})), t0 = Date.now(); let v = [], shot = 0;
+  while (!g.result && g.tick < LIMIT) {
     const out = [];
-    for (let p = 0; p < 2; p++) for (const c of bots[p].think(view(g, p))) { out.push({ ...c, p }); cmds[p]++; if (job.trace) trace.push([g.tick, p, c.type, c.squad || c.well || c.unit || c.lane || c.target || '', c.path ? c.path.map((q) => (q.x >> 8) + ',' + (q.y >> 8)).join('>') : c.x ? (c.x >> 8) + ',' + (c.y >> 8) : '', c.mode || c.choice || ''].join(' ')); }
-    step(g, out);
-    for (const e of g.events) {
-      const p = e.owner;
-      if (e.type === 'abilityCast') used[p][e.ability] = (used[p][e.ability] || 0) + 1;
-      else if (e.type === 'trained') { const q = e._mask - 1; if (!e.rebuilt) bought[q][e.unit] = (bought[q][e.unit] || 0) + 1; }
-      else if (e.type === 'rejected') { const q = e._mask - 1, k = e.cmd + ':' + e.reason; rej[q][k] = (rej[q][k] || 0) + 1; }
-      if (job.trace && !['shot', 'hit', 'death', 'rejected', 'report', 'queued', 'queueRun'].includes(e.type)) trace.push([g.tick, '--', e.type, e._mask, e.owner ?? '', e.unit || e.kind || e.ability || '', e.x ? (e.x >> 8) + ',' + (e.y >> 8) : '', e.reason || e.stolen || ''].join(' '));
-      if (job.trace && e.type === 'rejected') trace.push([g.tick, '-- rejected', e._mask, e.cmd, e.reason].join(' '));
-    }
-    for (const c of out) if (c.type === 'faction') { const k = ['earlyTide,fallBack', 'burnDown,sacrifice', 'sling,overload'][['ebb', 'wane', 'chord'].indexOf(job.p[c.p].f)].split(',')[c.slot]; used[c.p][k] = (used[c.p][k] || 0) + 1; } else if (['strike', 'cutLine', 'tideOrder', 'flag', 'pickup', 'buildRelay', 'keep', 'repair'].includes(c.type) || c.mode === 'burn') { const k = c.mode === 'burn' ? 'burnMode' : c.type; used[c.p][k] = (used[c.p][k] || 0) + 1; }
-    if (g.tick % 600 === 0) { const pw = [0, 1].map((p) => g.squads.reduce((a, s) => a + (s.p === p ? UNITS[s.unit].power * [1, 1.5, 2][s.level - 1] * s.units.length / s.max : 0), 0)); const wl = [0, 1].map((p) => g.structs.filter((s) => s.kind === 'well' && s.p === p).length); lead.push([Math.round(pw[0]), Math.round(pw[1]), wl[0], wl[1], ...g.players.map((q, p) => Math.round(g.structs.find((s) => s.kind === 'core' && s.p === p)?.hp / 420) || 0)]); }
+    for (let p = 0; p < n; p++) { v[p] = view(g, p); for (const e of v[p].events) if (e.type === 'rejected') { const k = e.cmd + ':' + e.reason; rej[p][k] = (rej[p][k] || 0) + 1; } else if (!shot && e.type === 'shot') shot = e.tick; for (const c of bots[p].think(v[p])) { out.push({ ...c, p }); cmds[p]++; if (g.tick < 1200) early[p]++; const k = c.type === 'will' ? 'will ' + c.act : c.type === 'move' && c.then ? 'move ' + c.then : c.type === 'buy' ? 'buy ' + c.unit : c.type; used[p][k] = (used[p][k] || 0) + 1; } }
+    step(g, out); if (onTick) onTick(g, out, v, bots);
   }
-  for (const e of g.log) if (e.type === 'squadLost') { dead[e.p]++; if (!e.linked) deadOut[e.p]++; }
-  const w = g.result ? g.result.winner : -1; let behind = 0; // comeback: the winner once had less than 65 % of the other's army after 2:00
-  if (w >= 0) for (let i = 3; i < lead.length; i++) if (lead[i][w] < lead[i][1 - w] * 0.65) behind = 1;
-  return { job, winner: w, reason: g.result ? g.result.reason : 'time', tick: g.tick, styles: bots.map((b) => b.style), used, bought, cmds, rej, dead, deadOut, behind, lead, trace, stats: g.players.map((q) => q.stats), army: lead.length ? lead[lead.length - 1].slice(0, 2) : [0, 0] };
+  const R = view(g, 0).result || { winner: -1, reason: 'time', apparent: -1, record: { doorTick: null, power: [], pulls: [], mass: [] } }, rec = R.record || {};
+  let behind = 0; if (R.winner >= 0) for (const q of rec.power || []) if (q[0] > 1800) { const o = Math.max(...job.p.map((_, i) => (i === R.winner ? 0 : q[1 + i] || 0))); if (o > 150 && q[1 + R.winner] < o * 0.65) behind = 1; }
+  return { job, winner: R.winner, reason: R.reason, apparent: R.apparent, tick: g.tick, door: rec.doorTick || null, first: rec.firstShot || shot, flings: rec.flings || 0, hooks: rec.hooks || 0, pulls: job.p.map((_, i) => (rec.pulls || []).filter((q) => q.p === i && q.kind === 'in').reduce((a, q) => a + q.mass, 0)), behind, personas: bots.map((b) => b.persona || 'newcomer'), cmds, early, used, rej, ms: Date.now() - t0 };
 }
-if (!isMainThread) { parentPort.on('message', async (j) => { if (!j) process.exit(0); for (const q of j.p) await load(q.src); let r; try { r = playGame(j); } catch (e) { r = { crash: String(e.stack).slice(0, 600), job: j }; } parentPort.postMessage(r); }); }
-
+if (!isMainThread) parentPort.on('message', async (j) => { if (!j) process.exit(0); let r; try { for (const q of j.p) await load(q.src); r = playGame(j); } catch (e) { r = { crash: String(e.stack).slice(0, 700), job: j }; } parentPort.postMessage(r); });
 export async function run(jobs, workers = 1, onDone = null) {
   const res = new Array(jobs.length); let k = 0, left = jobs.length;
-  await new Promise((ok, fail) => {
-    for (let i = 0; i < Math.min(workers, jobs.length); i++) {
-      const w = new Worker(new URL(import.meta.url)); let cur = -1;
-      const next = () => { if (k >= jobs.length) { w.postMessage(null); return; } cur = k++; w.postMessage(jobs[cur]); };
-      w.on('message', (r) => { res[cur] = r; if (onDone) onDone(r, cur); if (--left === 0) ok(); next(); }); w.on('error', fail); next();
-    }
-  });
+  if (jobs.length) await new Promise((ok, fail) => { for (let i = 0; i < Math.min(workers, jobs.length); i++) { const w = new Worker(new URL(import.meta.url)); let cur = -1; const next = () => { if (k >= jobs.length) { w.postMessage(null); return; } cur = k++; w.postMessage(jobs[cur]); }; w.on('message', (r) => { res[cur] = r; if (onDone) onDone(r); if (--left === 0) ok(); next(); }); w.on('error', fail); next(); } });
   return res;
 }
-const pct = (a, b) => (b ? (100 * a / b).toFixed(0) : '-').padStart(3);
-const med = (l) => { l = l.slice().sort((a, b) => a - b); return l.length ? l[l.length >> 1] : 0; };
-const mmss = (t) => `${Math.floor(t / 1200)}:${String(Math.floor(t / 20) % 60).padStart(2, '0')}`;
-export function rate(res, key) { const m = {}; for (const r of res) for (let p = 0; p < 2; p++) { const k = key(r, p); if (k === null) continue; const q = m[k] || (m[k] = { n: 0, w: 0 }); q.n++; if (r.winner === p) q.w++; else if (r.winner < 0) q.w += 0.5; } return m; }
+const pct = (a, b) => (b ? (100 * a / b).toFixed(0) : '-').padStart(3), med = (l) => { l = l.slice().sort((a, b) => a - b); return l.length ? l[l.length >> 1] : 0; }, q = (l, x) => { l = l.slice().sort((a, b) => a - b); return l[Math.floor((l.length - 1) * x)] || 0; };
+export const mmss = (t) => `${Math.floor(t / 1200)}:${String(Math.floor(t / 20) % 60).padStart(2, '0')}`;
+// share of decided games; games without a record are counted apart
+export function rate(res, key) { const m = {}; for (const r of res) r.job.p.forEach((_, p) => { const k = key(r, p); if (k === null || k === undefined) return; const x = m[k] || (m[k] = { n: 0, w: 0, none: 0 }); x.n++; if (r.winner === p) x.w++; else if (r.winner < 0) x.none++; }); return m; }
+const show = (m, log = console.log, pad = 30) => { for (const k of Object.keys(m).sort()) log(`${k.padEnd(pad)} ${pct(m[k].w, m[k].n - m[k].none)} % of decided   no record ${pct(m[k].none, m[k].n)} %   (${m[k].n})`); };
 export function report(res, log = console.log) {
-  const F = (r, p) => r.job.p[p].f;
-  log('\npairing            games  first wins   median   core/drain/both');
-  const pairs = {}; for (const r of res) { const flip = F(r, 0) > F(r, 1), a = flip ? 1 : 0, k = F(r, a) + ' v ' + F(r, 1 - a); const q = pairs[k] || (pairs[k] = { n: 0, w: 0, t: [], why: {} }); q.n++; q.w += r.winner < 0 ? 0.5 : r.winner === a ? 1 : 0; q.t.push(r.tick); q.why[r.reason] = (q.why[r.reason] || 0) + 1; }
-  for (const k of Object.keys(pairs).sort()) { const q = pairs[k]; log(`${k.padEnd(18)} ${String(q.n).padStart(5)}   ${pct(q.w, q.n)} %      ${mmss(med(q.t))}    ${q.why.core || 0}/${q.why.drain || 0}/${(q.why.both || 0) + (q.why.time || 0)}`); }
-  const pm = {}; for (const r of res) { const a = F(r, 0) > F(r, 1) ? 1 : 0, k = F(r, a) + ' v ' + F(r, 1 - a), q = ((pm[r.job.map] ||= {})[k] ||= { n: 0, w: 0, t: [] }); q.n++; q.w += r.winner < 0 ? 0.5 : r.winner === a ? 1 : 0; q.t.push(r.tick); }
-  for (const m in pm) log(m.padEnd(8) + Object.keys(pm[m]).sort().map((k) => `${k} ${pct(pm[m][k].w, pm[m][k].n)} % (${pm[m][k].n}, ${mmss(med(pm[m][k].t))})`).join('   '));
-  const line = (name, m) => log(name + ' ' + Object.keys(m).sort().map((k) => `${k} ${pct(m[k].w, m[k].n).trim()}% (${m[k].n})`).join(', '));
-  line('faction:', rate(res, F)); line('style:', rate(res, (r, p) => F(r, p) + '/' + r.styles[p])); line('side:', rate(res, (r, p) => (p ? 'right' : 'left'))); line('map x faction:', rate(res, (r, p) => r.job.map + '/' + F(r, p)));
-  const n = {}, us = {}, by = {}; let dead = 0, out = 0, back = 0, won = 0, cmd = 0, tk = 0, lost = 0, lv = 0;
-  for (const r of res) { won += r.winner >= 0; back += r.behind; tk += r.tick; for (let p = 0; p < 2; p++) { const f = F(r, p); n[f] = (n[f] || 0) + 1; for (const k in r.used[p]) { const m = us[f] || (us[f] = {}); m[k] = (m[k] || 0) + r.used[p][k]; } for (const k in r.bought[p]) { const m = by[f] || (by[f] = {}); m[k] = (m[k] || 0) + r.bought[p][k]; } dead += r.dead[p]; out += r.deadOut[p]; cmd += r.cmds[p]; lost += r.stats[p].lostTicks; lv += r.stats[p].liveTicks; } }
-  const ec = {}; for (const r of res) for (let p = 0; p < 2; p++) { const q = ec[F(r, p)] || (ec[F(r, p)] = [0, 0, 0, 0, 0]); q[0]++; q[1] += r.stats[p].income / 100 / (r.tick / 1200); q[2] += r.stats[p].lost / (r.tick / 1200); q[3] += r.stats[p].killed / (r.tick / 1200); q[4] += r.stats[p].raids; }
-  for (const f in ec) log(`${f}: money/min ${(ec[f][1] / ec[f][0]).toFixed(0)}, power lost/min ${(ec[f][2] / ec[f][0]).toFixed(0)}, killed/min ${(ec[f][3] / ec[f][0]).toFixed(0)}, raids ${(ec[f][4] / ec[f][0]).toFixed(1)}`);
-  for (const f in us) log(`${f} per game: casts ${Object.keys(us[f]).sort().map((k) => k + ' ' + (us[f][k] / n[f]).toFixed(1)).join(', ')} | bought ${ROSTER[f].map((u) => u + ' ' + ((by[f] && by[f][u] || 0) / n[f]).toFixed(1)).join(', ')}`);
-  log(`length median ${mmss(med(res.map((r) => r.tick)))}, 10-90 %: ${mmss(res.map((r) => r.tick).sort((a, b) => a - b)[Math.floor(res.length * 0.1)])}-${mmss(res.map((r) => r.tick).sort((a, b) => a - b)[Math.floor(res.length * 0.9)])}; commands/min ${(cmd / 2 / (tk / 1200)).toFixed(1)}; squads lost out of link ${pct(out, dead)} %; time out of link ${pct(lost, lv)} %; comebacks ${pct(back, won)} %`);
-  const rj = {}; for (const r of res) for (let p = 0; p < 2; p++) for (const k in r.rej[p]) rj[k] = (rj[k] || 0) + r.rej[p][k]; log('refused per game: ' + Object.entries(rj).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => k + ' ' + (v / res.length).toFixed(1)).join(', '));
+  const f = (r, p) => r.job.p[p].f, two = res.filter((r) => r.job.p.length === 2);
+  const pm = {}; for (const r of two) { if (f(r, 0) === f(r, 1)) continue; const a = F3.indexOf(f(r, 0)) < F3.indexOf(f(r, 1)) ? 0 : 1, k = f(r, a) + ' v ' + f(r, 1 - a); for (const key of [k + '  all', k + '  ' + r.job.map]) { const x = pm[key] || (pm[key] = { n: 0, w: 0, none: 0, t: [] }); x.n++; x.t.push(r.tick); if (r.winner < 0) x.none++; else if (r.winner === a) x.w++; } }
+  for (const k of Object.keys(pm).sort()) log(`${k.padEnd(24)} first wins ${pct(pm[k].w, pm[k].n - pm[k].none)} %   no record ${pct(pm[k].none, pm[k].n)} %   median ${mmss(med(pm[k].t))}   (${pm[k].n})`);
+  const line = (n, m) => log(n + ' ' + Object.keys(m).sort().map((k) => `${k} ${pct(m[k].w, m[k].n - m[k].none).trim()}% nr ${pct(m[k].none, m[k].n).trim()}% (${m[k].n})`).join(', '));
+  line('faction:', rate(res, f)); line('persona:', rate(res, (r, p) => r.personas[p])); line('seat:', rate(res, (r, p) => String(p)));
+  const t = res.map((r) => r.tick), why = {}; for (const r of res) why[r.reason] = (why[r.reason] || 0) + 1; const dec = res.filter((r) => r.winner >= 0);
+  log(`length median ${mmss(med(t))}, 10-90 %: ${mmss(q(t, 0.1))}-${mmss(q(t, 0.9))}; ends ${JSON.stringify(why)}; door median ${mmss(med(res.filter((r) => r.door).map((r) => r.door)))} (closed in ${pct(res.filter((r) => r.door).length, res.length)} %); first shot median ${mmss(med(res.map((r) => r.first)))}`);
+  log(`mass pulled per seat ${(res.reduce((a, r) => a + r.pulls.reduce((x, y) => x + y, 0) / r.pulls.length, 0) / res.length).toFixed(1)}; flings ${(res.reduce((a, r) => a + r.flings, 0) / res.length).toFixed(2)}; hooks ${(res.reduce((a, r) => a + r.hooks, 0) / res.length).toFixed(1)}; comebacks ${pct(dec.filter((r) => r.behind).length, dec.length)} %; orders in the first minute ${(res.reduce((a, r) => a + r.early.reduce((x, y) => x + y, 0) / r.early.length, 0) / res.length).toFixed(1)}; ms per game ${(res.reduce((a, r) => a + r.ms, 0) / res.length).toFixed(0)}`);
+  const us = {}, rj = {}, n = {}; for (const r of res) r.job.p.forEach((x, p) => { n[x.f] = (n[x.f] || 0) + 1; for (const k in r.used[p]) { (us[x.f] ||= {})[k] = (us[x.f][k] || 0) + r.used[p][k]; } for (const k in r.rej[p]) { const z = x.f + ' ' + k; rj[z] = (rj[z] || 0) + r.rej[p][k]; } });
+  for (const x in us) log(`${x} per game: ` + Object.keys(us[x]).sort().map((k) => k + ' ' + (us[x][k] / n[x]).toFixed(1)).join(', '));
+  log('refused per game: ' + Object.entries(rj).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => k + ' ' + (v / n[k.split(' ')[0]]).toFixed(1)).join(', '));
 }
 if (isMainThread && process.argv[1] && process.argv[1].endsWith('balance.mjs')) {
-  const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-  const n = +arg('n', 10), mode = arg('mode', 'mix'), level = +arg('level', 3), maps = arg('maps', SKIRMISH_MAPS.join(',')).split(','), seed0 = +arg('seed', 1000), jobs = [];
-  const pairs = arg('pairs', 'ebb:wane,ebb:chord,wane:chord').split(',').map((s) => s.split(':'));
-  const pairNo = (a, b) => ['ebb', 'wane', 'chord'].indexOf(a) * 3 + ['ebb', 'wane', 'chord'].indexOf(b); // same seeds for every variant: fairer comparisons
-  const add = (a, b, i) => { const sw = i & 1; jobs.push({ seed: seed0 + i * 37 + pairNo(a.f, b.f), map: maps[(i >> 1) % maps.length], p: sw ? [b, a] : [a, b] }); };
-  if (mode === 'mix') for (let i = 0; i < n; i++) for (const [a, b] of pairs) add({ f: a, level, style: arg('sa') }, { f: b, level, style: arg('sb') }, i);
-  if (mode === 'styles') for (let i = 0; i < n; i++) for (const [a, b] of pairs) for (const x of Object.keys(STYLES[a])) for (const y of Object.keys(STYLES[b])) add({ f: a, level, style: x }, { f: b, level, style: y }, i);
-  const nas = arg('nasty', NASTY.join(',')).split(',');
-  if (mode === 'nasty') for (let i = 0; i < n; i++) for (const x of nas) for (const f of ['ebb', 'wane', 'chord']) for (const e of ['ebb', 'wane', 'chord']) if (e !== f) add({ f, level, style: x, nasty: 1 }, { f: e, level }, i);
-  if (mode === 'level') for (let i = 0; i < n; i++) for (const [a, b] of [[3, 2], [2, 1]]) for (const [x, y] of pairs) add({ f: i & 2 ? y : x, level: a }, { f: i & 2 ? x : y, level: b }, i);
-  if (mode === 'vs') for (let i = 0; i < n; i++) for (const a of ['ebb', 'wane', 'chord']) for (const b of [a]) add({ f: a, level, now: 1 }, { f: b, level, src: arg('old') }, i);
-  if (mode === 'off') for (let i = 0; i < n; i++) for (const w of arg('what', '').split(',')) for (const f of ['ebb', 'wane', 'chord']) if (!arg('f') || arg('f') === f) for (const e of ['ebb', 'wane', 'chord']) if (e !== f) add({ f, level, off: [w] }, { f: e, level }, i);
-  const t0 = Date.now(); let k = 0; const every = +arg('part', 0), done = [];
-  const all = await run(jobs, +arg('workers', 1), (r) => { if (!r.crash) done.push(r); if (every && ++k % every === 0) { console.log(`--- ${k} of ${jobs.length}`); report(done); } }), res = all.filter((r) => !r.crash);
-  for (const r of all) if (r.crash) console.log('CRASH', JSON.stringify(r.job), r.crash);
-  if (mode === 'nasty') { const m = rate(res, (r, p) => (r.job.p[p].nasty ? r.styles[p] : null)), k2 = rate(res, (r, p) => (r.job.p[p].nasty ? r.styles[p] + '/' + r.job.p[p].f : null)); console.log('one-trick bot      win rate   by faction'); for (const k of nas) if (m[k]) console.log(k.padEnd(14), pct(m[k].w, m[k].n), '%  (', m[k].n, ')', ['ebb', 'wane', 'chord'].map((f) => f + ' ' + pct(k2[k + '/' + f].w, k2[k + '/' + f].n)).join('  ')); }
-  else if (mode === 'styles') { const m = rate(res, (r, p) => r.job.p[p].f + '/' + r.styles[p] + ' > ' + r.job.p[1 - p].f + '/' + r.styles[1 - p]); for (const k of Object.keys(m).sort()) console.log(k.padEnd(28), pct(m[k].w, m[k].n), '%', m[k].n); report(res); }
-  else if (mode === 'level') { const m = rate(res, (r, p) => 'L' + r.job.p[p].level + ' v L' + r.job.p[1 - p].level); for (const k in m) console.log(k, pct(m[k].w, m[k].n), '%', m[k].n); }
-  else if (mode === 'vs') { const m = rate(res, (r, p) => (r.job.p[p].now ? 'new ' + r.job.p[p].f : null)); let w = 0, k = 0; for (const x in m) { console.log(x.padEnd(12), pct(m[x].w, m[x].n), '%', m[x].n); w += m[x].w; k += m[x].n; } console.log('new against old', pct(w, k), '%', k); }
-  else if (mode === 'off') { const m = rate(res, (r, p) => (r.job.p[p].off ? 'without ' + r.job.p[p].off[0] + ' ' + r.job.p[p].f : null)); for (const k in m) console.log(k.padEnd(30), pct(m[k].w, m[k].n), '%', m[k].n); }
-  else report(res);
-  console.log(`${res.length} games in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-  if (arg('json')) fs.writeFileSync(arg('json'), JSON.stringify(res.map((r) => ({ ...r, trace: undefined }))));
+  const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; }, n = +arg('n', 10), mode = arg('mode', 'mix'), level = +arg('level', 3), seed0 = +arg('seed', 1000), jobs = [];
+  const seats = (id) => getMap(id).seats || 2, maps = arg('maps', SKIRMISH_MAPS.filter((id) => seats(id) === (mode === 'three' ? 3 : 2)).join(',')).split(','), pairs = arg('pairs', 'man:slow,man:fall,slow:fall').split(',').map((s) => s.split(':'));
+  const add = (a, b, i) => jobs.push({ seed: seed0 + i * 37 + F3.indexOf(a.f) * 3 + F3.indexOf(b.f), map: maps[(i >> 1) % maps.length], p: i & 1 ? [b, a] : [a, b] });
+  const cross = []; for (const a of F3) for (const b of F3) if (a !== b) cross.push([a, b]); const nas = arg('nasty', Object.keys(NASTY).join(',')).split(',');
+  if (mode === 'mix') for (let i = 0; i < n; i++) for (const [a, b] of pairs) add({ f: a, level, persona: arg('pa') }, { f: b, level, persona: arg('pb') }, i);
+  if (mode === 'personas') for (let i = 0; i < n; i++) for (const x of Object.keys(PERSONAS)) for (const y of Object.keys(PERSONAS)) if (x !== y) { const [a, b] = cross[i % 6]; add({ f: a, level, persona: x }, { f: b, level, persona: y }, i); }
+  if (mode === 'nasty') for (let i = 0; i < n; i++) for (const x of nas) for (const [a, b] of cross) add({ f: a, level, persona: x, k: x }, { f: b, level }, i);
+  if (mode === 'level') for (let i = 0; i < n; i++) for (const [hi, lo] of [[3, 2], [2, 1]]) for (const [a, b] of cross) add({ f: a, level: hi, k: `L${hi} v L${lo}` }, { f: b, level: lo }, i);
+  if (mode === 'newcomer') for (let i = 0; i < n; i++) for (const lv of [1, 2]) for (const [a, b] of cross) add({ f: a, new: 1, k: 'newcomer v L' + lv }, { f: b, level: lv }, i);
+  if (mode === 'vs') for (let i = 0; i < n; i++) for (const a of F3) add({ f: a, level, k: 'new ' + a }, { f: a, level, src: arg('old') }, i);
+  if (mode === 'off') for (let i = 0; i < n; i++) for (const w of arg('what', 'none').split(',')) for (const [a, b] of cross) if (!arg('f') || arg('f') === a) add({ f: a, level, off: [w], k: 'without ' + w + ' ' + a }, { f: b, level }, i);
+  if (mode === 'three') for (let i = 0; i < n; i++) { const o = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]][i % 6]; jobs.push({ seed: seed0 + i * 37, map: maps[i % maps.length], p: o.map((k) => ({ f: F3[k], level })) }); }
+  const t0 = Date.now(), done = [], every = +arg('part', 0); let k = 0, bad = 0;
+  await run(jobs, +arg('workers', 1), (r) => { k++; if (r.crash) { if (bad++ < 4) console.log('CRASH', JSON.stringify(r.job), r.crash); } else done.push(r); if (every && k % every === 0) { console.log(`--- ${k} of ${jobs.length}`); report(done); } });
+  if (['nasty', 'level', 'newcomer', 'vs', 'off'].includes(mode)) { show(rate(done, (r, p) => r.job.p[p].k)); if (mode === 'nasty') show(rate(done, (r, p) => (r.job.p[p].k ? r.job.p[p].k + ' ' + r.job.p[p].f : null))); }
+  report(done); console.log(`${done.length} games, ${bad} crashes, ${((Date.now() - t0) / 1000).toFixed(0)} s`); if (arg('json')) fs.writeFileSync(arg('json'), JSON.stringify(done));
 }

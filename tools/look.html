@@ -1,0 +1,6 @@
+<!doctype html><meta charset=utf8><style>html,body{margin:0;height:100%;background:#000}canvas{width:100vw;height:100vh;display:block}</style><canvas id=c></canvas>
+<script type=module>
+import * as T from '../vendor/three.module.js'; import { Stage } from '../js/render/stage.js'; import { LOOKS } from '../js/render/looks.js';
+const q = new URLSearchParams(location.search), tier = +(q.get('q') ?? 2), c = document.getElementById('c'); const gl = new T.WebGLRenderer({ canvas: c, antialias: tier === 0, preserveDrawingBuffer: true }); gl.outputColorSpace = T.LinearSRGBColorSpace; gl.toneMapping = T.NoToneMapping; gl.info.autoReset = false; gl.setClearColor(0, 1); gl.setPixelRatio(devicePixelRatio); gl.setSize(innerWidth, innerHeight, false);
+const st = new Stage(gl, tier); st.resize(c.width, c.height); window.shot = (s, t = 4) => { st.parts.length = 0; st.sh.uBlue.value = 0; st.begin(t - .12); LOOKS[s](st, t - .12); st.begin(t); const n = st.parts.length; const o = LOOKS[s](st, t); st.parts.length = n; st.end(o); return [gl.info.render.calls, gl.info.render.triangles]; }; window.up = true; if (q.get('s')) window.shot(q.get('s'), +(q.get('t') ?? 4));
+</script>

@@ -79,11 +79,11 @@ const fall = { bpm: 60, bar: 2, stems: {
 } };
 
 // ---------------------------------------------------------------- the title, and the one note
-const title = { bpm: 60, bar: 4, stems: { piece: { beats: 72, rate: 12000, wet: 0.7, notes: [ // the four notes in the dark, then one people after another, then all three; then the dark
+const title = { bpm: 60, bar: 4, stems: { piece: { beats: 60, rate: 12000, wet: 0.7, notes: [ // the four notes in the dark, then one people after another, then all three; then the dark
   N('air', 0, 0, 14, 0.25, { f0: 220, f1: 520, pan: -0.4 }), N('drop', 5, 74, 1, 0.3, { pan: 0.1, send: 0.8 }), ...report('reed', 8, 62, 0.8, { send: 0.55, air: 1.4 }), N('breath', 6.6, 0, 1.6, 0.35, {}),
   arc(17, 24.5, 62, 81, 50, 0.55, { pan: 0.55 }), ...landing(24.5, 0.3, 50, 0.3), ...cross(26, 7, 0.4), ...act(34, 13, 0.75, 81),
   ...tune('reed', 34, [[0, 1.5, 76], [1.5, 0.5, 74], [2, 1, 72], [3, 1, 69], [4, 2, 67], [6, 2, 64], [8, 1, 62], [9, 1, 67], [10, 1, 69], [11, 4, 64]], 0.75, { pan: -0.12, send: 0.5 }), ...chords('reed', [[48, 55, 60], [45, 57, 60]], 7.6, 0.4, { swell: 0.5, dark: 1300, send: 0.5 }, 34),
-  ...report('voice', 50, 62, 0.7, { att: 0.12, rel: 0.7, send: 0.6 }), ...report('reed', 50, 62, 0.7, { send: 0.5, pan: -0.15 }), ...chords('reed', [[50, 57, 62]], 9, 0.45, { swell: 0.35, dark: 1400, send: 0.5 }, 50), arc(50, 57, 86, 86, 38, 0.35, { pan: 0.6, near: 0.95 }), N('ice', 53, 74, 1, 0.5, { pan: -0.7 }), N('ice', 53, 81, 1, 0.4, { pan: 0.7 }), N('drop', 66, 74, 1, 0.22, { pan: 0.1, send: 0.8 })] } } };
+  ...report('voice', 50, 62, 0.7, { att: 0.12, rel: 0.7, send: 0.6 }), ...report('reed', 50, 62, 0.7, { send: 0.5, pan: -0.15 }), ...chords('reed', [[50, 57, 62]], 9, 0.45, { swell: 0.35, dark: 1400, send: 0.5 }, 50), arc(50, 57, 86, 86, 38, 0.35, { pan: 0.6, near: 0.95 }), N('ice', 53, 74, 1, 0.5, { pan: -0.7 }), N('ice', 53, 81, 1, 0.4, { pan: 0.7 }), N('drop', 58.6, 74, 1, 0.22, { pan: 0.1, send: 0.8 })] } } };
 // D3 with its octaves, beating once in some seconds. Every period fits the loop exactly. The engine sinks it by playing it slower.
 const tone = { bpm: 60, bar: 4, stems: { tone: { beats: 16, rate: 12000, wet: 0, notes: [N('held', 0, 50, 16, 1, {})] } } };
 export const SETS = { title, man, slow, fall, tone };

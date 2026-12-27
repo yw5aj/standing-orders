@@ -45,7 +45,7 @@ void main(){ hit(); float seed = fB.x, heat = fB.z, vis = fB.w; vec4 M = texture
 const LAMP = TOP + /* glsl */`
 void main(){ hit(); float t = uTime*0.010, k = fB.z; vec3 q1 = vec3(Q.x*cos(t) - Q.z*sin(t), Q.y, Q.x*sin(t) + Q.z*cos(t)); vec4 M = texture(uNo, q1), F = texture(uCf, normalize(Q + (M.xyz - 0.5)*0.12)), G = texture(uNo, normalize(q1.zxy + (M.gbr - 0.5)*0.35));
   float gran = smoothstep(0.0, 0.45, F.w)*0.55 + 0.45*G.b*1.5; float spot = smoothstep(0.42, 0.30, texture(uNo, Q.yzx*vec3(1.0,1.0,1.0)).r); float fac = smoothstep(0.55, 0.75, G.g)*0.7; float T0 = (0.62 + 0.34*gran + fac*0.4)*(1.0 - 0.66*spot); float limb = 0.24 + 0.76*pow(mu, 0.62);
-  vec3 c = vec3(3.4, 0.98, 0.20)*pow(T0*limb, 1.45); c += vec3(1.5,0.80,0.30)*pow(max(T0*limb, 0.0), 5.0); float e = max(k, 0.0); c = mix(ember(0.55*T0*limb), c*e, smoothstep(0.02, 0.5, e)); c += shiftc(vec3(0.0), 0.0); c = uBlue < 0.0 ? shiftc(c, uBlue) : c; o = vec4(outc(c)*cov, cov); }`;
+  float v0 = T0*limb; vec3 c = uLampC*vec3(3.0,2.1,1.7)*pow(v0, 1.6) + (uLampC*0.6 + vec3(0.30,0.16,0.06))*pow(max(v0, 0.0), 6.0); float e = max(k, 0.0); c = mix(ember(0.55*T0*limb), c*e, smoothstep(0.02, 0.5, e)); c += shiftc(vec3(0.0), 0.0); c = uBlue < 0.0 ? shiftc(c, uBlue) : c; o = vec4(outc(c)*cov, cov); }`;
 // A neutron star is drawn after the light has been bent: it is what bends it.
 const NEUTRON = TOP + /* glsl */`
 void main(){ hit(); float heat = fB.z; vec4 M = texture(uNo, Q); float cap = smoothstep(0.72, 0.97, abs(Q.y)), gr = smoothstep(0.35, 0.7, M.g); float limb = 0.55 + 0.45*mu;
@@ -59,16 +59,16 @@ const SHF = FHEAD + `in vec2 vP; flat in vec3 fS; out vec4 o; void main(){ float
 export class Bodies {
   constructor(sh) {
     this.sh = sh; const cap = 160, mk = (f, n, o) => new Inst(quad(), raw(sh, VERT, f, { ...OVER, depthWrite: true }), n, 3, o);
-    this.white = mk(WHITE, cap, 4); this.brown = mk(BROWN, 40, 4); this.lamp = mk(LAMP, 4, 4); this.neutron = mk(NEUTRON, 24, 50); this.shade = new Inst(quad(), raw(sh, SHV, SHF, { ...MUL, depthTest: false }), 200, 1, -6); this.main = [this.shade, this.white, this.brown, this.lamp]; this.top = [this.neutron];
+    this.white = mk(WHITE, cap, 4); this.brown = mk(BROWN, 40, 4); this.lamp = mk(LAMP, 4, 4); this.neutron = mk(NEUTRON, 24, 5); this.shade = new Inst(quad(), raw(sh, SHV, SHF, { ...MUL, depthTest: false }), 200, 1, -6); this.lampB = mk(LAMP, 4, 4); this.whiteB = mk(WHITE, 40, 4); this.brownB = mk(BROWN, 16, 4); this.main = [this.white, this.brown, this.lamp, this.neutron]; this.back = [this.shade, this.lampB, this.whiteB, this.brownB];
   }
-  begin() { for (const b of [...this.main, ...this.top]) b.n = 0; this.occ = []; }
+  begin() { for (const b of [...this.main, ...this.back]) b.n = 0; this.occ = []; }
   /** heat 0..1.3; vis = how much lamp light arrives; hold = [r,g,b,k] lights of whoever lives there. */
-  put(kind, x, y, z, r, { seed = 0, spin = 0, heat = .5, vis = 1, hold = [0, 0, 0, 0], shadow = 1 } = {}) {
-    const b = kind === 'brown' ? this.brown : kind === 'lamp' ? this.lamp : kind === 'neutron' ? this.neutron : this.white; b.put(x, y, z, r, seed, spin, heat, vis, ...hold);
+  put(kind, x, y, z, r, { seed = 0, spin = 0, heat = .5, vis = 1, hold = [0, 0, 0, 0], shadow = 1, back = false } = {}) {
+    const b = kind === 'brown' ? (back ? this.brownB : this.brown) : kind === 'lamp' ? (back ? this.lampB : this.lamp) : kind === 'neutron' ? this.neutron : back ? this.whiteB : this.white; b.put(x, y, z, r, seed, spin, heat, vis, ...hold);
     if (kind !== 'lamp' && shadow > 0) { this.shade.put(x, z, r, shadow * Math.min(1, Math.max(0, 1 - Math.abs(y) / (r * 3)))); this.occ.push([x, z, r]); }
   }
   /** 0 in the shadow of a body, 1 in the light. */
   light(x, z, L) { let v = 1; for (const [bx, bz, r] of this.occ) { const dx = bx - L.x, dz = bz - L.z, D = Math.hypot(dx, dz) || 1, ux = dx / D, uz = dz / D, a = (x - bx) * ux + (z - bz) * uz; if (a < r * .1 || a > r * 13) continue; const p = Math.abs((x - bx) * -uz + (z - bz) * ux), k = Math.min(1, Math.max(0, (p - r * .85) / (r * .4))); v = Math.min(v, Math.max(k, a / (r * 13) - .1)); } return Math.min(1, v); }
-  flush() { for (const b of [...this.main, ...this.top]) b.flush(); }
-  dispose() { for (const b of [...this.main, ...this.top]) b.dispose(); }
+  flush() { for (const b of [...this.main, ...this.back]) b.flush(); }
+  dispose() { for (const b of [...this.main, ...this.back]) b.dispose(); }
 }

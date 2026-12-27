@@ -1,4 +1,4 @@
-// Frame plumbing: HDR scene -> bloom -> one last pass that bends light around heavy bodies, tone-maps, and dithers.
+// Frame plumbing: background -> bent around heavy bodies -> everything else on top (HDR) -> bloom -> tone and grain.
 // Low tier and machines without float targets draw straight to the canvas (every material then tone-maps itself).
 import * as T from '../../vendor/three.module.js';
 import { HEAD, FHEAD, NOISE } from './glsl.js';
@@ -14,32 +14,41 @@ export class Pipe {
     const m = (f, u) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: 'precision highp float;' + FS, fragmentShader: f, uniforms: { ...shared, ...u }, depthTest: false, depthWrite: false, blending: T.NoBlending });
     this.down = m('precision highp float; uniform sampler2D tA; uniform vec2 uT; uniform float uFirst; in vec2 vUv; out vec4 o; vec3 s(vec2 d){ vec3 c = min(texture(tA, vUv + d*uT).rgb, vec3(24.0)); return uFirst > 0.5 ? c/(1.0 + 0.12*max(c.r,max(c.g,c.b))) : c; } void main(){ o = vec4(s(vec2(0.0))*0.25 + 0.1875*(s(vec2(1,1)) + s(vec2(-1,1)) + s(vec2(1,-1)) + s(vec2(-1,-1))), 1.0); }', { tA: { value: null }, uT: { value: new T.Vector2() }, uFirst: { value: 0 } });
     this.up = m('precision highp float; uniform sampler2D tA, tB; uniform vec2 uT; uniform float uK; in vec2 vUv; out vec4 o; vec3 s(vec2 d){ return texture(tA, vUv + d*uT).rgb; } void main(){ vec3 c = s(vec2(0.0))*4.0 + 2.0*(s(vec2(1,0)) + s(vec2(-1,0)) + s(vec2(0,1)) + s(vec2(0,-1))) + s(vec2(1,1)) + s(vec2(-1,1)) + s(vec2(1,-1)) + s(vec2(-1,-1)); o = vec4(texture(tB, vUv).rgb + uK*c/16.0, 1.0); }', { tA: { value: null }, tB: { value: null }, uT: { value: new T.Vector2() }, uK: { value: .8 } });
-    this.u = { tA: { value: null }, tB: { value: null }, uL: { value: Array.from({ length: NLENS }, () => new T.Vector4()) }, uNL: { value: 0 }, uBloom: { value: .055 }, uTint: { value: new T.Vector3(1, 1, 1) }, uFade: { value: 1 }, uVig: { value: .35 }, uGrain: { value: .012 } };
-    this.fin = m(FHEAD + `uniform sampler2D tA, tB; uniform vec4 uL[${NLENS}]; uniform int uNL; uniform float uBloom, uFade, uVig, uGrain; uniform vec3 uTint; in vec2 vUv; out vec4 o;
-void main(){ float asp = uRes.x/uRes.y; vec2 p = vec2(vUv.x*asp, vUv.y), q = p; float dark = 1.0; vec3 add = vec3(0.0);
-  for(int i = 0; i < uNL; i++){ vec4 L = uL[i]; vec2 d = p - L.xy; float r2 = dot(d,d), e2 = L.z*L.z; if(r2 > e2*81.0) continue; float r = sqrt(r2), w = smoothstep(9.0, 4.0, r/L.z); q -= d*e2/max(r2, e2*0.02)*w;
-    if(L.w > 0.0){ float px = 1.2/uRes.y; dark *= smoothstep(L.w - px, L.w + px, r); float g = (r - L.w*1.045)/(L.w*0.018 + px); add += vec3(1.0,0.42,0.16)*exp(-g*g)*0.10; } }
-  vec2 uv = vec2(q.x/asp, q.y); vec2 cl = clamp(uv, vec2(0.002), vec2(0.998)); float off = exp(-dot(uv - cl, uv - cl)*60.0);
-  vec3 c = texture(tA, cl).rgb*off + texture(tB, mix(vUv, cl, 0.6)).rgb*uBloom; c = c*dark + add; vec2 v = vUv - 0.5; c *= 1.0 - uVig*dot(v,v)*2.0; c *= uTint*uFade; c = tone(c);
+    this.u = { tA: { value: null }, tB: { value: null }, uBloom: { value: .055 }, uTint: { value: new T.Vector3(1, 1, 1) }, uFade: { value: 1 }, uVig: { value: .35 }, uGrain: { value: .012 } };
+    this.fin = m(FHEAD + `uniform sampler2D tA, tB; uniform float uBloom, uFade, uVig, uGrain; uniform vec3 uTint; in vec2 vUv; out vec4 o;
+void main(){ vec3 c = texture(tA, vUv).rgb + texture(tB, vUv).rgb*uBloom; vec2 v = vUv - 0.5; c *= 1.0 - uVig*dot(v,v)*2.0; c *= uTint*uFade; c = tone(c);
   float n = h21(gl_FragCoord.xy + fract(uTime*7.13)*311.0) + h21(gl_FragCoord.yx + 91.7 + fract(uTime*3.77)*173.0) - 1.0; float l = dot(c, vec3(0.333)); c += n*(uGrain*(0.35 + 0.9*sqrt(l)) + 0.0028)*min(1.0, uFade*4.0); o = vec4(c, 1.0); }`, this.u);
+    // the bent background: the first thing drawn in the main scene
+    const lu = this.lu = { tA: { value: null }, uOn: { value: 1 }, uL: { value: Array.from({ length: NLENS }, () => new T.Vector4()) }, uR: { value: Array.from({ length: NLENS }, () => new T.Vector4()) }, uRC: { value: Array.from({ length: NLENS }, () => new T.Vector3()) }, uNL: { value: 0 } };
+    const lm = m(FHEAD + `uniform sampler2D tA; uniform vec4 uL[${NLENS}], uR[${NLENS}]; uniform vec3 uRC[${NLENS}]; uniform int uNL; uniform float uOn; in vec2 vUv; out vec4 o;
+void main(){ float asp = uRes.x/uRes.y, dark = 1.0; vec2 p = vec2(vUv.x*asp, vUv.y), q = p; vec3 add = vec3(0.0);
+  // beta = theta - thetaE^2/theta: outside the ring the world is pushed away, inside it stands on its head
+  for(int i = 0; i < uNL; i++){ vec4 L = uL[i], K = uR[i]; vec2 d = p - L.xy; float r2 = dot(d,d), e2 = L.z*L.z; if(r2 > e2*81.0) continue; float r = sqrt(r2), px = 1.0/uRes.y, w = smoothstep(9.0, 3.5, r/L.z); dark *= mix(0.55, 1.0, smoothstep(0.55, 1.0, r/L.z)); q -= d*e2/max(r2, e2*0.02)*w;
+    // the ring itself: the lamp's light come round every side at once, thickest where the lamp stands, a second thin image across from it
+    float an = atan(d.y, d.x) - K.x, ca = cos(an), t = r/L.z - 1.0; float to = pow(0.5 + 0.5*ca, 5.0), ag = pow(0.5 - 0.5*ca, 9.0); float th = 0.006 + 0.016*to + 0.55*px/L.z; float off = 0.035*to - 0.045*ag;
+    float g = (t - off)/th, line = exp(-g*g), h2 = (t - off)/(0.05 + 0.10*to), halo = t > off ? exp(-h2) : exp(h2*2.2); float fine = exp(-pow((t + 0.115 - 0.02*to)/(0.004 + 0.55*px/L.z), 2.0))*0.16; float br = 0.10 + 1.9*to + 0.75*ag;
+    vec3 hue = mix(uRC[i], vec3(1.0, 0.93, 0.86)*dot(uRC[i], vec3(0.55,0.45,0.2)), 0.38*line*(0.4 + to)); add += hue*K.y*br*(line*1.35 + halo*0.085 + fine);
+    if(L.w > 0.0) dark *= smoothstep(L.w - px, L.w + px, r); }
+  vec2 uv = vec2(q.x/asp, q.y), cl = clamp(uv, vec2(0.002), vec2(0.998)); float off = exp(-dot(uv - cl, uv - cl)*60.0); vec3 c = uOn > 0.5 ? texture(tA, cl).rgb*off : vec3(0.0); o = vec4(outc(c*dark + add), uOn > 0.5 ? 1.0 : 1.0 - dark); }`, lu);
+    if (!this.on) { lm.transparent = true; lm.blending = T.CustomBlending; lm.blendSrc = T.OneFactor; lm.blendDst = T.OneMinusSrcAlphaFactor; }
+    this.lensMesh = new T.Mesh(this.geo, lm); this.lensMesh.frustumCulled = false; this.lensMesh.renderOrder = -50;
     if (!shared.uCr.value) this.bake();
   }
   get on() { return this.hdr && this.tier > 0; }
   pass(mat, target) { this.mesh.material = mat; this.gl.setRenderTarget(target); this.gl.render(this.sc, this.cam); }
   size(w, h) {
     if (!this.on) return; if (this.w === w && this.h === h && this.rt) return; this.w = w; this.h = h; this.free(); const o = { type: T.HalfFloatType, format: T.RGBAFormat, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, depthBuffer: false };
-    this.rt = new T.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, samples: this.tier > 1 ? 4 : 2 }); let x = w >> 1, y = h >> 1; for (let i = 0; i < 6 && x > 6 && y > 6; i++) { x >>= 1; y >>= 1; this.bl.push([new T.WebGLRenderTarget(Math.max(2, x), Math.max(2, y), o), new T.WebGLRenderTarget(Math.max(2, x), Math.max(2, y), o)]); if (!i) { x = Math.max(4, x); } }
+    this.rt = new T.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, samples: this.tier > 1 ? 4 : 2 }); const bs = this.tier > 1 ? 1 : .8; this.bk = new T.WebGLRenderTarget(Math.round(w * bs), Math.round(h * bs), { ...o, depthBuffer: true }); let x = w >> 1, y = h >> 1; for (let i = 0; i < 6 && x > 6 && y > 6; i++) { x >>= 1; y >>= 1; this.bl.push([new T.WebGLRenderTarget(Math.max(2, x), Math.max(2, y), o), new T.WebGLRenderTarget(Math.max(2, x), Math.max(2, y), o)]); if (!i) { x = Math.max(4, x); } }
   }
-  free() { if (this.rt) this.rt.dispose(); for (const [a, b] of this.bl) { a.dispose(); b.dispose(); } this.bl = []; this.rt = null; }
-  /** lens: [{x, y (0..1, y up), e (Einstein radius, picture heights), s (shadow radius or 0)}] */
-  render(scene, cam, top, lens, look = {}) {
-    const gl = this.gl, sh = this.sh; gl.info.reset();
-    if (!this.on) { sh.uTM.value = 1; gl.setRenderTarget(null); gl.render(scene, cam); if (top) { gl.autoClear = false; gl.render(top, cam); gl.autoClear = true; } return; }
-    this.size(sh.uRes.value.x, sh.uRes.value.y); sh.uTM.value = 0; gl.setRenderTarget(this.rt); gl.render(scene, cam);
+  free() { if (this.rt) { this.rt.dispose(); this.bk.dispose(); } for (const [a, b] of this.bl) { a.dispose(); b.dispose(); } this.bl = []; this.rt = null; }
+  /** back: what lies behind and is bent; scene: everything else. lens: [{x, y (0..1, y up), e, s (picture heights), a, k, c}] */
+  render(back, scene, cam, lens, look = {}) {
+    const gl = this.gl, sh = this.sh, L = this.lu, asp = sh.uRes.value.x / sh.uRes.value.y; gl.info.reset(); let n = 0; for (const l of lens || []) if (n < NLENS) { L.uL.value[n].set(l.x * asp, l.y, l.e, l.s || 0); L.uR.value[n].set(l.a || 0, l.k ?? 0, 0, 0); L.uRC.value[n++].set(...(l.c || [1, .4, .15])); } L.uNL.value = n; L.uOn.value = this.on ? 1 : 0; this.lensMesh.visible = this.on || n > 0;
+    if (!this.on) { sh.uTM.value = 1; const e = sh.uExpo.value; sh.uExpo.value = e * (look.fade ?? 1); gl.setRenderTarget(null); gl.render(back, cam); gl.autoClear = false; gl.render(scene, cam); gl.autoClear = true; sh.uExpo.value = e; return; }
+    this.size(sh.uRes.value.x, sh.uRes.value.y); sh.uTM.value = 0; gl.setRenderTarget(this.bk); gl.render(back, cam); L.tA.value = this.bk.texture; gl.setRenderTarget(this.rt); gl.render(scene, cam);
     gl.autoClear = false; let src = this.rt; this.bl.forEach(([a], i) => { const d = this.down.uniforms; d.tA.value = src.texture; d.uT.value.set((i ? .75 : 1.6) / src.width, (i ? .75 : 1.6) / src.height); d.uFirst.value = i ? 0 : 1; this.pass(this.down, a); src = a; });
     let up = this.bl[this.bl.length - 1][0]; for (let i = this.bl.length - 2; i >= 0; i--) { const u = this.up.uniforms; u.tA.value = up.texture; u.tB.value = this.bl[i][0].texture; u.uT.value.set(1 / up.width, 1 / up.height); u.uK.value = 1.05; this.pass(this.up, this.bl[i][1]); up = this.bl[i][1]; }
-    const u = this.u, asp = sh.uRes.value.x / sh.uRes.value.y; u.tA.value = this.rt.texture; u.tB.value = up.texture; let n = 0; for (const l of lens || []) if (n < NLENS) u.uL.value[n++].set(l.x * asp, l.y, l.e, l.s || 0); u.uNL.value = n; u.uTint.value.set(...(look.tint || [1, 1, 1])); u.uFade.value = look.fade ?? 1; u.uBloom.value = look.bloom ?? .05; u.uVig.value = look.vig ?? .5;
-    this.pass(this.fin, null); if (top) { sh.uTM.value = 1; gl.render(top, cam); } gl.autoClear = true;
+    const u = this.u; u.tA.value = this.rt.texture; u.tB.value = up.texture; u.uTint.value.set(...(look.tint || [1, 1, 1])); u.uFade.value = look.fade ?? 1; u.uBloom.value = look.bloom ?? .05; u.uVig.value = look.vig ?? .5; this.pass(this.fin, null); gl.autoClear = true;
   }
   /** Rock, cloud and dust are computed once into cube maps; everything on the field reads them. Called again after a lost context. */
   bake() {
@@ -55,5 +64,5 @@ float f4(vec4 q){ return 0.5*(fbm(q.xyz + q.w*vec3(0.7,1.3,-0.9)) + fbm(q.wzx*1.
 void main(){ float a = f4(tor(1.1)), b = f4(tor(2.6) + a*2.0), c = f4(tor(6.0)), g = f4(tor(1.6) + vec4(b*3.0)); o = vec4(smoothstep(0.25,0.75,a), smoothstep(0.25,0.75,b), smoothstep(0.25,0.75,c), smoothstep(0.3,0.7,g)); }`, depthTest: false, depthWrite: false, blending: T.NoBlending });
     this.pass(m, t); m.dispose(); gl.setRenderTarget(null); sh.uTile.value = t.texture;
   }
-  dispose() { this.free(); for (const r of this.baked || []) r.dispose(); this.t2.dispose(); this.geo.dispose(); this.down.dispose(); this.up.dispose(); this.fin.dispose(); }
+  dispose() { this.free(); for (const r of this.baked || []) r.dispose(); this.t2.dispose(); this.geo.dispose(); this.down.dispose(); this.up.dispose(); this.fin.dispose(); this.lensMesh.material.dispose(); }
 }

@@ -7,7 +7,9 @@ export const ANIM = { none: 0, leg: 1, spin: 2, wheel: 3, recoil: 4, sway: 5, hi
 const _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _s = new T.Vector3();
 
 export class Kit {
-  constructor(minSize = 0) { this.min = minSize; this.pos = []; this.nor = []; this.col = []; this.mat = []; this.ani = []; this.base = _identity(); this.st = { c: 0xffffff, team: 0, em: 0, gl: 0, a: 0, ph: 0, pv: [0, 0, 0] }; }
+  constructor(minSize = 0) { this.min = minSize; this.pos = []; this.nor = []; this.col = []; this.mat = []; this.ani = []; this.base = _identity(); this.st = { c: 0xffffff, team: 0, em: 0, gl: 0, a: 0, ph: 0, pv: [0, 0, 0] }; this.lamps = []; }
+  /** A small lamp of the ship's own: its light on the plates around is baked into the corners. */
+  lamp(p, k = .1, c = [1, .72, .38]) { const v = new T.Vector3(...p).applyMatrix4(this.base); this.lamps.push([v.x, v.y, v.z, k, c]); return this; }
   /** Set the current surface and animation; unspecified fields reset to defaults. */
   set(o) { this.st = { c: 0xffffff, team: 0, em: 0, gl: 0, a: 0, ph: 0, pv: [0, 0, 0], ...o }; return this; }
   /** Add a three geometry with position p, euler r, scale s; opt overrides surface for this piece. */
@@ -71,7 +73,9 @@ export class Kit {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); return this.add(g, [0, 0, 0], [0, 0, 0], 1, opt);
   }
   build() {
-    const g = new T.InstancedBufferGeometry();
+    const g = new T.InstancedBufferGeometry(), gl = new Float32Array(this.pos.length), P = this.pos, N = this.nor;
+    for (let i = 0; i < P.length; i += 3) for (const [x, y, z, k, c] of this.lamps) { const dx = x - P[i], dy = y - P[i + 1], dz = z - P[i + 2], q = dx * dx + dy * dy + dz * dz + .004, l = Math.sqrt(q), w = k * Math.max(0, .12 + .88 * (dx * N[i] + dy * N[i + 1] + dz * N[i + 2]) / l) * .02 / q; if (w > .001) { const m = Math.min(w, 1.2); gl[i] += m * c[0]; gl[i + 1] += m * c[1]; gl[i + 2] += m * c[2]; } }
+    g.setAttribute('aGlow', new T.BufferAttribute(gl, 3));
     const f = (n, a, k) => g.setAttribute(n, new T.BufferAttribute(new Float32Array(a), k));
     f('position', this.pos, 3); f('normal', this.nor, 3); f('aCol', this.col, 3); f('aMat', this.mat, 4); f('aAnim', this.ani, 4);
     g.userData.tris = this.pos.length / 9; return g;

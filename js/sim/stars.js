@@ -1,0 +1,107 @@
+// Dead stars, the winch, the sum, the door, the cores and their hooks.
+import { STAR, WINCH, FLING, DOOR, CORE, ECON, LEAVE, LAMP, UNITS, STRAY, S, D } from './data.js';
+import { squadOf, starOf, near, hostile, emit, hurt, kill, massOf, thin, radiusAt, idiv, isqrt, dist, fac } from './core.js';
+
+export const sumOf = (g) => { let m = g.base; for (const pl of g.players) if (!pl.gone) m += massOf(pl); return m; };
+export const FULL = DOOR.time * DOOR.unit;
+const cache = new Map(); // a memo, not state
+export function rate(g, m2) { const k = m2 * 1000 + g.m0; let r = cache.get(k); if (r === undefined) cache.set(k, r = isqrt(idiv(Math.max(1, m2) * DOOR.unit * DOOR.unit, 2 * g.m0))); return r; } // m2: twice the mass (guesses come in halves)
+export const ticksFor = (g, prog, mass) => Math.ceil((FULL - prog) / rate(g, Math.round(mass * 2)));
+
+export const lineCount = (g, p) => g.stars.filter((w) => w.by === p && w.sq && w.st === 'winched').length + g.players[p].sent.length;
+export function letGo(g, w, why) { const p = w.by; w.sq = 0; w.idle = g.tick; emit(g, 'winchStop', { star: w.id, owner: p, why, x: w.x, y: w.y }); }
+export function updateStars(g) {
+  const t = g.tick;
+  for (const s of g.squads) { // squads that have arrived at the star they were sent to
+    if (s.dead || s.fly || !s.star || !s.ord || s.ord.type !== 'winch') continue;
+    const w = starOf(g, s.star), pl = g.players[s.p]; if (!w || !pl || w.sq || !near(w, s, WINCH.near) || (w.st !== 'free' && w.st !== 'winched')) continue;
+    pl.sent = pl.sent.filter((q) => q !== w.id);
+    if (g.stars.filter((q) => q.by === s.p && q.sq).length >= WINCH.lines) { s.ord = null; s.star = 0; emit(g, 'rejected', { cmd: 'winch', reason: 'lines', squad: s.id }, s.p); continue; }
+    if (w.by !== s.p) {
+      const cost = WINCH.cost * w.mass * 100;
+      if (w.by >= 0 && w.pay) { pl.money += w.pay; emit(g, 'reward', { amount: idiv(w.pay, 100), why: 'winch', x: w.x, y: w.y }, s.p); w.pay = 0; }
+      if (pl.money < cost) { s.ord = null; s.star = 0; emit(g, 'rejected', { cmd: 'winch', reason: 'money', squad: s.id }, s.p); continue; }
+      pl.money -= cost; w.pay = cost; w.by = s.p;
+    }
+    w.sq = s.id; w.since = t; w.st = 'winched'; emit(g, 'winchStart', { star: w.id, owner: s.p, squad: s.id, x: w.x, y: w.y });
+  }
+  for (const w of g.stars) {
+    if (w.st === 'fling') { fly(g, w); continue; }
+    if (w.st !== 'winched') continue;
+    if (w.sq) {
+      const s = squadOf(g, w.sq);
+      if (!s || s.dead || s.p !== w.by || s.star !== w.id || !near(w, s, WINCH.near)) {
+        if (s && s.dead && s.killedBy === undefined && hostile(g, w.by, s.hurtBy) && s.hurtBy < g.players.length && w.pay) { const q = g.players[s.hurtBy]; q.money += w.pay; emit(g, 'reward', { amount: idiv(w.pay, 100), why: 'winch', x: w.x, y: w.y, to: q.i }, 'at'); w.pay = 0; }
+        letGo(g, w, s && s.dead ? 'dead' : 'left'); continue;
+      }
+      w.prog += s.unit === 'tug' ? WINCH.tug : WINCH.rate[fac(g, w.by)];
+      if (w.prog >= w.max) starIn(g, w, s);
+    } else if (t - w.idle > WINCH.keep) { w.prog -= WINCH.back * 100; if (w.prog <= 0) { w.prog = 0; w.st = 'free'; w.by = -1; w.pay = 0; } }
+  }
+  for (const pl of g.players) for (const q of pl.pulled.slice()) if (q.at && t >= q.at) throwOut(g, pl, q);
+}
+export function starIn(g, w, s, quiet = false) {
+  const p = w.by, pl = g.players[p], c = g.cores[p], before = sumOf(g);
+  w.st = 'core'; w.sq = 0; w.prog = w.max; pl.pulled.push({ id: w.id, kind: w.kind, mass: w.mass, at: 0, tx: 0, ty: 0 });
+  if (s) { s.ord = null; s.star = 0; s.home = { x: s.x, y: s.y }; }
+  if (quiet) return;
+  pl.money += WINCH.now * w.mass * 100; c.grip += CORE.perMass * w.mass * 20;
+  const soon = ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before + w.mass); pl.sooner += soon;
+  g.rec.pulls.push({ tick: g.tick, p, star: w.id, mass: w.mass, kind: 'in', sooner: soon });
+  emit(g, 'starIn', { star: w.id, owner: p, mass: w.mass, x: w.x, y: w.y }, 'all'); g.dirtySum = true;
+}
+function throwOut(g, pl, q) {
+  const w = starOf(g, q.id), c = g.cores[pl.i], before = sumOf(g), d = Math.max(1, dist(c.x, c.y, q.tx, q.ty));
+  pl.pulled = pl.pulled.filter((z) => z !== q); w.st = 'fling'; w.by = pl.i; w.x = c.x; w.y = c.y; w.vx = idiv((q.tx - c.x) * FLING.speed, d); w.vy = idiv((q.ty - c.y) * FLING.speed, d); w.hitList = []; w.tx = q.tx; w.ty = q.ty;
+  const soon = ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before - q.mass); pl.sooner += soon; g.rec.flings++;
+  g.rec.pulls.push({ tick: g.tick, p: pl.i, star: q.id, mass: q.mass, kind: 'out', sooner: soon });
+  emit(g, 'starOut', { star: q.id, owner: pl.i, mass: q.mass, x: c.x, y: c.y }, 'all'); g.dirtySum = true;
+}
+function fly(g, w) {
+  w.x += w.vx; w.y += w.vy;
+  if (w.x * w.x + w.y * w.y > (radiusAt(g.tick + g.clock) + D(5)) ** 2 && w.x * w.vx + w.y * w.vy > 0) { w.st = 'gone'; return; }
+  for (const s of g.squads) if (!s.dead && !s.fly && hostile(g, w.by, s.p) && !w.hitList.includes(s.id) && near(w, s, FLING.r)) { w.hitList.push(s.id); emit(g, 'starHit', { star: w.id, squad: s.id, x: s.x, y: s.y }, 'all'); hurt(g, s, FLING.dmg * w.mass, w.by, null); }
+  for (const c of g.cores) if (!c.out && hostile(g, w.by, c.p) && near(w, c, FLING.coreR)) { emit(g, 'starHit', { star: w.id, core: c.id, x: c.x, y: c.y }, 'all'); pull(g, c, w.by, FLING.grip * w.mass * 20); w.st = 'gone'; return; }
+}
+// ---- the hold on a core star; grip is kept in twentieths
+function pull(g, c, by, amount) {
+  const b = c.grip; c.grip -= amount; c.calm = g.tick; c.last = by; if (by < g.players.length) c.hurtBy.push({ t: g.tick, p: by, a: amount });
+  for (const f of [50, 25]) if (b * 100 > c.max * f && c.grip * 100 <= c.max * f) emit(g, 'gripLow', { core: c.id, pct: f, x: c.x, y: c.y, owner: c.p }, 'at');
+}
+export function updateCores(g) {
+  const t = g.tick;
+  for (const c of g.cores) {
+    if (c.out) continue; const pl = g.players[c.p];
+    c.max = Math.round((CORE.grip + CORE.perMass * massOf(pl)) * 20 * (g.opt.thin === false ? 100 : thin(t + g.clock)) / 100);
+    for (const s of g.squads) if (!s.dead && !s.fly && s.p !== STRAY && hostile(g, c.p, s.p) && near(c, s, CORE.hookR) && c.hooks.length < CORE.hooks && !c.hooks.some((h) => h.squad === s.id) && !(s.ord && s.ord.type === 'back') && s.unit !== 'flagship') c.hooks.push({ squad: s.id, owner: s.p, prog: 0, cut: 0, on: false });
+    c.hooks = c.hooks.filter((h) => {
+      const s = squadOf(g, h.squad), off = !s || s.dead || s.fly || !near(c, s, CORE.hookR + D(0.5));
+      if (!off) { if (t - s.hurtT < 30) { if (++h.cut >= CORE.hookCut) { if (h.on) emit(g, 'hookOff', { core: c.id, squad: h.squad, owner: h.owner, x: c.x, y: c.y }); h.on = false; h.prog = 0; h.cut = 0; } } else if (h.cut > 0) h.cut--; }
+      if (off) { if (h.on) emit(g, 'hookOff', { core: c.id, squad: h.squad, owner: h.owner, x: c.x, y: c.y }); return false; }
+      if (!h.on && ++h.prog >= CORE.hookTime) { h.on = true; g.rec.hooks++; emit(g, 'hookOn', { core: c.id, squad: h.squad, owner: h.owner, x: c.x, y: c.y }); }
+      if (h.on) pull(g, c, h.owner, CORE.hookRate);
+      return true;
+    });
+    if (t - c.calm > CORE.calm) c.grip += CORE.regen;
+    c.grip = Math.min(c.grip, c.max);
+    if (c.grip <= 0) out(g, c.p, 'flung', c.last);
+    else if (pl.leaveAt && t >= pl.leaveAt) out(g, c.p, 'left', -1);
+  }
+}
+export function out(g, p, how, by) {
+  const c = g.cores[p], pl = g.players[p]; if (c.out) return;
+  const m = massOf(pl) + DOOR.core; c.out = true; c.grip = 0; pl.gone = how; g.base -= DOOR.core; g.rec.outs.push({ tick: g.tick, p, how, by }); g.dirtySum = true;
+  if (massOf(pl)) g.rec.pulls.push({ tick: g.tick, p, star: 0, mass: massOf(pl), kind: 'gone', sooner: 0 });
+  emit(g, 'coreOut', { owner: p, by, how, mass: m, x: c.x, y: c.y }, 'all');
+  let all = 0; const share = {}; for (const h of c.hurtBy) if (g.tick - h.t <= S(20)) { share[h.p] = (share[h.p] || 0) + h.a; all += h.a; }
+  if (how === 'flung') for (const k in share) { const a = idiv(ECON.reward * 100 * share[k], all); g.players[k].money += a; emit(g, 'reward', { amount: idiv(a, 100), why: 'out' }, +k); }
+  for (const s of g.squads) if (s.p === p) kill(g, s, -1);
+  for (const w of g.stars) if (w.by === p) { if (w.st === 'core') w.st = 'gone'; else if (w.st === 'winched') { w.sq = 0; w.by = -1; w.pay = 0; w.prog = 0; w.st = 'free'; } }
+  pl.queue = []; pl.will = null; g.flights = g.flights.filter((f) => f.p !== p);
+}
+export function updateDoor(g) { // nobody is told. Only the record knows
+  if (!g.opt.door) return;
+  g.prog += rate(g, 2 * sumOf(g));
+  if (!g.shutAt && g.prog >= FULL) g.shutAt = g.tick;
+}
+export { STAR, LEAVE, LAMP, UNITS };

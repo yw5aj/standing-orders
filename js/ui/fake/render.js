@@ -1,32 +1,25 @@
-// Plain 2D map. Used while js/render is missing and, for good, on phones where WebGL will not start.
-const C = 256;
-export const COLORS = { ebb: '#c99bff', wane: '#ffd24a', chord: '#38c6ff', none: '#7f939c' };
+// Plain 2D picture of the field. Used while js/render is missing and, for good, on phones where WebGL will not start.
+import { FCOL } from '../theme.js';
+const C = 256, KIND = { white: '#dfe8ff', iron: '#8a6a5c', brown: '#a8512e', neutron: '#a9c4ff' };
 export function createRenderer(canvas) {
-  const g = canvas.getContext('2d'); let map = { w: 96, h: 54 }, W = 0, H = 0, dpr = 1; const TILT = 0.82;
-  const cam = { x: 14 * C, y: 27 * C, zoom: 1,
-    panBy(dx, dy) { const k = px(); cam.x -= dx / k; cam.y -= dy / (k * TILT); clamp(); }, jumpTo(x, y) { cam.x = x; cam.y = y; clamp(); } };
-  const px = () => (H / 19) * cam.zoom / C;
-  const clamp = () => { cam.zoom = Math.max(0.55, Math.min(2.2, cam.zoom)); cam.x = Math.max(4 * C, Math.min((map.w - 4) * C, cam.x)); cam.y = Math.max(4 * C, Math.min((map.h - 4) * C, cam.y)); };
-  const w2s = (x, y) => ({ x: W / 2 + (x - cam.x) * px(), y: H / 2 + (y - cam.y) * px() * TILT });
-  const s2w = (x, y) => ({ x: Math.round(cam.x + (x - W / 2) / px()), y: Math.round(cam.y + (y - H / 2) / (px() * TILT)) });
-  function resize() { W = canvas.clientWidth; H = canvas.clientHeight; dpr = Math.min(2, devicePixelRatio || 1); canvas.width = W * dpr; canvas.height = H * dpr; clamp(); }
-  function dot(p, r, col, fill) { g.beginPath(); g.ellipse(p.x, p.y, r, r * TILT, 0, 0, 7); if (fill) { g.fillStyle = col; g.fill(); } else { g.strokeStyle = col; g.stroke(); } }
+  const g = canvas.getContext('2d'); let W = 0, H = 0, dpr = 1, lim = 50 * C; const TILT = 0.82;
+  const px = () => (H / 22) * cam.zoom / C, clamp = () => { cam.zoom = Math.max(cam.minZoom, Math.min(cam.maxZoom, cam.zoom)); const d = Math.hypot(cam.x, cam.y); if (d > lim) { cam.x *= lim / d; cam.y *= lim / d; } };
+  const cam = { x: 0, y: 0, zoom: 1, minZoom: 0.3, maxZoom: 2.2, panBy(dx, dy) { const k = px(); cam.x -= dx / k; cam.y -= dy / (k * TILT); clamp(); }, jumpTo(x, y) { cam.x = x; cam.y = y; clamp(); }, update: clamp };
+  const w2s = (x, y) => ({ x: W / 2 + (x - cam.x) * px(), y: H / 2 + (y - cam.y) * px() * TILT }), s2w = (x, y) => ({ x: Math.round(cam.x + (x - W / 2) / px()), y: Math.round(cam.y + (y - H / 2) / (px() * TILT)) });
+  const snow = Array.from({ length: 260 }, (_, i) => ({ a: i * 2.399, r: ((i * 97) % 260) / 260 }));
+  function resize(w, h) { W = w || canvas.clientWidth; H = h || canvas.clientHeight; dpr = Math.min(2, devicePixelRatio || 1); canvas.width = W * dpr; canvas.height = H * dpr; clamp(); }
+  const dot = (p, r, col) => { g.beginPath(); g.ellipse(p.x, p.y, r, r, 0, 0, 7); g.fillStyle = col; g.fill(); }, ring = (p, r, col) => { g.beginPath(); g.ellipse(p.x, p.y, r, r * TILT, 0, 0, 7); g.strokeStyle = col; g.stroke(); };
   resize();
   return {
-    camera: cam, resize, screenToWorld: s2w, worldToScreen: w2s, setGame(m) { map = m || map; clamp(); }, dispose() {},
-    portrait() { return null; },
+    camera: cam, resize, screenToWorld: s2w, worldToScreen: w2s, setGame() {}, setQuality() {}, dispose() {},
     frame({ view, prevView, alpha = 1, colors }) {
-      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#0b0a0d'; g.fillRect(0, 0, W, H); if (!view) return;
-      const a = w2s(0, 0), b = w2s(map.w * C, map.h * C); g.fillStyle = view.tide && view.tide.phase === 'flood' ? '#1e1a21' : '#4a2a1c'; g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-      g.strokeStyle = 'rgba(255,255,255,.045)'; g.lineWidth = 1; g.beginPath();
-      for (let x = 0; x <= map.w; x += 6) { const p = w2s(x * C, 0), q = w2s(x * C, map.h * C); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); }
-      for (let y = 0; y <= map.h; y += 6) { const p = w2s(0, y * C), q = w2s(map.w * C, y * C); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); } g.stroke();
-      const k = px(), col = o => (colors && colors[o]) || COLORS.none;
-      for (const s of view.structures || []) { const p = w2s(s.x, s.y); g.lineWidth = 2; dot(p, (s.kind === 'core' ? 1.8 : 0.9) * C * k, col(s.owner), false); dot(p, (s.kind === 'core' ? 0.8 : 0.35) * C * k, col(s.owner), true); for (let i = 0; i < (s.miners || 0); i++) dot({ x: p.x + Math.cos(i * 1.6 + view.tick / 40) * 1.5 * C * k, y: p.y + Math.sin(i * 1.6 + view.tick / 40) * 1.2 * C * k }, 2, '#dfe9ea', true); }
-      for (const z of view.zones || []) { g.lineWidth = 2; dot(w2s(z.x, z.y), z.r * k, '#e2644c', false); }
-      const old = new Map((prevView && prevView.units || []).map(u => [u.id, u]));
-      for (const u of view.units || []) { const o = old.get(u.id) || u, p = w2s(o.x + (u.x - o.x) * alpha, o.y + (u.y - o.y) * alpha); dot({ x: p.x, y: p.y + 2 }, 0.3 * C * k, 'rgba(0,0,0,.35)', true); dot(p, 0.26 * C * k, col(u.owner), true); }
-      g.lineWidth = 1; g.strokeStyle = 'rgba(255,240,200,.7)'; for (const e of view.events || []) if (e.type === 'shot' && e.tx !== undefined) { const p = w2s(e.x, e.y), q = w2s(e.tx, e.ty); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#030406'; g.fillRect(0, 0, W, H); if (!view) return; const k = px(), o = w2s(0, 0), R = view.field.r; lim = R;
+      for (const s of snow) { const r = R * ((s.r + 1 - (view.tick % 24000) / 24000) % 1), p = w2s(Math.cos(s.a) * r, Math.sin(s.a) * r); dot(p, 0.8, 'rgba(190,140,110,.35)'); }
+      const L = g.createRadialGradient(o.x, o.y, 0, o.x, o.y, 9 * C * k); L.addColorStop(0, 'rgba(255,170,100,.95)'); L.addColorStop(0.06, 'rgba(255,90,40,.6)'); L.addColorStop(1, 'rgba(120,30,10,0)'); g.fillStyle = L; g.fillRect(0, 0, W, H); g.lineWidth = 1; ring(o, R * k, 'rgba(160,190,240,.2)');
+      const col = i => (colors && colors[i]) || FCOL.none, old = new Map((prevView ? prevView.squads : []).map(q => [q.id, q])), mid = q => { const p = old.get(q.id) || q; return w2s(p.x + (q.x - p.x) * alpha, p.y + (q.y - p.y) * alpha); };
+      for (const s of view.stars) if (s.state !== 'gone') { const p = w2s(s.x, s.y); dot(p, s.r * k, KIND[s.kind] || '#777'); } for (const c of view.cores) if (!c.out) { const p = w2s(c.x, c.y); dot(p, c.r * 0.6 * k, '#1a2230'); g.lineWidth = 2; ring(p, c.r * k, col(c.owner)); }
+      for (const q of view.squads) { const p = mid(q); for (let i = 0; i < (q.n || 1); i++) { const a = i * 2.4 + q.id, r = Math.sqrt(i) * 0.5 * C * k; dot({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r }, 0.18 * C * k, col(q.owner)); } }
+      for (const s of view.flying || []) dot(w2s(s.x, s.y), s.unit === 'star' ? 6 : 3.5, col(s.owner)); g.lineWidth = 1; g.strokeStyle = 'rgba(255,240,210,.7)'; for (const e of view.events || []) if (e.type === 'shot' && e.x1 !== undefined) { const p = w2s(e.x, e.y), q = w2s(e.x1, e.y1); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }
     },
   };
 }
