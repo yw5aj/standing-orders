@@ -28,7 +28,7 @@ export const FLING = { time: S(12), cost: 10, speed: V(6), r: D(1.3), dmg: 55, g
 export const ECON = { start: 100, income: 400, cap: 500, queue: 5, reward: 200, yards: [0, 14, 30] }; // yards: a second and a third squad are built at the same time from this mass on
 export const CORE = {
   r: D(1.6), grip: 1000, perMass: 10, calm: S(8), regen: 6, hookR: D(5), hookTime: S(10), hookRate: 10, hooks: 3, hookCut: S(3), hookWait: S(3), sight: D(12), at: D(38),
-  thin: [S(360), S(600), S(840)], thinTo: [100, 50, 25], // percent of the grip at those times
+  thin: [S(300), S(450), S(600)], thinTo: [100, 40, 20], // percent of the grip at those times
   home: D(10), homeDmg: 105, homeMass: 4, tear: [75, 50, 25], tearAt: D(7), // at home: 105 % damage, 1 % more for every 4 of mass. tear: at these percents of grip one star is torn off
  
 };
