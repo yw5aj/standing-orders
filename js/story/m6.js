@@ -17,6 +17,10 @@ talk('thousand', { since: ['meal~', sec(38)] }, [[0, 'ruta', 'thousand'], [0.5, 
 talk('seven', { since: ['thousand~', sec(16)] }, [[0, 'ding', 'far'], [0.5, 'feng', 'hang'], [0.4, flag('hang'), say('', 'tHang', { vars: { point: 'squad:seven', then: 'fight' }, ...P(38, -22), look: true })]]);
 nag('nagHang', all(done('seven.'), not(done('hung'))), 12, '', 'tHang', { vars: { point: 'squad:seven', then: 'fight' }, ...P(38, -22) });
 T('hung', all({ flag: 'hang' }, { standing: ['seven', 'fight'] }), [{ goal: 'hang' }, flag('engage'), say('ding', 'hung')]);
+// they have to be there when it is hung, and in m7: nobody loses them out there, and if somebody does, some are left
+const SEVEN = at(0, 'lancer', 38, -22, { tag: 'seven', then: 'back' });
+triggers.push({ id: 'sevenHeld', if: any(not(done('hung')), near('seven', 38, -22, 8)), repeat: 10, do: { heal: { tag: 'seven', pct: 100 } } });
+T('sevenLeft', all(dead('seven'), not(done('hung'))), [{ spawn: SEVEN }, say('ding', 'spare', P(38, -22))], { delay: sec(3) });
 triggers.push({ id: 'sevenFoe', if: { since: ['seven~', sec(6)] }, do: { spawn: at(2, 'mote', 45, -26, { n: 3, tag: 'sf', ai: { mode: 'path', path: [P(40, -22)] } }) } });
 // all three come for the middle
 triggers.push(...waves('w', {}, [[26, [sp(2, 'mote', 20, 30), sp(2, 'bulk', 23, 30)]], [64, [sp(1, 'shard', 12, -20), sp(2, 'mote', -8, 34)]], [100, [sp(2, 'spine', 22, 28), sp(2, 'mote', 25, 26), sp(1, 'needle', 11, 10)]], [140, [sp(2, 'bulk', 24, 24), sp(2, 'mote', 20, 30), sp(1, 'stone', 9, -9)]], [180, [sp(2, 'spine', 26, 22), sp(1, 'shard', 8, 9), sp(2, 'mote', 24, 28)]]]));
@@ -46,7 +50,7 @@ export default {
     still: true, day: 18040, fall: true, deny: ['winch', 'fling', 'ignite', 'leave', 'ceasefire'], flag: 'flag', players: [{ money: 260, cap: 500 }, { money: 0 }, { money: 0 }],
     squads: [
       at(0, 'flagship', -20, 0, { tag: 'flag', then: 'hold' }), at(0, 'picket', -16, -4, { tag: 'marit' }), at(0, 'frigate', -16, 3, { tag: 'first' }), at(0, 'frigate', -18, 6, { tag: 'second' }), at(0, 'lancer', -19, -6, { tag: 'third' }),
-      at(0, 'lancer', 38, -22, { tag: 'seven', then: 'back' }),
+      SEVEN,
       at(1, 'shard', 7, 1, { tag: 'c1' }), at(1, 'needle', 7, -5, { tag: 'c2' }), at(1, 'anchor', 7, 5, { tag: 'c3' }),
     ],
   },

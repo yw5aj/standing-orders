@@ -24,6 +24,7 @@ talk('tow', { at: sec(130) }, [[0, 'marit', 'tow']]);
 // Largo has not recognised it
 talk('whois', all({ flag: 'rest_free' }, { at: sec(200) }), [[0, 'largo', 'whois', { ...P(14, 0) }], [0.8, 'rest', 'asks'], [0.4, 'ding', 'what'], [0.6, 'rest', 'passing']]);
 T('eleven', { at: sec(189) }, [say('ding', 'eleven')]);
+talk('drink', all({ flag: 'rest_free' }, { at: sec(192.2) }), [[0, 'rest', 'drink', { ...P(-6, -8) }]]); // out loud: that is what Largo hears
 T('done', { at: sec(303.5) }, [say('ding', 'done'), { goal: 'list' }]);
 if (SEEN < 340) throw new Error('m7: the news comes too early');
 talk('ours', { at: sec(SEEN - 12) }, [[0, 'ding', 'ours'], [2, { kill: 'lwinch' }, say('ding', 'seven', { ...P(30, 16), look: true })], [1, 'ding', 'asTold'], [1.4, 'feng', 'build'], [6, 'largo', 'obedient', { ...P(14, 0), look: true }], [1.2, 'plumb', 'cannot'],

@@ -10,6 +10,10 @@ nag('nagFling', all(done('start.'), not(done('mine'))), 14, '', 'tFling', { vars
 // ours: one star, three hundred million a piece of the sum, one squad gone
 T('mine', { event: { type: 'starOut', owner: 0 } }, []);
 triggers.push({ id: 'out', if: { event: { type: 'starOut', owner: 0 } }, repeat: 1, do: [down(3), (q) => { const n = (q.flags.thrown || 0) + 1, tag = CREW.slice().reverse().find((t) => q.alive(t)); return [flag('thrown', n), ...(tag ? [{ remove: tag }] : [])]; }] });
+// a star that is torn off is as good as thrown: it cannot be pulled in again here, and without it 970 could be out of reach
+const torn = (q) => q.events.filter((e) => e.type === 'starTorn' && e.owner === 0).length;
+triggers.push({ id: 'torn', if: torn, repeat: 1, do: (q) => down(3 * torn(q))(q) });
+T('loose', torn, [say('ruta', 'torn')], { delay: sec(2) });
 T('thin', all((q) => q.flags.thrown >= 2, done('post.')), [say('ruta', 'thin')], { delay: sec(3) });
 // theirs, as the light of it comes in
 const theirs = [[30, 'largo', 'i', 3, 34, -14], [52, 'plumb', 'we', 3, 34, 16], [84, '', '', 3, 34, -14], [112, '', '', 3, 34, 16], [138, '', '', 3, 34, -14], [160, '', '', 3, 34, 16]];
