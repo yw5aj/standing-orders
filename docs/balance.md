@@ -12,6 +12,31 @@ Flag circle 5 -> 8 cells and always in contact; attack moves onto buildings no l
 - Late sink (view.me.late): with five squads or at the cap, `upgrade` passes the cap (price +30 % per late purchase) and `repair{squad}` refills hulls and members.
 Level 3 bots, first looks: caller at level 2 (90 games) Swell 62, Reef 45, Wheatport 43 %; caller at level 1, as it is now (120 games) Swell 46, Reef 61, Wheatport 43 %, median about 8:35. Samples are small: per map and pair they swing by 30 points.
 
+# CURRENT STATE: final rules (fifth pass), measured 27 Dec 07:05-07:42
+`node tools/balance.mjs`, level 3, random styles, both sides, 600 games, no crash, sim and bots unchanged during and since the run. Error: 3.5 points per pairing, 6 per map cell.
+| first wins | all maps | crest | ford | disc | median |
+|---|---|---|---|---|---|
+| chord v ebb | **58** (200) | 49 (68) | 56 (66) | **70** (66) | 8:10 |
+| chord v wane | 48 (200) | 46 (68) | **38** (66) | **61** (66) | 8:44 |
+| ebb v wane | **61** (200) | **63** (68) | **62** (66) | 56 (66) | 8:58 |
+
+Bold = outside 45-55 for a pairing, 40-60 for a map cell. Totals: chord 53, ebb 51, wane 46 %. Side: left 49, right 52. Median 8:41, 10-90 % 6:44-9:43. Comebacks 51 %. Time out of link 23 %; squads lost out of link 56 %.
+Styles: ebb dam 55, flood 52, drop 48 | wane pyre 53, ash 45, blitz 39 | chord lance 63, web 57, toll 41.
+Disc, chord v ebb is the one cell clearly off. Tried afterwards on Disc only: the Reef's third beacon at the other place, 198 games on new seeds, 79 / 56 / 48: no better, not adopted.
+
+One-trick bots, final rules: mass siege 56 (96 games, two runs: 71 of the first 24, 51 of the next 72), mass ranged 48 (96: 63, then 43). 24 games each: relay hunter 54, all preserve 50, relay burner 50, stay home 33, mass fast 29, turtle 25, mass heavy 25, mass special 25, push only 17, rush 0.
+Levels: the scripted newcomer beats level 1 in 30 of 36 and level 2 in 15 of 36. The newcomer is a script; no person has played these two levels yet.
+Bought per game: leviathan 0.6, furnace 0.9, bell 0.4 (0.3 / 0.8 / 0.2 before); caller 1.2, stripper 1.3, mender 0.4 (1.0 / 0.7 / 0.3). Siege styles dam and pyre hold their own, toll does not.
+
+What changed in this round
+- Mass ranged got answers: heavies at a post use `keep`; ranged and siege fire at fast squads on the move does 15 points less (`COMBAT.quick`); volley warns 1.5 s instead of 1.2. Tested together, not one by one.
+- One-way attacks of Wane are not slowed by the flood; Ebb's hulls saw a Chord cable in 1.2 s instead of 3 (`LINE.cutTide`).
+- Money: start ebb 335, wane 500, chord 210; core ebb 2.75; first cap ebb 340; Chord rebuild 2 + 1.24 per well.
+- Maps: Crest flows at 10 / 7 (was 12 / 8), river 10 (was 20), fourth well a little nearer. Ford's side wells farther out. Disc turns at 24 / 10 / 4 (was 30 / 15 / 6), home gap narrower.
+- Bots: openings, beacon on the spot, flag on any squad, repair, line squads levelled before casters, no early drop.
+- Two crashes in the sling fixed (powers.js): an order arriving by boat when the line is gone; a cable whose node has just died.
+Not done: what each signature ability is worth, bots that dodge it, equilibrium shares.
+
 # Balance process (owner's steer: diversity and counterplay first, numbers last)
 Order of levers when a faction loses too much:
 1. Teach: coach agents look for new tactics for the weak side (10 rounds).
@@ -28,7 +53,7 @@ Accept only if ALL hold:
 - picks-its-moment bot beats push-only bot >= 85 %
 - changing a unit's AI counts as changing its numbers: rerun everything
 
-# State at the freeze, 27 Dec 04:50 (numbers in js/sim/data.js as of 04:33)
+# HISTORY, older rules, void now: state at the freeze, 27 Dec 04:50 (numbers in js/sim/data.js as of 04:33)
 Harness: `node tools/balance.mjs` (options at the top of the file; one worker by default, about one game per second on a quiet core). Bots see only `view()`. A win rate has a standard error of 3.5 points at 200 games, 10 at 24.
 
 ## Final run: 600 games, level 3, random style, crest / ford / disc, both sides, frozen numbers and bots

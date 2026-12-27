@@ -38,7 +38,7 @@ export class Screens {
   }
   /** Our own picture at once; on the title the renderer's shot takes over as soon as it has one. */
   scene(cv, mood, dry) {
-    const bg = backdrop(cv, mood, dry); let shot = null; this.mood = m => bg.set(m); this.stop = () => { bg.stop(); shot && shot(); };
+    const bg = backdrop(cv, mood, dry); let shot = null; let af = null; this.mood = m => { bg.set(m); if (dry) af = this.app.afterglow(af, m, on => cv.classList.toggle('gone', on)); }; this.stop = () => { bg.stop(); shot && shot(); af && af.stop(); };
     if (mood === 'title') shot = this.app.titleShot(() => { cv.classList.add('gone'); setTimeout(() => bg.stop(), 900); });
   }
 
