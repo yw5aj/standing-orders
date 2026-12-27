@@ -145,11 +145,12 @@ export class Mind {
   }
   // buy so that the army keeps the shares asked for, leaning against what has been seen
   buy(mix, open = []) {
-    const { me } = this, slots = this.mine.length + (me.queue || []).length; if (!me.queue || me.queue.length >= 2 || slots >= this.L.slots || this.no.has('buy')) return;
+    const { me } = this, slots = this.mine.length + (me.queue || []).length; if (!me.queue || me.queue.length >= (this.L.lead >= 1 ? 4 : 1) || slots >= this.L.slots || this.no.has('buy')) return;
+    if (this.bad.has('buy') && this.t - this.bad.get('buy').t < 60) return;
     const have = {}; for (const s of this.mine.concat(me.queue)) have[s.unit] = (have[s.unit] || 0) + 1;
     let best = open[this.bought], bv = -INF, tot = 0; for (const u in mix) tot += mix[u];
     if (!best) for (const u in mix) { if (!mix[u] || !U(u).hp) continue; let a = 0, b = 0; for (const f of this.foes.values()) { a += worth(f) * beats(u, f.unit); b += worth(f); } const k = mix[u] / tot - (have[u] || 0) / Math.max(4, slots + 1) + (b ? 0.4 * this.L.lead * a / b : 0) + this.rnd() * 0.05; if (k > bv) { bv = k; best = u; } }
     const keep = this.mayPull(4) && this.left > 200 && this.mine.length >= 3 && !(me.lines && me.lines.used) ? 20 : 0; // a little for the next rope
-    if (best && me.money >= priceOf(best) + keep && me.power + priceOf(best) <= me.cap) this.want(77, { type: 'buy', unit: best }, () => { this.bought++; });
+    if (best && me.money >= priceOf(best) + keep && (me.used === undefined ? me.power : me.used) + priceOf(best) <= me.cap) this.want(77, { type: 'buy', unit: best }, () => { this.bought++; });
   }
 }

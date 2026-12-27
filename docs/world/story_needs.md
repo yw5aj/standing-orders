@@ -21,5 +21,5 @@ Story writes missions as in CONTRACT v2 section 7. Conditions and actions kept f
 4. Mission 9: `result.why === 'cut'` = hard black for 2 s, all sound off in the same frame, then `story.outside` (a list of `{log, if}` lines), the record table, the last choice.
 
 ## Sound (calls belong to the UI, see the head of js/audio/index.js)
-`{kind:'report'}` -> `audio.report({day, outside:false})`; `{kind:'letter'}` -> `audio.letter({day})`; the ending -> `audio.outside()`, and the log lines follow the times of the plan it returns; `audio.cue('crossings'|'lamp'|'dark')` for the last choice (let them meet / let them pass / the ship was called).
+`{kind:'report'}` -> `audio.report({day, outside:false})`; `{kind:'letter'}` -> `audio.letter({day})`; the ending -> `audio.outside()`, and the log lines follow the times of the plan it returns; `audio.cue('crossings')` with the record table after mission 9, `audio.cue('lamp')` or `audio.cue('dark')` for the last choice.
 Three voices of one motif: Largo's lines as one chord, Plumb's as thrown notes; `say.who` (`largo`, `rest`, `plumb`) is the key.
