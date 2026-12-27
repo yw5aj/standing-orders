@@ -3,7 +3,7 @@
 // Own scene, own camera; shares only the shader chunks, the detail texture and the models.
 import * as T from '../../vendor/three.module.js';
 import { COMMON, FCOMMON } from './glsl.js';
-import { FIRE, SKY } from './river.js';
+import { FIRE, SKY } from './sky.js';
 const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, lerp = (a, b, k) => a + (b - a) * k;
 
 // World: camera looks down -z. Giant far right, dwarf far left, the river swings toward us between them (a cubic curve), the dam crosses it at DAM.
@@ -16,23 +16,23 @@ const half = t => (t < DAM ? lerp(30, 13, ss(0, DAM, t)) : lerp(13, .5, Math.pow
 export class Title {
   constructor(shared, detail, fx, mkBatch, tier) {
     this.t = 0; this.shared = shared; this.fx = fx; this.scene = new T.Scene(); this.scene.matrixWorldAutoUpdate = false; this.cam = new T.PerspectiveCamera(40, 2, .5, 900); this.disp = [];
-    const u = this.u = { uDetail: { value: detail }, uInv: { value: new T.Matrix4() }, uG: { value: new T.Vector4(...GIANT, GR) }, uD: { value: new T.Vector3(...DWARF) }, uDs: { value: new T.Vector2() }, uGs: { value: new T.Vector3() }, uFade: { value: 0 } };
+    const u = this.u = { uInv: { value: new T.Matrix4() }, uG: { value: new T.Vector4(...GIANT, GR) }, uD: { value: new T.Vector3(...DWARF) }, uDs: { value: new T.Vector2() }, uGs: { value: new T.Vector3() }, uFade: { value: 0 } };
     const mat = (v, f, o = {}) => { const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: v, fragmentShader: f, uniforms: { ...shared, ...u }, depthTest: false, depthWrite: false, ...o }); this.disp.push(m); return m; };
     const add = (g, m, o) => { const x = new T.Mesh(g, m); x.frustumCulled = false; x.matrixAutoUpdate = false; x.renderOrder = o; this.scene.add(x); this.disp.push(g); return x; };
     const tri = new T.BufferGeometry(); tri.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     // sky, giant and dwarf in screen space: their centres are projected on the CPU
-    add(tri, mat(COMMON + 'in vec3 position; out vec2 vS; void main(){ vS = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }', FCOMMON + `uniform sampler2D uDetail; uniform vec2 uDs; uniform vec3 uGs; uniform float uFade; in vec2 vS; out vec4 o;\n${SKY}
+    add(tri, mat(COMMON + 'in vec3 position; out vec2 vS; void main(){ vS = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }', FCOMMON + `uniform sampler2D uGas; uniform vec2 uDs; uniform vec3 uGs; uniform float uFade; in vec2 vS; out vec4 o;\n${SKY}
 void main(){ vec2 s = vec2(vS.x*uRes.x/uRes.y, vS.y)*0.5; float t = uTime; vec3 c = vec3(0.0035,0.0032,0.0075); vec2 k = s - uDs*0.35;
-  float neb = texture(uDetail, k*0.19 + 0.1).b*0.6 + texture(uDetail, k*0.57 + 0.5).b*0.4; c += vec3(0.016,0.005,0.011)*smoothstep(0.42,0.75,neb) + vec3(0.003,0.009,0.022)*smoothstep(0.55,0.25,neb);
+  float neb = texture(uGas, k*0.19 + 0.1).r*0.6 + texture(uGas, k*0.57 + 0.5).a*0.4; c += vec3(0.016,0.005,0.011)*smoothstep(0.42,0.75,neb) + vec3(0.003,0.009,0.022)*smoothstep(0.55,0.25,neb);
   c += vec3(0.80,0.86,1.0)*(starLayer(k*38.0, 0.78, 0.07) + 0.55*starLayer(k*83.0 + 9.0, 0.76, 0.10));
-  c = giant(s - uGs.xy, uGs.z, t*2.0, c); c += dwarf(s - uDs, t); o = vec4(grade(c*uFade), 1.0); }`), -10);
+  c = giant(s - uGs.xy, uGs.z, t*4.0, 0.0, c); c += dwarf(s - uDs, t); o = vec4(grade(c*uFade), 1.0); }`), -10);
     // the river: a ribbon; v across -1..1, u in cells along
     const N = 240, M = 10, p = [], a = [], ix = []; let run = 0, last = at(0); for (let i = 0; i <= N; i++) { const t = i / N, c = at(t), W = half(t), sd = side(t); run += c.distanceTo(last); last = c; for (let j = 0; j <= M; j++) { const v = j / M * 2 - 1; p.push(c.x + sd.x * v * W, c.y + sd.y * v * W, c.z + sd.z * v * W); a.push(run, v, W, t); } } for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = i * (M + 1) + j; ix.push(q, q + 1, q + M + 1, q + 1, q + M + 2, q + M + 1); }
     const rg = new T.BufferGeometry(); rg.setAttribute('position', new T.Float32BufferAttribute(p, 3)); rg.setAttribute('aU', new T.Float32BufferAttribute(a, 4)); rg.setIndex(ix);
-    add(rg, mat(COMMON + 'in vec3 position; in vec4 aU; uniform mat4 viewMatrix, projectionMatrix; out vec4 vU; void main(){ vU = aU; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.0); }', FCOMMON + `uniform sampler2D uDetail; uniform float uFade; in vec4 vU; out vec4 o;\n${FIRE}
-void main(){ float x = vU.x, v = vU.y, W = vU.z, k = vU.w, t = uTime; float n = texture(uDetail, vec2(x*0.010 - t*0.030, v*0.30)).b; float e = 1.0 - smoothstep(0.50, 0.98, abs(v) + (n - 0.45)*0.9);
-  float up = 1.0 - smoothstep(${DAM.toFixed(3)} - 0.006, ${DAM.toFixed(3)} + 0.006, k); float h = flow(vec2(x*0.55, v*W*0.80), t*2.4, 0.12); h = mix(h, 0.52, 0.34) + 0.10*up - 0.06*(1.0 - up) + 0.30*exp(-abs(k - ${DAM.toFixed(3)})*70.0)*up + 0.42*smoothstep(0.80, 1.0, k);
-  vec3 c = ember(h*(0.40 + 0.60*e))*mix(0.42, 0.78, up)*uFade; float a = e*smoothstep(0.0, 0.10, k); o = vec4(grade(c)*a, a); }`, { transparent: true, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }), -5);
+    add(rg, mat(COMMON + 'in vec3 position; in vec4 aU; uniform mat4 viewMatrix, projectionMatrix; out vec4 vU; void main(){ vU = aU; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.0); }', FCOMMON + `uniform sampler2D uGas; uniform float uFade; in vec4 vU; out vec4 o;\n${FIRE}
+void main(){ float x = vU.x, v = vU.y, W = vU.z, k = vU.w, t = uTime; float n = texture(uGas, vec2(x*0.006 - t*0.016, v*0.22)).r, mid = 1.0 - abs(v), e = smoothstep(-0.02, 0.50, mid + (n - 0.5)*0.55);
+  float up = 1.0 - smoothstep(${DAM.toFixed(3)} - 0.006, ${DAM.toFixed(3)} + 0.006, k), h = 0.32 + 0.36*mid + (stream(vec2(x*0.80, v*W*1.05), t*1.7, mid) - 0.5)*0.62 + 0.16*up + 0.30*exp(-abs(k - ${DAM.toFixed(3)})*60.0)*up + 0.50*smoothstep(0.78, 1.0, k);
+  vec3 c = ember(h)*mix(0.50, 0.78, up)*uFade; float a = e*smoothstep(0.0, 0.12, k); o = vec4(grade(c)*a, a); }`, { transparent: true, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }), -5);
     // the dam and the fleet
     this.dam = mkBatch('pylon', 0, 90); this.keep = mkBatch('keep', 0, 16); this.ships = ['wane_heavy', 'wane_ranged', 'wane_siege'].map(id => mkBatch(id, 0, 40)); for (const b of [this.dam, this.keep, ...this.ships]) this.scene.add(b.mesh);
     const P0 = this.P0 = at(DAM), sd = this.sd = side(DAM), S = 1.55, yaw = Math.atan2(sd.z, sd.x), tilt = Math.asin(sd.y); for (let i = -44; i <= 44; i++) { const q = P0.clone().addScaledVector(sd, i * S); this.dam.put(q.x, q.y + .9, q.z, yaw, 0, 0, 0, 0, 7, 0, S * 1.02, 0, 0, (i * .37 + 40) % 1, tilt, 1); if (i % 7 === 0) this.keep.put(q.x, q.y + 1.7, q.z, yaw, 0, 0, 0, 0, 7, 0, S * 1.3, 0, 0, (i * .37 + 40) % 1, tilt, 1); }

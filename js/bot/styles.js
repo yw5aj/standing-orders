@@ -7,10 +7,10 @@ export const STYLES = {
   ebb: {
     drop: S({ mix: { ferry: 3, caller: 3, slinger: 3, warden: 2, leviathan: 1 }, raid: 2, tech: ['deepVortex', 'undertow'], open: ['ferry', 'caller'] }),
     flood: S({ mix: { warden: 3, slinger: 3, ferry: 2, caller: 2, leviathan: 1 }, tide: 1, tech: ['longReach', 'undertow'], bold: 0.95, open: ['slinger', 'ferry'] }),
-    dam: S({ mix: { leviathan: 3, slinger: 3, warden: 3, caller: 2, ferry: 1 }, tech: ['longReach', 'seawall'], bold: 1.2, raid: 0.6, relays: 4, goal: { gate: 1.4, relay: 1.3 }, open: ['leviathan', 'caller'] }),
+    dam: S({ mix: { leviathan: 2, slinger: 3, warden: 3, caller: 2, ferry: 1 }, tech: ['longReach', 'seawall'], bold: 1.2, raid: 0.6, relays: 4, goal: { gate: 1.4, relay: 1.3 }, open: ['caller', 'leviathan'] }),
   },
   wane: {
-    ash: S({ mix: { stripper: 2, thrower: 3, hulk: 3, tinder: 2, furnace: 1 }, tech: ['richAsh', 'hullPlate'], wells: [2, 4, 5, 6], burnRich: 1, open: ['tinder', 'stripper'] }),
+    ash: S({ mix: { stripper: 1.5, thrower: 3, hulk: 3, tinder: 2, furnace: 1.5 }, tech: ['richAsh', 'hullPlate'], wells: [2, 3, 5, 6], burnRich: 1, open: ['thrower', 'hulk'] }),
     blitz: S({ mix: { tinder: 3, hulk: 3, thrower: 2, stripper: 1, furnace: 1 }, tech: ['longBurn', 'whiteHot'], wells: [2, 2, 3, 4], bold: 0.8, from: 900, raid: 1.4, burn: 2, open: ['tinder', 'thrower', 'hulk'] }),
     pyre: S({ mix: { furnace: 3, thrower: 3, hulk: 2, tinder: 2, stripper: 1 }, tech: ['longBurn', 'whiteHot'], bold: 1.0, goal: { core: 1.4, tech: 1.4 }, open: ['furnace', 'tinder'] }),
   },

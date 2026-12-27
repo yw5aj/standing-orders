@@ -40,9 +40,9 @@ export class Cast {
 
   // ---------------------------------------------------------------- deaths
   death(model, x, y, z) {
-    const fx = this.fx, f = model.split('_')[0], big = model.endsWith('siege'), s = big ? 2 : 1, n = Math.round((big ? 10 : 4) * (.6 + fx.tier * .3));
+    const fx = this.fx, f = model.split('_')[0], big = model.endsWith('siege'), s = big ? 2 : 1, n = big ? 5 : 1 + (fx.tier > 0 ? 1 : 0);
     const cols = f === 'ebb' ? [EBB.hull, EBB.mid, EBB.dark] : f === 'wane' ? [WANE.hull, WANE.mid, 0x14100f] : [CHORD.hull, CHORD.mid, CHORD.dark];
-    for (let i = 0; i < n; i++) fx.chunk(x + this.r(.25 * s), y + .4 * s, z + this.r(.25 * s), this.r(2.2 * s), 2.4 + fx.rand() * 2.6 * s, this.r(2.2 * s), 2.6 + fx.rand(), (.13 + fx.rand() * .16) * s, cols[i % 3]);
+    for (let i = 0; i < n; i++) fx.chunk(x + this.r(.25 * s), y + .4 * s, z + this.r(.25 * s), this.r(2.2 * s), 2.4 + fx.rand() * 2.6 * s, this.r(2.2 * s), 2.6 + fx.rand(), (.07 + fx.rand() * .08) * s, cols[i % 3]);
     const p = [x, y + .4, z]; const fall = big ? 2.9 : 1.9; fx.later(fall, () => { fx.part(PK.flame, x, -5.2, z, 0, 1.6, 0, .9, .3 * s, 1.6 * s, 0xffffff, .8, 0, .6); fx.part(PK.glow, x, -5, z, 0, 0, 0, .8, .8 * s, 2.2 * s, 0xff6a18, .7); for (let i = 0; i < 4 * s; i++) fx.part(PK.spark, x, -5, z, this.r(1.6), 3 + fx.rand() * 3, this.r(1.6), .9, .09, .02, 0xffb050, 1, -4, .2, .08); });   // the river takes it
     if (f === 'ebb') { this.spray(p, 0xf0dcff, 8 * s, 3); for (let i = 0; i < 5 * s; i++) fx.part(PK.dot, x + this.r(.3), y + .5, z + this.r(.3), this.r(1.2), .4 + fx.rand(), this.r(1.2), 1.6, .10, .05, 0xe9e2f2, .8, -.8, .8); fx.part(PK.glow, x, y + .5, z, 0, 0, 0, .25, .9 * s, .2, EBB.team, .8); }
     else if (f === 'wane') { this.embers(p, 9 * s, 3.4); fx.part(PK.star, ...p, 0, 0, 0, .2, 1.2 * s, .4, 0xffb45a, 1); fx.part(PK.flame, x, y + .3, z, this.r(.3), .5, this.r(.3), .7, .35 * s, .8 * s, 0xffffff, .9, 0, .8); if (big || this.often('dl', .18)) fx.light(x, y + 1, z, 4.5 * s, 0xff6a18, 2.2, .5); }

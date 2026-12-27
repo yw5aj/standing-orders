@@ -31,7 +31,7 @@ export default {
   id: 'm6', map: MAPS.city, teach: true, peace: true, hud: ['flag'], six: 'grey',
   players: [{ faction: 'wane', controller: 'human', team: 0 }, { faction: 'wane', controller: 'bot', team: 1, passive: true }],
   options: { link: false, tech: false, strike: false, endgame: false, units5: false },
-  start: { tide: STILL, players: [{ money: 0 }, { money: 0 }], flag: 'you', squads: [at(0, 'hulk', 10, 23, { level: 1, n: 1, tag: 'you' }), ...[['thrower', 24, 13, 2, 'gun'], ['furnace', 24, 35, 1, 'dock'], ['hulk', 44, 36, 3, 'luoShip'], ['hulk', 48, 16, 2, 'relief']].map(([u, x, y, level, tag]) => at(1, u, x, y, { level, stance: 'hold', tag }))] },
+  start: { tide: STILL, players: [{ money: 0 }, { money: 0 }], flag: 'you', squads: [at(0, 'hulk', 10, 23, { tag: 'you' }), ...[['thrower', 24, 13, 2, 'gun'], ['furnace', 24, 35, 1, 'dock'], ['hulk', 44, 36, 3, 'luoShip'], ['hulk', 48, 16, 2, 'relief']].map(([u, x, y, level, tag]) => at(1, u, x, y, { level, stance: 'hold', tag }))] },
   goals: [{ id: 'captain', key: 'story.m6.gCaptain' }, { id: 'harrow', key: 'story.m6.gHarrow' }, { id: 'out', key: 'story.m6.gOut' }],
   triggers, open: cards('open', [['city'], ['wheat'], ['disc']]), close: cards('close', [['fleet'], ['wheat'], ['river']]),
 };

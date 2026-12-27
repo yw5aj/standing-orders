@@ -141,7 +141,7 @@ void main(){
   p *= iMisc.z;
   mat2 y = R(iPos.w); p.xz = y*p.xz; n.xz = y*n.xz;
   vec3 w = p + iPos.xyz;
-  vP = w; vL = position; vN = n; vC = aCol; vM = vec3(aMat.x, em, aMat.z);
+  vP = w; vL = position; vN = n; vC = aCol; vM = vec3(aMat.x, em, aMat.z - (uStruct < 0.5 && iMisc.z < 1.0 && aMat.z > 1.5 ? 2.0 : 0.0));
   vTeam = uTeam[int(iMisc.x + 0.5)];
   vX = vec4(iMisc.y, max(iMore.x, smoothstep(0.1,0.5,dead)*0.8), iMore.w, position.y);
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
@@ -164,12 +164,12 @@ void main(){
   vec3 h = normalize(uSun + v);
   c += uKeyC*gl*pow(max(0.0,dot(n,h)), 30.0)*0.9;
   float fr = pow(1.0 - max(0.0,dot(n,v)), 3.0), sd = smoothstep(-0.45, 0.45, dot(n, uSun - uGi));
-  c += fr*mix(uGiC*vec3(1.0,0.8,0.8), uKeyC*0.55, sd)*(0.30 + 0.70*max(0.0, n.y + 0.35))*0.95*(1.0 - burn);   // each star rims its own side
+  c += fr*mix(uGiC*vec3(1.0,0.8,0.8), uKeyC*0.55, sd)*(0.30 + 0.70*max(0.0, n.y + 0.35))*1.15*(1.0 - burn) + fr*vTeam*1.1*(1.0 - uStruct01)*(1.0 - burn);   // each star rims its own side
   vec3 ec = mix(vC, vTeam, vM.x);
   c += ec*vM.y*2.7*(1.0 - 0.9*burn)*vX.z;
   if(win > 0.5){ vec2 q = pl*uWin, f = fract(q); float hh = hash21(floor(q) + 7.0); c += step(mix(0.62, 0.80, uStruct01), hh)*step(0.45, hash21(vec2(floor(q.y), 3.0)))*step(0.35, f.x)*step(0.40, f.y)*mix(vec3(1.9,1.15,0.42), vec3(1.2,1.5,1.9), step(0.93, hh))*(1.0 - burn)*vX.z*(0.5 + 0.7*hash21(floor(q))); }
   if(burn > 0.02){ float f = vnoise(vP.xz*3.0 + vec2(vP.y*2.0, -uTime*1.6)); c += vec3(1.9,0.42,0.05)*smoothstep(0.55,0.9,f)*burn; }
-  c = mix(c, vec3(1.9,1.6,1.3), vX.x*0.55);
+  c = mix(c, vec3(1.9,1.6,1.3), vX.x*0.07);
   c *= 0.35 + 0.65*vX.z;
   c = mix(c, vec3(1.6,0.36,0.05), smoothstep(-0.8, -6.0, vP.y)*0.85*uFall.z);                      // sinking into the fire
   o = vec4(grade(c), 1.0);

@@ -15,7 +15,7 @@ SMALL = """()=>{const out=[];for(const b of document.querySelectorAll('#hud butt
  return out}"""
 CLIP = """()=>{const out=[];for(const e of document.querySelectorAll('#hud .lb,#hud b,#hud .desc,#hud .what,#hud .cost,#hud .tag,#screen button,#screen p,#screen h1')){if(!e.offsetWidth||getComputedStyle(e).visibility==='hidden')continue;if(e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline'&&e.clientWidth)out.push((e.className||e.tagName)+': '+e.textContent.slice(0,40)+' '+e.scrollWidth+'>'+e.clientWidth);}
  return out}"""
-OVER = """()=>{const q=[...document.querySelectorAll('.res,.time,.pausebtn,.mini,.sq,.st,.plus,.ab,.retreat,.lane,.slow,.buildb,.tideb')].filter(e=>e.offsetWidth&&getComputedStyle(e).visibility!=='hidden').map(e=>[e.className,e.getBoundingClientRect()]);const o=[];for(let i=0;i<q.length;i++)for(let j=0;j<i;j++){const a=q[i][1],b=q[j][1];if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)o.push(q[i][0]+' x '+q[j][0])}return o}"""
+OVER = """()=>{const q=[...document.querySelectorAll('.res,.time,.pausebtn,.mini,.sq,.st,.plus,.ab,.retreat,.lane,.slow,.buildb,.tideb,.flagb,.sixbox')].filter(e=>e.offsetWidth&&getComputedStyle(e).visibility!=='hidden').map(e=>[e.className,e.getBoundingClientRect()]);const o=[];for(let i=0;i<q.length;i++)for(let j=0;j<i;j++){const a=q[i][1],b=q[j][1];if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)o.push(q[i][0]+' x '+q[j][0])}return o}"""
 sv = serve(); base = f'http://127.0.0.1:{sv.server_port}'
 with chrome() as b:
     # ---- gestures on the reference phone

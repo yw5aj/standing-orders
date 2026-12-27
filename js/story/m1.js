@@ -1,7 +1,7 @@
 // m1 Open the Gate. Teaches: drag, light, ability, the hinge, and the one long press.
 import { MAPS } from './maps.js';
-import { book, beacon, STILL, at, near, go, dead, flag, done, not, P, sec, cast, wave, ground, hunt, longDay } from './kit.js';
-const { triggers, say, T, talk, nag, after, cards } = book('m1');
+import { book, STILL, at, near, go, dead, flag, done, not, P, sec, cast, wave, ground, hunt, longDay } from './kit.js';
+const { triggers, say, T, talk, nag, after, cards, beacon } = book('m1');
 const H = [50.5, 25];
 
 T('start', { at: 20 }, [say('ada', 'tower'), say('', 'tDrag', { vars: { point: 'squad:ada' } })]);
@@ -14,7 +14,7 @@ talk('swarm', done('stump'), [
   [1, '', 'tCurtain', { vars: { point: 'unit' } }],
 ]);
 talk('six', { all: [done('swarm'), dead('sw1', 'sw2')] }, [
-  [1.5, 'man', 'here'], [3.5, 'ada', 'crest', { ...P(33, 33), look: true }], [3.5, flag('hud_retreat'), say('', 'tRetreat', { vars: { point: 'retreat' } })],
+  [1.5, 'man', 'here'], [3.8, (q) => (q.alive('lash') ? say('ada', 'crest', { ...P(33, 33), look: true }) : {})], [3.5, flag('hud_retreat'), say('', 'tRetreat', { vars: { point: 'retreat' } })],
 ]);
 T('lash', dead('lash'), [say('ada', 'crestDone'), beacon(30, 27)]);
 after('lash2', done('lash'), 8, [beacon(38, 27)]);

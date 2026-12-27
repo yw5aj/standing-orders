@@ -1,7 +1,7 @@
 // m4 The Breach. Three minutes to get ready, then a whip of fire that lands twenty seconds after you ask for it.
 import { MAPS } from './maps.js';
-import { book, at, near, anyNear, go, dead, flag, done, not, P, sec, truce, STILL, beacon, wave, ground, longDay } from './kit.js';
-const { triggers, say, T, talk, nag, after, cards } = book('m4');
+import { book, at, near, anyNear, go, dead, flag, done, not, P, sec, truce, STILL, wave, ground, longDay } from './kit.js';
+const { triggers, say, T, talk, nag, after, cards, beacon } = book('m4');
 const PATROL = ['p1', 'p2', 'p3', 'p4', 'p5'], N = [47, 11], S = [47, 35];
 const walk = (id, first, [x, y]) => triggers.push({ id, if: { all: [{ at: first }, not(done('both'))] }, repeat: 800, do: PATROL.map((t, i) => go(t, [[x + [0, 1, -1, 1, -1][i], y + [0, 1, 1, -1, -1][i]]], 'move')) });
 // the towers do not run from light falling on them: they stop and look
@@ -26,7 +26,7 @@ talk('end', done('both'), [
 ]);
 
 export default {
-  id: 'm4', map: MAPS.wall, teach: true, hud: ['unit', 'retreat', 'slow', 'stance', 'flag', 'f1'], six: 'grey',
+  id: 'm4', map: MAPS.wall, teach: true, hud: ['unit', 'retreat', 'slow', 'stance', 'flag'], six: 'grey',
   players: [{ faction: 'wane', controller: 'human', team: 0 }, { faction: 'chord', controller: 'bot', team: 1, passive: true }],
   options: { tech: false, strike: true, endgame: false },
   start: {
