@@ -30,7 +30,14 @@ with chrome() as b:
                 P.js(TICK, 60 if step < 3 else 160); P.js("()=>{const a=window.__so.app;a.radioUntil=1;}"); P.wait(260); hits |= set(P.js(HIT)); c = P.js(CLIP); ok(not c, f'{L} {m} clipped {c}')
                 if step in (1, 6): P.shot(f'm_{L}_{m}_play{step}')
                 if P.js('!window.__so.app.session||window.__so.app.session.over()'): break
+            if m in ('m6',): ok(P.js("document.querySelector('.res').style.visibility==='hidden'"), f'{L} {m} peace: no money'); P.js('()=>window.__so.app.alerts.cur') and ok(False, f'{L} {m} peace: no alerts')
+            if P.js('window.__so.app.session&&window.__so.app.session.view.tide.live===false'): ok(P.js("getComputedStyle(document.querySelector('.tt')).display==='none'"), f'{L} {m} no tide clock')
             ok(not hits, f'{L} {m} radio over controls {hits}')
+        for i in range(N): # result heading: the mission's own line, and none after the last
+            P.js("i=>{const a=window.__so.app,m=a.missions()[i];a.audio=null;a.start({mission:m,level:1,carry:{}})}", i); P.p.wait_for_function("i=>window.__so.app.session&&window.__so.app.session.cfg.mission===window.__so.app.missions()[i]&&!window.__so.app.starting", arg=i, timeout=60000)
+            P.js("()=>{const a=window.__so.app,s=a.session;window.cues=[];a.audio=new Proxy({},{get:(_,n)=>n==='cue'?k=>window.cues.push(k):()=>{}});s.view.result={winner:s.me};a.finish()}"); P.wait(150); ok(P.js("window.cues.length") == 1, f'{L} card {i + 1} cues the audio'); P.wait(200); P.tap_el('.skip'); P.wait(300); cur = P.js("window.__so.app.screens.cur"); P.js("()=>{window.__so.app.audio=null}")
+            if i == N - 1: ok(cur == 'title', f'{L} after the last mission: the title, {cur}')
+            else: hd = P.js("document.querySelector('.res2 h1').textContent"); ok(cur == 'result' and hd == P.js("i=>{const a=window.__so.app;return a.mText(a.missions()[i],'won')}", i), f'{L} result {i + 1}: {hd}'); i in (0, 5, 6) and P.shot(f'm_{L}_res{i + 1}'); c = P.js("()=>[...document.querySelectorAll('.res2 h1,.res2 button')].filter(e=>e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().bottom>innerHeight).map(e=>e.textContent)"); ok(not c, f'{L} result {i + 1} fits {c}')
         miss = P.js("import('./js/ui/i18n.js').then(m=>[...m.missing])"); ok(not miss, f'{L} missing text {miss}'); e = [x for x in P.errors if x.startswith('PAGE') or '[so]' in x and 'not available' not in x]; ok(not e, f'{L} errors {e[:3]}')
         old = P.js("""l=>import('./js/ui/i18n.js').then(m=>[...m.dict[l]].filter(([k,v])=>l==='zh'?/[潮冰]|矿|中继|天击|[^薪]水(?!平|手)/.test(' '+v)&&!/^(story|faction|unitd?|abilityd?|techd?)\\./.test(k):/\\b(ice|icy|water|tide|miners?|wells?)\\b/i.test(v)&&!/^(story|faction|unitd?|abilityd?|techd?)\\./.test(k)).map(x=>x.join('=')))""", L); ok(not old, f'{L} words of the old world {old}'); P.close()
 print(f'{n - len(bad)}/{n} passed'); [print('FAIL', x) for x in bad]; sys.exit(bool(bad))

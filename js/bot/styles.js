@@ -11,7 +11,7 @@ export const STYLES = {
   },
   wane: {
     ash: S({ mix: { stripper: 1.5, thrower: 3, hulk: 3, tinder: 2, furnace: 1.5 }, tech: ['richAsh', 'hullPlate'], wells: [2, 3, 5, 6], burnRich: 1, open: ['thrower', 'hulk'] }),
-    blitz: S({ mix: { tinder: 3, hulk: 3, thrower: 2, stripper: 1, furnace: 1 }, tech: ['longBurn', 'whiteHot'], wells: [2, 2, 3, 4], bold: 0.8, from: 900, raid: 1.4, burn: 2, open: ['tinder', 'thrower', 'hulk'] }),
+    blitz: S({ mix: { tinder: 3, hulk: 3, thrower: 2, stripper: 1, furnace: 1 }, tech: ['longBurn', 'whiteHot'], wells: [2, 3, 4, 5], bold: 0.9, from: 900, raid: 1.4, burn: 2, open: ['tinder', 'thrower', 'hulk'] }),
     pyre: S({ mix: { furnace: 3, thrower: 3, hulk: 2, tinder: 2, stripper: 1 }, tech: ['longBurn', 'whiteHot'], bold: 1.0, goal: { core: 1.4, tech: 1.4 }, open: ['furnace', 'tinder'] }),
   },
   chord: {
