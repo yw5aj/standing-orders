@@ -8,6 +8,7 @@ export const sec = (s) => Math.round(s * 20);
 const text = (d, key) => key.split('.').reduce((o, k) => o && o[k], d) || '';
 export const secsOf = (key) => Math.max(2.6, text(zh, key).length * 0.2, text(en, key).length * 0.065);
 export const at = (p, unit, x, y, o = {}) => ({ p, unit, ...P(x, y), ...o });
+export const spot = (x, y) => `at:${U(x)},${U(y)}`; // a place, for vars.point / vars.to of a hint
 export const near = (tag, x, y, r) => ({ area: { tag, ...P(x, y), r: U(r) } });
 export const anyNear = (p, x, y, r) => ({ area: { p, ...P(x, y), r: U(r) } });
 export const dead = (...tags) => (tags.length === 1 ? { dead: tags[0] } : { all: tags.map((t) => ({ dead: t })) });

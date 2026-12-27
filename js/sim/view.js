@@ -1,5 +1,5 @@
 // What one player may legally know. Bots, HUD and renderer see the match only through this.
-import { STAND, ARRIVE, UNITS, STAR, ECON, WINCH, LEAVE, CORE, DOOR, STALE, LIGHT, FIELD, SCREEN, MIND, THROW, D } from './data.js';
+import { SLIP, STAND, ARRIVE, UNITS, STAR, ECON, WINCH, LEAVE, CORE, DOOR, STALE, LIGHT, FIELD, SCREEN, MIND, THROW, D } from './data.js';
 import { squadOf, starOf, near, radiusAt, carry, idiv, dist } from './core.js';
 import { eyeOf, seenAt, delay, etaTo, ownMass, massOfIds } from './light.js';
 import { doorFrom } from './arrive.js';
@@ -30,7 +30,7 @@ export function updateGuess(g, all) {
     for (const r of g.players) if (!k.out[r.i]) {
       const L = k.stars[r.i], M = (id) => starOf(g, id).mass; for (const id of L) if (k.fling[id]) less += M(id);
       const c = seenAt(g, g.cores[r.i].id, eye); if (!c) continue; const lag = t - c.t;
-      if (c.hooks.length || c.leaveAt) { if (L.length) less += M(L[L.length - 1]) + (c.hooks.length > 1 && L.length > 1 ? M(L[L.length - 2]) : 0); if (c.grip <= lag * CORE.hookRate * CORE.hooks || (c.leaveAt && c.leaveAt <= t)) less = Math.max(less, L.reduce((a, id) => a + M(id), 0) + DOOR.core); }
+      if (c.hooks.length || c.leaveAt || c.grip * 100 <= c.max * STAND.grip) { if (L.length) less += M(L[L.length - 1]) + (c.hooks.length > 1 && L.length > 1 ? M(L[L.length - 2]) : 0); if (c.grip <= lag * CORE.hookRate * CORE.hooks * SLIP.times || (!k.stood[r.i] && g.opt.stand !== false && (c.grip - lag * CORE.hookRate * CORE.hooks * SLIP.times) * 100 <= c.max * STAND.grip) || (c.leaveAt && c.leaveAt <= t)) less = Math.max(less, L.reduce((a, id) => a + M(id), 0) + DOOR.core); }
     }
     for (const w of g.stars) if (!k.in[w.id] && k.seen[w.id] && t - k.seen[w.id].t > STALE) stale++;
     const win = Math.min(t, DOOR.lag), lo = now - off - less, hi = now + off + more, pLo = k.lo + win * rate(g, 2 * (a - off - less)), pHi = k.hi + win * rate(g, 2 * (b + off + more)), mid = now + idiv(more, 4);
@@ -67,7 +67,7 @@ export function view(g, p) {
     id: p, faction: pl.faction, money: idiv(pl.money, 100), income: incomeOf(g, p) / 100, power, used: usedBy(g, p), cap: capOf(g, p), queue: pl.queue.map((q) => ({ unit: q.unit, ticksLeft: q.at ? Math.max(0, q.at - t) : UNITS[q.unit].time, on: !!q.at })),
     pulled: k.stars[p].map((id) => { const w = starOf(g, id), q = pl.pulled.find((z) => z.id === id); return { id, kind: w.kind, mass: w.mass, fling: q && q.at ? Math.max(1, q.at - t) : 0 }; }), lines: { used: lineCount(g, p), max: linesKnown(g, p) }, sooner: pl.sooner,
     flag: pl.faction === 'man' ? { squad: pl.flag.sq || null, x: eye.x, y: eye.y, movingUntil: pl.flag.at, to: pl.flag.at ? (pl.flag.to > 0 ? pl.flag.to : null) : undefined, silentUntil: pl.flag.silent > t ? pl.flag.silent : 0 } : null,
-    will: pl.will ? { x: pl.will.x, y: pl.will.y, r: pl.will.r, act: pl.will.act, tx: pl.will.tx, ty: pl.will.ty, t0: pl.will.t0, t1: pl.will.t1, n: pl.will.ids.length } : null, lampAt: pl.lampAt, leaveAt: pl.leaveAt, stood: pl.stood, canStand: !pl.stood && !pl.gone && g.opt.stand !== false && home.grip * 100 <= home.max * STAND.grip, out: !!pl.gone, ceasefire: pl.ceasefire,
+    will: pl.will ? { x: pl.will.x, y: pl.will.y, r: pl.will.r, act: pl.will.act, tx: pl.will.tx, ty: pl.will.ty, t0: pl.will.t0, t1: pl.will.t1, n: pl.will.ids.length } : null, lampAt: pl.lampAt, leaveAt: pl.leaveAt, rally: (pl.rallyNext ? pl.rallyNext.at : pl.rally) && { ...(pl.rallyNext ? pl.rallyNext.at : pl.rally) }, escort: pl.escort, care: pl.care, stood: pl.stood, canStand: !pl.stood && !pl.gone && g.opt.stand !== false && home.grip * 100 <= home.max * STAND.grip, out: !!pl.gone, ceasefire: pl.ceasefire,
     core: { id: p + 1, x: home.x, y: home.y, grip: Math.max(0, idiv(home.grip, 20)), gripMax: idiv(home.max, 20) },
   };
   return {
@@ -87,7 +87,7 @@ function squadView(g, pl, s, q, own, vis, eye) {
   const o = { id: s.id, owner: q.p, unit: q.unit, n: q.n, max: U.n, hp: Math.max(0, q.hp), hpMax: U.n * U.hp, x: pos.x, y: pos.y, face: q.face, state: q.st, age: vis ? t - q.t : 0, seen: q.t, visible: vis, fx: q.fx, tag: s.tag || null };
   if (own) {
     const fr = s.unit === 'frigate', f = U.faction, at = fr ? q.abAt : f === 'slow' ? q.chargeAt : f === 'fall' ? (q.landAt || -999) + THROW.rest : 0;
-    Object.assign(o, { order: q.ord ? { ...q.ord, then: q.then } : null, then: q.then, pending: pl.rings.filter((r) => r.squad === s.id).length, cd: Math.max(0, at - t), cdMax: fr ? SCREEN.cd : f === 'slow' ? MIND.strikeCd : THROW.rest, star: q.star, flag: pl.flag.sq === s.id, cutIn: q.cutT ? Math.max(1, MIND.cut - q.cutT) : 0, eta: etaTo(g, pl.i, s, eye), ally: !!s.ai, lent: s.lent === pl.i });
+    Object.assign(o, { order: q.ord ? { ...q.ord, then: q.then } : null, then: q.then, care: q.care, pending: pl.rings.filter((r) => r.squad === s.id).length, cd: Math.max(0, at - t), cdMax: fr ? SCREEN.cd : f === 'slow' ? MIND.strikeCd : THROW.rest, star: q.star, flag: pl.flag.sq === s.id, cutIn: q.cutT ? Math.max(1, MIND.cut - q.cutT) : 0, eta: etaTo(g, pl.i, s, eye), ally: !!s.ai, lent: s.lent === pl.i });
   }
   return o;
 }

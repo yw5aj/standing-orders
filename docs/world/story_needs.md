@@ -27,3 +27,7 @@ Story writes missions as in CONTRACT v2 section 7. Conditions and actions kept f
 ## Sound (calls belong to the UI, see the head of js/audio/index.js)
 `{kind:'report'}` -> `audio.report({day, outside:false})`; `{kind:'letter'}` -> `audio.letter({day})`; the ending -> `audio.outside()`, and the log lines follow the times of the plan it returns; `audio.cue('crossings')` with the record table after mission 9, `audio.cue('lamp')` or `audio.cue('dark')` for the last choice.
 Three voices of one motif: Largo's lines as one chord, Plumb's as thrown notes; `say.who` (`largo`, `rest`, `plumb`) is the key.
+
+## Hints that point at a place (27 Dec, after the touch test of m2 to m4)
+`vars.to` / `vars.point` may be `at:X,Y` in world units (kit.js `spot(x, y)`), beside `squad:TAG` and `star:ID`. `place()` in js/ui/teach.js does not know `at:` yet: without it the hint shows its words but no ghost finger. Used in m2 (the image, the berth) and m4 (the roots).
+`why: 'cut'` belongs to m9 alone; m4 now says `parted`.
