@@ -149,6 +149,11 @@ export class Kit {
     const total = k => { let s = 0; for (let i = 0; i < len; i += 32) s += f0 * 2 ** (k - oct * i / len) * Math.min(32, len - i) / rate; return s; }; for (let k = N; k > 0; k--) ph[k - 1] = (ph[k] + total(k)) % 1;
     for (let k = 0; k <= N; k++) { let p = ph[k]; for (let i = 0; i < len; i += 32) { const e = k - oct * i / len, f = f0 * 2 ** e, z = f > rate * 0.42 ? 0 : Math.exp(-(((e - mid) / wide) ** 2)), e2 = k - oct * (i + 32) / len, z2 = f > rate * 0.42 ? 0 : Math.exp(-(((e2 - mid) / wide) ** 2)), d = f / rate * SIZE; let q = p * SIZE; const pan = 0.5 + 0.35 * Math.sin(TAU * (i / len + k * 0.5)); if (z > 1e-3 || z2 > 1e-3) for (let j = 0; j < 32 && i + j < len; j++) { const s = SINE[(q | 0) & MASK] * (z + (z2 - z) * j / 32) * v * 0.2; L[i + j] += s * (1 - pan); R[i + j] += s * pan; q += d; } p = (p + f * Math.min(32, len - i) / rate) % 1; } }
   }
+  /** The one note. Partials at whole numbers of turns in the loop, so it has no seam at any speed; pairs of them beat. */
+  held(t, m, dur, v) {
+    const { L, R, len, rate } = this, turns = hz(m) * len / rate, P = [[1, 0.5], [2, 0.75], [3, 0.42], [4, 0.6], [6, 0.24], [8, 0.13]]; // [harmonic, level]
+    P.forEach(([h, g], k) => { for (const [off, amp, pan] of [[0, 0.6, 0.5], [k + 2, 0.4, k % 2 ? 0.25 : 0.75]]) { const d = Math.round(turns * h + off) * SIZE / len; let q = this.r() * SIZE; const l = g * amp * v * (1 - pan), r = g * amp * v * pan; for (let i = 0; i < len; i++) { const s = SINE[(q | 0) & MASK]; L[i] += s * l; R[i] += s * r; q += d; } } });
+  }
   // --- struck and plucked
   modal(t, m, d, v, o) { this.put(modalOf(this.rate, o.kind, m), t, v * 0.5, { pan: o.pan, send: o.send ?? 0.35 }); }
   felt(t, m, d, v, o) { this.modal(t, m, d, v, { ...o, kind: 'felt' }); }
@@ -191,7 +196,7 @@ export class Kit {
 
 /** Render a piece of the score. Yields often, so the page itself can do the work in small slices where there is no Worker. */
 export function* renderPiece(def) {
-  const rate = def.rate ?? 16000, spb = 60 / def.bpm, loop = def.loop !== false, total = def.beats * spb, len = Math.round((total + (loop ? 0 : 3.6)) * rate), r = rng(def.seed ?? 5), still = { tick: 1, air: 1, drone: 1, pad: 1, ice: 1, arc: 1, stone: 1, endless: 1, breath: 1 }, k = new Kit(rate, len, { loop, wet: def.wet ?? 0.5, seed: (def.seed ?? 5) * 100 });
+  const rate = def.rate ?? 16000, spb = 60 / def.bpm, loop = def.loop !== false, total = def.beats * spb, len = Math.round((total + (loop ? 0 : 3.6)) * rate), r = rng(def.seed ?? 5), still = { tick: 1, air: 1, drone: 1, pad: 1, ice: 1, arc: 1, stone: 1, endless: 1, breath: 1, held: 1 }, k = new Kit(rate, len, { loop, wet: def.wet ?? 0.5, seed: (def.seed ?? 5) * 100 });
   for (const n of def.notes) { let t = n.t * spb; if (loop) t = ((t % total) + total) % total; const s = still[n.i]; k[n.i](Math.max(0, t + (s ? 0 : (r() - 0.5) * 0.012)), n.m, n.d * spb, n.v * (s ? 1 : 0.94 + r() * 0.12), n.o ?? {}); yield; }
   yield* k.room(def.space); if (!loop && !def.cut) { const n = rate * 0.8 | 0; for (const d of [k.L, k.R]) for (let x = 0; x < n; x++) d[len - 1 - x] *= x / n; }
   if (def.cut) { const c = Math.round(def.cut * spb * rate); for (const d of [k.L, k.R]) for (let x = 0; x < len - c; x++) d[c + x] *= x < 90 ? 1 - x / 90 : 0; } // stopped dead, room and all
