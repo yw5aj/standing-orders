@@ -5,7 +5,7 @@ import { HEAD, FHEAD, NOISE } from './glsl.js';
 
 const FS = 'in vec3 position; out vec2 vUv; void main(){ vUv = position.xy*0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const triGeo = () => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); return g; };
-export const NLENS = 6;
+export const NLENS = 8;
 
 export class Pipe {
   constructor(gl, shared, tier) {

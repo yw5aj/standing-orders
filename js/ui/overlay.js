@@ -1,5 +1,5 @@
 // The thin layer over the 3D picture: emblems, and everything a finger is doing. Drawn after the renderer, on its own canvas.
-import { t } from './i18n.js';
+import { t, has } from './i18n.js';
 import { path2d } from './icons.js';
 import { C, dist, clamp, mmss, laterBy } from './geom.js';
 import { FCOL, COL, FONT, rgba } from './theme.js';
@@ -27,10 +27,16 @@ export class Overlay {
 
   frame({ alpha, now }) {
     const g = this.g, s = this.app.session, v = s.view, I = this.app.input; g.setTransform(this.d, 0, 0, this.d, 0, 0); g.clearRect(0, 0, this.W, this.H); this.mine = FCOL[s.faction]; this.now = now; const old = new Map(s.prev.squads.map(q => [q.id, q]));
-    this.stars(v, s); this.cores(v, s); if (this.app.plain) this.orders(v, alpha); if (I.ring || v.me.will) this.circle(v, I, alpha); this.squads(v, s, I, old, alpha); this.speak(now); if (I.aim && I.aim.pt) this.hand(I.aim, s, v, I); if (this.app.teach) this.app.teach.draw(this, now);
+    this.rings(v, s); this.stars(v, s); this.cores(v, s); if (this.app.plain) this.orders(v, alpha); if (I.ring || v.me.will) this.circle(v, I, alpha); this.squads(v, s, I, old, alpha); this.speak(now); if (I.aim && I.aim.pt) this.hand(I.aim, s, v, I); if (this.app.teach) this.app.teach.draw(this, now);
   }
   col(o) { const c = this.app.session.colours[o]; return c ? c : o === 3 ? FCOL.stray : FCOL.none; }
 
+  /** A circle of light that belongs to nobody's squad: an old order on its way over the whole field. */
+  rings(v, s) {
+    const g = this.g, L = (v.mission && v.mission.rings) || [], M = s.cfg.mission; for (const o of L) { g.lineWidth = 2.4; g.strokeStyle = 'rgba(255,236,203,.9)'; this.ring(o.x, o.y, o.r); g.stroke(); g.lineWidth = 9; g.strokeStyle = 'rgba(255,236,203,.13)'; g.stroke();
+      const k = `story.${M.id}.timer`; if (!has(k)) continue; let b = null; for (let i = 0; i < 48; i++) { const p = this.p(o.x + Math.cos(i * TAU / 48) * o.r, o.y + Math.sin(i * TAU / 48) * o.r), d = Math.hypot(p.x - this.W * 0.62, p.y - this.H * 0.4); if (p.x > 200 && p.x < this.W - 210 && p.y > 90 && p.y < this.H - 60 && (!b || d < b.d)) b = { ...p, d }; }
+      if (b) { g.font = `500 14px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = 'rgba(4,7,13,.85)'; g.strokeText(t(k), b.x + 12, b.y); g.fillStyle = '#ffeccb'; g.fillText(t(k), b.x + 12, b.y); } }
+  }
   stars(v, s) {
     const g = this.g; for (const o of v.stars) {
       if (o.state !== 'free' && o.state !== 'winched') continue; const p = this.p(o.x, o.y); if (p.x < -40 || p.y < -40 || p.x > this.W + 40 || p.y > this.H + 40) continue; const k = 13 + o.mass * 1.6;

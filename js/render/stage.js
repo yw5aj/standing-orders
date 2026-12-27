@@ -38,7 +38,7 @@ export class Stage {
   ship(id, x, y, z, s, yaw, o = {}) { if (o.vis === undefined) o.vis = mix(.12, 1, this.bodies.light(x, z, this.L)); this.ships.put(id, x, y, z, s, yaw, o); }
   flame(x, y, z, yaw, s, k, c = [1, .55, .25]) { this.marks.b(BK.trail, [x, y, z], [x - Math.cos(yaw) * s * (.4 + k * 2.2), y, z - Math.sin(yaw) * s * (.4 + k * 2.2)], s * .16, c, k * 1.4, { p: 1, q: 0, taper: .3 }); this.marks.g(SK.glow, x, y, z, s * .8, c, k * .8); }
   /** The winch: a taut line, momentum running both ways along it. */
-  rope(a, b, hex = 0xffc890, k = 1, w = .16, tremble = 1) { this.marks.b(BK.winch, a, b, w, hex, k, { q: tremble, min: 2.2 }); }
+  rope(a, b, hex = 0xffc890, k = 1, w = .16, tremble = 1) { this.marks.b(BK.winch, a, b, w, hex, k, { q: tremble, min: 2.6 }); }
   /** A curve made of beams. pts [[x,y,z]]. */
   curve(kind, pts, w, hex, al = 1, o = {}) { let L = 0; const n = pts.length - 1, p0 = o.p0 ?? 0; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[i + 1], tr = kind === BK.trail; this.marks.b(kind, a, b, w, hex, al, { ...o, p: tr ? p0 + (1 - p0) * i / n : L, q: tr ? p0 + (1 - p0) * (i + 1) / n : o.q ?? 1 }); L += Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); } }
   /** One body of the Slow: a splinter of crystal with a light inside. */
