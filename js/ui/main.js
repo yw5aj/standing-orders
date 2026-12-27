@@ -47,6 +47,7 @@ class App {
 
   // ---------------------------------------------------------------- small services
   sound(n) { try { this.audio && this.audio.ui(n); } catch (e) { console.warn('[so] audio', e); } }
+  cue(k) { try { this.audio && this.audio.cue && this.audio.cue(k); } catch (e) { console.warn('[so] audio', e); } }
   toast(s) { if (this.hud) this.hud.toast(s); }
   learn(k) { this.hints.learn(k); }
   setLang(l) { setSetting('lang', l); setLang(l); document.title = t('app.name'); this.screens.redraw(); if (this.session && this.hud) this.hud.build(); this.resize(); }
@@ -105,7 +106,7 @@ class App {
   setMood(x) { const s = this.session; try { this.audio && this.audio.setMood({ intensity: x, tide: s.view.tide.phase, faction: s.faction, slow: s.slow, last: s.view.tick > ((s.data.END || {}).notice || 8400) }); } catch (e) { console.warn('[so] audio', e); } }
   onTick(v) {
     this.rec.tick(v, this.session.data.fake ? null : () => this.session.m.sim.view(this.session.game, 1 - this.session.me).me.power); // the other side's force, kept for the result screen only
-    this.alerts.feed(v); this.overlay.track(v, this.session.me);
+    if (!(this.session.cfg.mission && this.session.cfg.mission.peace)) this.alerts.feed(v); this.overlay.track(v, this.session.me);
     try { this.audio && this.audio.onEvents(v.events || [], v, this.r.camera); } catch (e) { if (!this.audioErr) console.warn('[so] audio', e); this.audioErr = true; }
     // first matches only: the clock slows by itself when a raid or a strike begins, for two and a half seconds
     if (this.autoSlow && (performance.now() > this.autoSlow || !this.session.slow)) { if (this.session.slow) this.session.setSlow(false); this.autoSlow = 0; }
@@ -128,7 +129,7 @@ class App {
     const s = this.session, r = s.view.result, won = r.winner === undefined || r.winner === null || r.winner < 0 ? null : r.winner === s.me || (r.winner === s.players[s.me].team && s.players[s.me].team !== undefined); const m = s.cfg.mission; this.rec.sample(s.view, s.data.fake ? null : () => s.m.sim.view(s.game, 1 - s.me).me.power);
     if (m && won) { progress.done[m.id] = 1; if (r.carry) (progress.carry ||= {})[m.id] = r.carry; saveProgress(); }
     const R = { won, ticks: s.view.tick, turn: turningPoint({ samples: this.rec.samples, events: r.log ? this.rec.events.filter(e => /^rout/.test(e.key)).concat(fromLog(r.log, s.me)) : this.rec.events }, won, s.view.tick), samples: this.rec.samples, me: s.faction, foe: s.players[1 - s.me] ? s.players[1 - s.me].faction : 'none', mission: m, reason: r.reason }; this.lastResult = R;
-    this.audio && this.audio.scene && this.audio.scene(won ? 'win' : 'lose'); this.end(); const show = () => this.screens.show('result', R), c = m && won && !Q.has('nocards') ? this.cardsOf(m, 'close') : []; if (c.length) this.screens.show('cards', { cards: c, then: () => (this.nextMission(m) ? show() : this.toTitle()) }); else show();
+    this.audio && this.audio.scene && this.audio.scene(won ? 'win' : 'lose'); this.end(); const last = m && won && !this.nextMission(m), show = () => (last ? this.toTitle() : this.screens.show('result', R)), c = m && won && !Q.has('nocards') ? this.cardsOf(m, 'close') : []; if (c.length) this.screens.show('cards', { cards: c, then: show }); else show();
   }
 
   // ---------------------------------------------------------------- frame loop

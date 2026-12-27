@@ -223,7 +223,7 @@ function burnDown(g, p, st, troops, F) {
   if (kind === 'well') { st.ruin = t + F.stop; }
   g.players[p].burnt++;
   if (troops) { spawnSquad(g, p, F.unit, 1, x + (x < g.map.w * 128 ? D(1.5) : -D(1.5)), y); return; }
-  let cash = F.cash;
+  let cash = kind === 'relay' ? F.relayCash : F.cash; // a beacon costs 50: burning it must not be a mint
   if (has(g, p, 'richAsh')) cash = idiv(cash * TECH.fx.richAsh.cash, 100);
   for (const sq of g.squads) if (sq.p === p && sq.unit === 'stripper' && !sq.dead && d2(sq.x, sq.y, x, y) < PASSIVE.stripperReach * PASSIVE.stripperReach) { cash = idiv(cash * PASSIVE.stripperBurn, 100); break; }
   earn(g, p, cash * 100);

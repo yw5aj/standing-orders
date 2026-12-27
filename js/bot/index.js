@@ -17,8 +17,8 @@ const strOf = (s) => (UNITS[s.unit].power * LEVEL.power[s.level - 1] / 100) * (0
 
 // every: ticks between thoughts. delay: ticks from thought to touch. sloppy: chance to miss a good moment.
 export const LEVELS = {
-  1: { every: 40, delay: 24, apm: 10, burst: 3, sloppy: 0.6, raid: 0, bold: 1.5, strike: 0.25, upAt: 6000, expand: 0.6, counter: 0, tricks: false, from: 3600 },
-  2: { every: 20, delay: 12, apm: 22, burst: 5, sloppy: 0.25, raid: 0.6, bold: 1.15, strike: 0.7, upAt: 3000, expand: 0.85, counter: 0.5, tricks: true, from: 2400 },
+  1: { every: 60, delay: 30, apm: 6, burst: 2, slots: 3, sloppy: 0.75, raid: 0, bold: 1.5, strike: 0, upAt: 99999, expand: 0.5, counter: 0, tricks: false, from: 5400 },
+  2: { every: 30, delay: 18, apm: 14, burst: 4, sloppy: 0.4, raid: 0.6, bold: 1.15, strike: 0.7, upAt: 3000, expand: 0.85, counter: 0.5, tricks: true, from: 3000 },
   3: { every: 8, delay: 6, apm: 40, burst: 8, sloppy: 0, raid: 1, bold: 1, strike: 1, upAt: 0, expand: 1, counter: 1, tricks: true, from: 0 },
 };
 
@@ -257,7 +257,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
     if (lane !== me.priority && t - lastSaw > 100) want(lane === 'expand' && t < 1200 ? 99 : 64, { type: 'priority', lane }, () => { lastSaw = t; });
     if (forkOpen && P.tech >= TECH.cost[fork] && !q('tech')) { const c = TECH.forks[faction][fork], id = c.includes(st.tech[fork]) ? st.tech[fork] : c[Math.floor(rnd() * 2)]; want(68, { type: 'tech', fork, choice: id }); }
     if (!q('army')) {
-      if (slots < ECON.maxSquads) { const u = pickUnit(); if (u && P.army >= UNITS[u].power && me.power + UNITS[u].power <= me.cap) want(danger ? 90 : 79, { type: 'buy', unit: u }, () => { opened++; }); }
+      if (slots < (t > 7200 ? ECON.maxSquads - 1 : L.slots || 9) && slots < ECON.maxSquads || (!L.slots && slots < ECON.maxSquads)) { const u = pickUnit(); if (u && P.army >= UNITS[u].power && me.power + UNITS[u].power <= me.cap) want(danger ? 90 : 79, { type: 'buy', unit: u }, () => { opened++; }); }
       const full = slots >= ECON.maxSquads || (me.power + 120 > me.cap && P.army > 140);
       if (full && t >= L.upAt && !no.has('upgrade')) {
         const s = live.filter((x) => x.linked && x.level < 3 && !x.aboard && x.n >= x.max * 0.6 && P.army >= ECON.upgrade[x.level - 1] + 25 && me.power + UNITS[x.unit].power / 2 <= me.cap).sort((a, b) => a.level - b.level || (st.mix[b.unit] || 0) - (st.mix[a.unit] || 0) || a.id - b.id)[0];
@@ -397,10 +397,11 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
   }
   const centreOf = (l) => { let x = 0, y = 0; for (const s of l) { x += s.x; y += s.y; } return { x: x / l.length, y: y / l.length }; };
   function march() {
+    const lateBy = level === 1 ? -1200 : 900;
     const team = live.filter((s) => free(s) && (job(s).role !== 'claim') && !(job(s).till > t) && !(raid && raid.s === s.id)); for (const s of team) job(s).role = 'army';
     if (!team.length) return;
     if (st.rush) { for (const s of team) if (s.state !== 'fight' || t - job(s).at > 600) go(72, s, foeHome, { id: 'rush', again: 900 }); return; }
-    const my = team.reduce((a, s) => a + strOf(s), 0), late = t > END.start - 900;
+    const my = team.reduce((a, s) => a + strOf(s), 0), late = t > END.start - lateBy;
     if (st.turtle && !late) { for (const s of team) if (s.state !== 'fight') go(50, s, front, { id: 'front' }); return; }
     // ahead at the gates near the end: sit between them and let the other side come
     if (t > END.start - 200 && !no.has('hold')) {
