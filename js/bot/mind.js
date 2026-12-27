@@ -24,11 +24,11 @@ export const LEVELS = {
 // How a character holds the lever.
 // floor: seconds to the door below which it stops pulling. save: seconds below which it flings one out if that buys a win.
 // quota: mass it allows itself beyond what the others have. trust: how it reads the band (0 = the early end, 1 = the late end).
+// steal: how much it prefers what others are pulling to what lies about. shy: how much stronger it must be to stay in a fight. stand: at what share of its grip it makes the last stand.
 export const PERSONAS = {
-  greedy: { floor: 90, save: 30, quota: 99, trust: 0.8, bold: 1.15, from: 120, spite: 0.2 },
-  careful: { floor: 150, save: 80, quota: 8, trust: 0.15, bold: 1.05, from: 70, spite: 0 },
-  spiteful: { floor: 100, save: 40, quota: 12, trust: 0.5, bold: 0.9, from: 55, spite: 1 },
-  trusting: { floor: 110, save: 60, quota: 4, trust: 0.5, bold: 1.1, from: 95, spite: 0, copies: 1 },
+  greedy: { floor: 80, save: 25, quota: 99, trust: 0.8, bold: 1.2, from: 130, spite: 0.2, steal: 0, stand: 0.45 },   // builds first, and is dangerous late
+  careful: { floor: 150, save: 90, quota: 8, trust: 0.15, bold: 1, from: 75, spite: 0, steal: 0.2, stand: 0.6 },     // believes the early end of the band, throws stars out, finishes in good time
+  thief: { floor: 100, save: 45, quota: 10, trust: 0.5, bold: 0.95, from: 45, spite: 0.6, steal: 1, stand: 0.5 },    // lets others do the pulling and comes when the star is nearly in
 };
 // One idea each, for testing the rules. None may win more than 55 % against the four above.
 export const NASTY = {
@@ -130,12 +130,26 @@ export class Mind {
     if (b) { const q = b.q, l = Math.sqrt(q.x * q.x + q.y * q.y) || 1, k = 60 * C / l; this.want(81, { type: 'fling', star: q.id, squad: b.s.id, x: Math.round(q.x * k), y: Math.round(q.y * k) }, () => { this.asked.set(q.id, this.t); const j = this.job(b.s); j.rope = q.id; j.ropeAt = this.t; j.sig = 'heave'; }); }
     return b;
   }
+  // of the ropes of others: which one to hit. The thief waits until most of the work is done
+  prey(c, my) {
+    let b = null, bv = 0; const st = this.P.steal || 0;
+    for (const q of this.stars) if (q.state === 'winched' && q.by !== this.p && q.by >= 0) { const done = q.prog / (q.progMax || 1), k = 26 + q.mass * 2 + st * (6 + 14 * done) - dist(q, c) * (0.6 - st * 0.2) - Math.max(0, this.foeAt(q, 8) - my * 0.8) * 0.4; if (k > bv) { bv = k; b = q; } }
+    return { b, bv };
+  }
+  // what the house does by itself once it is told
+  chores(front) {
+    const { me, t } = this; if (this.no.has('chores') || this.level < 2 || !front) return;
+    if (me.faction === 'man' && !me.escort && t > 20 && !this.P.home) this.want(50, { type: 'escort', on: true });
+    if ((!me.rally || dist(me.rally, front) > 7) && t - (this.rallied === undefined ? -999 : this.rallied) > 300) this.want(48, { type: 'rally', ...int(front) }, () => { this.rallied = t; });
+  }
   lever() {
     const { P, me, t } = this, spite = P.spite >= 1 && this.behind(), r = this.rival;
     if (!spite && P.save && this.left < P.save && (me.pulled || []).length && t - this.lastFling > sec(20) && r && !this.no.has('fling')) { // winning, and the day is too short: throw one out, at the rival
       const big = me.pulled.filter((q) => !q.fling).sort((a, b) => b.mass - a.mass)[0], winning = this.power > this.foePower(r.owner) * 0.8 || r.grip < r.gripMax * 0.6;
       if (winning && big && !me.pulled.some((q) => q.fling) && me.money >= big.mass * 10) this.want(74, { type: 'fling', star: big.id, ...int(r) }, () => { this.lastFling = t; });
     }
+    // the last stand: while there are still stars to burn and somebody close enough to be hit by it
+    if (me.canStand && !this.no.has('stand')) { const share = this.home.grip / this.home.gripMax, f = this.foeAt(this.home, 8, 120), o = this.ourAt(this.home, 9), line = this.level === 1 ? 0.25 : P.stand || 0.5; if (f > 150 && f > o * 1.2 && (share < line || this.home.slip) && this.mass >= 8) this.want(97, { type: 'stand' }); }
     if (this.v.canLeave && !me.leaveAt && this.level > 1 && !P.spite && !P.home && this.home.grip < this.home.gripMax * 0.35 && this.power < this.foePower() * 0.35 && !this.no.has('leave')) this.want(91, { type: 'leave', on: true });
   }
   // how much we want to end it now: 0 not yet, 1 everything goes

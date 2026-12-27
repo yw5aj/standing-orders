@@ -80,7 +80,6 @@ export function apply(g, p, c, free = false) { // free = by a mission: at once, 
   switch (c.type) {
     case 'buy': if (c.unit !== 'flagship') pl.liked = c.unit; pl.money -= UNITS[c.unit].cost * 100; pl.queue.push({ unit: c.unit, at: 0, paid: UNITS[c.unit].cost * 100 }); break;
     case 'cancel': { const [q] = pl.queue.splice(c.i || 0, 1); if (q) pl.money += q.paid; break; }
-    case 'fling': if (pl.pulled.some((z) => z.id === c.star)) { const q = pl.pulled.find((z) => z.id === c.star), h = g.cores[p]; if (!free) pl.money -= FLING.cost * q.mass * 100; q.at = t + FLING.time; q.tx = Math.round(c.x); q.ty = Math.round(c.y); emit(g, 'flingStart', { star: q.id, owner: p, x: h.x, y: h.y, tx: q.tx, ty: q.ty }, 'all'); break; }
     case 'unfling': { const q = pl.pulled.find((z) => z.id === c.star); if (q) { q.at = 0; pl.money += FLING.cost * q.mass * 50; const h = g.cores[p]; emit(g, 'flingStop', { star: q.id, owner: p, x: h.x, y: h.y }, 'all'); } break; }
     case 'leave': { const h = g.cores[p]; pl.leaveAt = c.on === false ? 0 : t + LEAVE.time; pl.leaveWait = t + LEAVE.again; emit(g, pl.leaveAt ? 'leaveStart' : 'leaveStop', { owner: p, x: h.x, y: h.y }, 'all'); break; }
     case 'rally': pl.rallyNext = { t: t + (free ? 0 : delay(eyeOf(g, p), g.cores[p])), at: num(c.x, c.y) ? { x: Math.round(c.x), y: Math.round(c.y) } : null }; break;
@@ -96,6 +95,7 @@ export function apply(g, p, c, free = false) { // free = by a mission: at once, 
     }
     case 'will': think(g, p, { act: c.act, x: Math.round(c.x), y: Math.round(c.y), r: Math.round(c.r), tx: Math.round(c.tx === undefined ? c.x : c.tx), ty: Math.round(c.ty === undefined ? c.y : c.ty) }); break;
     case 'unwill': drop(g, p); break;
+    case 'fling': if (pl.pulled.some((z) => z.id === c.star)) { const q = pl.pulled.find((z) => z.id === c.star), h = g.cores[p]; if (!free) pl.money -= FLING.cost * q.mass * 100; q.at = t + FLING.time; q.tx = Math.round(c.x); q.ty = Math.round(c.y); emit(g, 'flingStart', { star: q.id, owner: p, x: h.x, y: h.y, tx: q.tx, ty: q.ty }, 'all'); break; }
     // falls through: a star that still lies on the field is thrown out by the squad at it
     case 'winch': {
       const out = c.type === 'fling' ? { x: Math.round(c.x), y: Math.round(c.y) } : null, id = free ? (c.squad || guardFor(g, p, c)) : r.squad, s = id && squadOf(g, id); if (!s) break; if (free) { deliver(g, s, { type: 'winch', star: c.star, paid: 0, out }); s.gratis = true; break; }

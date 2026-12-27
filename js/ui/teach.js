@@ -34,7 +34,7 @@ export class Teach {
     const s = this.app.session, k = this.steps[0]; if (!k || !s.live || this.app.radioUp) { if (this.cur) { this.app.hud.teach(null); this.cur = null; } return; }
     if (!this.cur) { if (now - this.at < this.wait) return; if (this.done.has(k) && k !== 'far') return this.next(300); if (!this.can(k)) return; this.cur = k; this.at = now; }
     if (this.seen(k)) { this.app.sound('confirm'); return this.next(900); }
-    if (k === 'hooked' && now - this.at > 4000) { const f = s.view.cores.find(o => o.owner !== s.me && !o.out), near = f && s.mine().some(q => q.unit !== 'flagship' && (q.pending || (q.order && dist(q.order, f) < 2000) || dist(q, f) < 2000)); if (!near) { this.steps.unshift(...(s.mine().length > 4 ? ['hook'] : ['army', 'hook'])); this.done.delete('hook'); this.done.delete('army'); this.cur = null; this.at = now; this.wait = 0; return; } } // beaten back: once more
+    if (k === 'hooked' && now - this.at > 4000) { const f = s.view.cores.find(o => o.owner !== s.me && !o.out), near = f && s.mine().some(q => q.unit !== 'flagship' && (q.pending || (q.order && dist(q.order, f) < 3600) || dist(q, f) < 3600)); if (!near) { this.steps.unshift(...(s.mine().length > 4 ? ['hook'] : ['army', 'hook'])); this.done.delete('hook'); this.done.delete('army'); this.cur = null; this.at = now; this.wait = 0; return; } } // beaten back: once more
     if (this.app.input.ptrs.size) return; // nobody talks while the finger is busy
     const n = now - this.at, r = n < AGAIN ? 0 : (n - AGAIN) % ROUND, two = has('teach2.' + k) ? 'teach2.' + k : 'teach.' + k; this.app.hud.teach(n < 5500 ? t('teach.' + k) : n >= AGAIN && r < 5500 ? t(two) : null);
     // nothing in the picture to show it with: go where there is

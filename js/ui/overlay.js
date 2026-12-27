@@ -4,6 +4,7 @@ import { path2d } from './icons.js';
 import { C, dist, clamp, mmss, laterBy } from './geom.js';
 import { FCOL, COL, FONT, rgba } from './theme.js';
 import { WHEEL } from './input.js';
+import { rainMarks } from './campaign_hud.js';
 const SPOTS = [[0, 0], [30, 0], [-30, 0], [60, 0], [-60, 0], [30, -30], [-30, -30], [0, -30], [90, 0], [-90, 0], [60, -30], [-60, -30], [0, -60]];
 const TAU = Math.PI * 2, PET = [[0, -1], [1, 0], [0, 1], [-1, 0]], STATE = { winch: 'winch', hook: 'hook', back: 'back' };
 
@@ -30,7 +31,7 @@ export class Overlay {
 
   frame({ alpha, now }) {
     const g = this.g, s = this.app.session, v = s.view, I = this.app.input; g.setTransform(this.d, 0, 0, this.d, 0, 0); g.clearRect(0, 0, this.W, this.H); this.mine = FCOL[s.faction]; this.now = now; const old = new Map(s.prev.squads.map(q => [q.id, q]));
-    this.rings(v, s); this.stars(v, s); this.cores(v, s); if (this.app.plain) this.orders(v, alpha); if (I.ring || v.me.will) this.circle(v, I, alpha); this.squads(v, s, I, old, alpha); this.speak(now); if (I.aim && I.aim.pt) this.hand(I.aim, s, v, I); if (this.app.teach) this.app.teach.draw(this, now);
+    this.rings(v, s); rainMarks(this, v, s); this.stars(v, s); this.cores(v, s); if (this.app.plain) this.orders(v, alpha); if (I.ring || v.me.will) this.circle(v, I, alpha); this.squads(v, s, I, old, alpha); this.speak(now); if (I.aim && I.aim.pt) this.hand(I.aim, s, v, I); if (this.app.teach) this.app.teach.draw(this, now);
   }
   col(o) { const c = this.app.session.colours[o]; return c ? c : o === 3 ? FCOL.stray : FCOL.none; }
 
@@ -106,7 +107,7 @@ export class Overlay {
       if (a.cancel) return no(); if (a.wheel) return this.wheel(a, s); g.lineWidth = 1; g.strokeStyle = M; g.beginPath(); g.arc(to.x, to.y, 11, 0, TAU); g.stroke(); if (a.bad) return this.say(S.x, S.y, [{ s: t('reason.' + a.bad), col: COL.bad }]);
       const q0 = s.squad(a.lead), src = q0 && this.p(q0.x, q0.y); if (a.fall) return this.beside(to, src, [{ s: t('hud.landsIn', { m: a.fall.mass, s: Math.max(0, Math.ceil((a.fall.land - v.tick) / 20)) }), size: 15 }, a.eta > 12 ? { s: t('hud.light', { s: (a.eta / 20).toFixed(a.eta < 60 ? 1 : 0) }), size: 13, col: '#ffeccb' } : null]);
       if (a.star) return this.beside(to, src, [{ s: t('lever.pull', { m: a.star.mass }), size: 13, col: COL.rope }, ...this.two(a.info)]);
-      const q = s.squad(a.lead), then = q && q.then && q.unit !== 'flagship' ? ` · ${t('then.' + q.then)}` : ''; return this.say(S.x, S.y, [{ s: (I.sel.length > 1 ? `×${I.sel.length} ` : '') + t(a.core ? 'hud.hook' : a.foe ? 'hud.attack' : 'hud.go') + then, size: 15 }, a.eta > 12 ? { s: t('hud.light', { s: (a.eta / 20).toFixed(a.eta < 60 ? 1 : 0) }), size: 13, col: '#ffeccb' } : null]);
+      const q = s.squad(a.lead), then = q && q.then && q.unit !== 'flagship' ? ` · ${t('then.' + (I.backs(a) ? 'fight' : q.then))}` : ''; return this.say(S.x, S.y, [{ s: (I.sel.length > 1 ? `×${I.sel.length} ` : '') + t(a.core ? 'hud.hook' : a.foe ? 'hud.attack' : 'hud.go') + then, size: 15 }, a.eta > 12 ? { s: t('hud.light', { s: (a.eta / 20).toFixed(a.eta < 60 ? 1 : 0) }), size: 13, col: '#ffeccb' } : null]);
     }
     if (a.kind === 'retreat') { const q = s.squad(a.squad); if (!q) return; const p = this.p(q.x, q.y); this.dial(p, a.k, 34); if (a.k > 0.15) this.say(p.x, p.y - 58, [{ s: t(a.recall ? 'hud.recall' : 'hud.retreat') }]); return; }
     if (a.kind === 'circle') {

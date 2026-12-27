@@ -41,7 +41,7 @@ export function updateSlow(g) {
   for (const s of g.squads) {
     if (s.dead) continue;
     if (s.p === STRAY) { // it stays where it is. Two of the old body beside it for five seconds, and it is taken back
-      let n = 0; if (s.from !== undefined && !g.cores[s.from].out && !s.free) for (const q of g.squads) if (q.p === s.from && !q.dead && near(q, s, MIND.backR)) n++;
+      let n = 0; if (s.from !== undefined && !g.cores[s.from].out) for (const q of g.squads) if (q.p === s.from && !q.dead && near(q, s, MIND.backR)) n++;
       s.backT = n >= 2 ? s.backT + 10 : 0;
       if (s.backT >= MIND.back) { s.p = s.from; s.backT = 0; s.cutT = 0; s.ord = null; s.home = { x: s.x, y: s.y }; emit(g, 'tookBack', { squad: s.id, owner: s.p, x: s.x, y: s.y }); }
       continue;
@@ -54,7 +54,7 @@ export function updateSlow(g) {
     if (s.cutT >= MIND.cut) cutOff(g, s);
   }
 }
-export function cutOff(g, s) { s.from = s.p; s.p = STRAY; s.ord = null; s.star = 0; s.cutT = 0; s.think = false; s.home = { x: s.x, y: s.y }; emit(g, 'cutOff', { squad: s.id, owner: s.from, x: s.x, y: s.y }, 'at'); }
+function cutOff(g, s) { s.from = s.p; s.p = STRAY; s.ord = null; s.star = 0; s.cutT = 0; s.think = false; s.home = { x: s.x, y: s.y }; emit(g, 'cutOff', { squad: s.id, owner: s.from, x: s.x, y: s.y }, 'at'); }
 export function linksOf(squads) { // the threads, for the eye: each body to its nearest two
   const out = [], seen = new Set(), R = (a, b) => (a.unit === 'root' || b.unit === 'root' ? MIND.root : MIND.link);
   for (const s of squads) {

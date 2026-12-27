@@ -65,3 +65,25 @@ test('a squad sent to a star the foe is pulling drives him off and pulls; one th
   { const [g, w, a, b] = set(1), c = { p: 0, type: 'winch', star: w.id, squad: a.id }; assert.ok(canDo(g, 0, c).ok); step(g, [c]); let took = 0; for (let i = 0; i < 1400 && !took; i++) { step(g, []); if (w.by === 0 && w.sq === a.id) took = g.tick; } assert.ok(took, `foe ${b.dead ? 'dead' : 'alive'}, order ${a.ord && a.ord.type}`); }
   { const [g, w, a, b] = set(0); step(g, []); w.prog = w.max - 100 * 60; a.ord = { type: 'winch', star: w.id, x: w.x, y: w.y, paid: 0 }; let told = 0; for (let i = 0; i < 700; i++) { step(g, []); if (view(g, 0).events.some((e) => e.type === 'rejected' && e.squad === a.id)) told++; } assert.equal(w.st, 'core'); assert.ok(b.id && told === 1, `told ${told}`); assert.ok(Math.hypot(a.x - w.x, a.y - w.y) < D(4), 'it is there'); assert.equal(a.ord && a.ord.type, 'hold'); }
 });
+const quiet = (faction, o = {}) => createGame({ seed: 5, players: [{ faction }, { faction: 'man' }], options: { arrivals: false, ...o } });
+const run4 = (g, n, f) => { for (let i = 0; i < n; i++) { step(g, f ? f(i) || [] : []); } };
+const at = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) / 256;
+test('rally: new squads go there by themselves, the thrown ones too, and off is off', () => {
+  for (const faction of ['man', 'slow', 'fall']) { const g = quiet(faction, { cut: false }), pl = g.players[0]; pl.money = 1e5; pl.capPlus = 500; step(g, [{ p: 0, type: 'rally', x: D(-22), y: D(4) }]); run4(g, 120); assert.ok(view(g, 0).me.rally, faction);
+    const old = new Set(g.squads.map((s) => s.id)); step(g, [{ p: 0, type: 'buy', unit: { man: 'picket', slow: 'mote', fall: 'shard' }[faction] }]); run4(g, 700); const s = g.squads.find((q) => q.p === 0 && !old.has(q.id)); assert.ok(s, faction + ' built'); assert.ok(at(s, pl.rally) < 5, `${faction}: ${at(s, pl.rally).toFixed(1)} cells away`);
+    step(g, [{ p: 0, type: 'rally', x: null }]); run4(g, 120); assert.equal(view(g, 0).me.rally, null); old.add(s.id); step(g, [{ p: 0, type: 'buy', unit: { man: 'picket', slow: 'mote', fall: 'shard' }[faction] }]); run4(g, 500); const n = g.squads.find((q) => q.p === 0 && !old.has(q.id)); assert.ok(n && at(n, g.cores[0]) < 14, faction + ' stays home'); }
+});
+test('escort: the flagship keeps behind the army until it is moved by hand', () => {
+  const g = quiet('man'), f = g.squads.find((s) => s.p === 0 && s.unit === 'flagship'), army = g.squads.filter((s) => s.p === 0 && s !== f); run4(g, 10); step(g, [{ p: 0, type: 'escort', on: true }, { p: 0, type: 'move', squads: army.map((s) => s.id), x: D(-8), y: D(20), then: 'hold' }]); run4(g, 700);
+  const mid = { x: army.reduce((a, s) => a + s.x, 0) / army.length, y: army.reduce((a, s) => a + s.y, 0) / army.length }, c = g.cores[0]; assert.ok(at(f, mid) > 4 && at(f, mid) < 13, `${at(f, mid).toFixed(1)} behind`); assert.ok(at(f, c) < at(mid, c));
+  step(g, [{ p: 0, type: 'move', squad: f.id, x: c.x, y: c.y }]); run4(g, 600); assert.equal(view(g, 0).me.escort, false); assert.ok(at(f, c) < 6, `${at(f, c).toFixed(1)}`);
+});
+test('care: the hurt go home, mend and come back; without it they stay', () => {
+  for (const on of [true, false]) { const g = quiet('man'), s = g.squads.find((q) => q.p === 0 && q.unit === 'frigate'); s.x = D(-14); s.y = D(10); s.home = { x: s.x, y: s.y }; run4(g, 60); step(g, [{ p: 0, type: 'rally', x: D(-20), y: D(8) }, ...(on ? [] : [{ p: 0, type: 'care', squad: s.id, on: false }])]); run4(g, 120); const full = s.hp; s.hp = Math.floor(full / 5); s.n = 1;
+    let home = false, back = false; run4(g, 2400, () => { if (at(s, g.cores[0]) < 8) home = true; if (home && s.hp > full * 0.88 && at(s, { x: D(-20), y: D(8) }) < 9) back = true; }); assert.equal(home, on, 'home'); if (on) assert.ok(back, `hp ${s.hp} of ${full}, ${at(s, g.cores[0]).toFixed(1)} from home`); }
+});
+test('a star that fell in can be thrown out from where it lies, and its mass is gone', () => {
+  const g = createGame({ seed: 5, players: man2 }); run4(g, 1410); const w = g.stars.find((q) => q.land && q.st === 'free'); assert.ok(w); const s = g.squads.find((q) => q.p === 0 && q.unit === 'frigate'); s.x = w.x + D(1); s.y = w.y; s.home = { x: s.x, y: s.y }; s.ord = null; run4(g, 200);
+  const before = sumOf(g), c = { p: 0, type: 'fling', star: w.id, squad: s.id, x: D(40), y: D(30) }; assert.deepEqual([canDo(g, 0, c).ok, canDo(g, 0, c).cost], [true, 0]); step(g, [c]); let out = 0, told = false; run4(g, 1500, () => { if (!out && w.st === 'fling') out = g.tick; if (g.inbox[0].some((e) => e.type === 'starOut' && e.star === w.id)) told = true; });
+  assert.ok(out && told); assert.equal(w.st, 'gone'); assert.equal(g.players[0].pulled.length, 0); assert.ok(g.rec.pulls.some((q) => q.star === w.id && q.kind === 'out')); const fell = g.rec.pulls.filter((q) => q.kind === 'fell' && q.tick > 1610).reduce((a, q) => a + Math.floor(q.mass / 2), 0); assert.equal(sumOf(g), before + fell - w.mass / 2);
+});

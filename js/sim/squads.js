@@ -8,7 +8,7 @@ import { aim, launch } from './throw.js';
 const foes = (g, s, r) => { // best target within r: near ones first, those it beats count as nearer
   let best = null, bs = Infinity; const U = UNITS[s.unit];
   for (const q of g.squads) {
-    if (q.dead || q.fly || q.spare || !hostile(g, s.p, q.p) || (s.p < 3 && q.p === STRAY && fac(g, s.p) === 'slow') || (s.p === STRAY && fac(g, q.p) === 'slow')) continue;
+    if (q.dead || q.fly || !hostile(g, s.p, q.p) || (s.p < 3 && q.p === STRAY && fac(g, s.p) === 'slow') || (s.p === STRAY && fac(g, q.p) === 'slow')) continue;
     const d = d2(s.x, s.y, q.x, q.y); if (d > r * r) continue;
     let w = d; if (BEATS[U.cls] === UNITS[q.unit].cls) w = w * 0.6; if (q.id === s.tgt) w = w * 0.6; if (q.id === s.mark) w = 0; if (UNITS[q.unit].cls === 'special') w = w * 0.85;
     if (w < bs) { bs = w; best = q; }

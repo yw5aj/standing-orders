@@ -147,12 +147,15 @@ export class Input {
   /** Everything of mine that is still to land: {at (tick), x, y, unit}. */
   marks() { const v = this.s.view, F = (v.flying || []).filter(f => f.owner === this.s.me && f.unit !== 'star'), seen = new Set(F.map(f => f.id)); this.pend = this.pend.filter(p => !seen.has(p.squad) && p.at > v.tick); return [...F.map(f => { const m = this.ends.get(f.id); return { at: v.tick + (f.ticksLeft || 0), x: f.tx ?? (m ? m.x : f.x), y: f.ty ?? (m ? m.y : f.y), unit: f.unit }; }), ...this.pend]; }
 
+  /** Sent to a core with "fall back" still in their pocket they would turn round at the door: then they go to fight, and the plate says so. */
+  backs(a) { return !!a.core && !a.pick && this.sel.some(id => (this.s.squad(id) || {}).then === 'back'); }
+
   // ---------------------------------------------------------------- letting go
   commit() {
     const a = this.aim, s = this.s; this.aim = null; this.app.hud.touch(); if (!a) return; if (a.cancel) { this.app.sound('cancel'); return; } const know = k => this.app.know(k);
     if (a.kind === 'order') {
       if (a.star && !a.wheel) { if (this.send({ type: 'winch', star: a.star.id, squad: a.lead }, 'buy')) { this.lastSent = [a.lead]; know('order'); know('winch'); } return; }
-      if (this.send({ type: 'move', squads: this.sel.slice(), x: a.world.x, y: a.world.y, ...(a.pick ? { then: a.pick } : {}) })) { this.lastSent = this.sel.slice(); if (this.whole) this.select([]); /* everybody was for this one order: the next drag means the one it touches */ know('order'); if (a.pick) { know('then'); for (const id of this.lastSent) { const q = s.squad(id); if (q) this.app.overlay.word(q.x, q.y, t('then.set', { x: t('then.' + a.pick) }), '#ffffff'); } } if (a.core) know('hook'); if (a.fall) know('wait'); } return;
+      if (this.send({ type: 'move', squads: this.sel.slice(), x: a.world.x, y: a.world.y, ...(a.pick ? { then: a.pick } : this.backs(a) ? { then: 'fight' } : {}) })) { this.lastSent = this.sel.slice(); if (this.whole) this.select([]); /* everybody was for this one order: the next drag means the one it touches */ know('order'); if (a.pick) { know('then'); for (const id of this.lastSent) { const q = s.squad(id); if (q) this.app.overlay.word(q.x, q.y, t('then.set', { x: t('then.' + a.pick) }), '#ffffff'); } } if (a.core) know('hook'); if (a.fall) know('wait'); } return;
     }
     if (a.kind === 'circle') { if (a.n) this.setRing({ squad: a.squad, dx: 0, dy: 0, r: a.r }); return; }
     if (a.kind === 'will') { const R = this.ring, c = this.ringAt(); if (this.send({ type: 'will', x: Math.round(c.x), y: Math.round(c.y), r: R.r, act: R.act, tx: a.world.x, ty: a.world.y })) { if (this.lastR && R.r < this.lastR * 0.8) know('small'); this.lastR = R.r; this.ring = null; know('will'); } return; }

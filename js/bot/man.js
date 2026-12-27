@@ -8,17 +8,16 @@ export function man(m) {
     const cmd = { type: 'move', ...int(at), then }; if (k.length > 1) cmd.squads = k.map((s) => s.id); else cmd.squad = k[0].id;
     m.want(w, cmd, () => { for (const s of k) { const j = m.job(s); j.sig = id; j.at = t; } });
   };
-  // --- hurt: out of it before it is gone
+  // --- outnumbered: out of it. Who is merely hurt goes home by itself
   for (const s of live) {
     if (s.state !== 'fight' && s.state !== 'winch' || P.rush || near(s, home, 7) || m.miss()) continue; const f = m.foeAt(s, 8, 160), o = m.ourAt(s, 8);
-    if (f > 60 && (o < f * 0.5 || s.hp < s.hpMax * 0.28) && t - (m.job(s).ran || -999) > 160) m.want(90, { type: 'retreat', squad: s.id }, () => { const j = m.job(s); j.ran = t; j.sig = 'ran'; j.rope = 0; j.till = t + 200; });
+    if (f > 60 && o < f * 0.45 && t - (m.job(s).ran || -999) > 200) m.want(90, { type: 'retreat', squad: s.id }, () => { const j = m.job(s); j.ran = t; j.sig = 'ran'; j.rope = 0; j.till = t + 200; });
   }
-  // --- the screen: when they are under fire, or something falls on them
-  for (const s of live) if (s.unit === 'frigate' && !s.cd && !m.no.has('ability') && !m.miss()) {
-    const falling = (m.v.flying || []).some((q) => q.owner !== m.p && near({ x: q.x + q.vx / 16 * 25, y: q.y + q.vy / 16 * 25 }, s, 4));
-    if (falling || (s.state === 'fight' && m.foeAt(s, 7, 120) > 60) || (s.state === 'hook' && m.foeAt(s, 9, 160) > 40)) m.want(88, { type: 'ability', squad: s.id });
-  }
-  let team = live.filter((s) => !m.rope(s) && m.job(s).till < t); const taken = new Set();
+  // --- the screen goes up by itself under fire; before a landing somebody has to think of it
+  for (const s of live) if (s.unit === 'frigate' && !s.cd && !m.no.has('ability') && !m.miss() && (m.v.flying || []).some((q) => q.owner !== m.p && near({ x: q.x + q.vx / 16 * 25, y: q.y + q.vy / 16 * 25 }, s, 4))) m.want(88, { type: 'ability', squad: s.id });
+  // --- the news from that star has changed since the order left: call it back
+  if (L.lead) for (const s of live) { const j = m.job(s); if (j.rope && j.sig === 'rope' && s.state === 'move' && t - j.ropeAt < 200 && t - (j.back || -999) > 300) { const q = m.stars.find((x) => x.id === j.rope); if (q && m.foeAt(q, 7, 160) > worth(s) * 1.6) m.want(86, { type: 'recall', squad: s.id }, () => { j.back = t; j.rope = 0; j.sig = ''; }); } }
+  let team = live.filter((s) => !m.rope(s) && m.job(s).till < t && !(s.unit === 'flagship' && me.escort)); const taken = new Set(); // the flagship keeps behind the army by itself
   // --- somebody hangs on our core, or stands at our rope
   const posts = [{ h: home, f: m.foeAt(home, 12, 220) }].concat(m.stars.filter((q) => q.by === m.p && q.state === 'winched').map((h) => ({ h, f: m.foeAt(h, 8, 200) }))).filter((q) => q.f > 25);
   for (const { h, f } of posts) {
@@ -44,7 +43,7 @@ export function man(m) {
   // --- the rest together: the squad at one of their ropes, or the core
   if (team.length && !P.home) {
     const c = mid(team), my = team.reduce((a, s) => a + worth(s), 0), u = m.urge(); let b = null, bv = 0;
-    if (t > sec(L.lead ? 30 : L.from * 0.6)) for (const q of m.stars) if (q.state === 'winched' && q.by !== m.p && q.by >= 0) { const g = m.foeAt(q, 8), k = 24 + q.mass * 2 - dist(q, c) * 0.6 - Math.max(0, g - my * 0.8) * 0.4; if (k > bv) { bv = k; b = q; } }
+    if (t > sec(L.lead ? 30 : L.from * 0.6)) ({ b, bv } = m.prey(c, my));
     if (u !== 1 && L.lead) { const q = m.race(c, 2.6); if (q) { const k = 34 + q.mass * 2 - dist(q, c) * 0.4; if (k > bv) { bv = k; b = q; } } }
     if (m.rival && m.ready()) { const r = m.rival, g = m.foeAt(r, 12), k = (u === 1 ? 200 : 32) + 40 * (1 - r.grip / r.gripMax) - dist(r, c) * 0.3 - Math.max(0, g - my) * (u === 1 ? 0 : 0.4); if (k > bv) { bv = k; b = r; } }
     if (b) {
@@ -62,5 +61,6 @@ export function man(m) {
     const on = live.find((s) => s.id === me.flag.squad), big = line.filter((s) => s.hp > s.hpMax * 0.6 && !m.rope(s) && s.unit !== 'picket').sort((a, b) => m.ourAt(b, 8) - m.ourAt(a, 8) || b.hp - a.hp)[0];
     if (big && big !== on && (!on || on.hp < on.hpMax * 0.35)) m.want(83, { type: 'flag', squad: big.id }, () => { m.lastFlag = t; });
   }
+  m.chores(P.home ? toward(home, { x: 0, y: 0 }, 4) : m.urge() === 1 && m.rival ? toward(home, m.rival, 18) : toward(home, m.rival || { x: 0, y: 0 }, t < sec(150) ? 9 : 14));
   m.buy({ frigate: 3, lancer: 3, picket: 2.4, tug: live.some((s) => s.unit === 'tug') || t < sec(50) || m.left < 200 || P.quota === 0 ? 0 : 1 }, P.rush ? ['picket', 'picket'] : []);
 }
