@@ -4,7 +4,7 @@ import sys, glob, os, json
 from fontTools import subset
 from fontTools.ttLib import TTFont
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); nm = sys.argv[1] + '/@fontsource/'
-txt = ''.join(open(f, encoding='utf8').read() for f in sorted(glob.glob(root + '/js/i18n/*.js') + glob.glob(root + '/js/story/*.js') + glob.glob(root + '/js/ui/**/*.js', recursive=True)) + [root + '/index.html'])
+txt = ''.join(open(f, encoding='utf8').read() for f in sorted(glob.glob(root + '/js/i18n/*.js') + glob.glob(root + '/js/story/*.js') + glob.glob(root + '/js/ui/**/*.js', recursive=True)) + [root + '/js/demos.js', root + '/index.html'])
 cjk = sorted({c for c in txt if ord(c) > 0x7e} | set('，。、：；？！“”‘’（）《》…—·'))
 out = root + '/css/fonts'; os.makedirs(out, exist_ok=True)
 def cut(src, dst, chars, keep):

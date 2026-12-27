@@ -17,6 +17,7 @@ import { Press } from './press.js';
 import { reliableTaps } from './taps.js';
 import { Tips } from './tips.js';
 import { Perf } from './perf.js';
+import { keep } from './mymatches.js';
 
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -37,9 +38,9 @@ class App {
   resize() {
     const vw = innerWidth, vh = innerHeight, touch = matchMedia('(pointer:coarse)').matches; this.rot = vh > vw * 1.05 && (touch || vw < 700);
     this.W = this.rot ? vh : vw; this.H = this.rot ? vw : vh; this.vw = vw; const s = this.stage.style; s.width = this.W + 'px'; s.height = this.H + 'px'; s.transform = this.rot ? `translateX(${vw}px) rotate(90deg)` : 'none';
-    this.stage.classList.toggle('short', this.H < 385 || this.W < 800); this.stage.classList.toggle('tight', this.W < 790); this.stage.classList.toggle('lefty', settings.lefty); this.stage.classList.toggle('keys', this.keyboard && !touch);
+    this.stage.classList.toggle('short', this.H < 385 || this.W < 800); this.stage.classList.toggle('tight', this.W < 790); this.stage.classList.toggle('low', this.H < 430); this.stage.classList.toggle('lefty', settings.lefty); this.stage.classList.toggle('keys', this.keyboard && !touch);
     const rot = $('rot'); rot.hidden = !this.rot || this.rotSeen; if (!rot.hidden && !this.rotT) this.rotT = setTimeout(() => { this.rotSeen = true; rot.hidden = true; }, 9000); if (!rot.hidden) rot.replaceChildren(h('span', { text: t('app.rotate') }), h('button', { type: 'button', 'aria-label': t('hud.close'), on: { click: () => { this.rotSeen = true; rot.hidden = true; } } }, icon('close', 18)));
-    if (this.r) this.r.resize(this.W, this.H); if (this.overlay) this.overlay.resize(); if (this.hud) { this.hud.rects = null; this.hud.touch(); }
+    if (this.r) this.r.resize(this.W, this.H); if (this.overlay) this.overlay.resize(); if (this.hud) { this.hud.rects = null; this.hud.touch(); } if (this.watcher) this.watcher.resize();
   }
   toStage(e) { return this.rot ? { x: e.clientY, y: this.vw - e.clientX } : { x: e.clientX, y: e.clientY }; }
   rectOf(el) { const r = el.getBoundingClientRect(); return this.rot ? { x: r.top, y: this.vw - r.right, w: r.height, h: r.width } : { x: r.left, y: r.top, w: r.width, h: r.height }; }
@@ -170,7 +171,7 @@ class App {
   finish() {
     const s = this.session, r = s.view.result, won = r.winner === undefined || r.winner === null || r.winner < 0 ? null : r.winner === s.me || (r.winner === s.players[s.me].team && s.players[s.me].team !== undefined); const m = s.cfg.mission; this.rec.sample(s.view, s.data.fake ? null : () => s.m.sim.view(s.game, 1 - s.me).me);
     if (m && won) { progress.done[m.id] = 1; if (r.carry) (progress.carry ||= {})[m.id] = r.carry; saveProgress(); }
-    const R = { won, ticks: s.view.tick, turn: turningPoint({ samples: this.rec.samples, events: r.log ? this.rec.events.filter(e => /^rout/.test(e.key)).concat(fromLog(r.log, s.me)) : this.rec.events }, won, s.view.tick), samples: this.rec.samples, me: s.faction, foe: s.players[1 - s.me] ? s.players[1 - s.me].faction : 'none', mission: m, reason: r.reason, log: r.log || [], who: s.me, coreHit: this.coreHit || {}, deaths: this.rec.deaths }; this.lastResult = R;
+    const R = { won, ticks: s.view.tick, turn: turningPoint({ samples: this.rec.samples, events: r.log ? this.rec.events.filter(e => /^rout/.test(e.key)).concat(fromLog(r.log, s.me)) : this.rec.events }, won, s.view.tick), samples: this.rec.samples, me: s.faction, foe: s.players[1 - s.me] ? s.players[1 - s.me].faction : 'none', mission: m, reason: r.reason, log: r.log || [], who: s.me, coreHit: this.coreHit || {}, deaths: this.rec.deaths }; this.lastResult = R; if (!m) try { const rec = s.record(); R.replay = rec && keep(rec); } catch (e) { console.warn('[so] replay not kept', e); }
     this.audio && this.audio.scene && this.audio.scene(won ? 'win' : 'lose'); this.end(); const last = m && won && !this.nextMission(m), show = () => (last ? this.toTitle() : this.screens.show('result', R)), c = m && won && !Q.has('nocards') ? this.cardsOf(m, 'close') : []; if (c.length) this.screens.show('cards', { cards: c, dry: last, then: show }); else show();
   }
 

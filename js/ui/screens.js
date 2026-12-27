@@ -5,6 +5,7 @@ import { FCOL, COL, FONT } from './theme.js';
 import { mmss } from './geom.js';
 import { backdrop } from './backdrop.js';
 import { facts } from './turning.js';
+import { mine, playable, load, forget } from './mymatches.js';
 const FACTIONS = ['ebb', 'wane', 'chord'];
 
 /** Squad Six. The emblem and the order it was given; nothing else, anywhere. */
@@ -31,6 +32,7 @@ export class Screens {
       cur ? this.b('hot', [h('span', { text: t(any ? 'title.continue' : 'title.first') }), h('i', { text: a.mText(cur, 'title', true) })], () => a.startMission(cur)) : null,
       ms.length ? this.b('m', t('title.campaign'), () => this.show('campaign')) : null,
       this.b(cur ? 'm' : 'hot', t('title.skirmish'), () => this.show('setup')),
+      this.b('m', t('title.watch'), () => this.show('watch')),
       this.b('m', t('title.options'), () => this.show('options', 'title')));
     const foot = h('div.foot', null, a.updateReady ? [h('span', { text: t('app.update') }), this.b('u', t('app.updateGo'), () => a.applyUpdate())] : a.offlineReady ? h('span', { text: t('app.offline') }) : '');
     this.scene(cv, 'title');
@@ -77,6 +79,22 @@ export class Screens {
     return h('div.scr', null, head, h('div.list', null, rows.length ? h('div.nine', null, rows) : h('p', { text: t('campaign.empty') })));
   }
 
+  /** Matches to watch. tab: 'demos' (two bots, nine picked matches) or 'own'. Who wins is not said for the demos. */
+  watch(tab = 'demos') {
+    const a = this.app, L = settings.lang, own = tab === 'own', box = h('div.nine.films'), note = s => box.replaceChildren(h('p.none', { text: s })), length = d => mmss(d.ticks / 20), go = d => { a.unlock(); a.fullscreen(); this.show('theatre', { demo: d, list: tab }); };
+    const card = (d, title, line, meta, on, off) => this.b('mis.film', [this.thumb(d.map), h('b', { text: title }), h('p', { text: line }), h('small', null, moon(d.players[0].faction), moon(d.players[1].faction), h('span', { text: meta }))], on, { disabled: off, style: `--a:${FCOL[d.players[0].faction]};--b:${FCOL[d.players[1].faction]}` });
+    if (own) {
+      const l = mine(); if (!l.length) note(t('watch.none')); else box.replaceChildren(...l.map(d => {
+        const i = Math.max(0, d.players.findIndex(p => p.controller === 'human')), ok = playable(d), day = new Date(d.at).toLocaleDateString(L === 'zh' ? 'zh-CN' : 'en-US', { month: 'numeric', day: 'numeric' }), r = d.winner < 0 ? 'drew' : d.winner === i ? 'won' : 'lost', del = this.b('del', icon('trash', 20), () => { if (del._sure) { forget(d.id); this.redraw(); return; } del._sure = true; del.replaceChildren(t('watch.sure')); setTimeout(() => { del._sure = false; del.replaceChildren(icon('trash', 20)); }, 3000); }, { 'aria-label': t('watch.del') });
+        return h('div.filmbox', null, card(d, t('watch.' + r), ok ? `${t('faction.' + d.players[0].faction + '.name')} · ${t('faction.' + d.players[1].faction + '.name')}` : t('watch.old'), `${t('map.' + d.map)}  ${length(d)}  ${day}`, () => { const f = load(d.id); f && f.cmds ? go(f) : note(t('watch.fail')); }, !ok), del); }));
+    } else import('../demos.js').then(m => box.replaceChildren(...m.DEMOS.map(d => card(d, d.title[L] || d.title.zh, d.why[L] || d.why.zh, `${t('map.' + d.map)}  ${length(d)}`, () => go(d))))).catch(e => { console.warn('[so] demos', e); note(t('watch.fail')); });
+    const tabs = h('div.seg.ftabs', null, ['demos', 'own'].map(k => this.b(k === tab ? 'on' : 'v', t('watch.' + k), () => this.show('watch', k)))), head = this.head(t('watch.title'), () => this.show('title')); head.lastChild.replaceWith(tabs); return h('div.scr', null, head, h('div.list', null, box));
+  }
+  theatre({ demo, list }) {
+    const box = h('div.theatre'); let on = true, w = null; this.stop = () => { on = false; w && w.dispose(); };
+    import('./watch.js').then(m => { if (!on) return; w = this.app.watcher = new m.Watch(this.app, demo, list); box.replaceChildren(w.root); }).catch(e => { console.error('[so] replay', e); if (on) this.show('watch', list); }); return box;
+  }
+
   options(from) {
     const a = this.app, seg = (k, vals, lab) => h('div.seg', null, vals.map(v => this.b(settings[k] === v ? 'on' : 'v', lab(v), () => { a.setOption(k, v); this.redraw(); })));
     const onoff = k => seg(k, [true, false], v => t(v ? 'opt.on' : 'opt.off')), row = (key, ctl, note, wide) => h('div.opt' + (wide ? '.wide' : ''), null, h('div', null, h('b', { text: t('opt.' + key) }), note ? h('p', { text: note }) : null), ctl);
@@ -108,7 +126,7 @@ export class Screens {
     const dd = R.deaths || [], by = {}; for (const d of dd) by[d.why] = (by[d.why] || 0) + 1; const why = dd.length ? t(dd.length > 1 ? 'fact.mine' : 'fact.mine1', { n: dd.length, x: Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, n]) => t('cause.' + k, { n })).join(settings.lang === 'zh' ? '，' : ', ') }) : ''; if (why) F.list = F.list.filter(f => !/Mine$/.test(f.key) || !/fight/.test(f.key)).slice(0, 2);
     const btns = h('div.btns', null, this.b('go', t('result.again'), () => a.restart()), this.b('sec', t('result.change'), () => { a.toTitle(); this.show('setup'); }), this.b('sec', t('result.title'), () => a.toTitle()));
     const out = R.won === null ? 'draw' : R.won ? 'winSkirmish' : 'lose', last = R.won !== null && F.last ? t(F.last.key, { u: F.last.unit ? t('unit.' + F.last.unit) : '' }) : ''; R.facts = F.list; requestAnimationFrame(() => chart(cv, R));
-    return h('div.scr', null, h('div.res2', null, h('div.l', null, h('h1', { text: t('result.' + out) }), h('p.sub', { text: `${t('result.time', { t: mmss(R.ticks / 20) })}${last ? '  ' + last : ''}`, style: 'margin-bottom:0' }), h('div.facts', null, text ? h('p', { text }) : F.list.map((f, i) => h('p', null, h('i', { text: i + 1 }), h('span', { text: t(f.key, v(f.vars)) }))), why ? h('p.why', null, h('i', { text: '!' }), h('span', { text: why })) : null), btns), h('div.r', null, h('div.lab', null, h('span', { text: t('result.chart') })), cv)));
+    return h('div.scr', null, h('div.res2', null, h('div.l', null, h('h1', { text: t('result.' + out) }), h('p.sub', { text: `${t('result.time', { t: mmss(R.ticks / 20) })}${last ? '  ' + last : ''}`, style: 'margin-bottom:0' }), h('div.facts', null, text ? h('p', { text }) : F.list.map((f, i) => h('p', null, h('i', { text: i + 1 }), h('span', { text: t(f.key, v(f.vars)) }))), why ? h('p.why', null, h('i', { text: '!' }), h('span', { text: why })) : null), btns), h('div.r', null, h('div.lab', null, h('span', { text: t('result.chart') }), R.replay ? this.b('sec.rp', [icon('film', 18), t('result.replay')], () => { const d = load(R.replay); if (d && d.cmds) this.show('theatre', { demo: d, list: 'own' }); }) : null), cv)));
   }
   /** After a mission: its one line, and on. */
   epilogue(R) {

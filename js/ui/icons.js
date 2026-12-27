@@ -1,5 +1,6 @@
 // 24x24 stroke paths, shared by DOM (SVG) and canvas (Path2D). Shape carries the meaning; colour only repeats it.
 export const P = {
+  play: 'M8 5l11 7-11 7z', skip: 'M5 5l9 7-9 7zM18 5v14', film: 'M3 8h12v10H3zM15 12l6-4v10l-6-4M5 5h3M10 5h3', trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5',
   heavy: 'M5 5h14v8l-7 7-7-7z', ranged: 'M3 12h12M15 7l6 5-6 5zM6 8v8', fast: 'M4 6l6 6-6 6M12 6l6 6-6 6',
   caster: 'M12 12a2 2 0 1 1 2 2 4.5 4.5 0 1 1 2.5-6.500A8 8 0 1 0 19 16', siege: 'M4 20v-7a8 8 0 0 1 16 0v7M9 20v-6a3 3 0 0 1 6 0v6', scout: 'M2.5 12c5-7 14-7 19 0-5 7-14 7-19 0zM12 9.500a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5',
   hold: 'M4 20h16M7 20V8h10v12M7 12h10', skirmish: 'M8 4L4 8l4 4M4 8h13M16 12l4 4-4 4M20 16H7', preserve: 'M20 5v14M16 12H4M9 7l-5 5 5 5',

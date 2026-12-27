@@ -1,8 +1,9 @@
 // 界面文字。短、干，像电报。不用感叹号。剧情文字由 js/story 通过 register() 加入。
 export default {
   app: { name: '天还亮着', sub: '你的命令走光速。喊不到的时候，他们守着最后那一句。', rotate: '把手机横过来', update: '新版本已备好', updateGo: '更新', offline: '已可离线游玩', fail: '没能启动。请重新打开页面。', reload: '重新打开', loading: '接通中', lite: '图形加速不可用，已换简图。' },
-  title: { continue: '继续战役', campaign: '战役', skirmish: '对战', options: '设置', first: '开始', none: '战役尚在途中，先打一局对战。' },
+  title: { watch: '观战', continue: '继续战役', campaign: '战役', skirmish: '对战', options: '设置', first: '开始', none: '战役尚在途中，先打一局对战。' },
   map: { title: '地图', narrows: '窄道', shelf: '断架', crest: '火尖', ford: '渡口', disc: '火盘', crestd: '停不住，占住脊线就能往下打', fordd: '火涨时，战场断成两半', discd: '越靠里越快，敢贴近就能绕后' },
+  watch: { title: '观战', demos: '示范局', own: '我的对局', none: '打完一局对战，录像就留在这里。', old: '旧版本的录像，放不了了', fail: '录像没能打开', del: '删掉', sure: '再点就删', won: '赢', lost: '输', drew: '平', all: '全看见', allNote: '两边都看见，命令的光环也都看见', only: '{f}只知道这些', follow: '跟拍', next: '下一处', play: '播放', pause: '暂停', back: '返回', bar: '时间轴，拖动去别的时刻', seek: '正在去 {t}', win: '{f}赢了', draw: '两败俱伤', whycore: '{f}的核心没了', whydrain: '{f}闸门少，核心漏光了', again: '再看一场', mine: '我来打这张图', re: '从头看', you: '你' },
   setup: { title: '对战', me: '你', foe: '对手', level: '对手水平', l1: '生手', l2: '老手', l3: '行家', l1d: '出手慢，常漏看', l2d: '会挑时机', l3d: '手快，专打你的弱处', start: '开战', back: '返回', same: '不能同族对打' },
   faction: {
     ebb: { name: '汐', line: '命令跟着火河涨落。涨时喊得远，落之前先交代。', plays: '玩时间' },
@@ -156,7 +157,7 @@ export default {
   hint: {
     drag: '拖队徽，拖到敌人身上', look: '拖空地，看别处', slow: '忙不过来，点慢放', retreat: '打不过，点撤退', ability: '拖出技能，对准敌群', flank: '画弯线，绕到侧面', lane: '点一下，光料花在哪', stance: '圈外喊不到，先定态度', well: '派一队，去占火井', build: '有光料有空位，编新队', strike: '瞄敌人 20 秒后在哪', miners: '打掉拖船，井就停产', undo: '下错令，马上撤销', skip: '不再提示', ring: '光环碰到，他们才动', flag: '旗挂一队，那队立刻听令',
   },
-  result: { win: '守住了', lose: '核心失守', draw: '两败俱伤', winSkirmish: '敌方核心已毁', time: '用时 {t}', turning: '转折点', again: '再来一局', change: '换阵容', title: '回到开头', next: '下一关', retry: '重打这关', you: '你', foe: '对手', chart: '兵力对比', none: '没有哪一下定胜负，差距是一点点攒出来的。', quick: '一口气打完，没有转折。', watch: '那一刻 {t}', goOn: '继续' },
+  result: { replay: '看回放', win: '守住了', lose: '核心失守', draw: '两败俱伤', winSkirmish: '敌方核心已毁', time: '用时 {t}', turning: '转折点', again: '再来一局', change: '换阵容', title: '回到开头', next: '下一关', retry: '重打这关', you: '你', foe: '对手', chart: '兵力对比', none: '没有哪一下定胜负，差距是一点点攒出来的。', quick: '一口气打完，没有转折。', watch: '那一刻 {t}', goOn: '继续' },
   turn: {
     minersKilledBy: '你在 {t} 打光了对方的拖船。', minersKilledOf: '{t} 你的拖船被打光，光料断了。', squadLostOf: '{t} 你丢了一整队{u}。', squadLostBy: '{t} 你吃掉对方一队{u}。', strikeBy: '{t} 你的耀斑砸中了。', strikeOf: '{t} 你挨了一记耀斑。', gateBy: '{t} 你拿下闸门。', gateOf: '{t} 对方拿下闸门。', techOf: '{t} 你的科技建筑被毁。', techBy: '{t} 你毁了对方的科技。', linkOf: '{t} 你有 {n} 队同时失联。', relayBy: '{t} 你打掉对方信标。', relayOf: '{t} 你的信标被打掉。', vortexBy: '{t} 你的磁涡卷进 {n} 艘。', vortexOf: '{t} 对方的磁涡卷走你 {n} 艘。', lostAlone: '{t} 你一队{u}失联，再没回来。', wellKill: '{t} 你打掉对方一口井。', drift: '从 {t} 起，差距一路拉开。', routOf: '{t} 你的队伍溃散。', routBy: '{t} 对方溃散。', wellBy: '{t} 你多占了一口井。', wellOf: '{t} 你丢了一口井。',
   },

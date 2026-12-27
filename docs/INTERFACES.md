@@ -154,3 +154,11 @@ Orders refused with courierBusy, silent, regroup, inFlight, asleep, lost, burnin
 - **Faction abilities on a building** (overload, burnDown, sling) also accept x, y without target: nearest valid one within 4 cells, else reason noTarget. Overload works on any tower in contact, on the cables or not.
 - **Core fire** falls with the hull, to half at the end. structures[] of kind core carry fire {r, dmg, dps}: draw the ring, say the number.
 - **Reef** view.me.rebuild.list[] has ticksLeft (each still holds a squad slot: show it as "back in N s").
+
+## Replays / 观战 (27 Dec 10:45; contract between the bots owner and the ui owner)
+A replay is a recipe, not a recording: the sim and the bots are deterministic. `js/demos.js` (bots owner) exports
+`DEMOS = [{ id, map, seed, players: [{faction, style, level}, {…}], ticks, winner, sum, title: {zh, en}, why: {zh, en}, moments: [{ t, x, y, zh, en }] }]`
+- `ticks`, `winner`, `sum` = length, winner and end-state checksum in Node; the UI compares at the end and `tests/demos.test.mjs` replays every one, so a sim change can never leave a wrong caption behind (`node tools/make_demos.mjs` picks and writes a new set).
+- `moments`: 5 to 10 a match, one breath each, what to look at and why it matters (first contact, a flank, a cut line, a flare, the turn of the match). x, y in cells: the camera goes there.
+- `watch(demo)` in `js/bot/watch.js` returns the game plus `step()` that runs both bots and one tick, identical to the balance bench. No Date, no Math.random.
+Own matches (player asked 10:45): every finished skirmish of the player is a replay too: {map, seed, players, options, version, cmds: [[tick, p, cmd]…], ticks, winner, sum}, compact, last 20 kept on the phone (settings/progress storage, try/catch), deletable, listed under 我的对局 / My matches in the viewer, no captions but marks made from events. Recorded under another release version: greyed, "旧版本的录像，放不了了". Bots need not run when cmds holds both sides; record whichever is exact.

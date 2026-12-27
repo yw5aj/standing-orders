@@ -10,13 +10,14 @@ export class Session {
     const players = cfg.mission && cfg.mission.players ? cfg.mission.players.map(p => ({ ...p })) : [{ faction: cfg.me, controller: 'human', team: 0 }, { faction: cfg.foe, controller: 'bot', team: 1 }];
     const h = players.findIndex(p => p.controller !== 'bot'); this.me = h < 0 ? 0 : h;
     this.players = players;
-    const options = { units: settings.units, light: settings.light, link: settings.link, fear: settings.fear };
+    const options = this.options = { units: settings.units, light: settings.light, link: settings.link, fear: settings.fear };
     const map = cfg.mission && cfg.mission.map !== undefined ? cfg.mission.map : cfg.map;
     this.game = mods.sim.createGame({ seed: cfg.seed, map, players, options, mission: cfg.mission || null, carry: cfg.carry || {} });
     this.bots = [];
     players.forEach((p, i) => { if (i !== this.me && !p.passive) this.bots[i] = mods.bot.createBot({ faction: p.faction, level: p.level || cfg.level || 1, style: p.style, seed: cfg.seed + i * 7919, apm: p.apm }); });
     this.queue = []; this.log = []; this.acc = 0; this.paused = false; this.slow = false; this.focus = 1; this.undo = null; this.later = new Map(); this.names = new Map(); this.deadFoes = new Set(); this.onTick = null; this.lastEvt = -1;
     this.view = this.prev = mods.sim.view(this.game, this.me);
+    this.tape = !cfg.mission && !this.data.fake && mods.sim.hash ? [] : null; // every order of both sides, for the replay
     this.rates = this.data.FOCUS || { max: 1000, regen: 2, slow: 10, min: 100 };
   }
   /** A mission may hand the player another people half way (view.me.faction follows it). */
@@ -114,6 +115,7 @@ export class Session {
     for (let i = 0; i < this.players.length; i++) if (this.bots[i]) {
       try { const out = this.bots[i].think(this.m.sim.view(this.game, i)) || []; for (const c of out) cmds.push({ ...c, p: i }); } catch (e) { if (!this.botDead) console.error('[so] bot', e); this.botDead = true; }
     }
+    if (this.tape) for (let i = 0; i < cmds.length; i++) { const { p, ...c } = cmds[i], x = JSON.parse(JSON.stringify(c)); this.tape.push([this.game.tick + 1, p, x]); cmds[i] = { ...structuredClone(x), p }; } // the sim gets exactly what the tape holds, down to the order of the fields
     this.m.sim.step(this.game, cmds);
     this.prev = this.view; this.view = this.m.sim.view(this.game, this.me);
     if (this.view.me.slow !== undefined && this.view.tick > (this.slowAt || 0) + 1) this.slow = !!this.view.me.slow;
@@ -122,5 +124,7 @@ export class Session {
     if (this.deadFoes.size) this.view.squads = this.view.squads.filter(q => !this.deadFoes.has(q.id));
     if (this.onTick) this.onTick(this.view, this.prev);
   }
+  /** The finished match as a recipe, or null. */
+  record() { const g = this.game, r = g.result; if (!this.tape || !r) return null; return { map: this.cfg.map, seed: this.cfg.seed, players: this.players, options: this.options, level: this.cfg.level || 1, cmds: this.tape, ticks: g.tick, winner: r.winner ?? -1, sum: this.m.sim.hash(g) }; }
   st(id) { return this.view.structures.find(s => s.id === id); }
 }
