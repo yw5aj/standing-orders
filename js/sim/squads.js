@@ -1,8 +1,9 @@
 // What a squad does by itself, every tick: see, decide by its standing order, march, shoot.
-import { STAND, UNITS, C, ORDER, CORE, WINCH, REPAIR, MIND, STRAY, LAMP, D, S, BEATS } from './data.js';
+import { AUTO, SCREEN, STAND, UNITS, C, ORDER, CORE, WINCH, REPAIR, MIND, STRAY, LAMP, D, S, BEATS } from './data.js';
 import { squadOf, starOf, near, hostile, emit, hurt, hpMaxOf, massOf, dist, d2, idiv, face32, fac } from './core.js';
 import { eyeOf } from './light.js';
 import { giveBack } from './stars.js';
+import { aim, launch } from './throw.js';
 
 const foes = (g, s, r) => { // best target within r: near ones first, those it beats count as nearer
   let best = null, bs = Infinity; const U = UNITS[s.unit];
@@ -56,6 +57,8 @@ export function updateSquads(g) {
   for (const s of g.squads) {
     if (s.dead || s.fly) continue;
     if (s.asleep) { s.st = 'idle'; continue; }
+    if (s.unit === 'frigate' && s.p < 3 && t >= s.abAt && t - s.hurtT < 5 && s.hp * 100 < hpMaxOf(s) * AUTO.screen) screenUp(g, s);
+    if (s.care && t % 10 === s.id % 10 && s.p < 3 && !s.ai) care(g, s);
     const U = UNITS[s.unit], slow = U.faction === 'slow', o = s.ord;
     if ((t + s.id) % 5 === 0 || (s.tgt && (!squadOf(g, s.tgt) || squadOf(g, s.tgt).dead))) { const e = foes(g, s, s.unit === 'needle' || U.cls === 'far' ? Math.max(U.sight, rangeOf(g, s)) : U.sight); s.tgt = e ? e.id : 0; if (!e && s.trig && t - s.trig > 40) s.trig = 0; }
     let e = s.tgt ? squadOf(g, s.tgt) : null; if (e && (e.dead || e.fly)) e = null;
@@ -101,10 +104,25 @@ export function updateSquads(g) {
   }
   apart(g);
 }
-function pincer(g, s, e) { if (!s.pinned && dist(s.x, s.y, e.x, e.y) <= rangeOf(g, s) + C) { s.pinned = true; s.pin = g.tick + ORDER.pincer; } }
+function pincer(g, s, e) { if (!s.pinned && dist(s.x, s.y, e.x, e.y) <= rangeOf(g, s) + C) { s.pinned = true; if (g.tick >= s.pinAt) { s.pin = g.tick + ORDER.pincer; s.pinAt = g.tick + ORDER.pincerAgain; } } }
 function apart(g) { // nobody stands in one point
   const R = 230, L = g.squads;
   for (let i = 0; i < L.length; i++) { const a = L[i]; if (a.dead || a.fly) continue; for (let j = i + 1; j < L.length; j++) { const b = L[j]; if (b.dead || b.fly) continue; const dx = b.x - a.x, dy = b.y - a.y; if (dx > R || dx < -R || dy > R || dy < -R) continue; const d = dx * dx + dy * dy; if (d >= R * R) continue; const q = Math.sqrt(d) || 1, f = Math.min(12, (R - q) / 6), ux = d ? dx / q : (a.id & 1 ? 1 : -1), uy = d ? dy / q : 0; const mx = Math.round(ux * f), my = Math.round(uy * f); if (!a.star && a.st !== 'winch') { a.x -= mx; a.y -= my; } if (!b.star && b.st !== 'winch') { b.x += mx; b.y += my; } } }
+}
+export function screenUp(g, s) { s.screen = g.tick + SCREEN.time; s.abAt = g.tick + SCREEN.cd; emit(g, 'screen', { squad: s.id, owner: s.p, x: s.x, y: s.y }); }
+function care(g, s) { // the hurt go home by themselves and come back when they are well
+  const c = g.cores[s.p], U = UNITS[s.unit]; if (c.out || U.faction === 'fall' || U.cls === 'flag' || near(c, s, CORE.home)) { if (s.sick && s.hp * 100 >= hpMaxOf(s) * AUTO.well) { s.sick = false; if (!s.ord) toRally(g, s); } return; }
+  if (s.sick || s.keep || s.hp * 100 >= hpMaxOf(s) * AUTO.low || (s.ord && s.ord.type === 'winch' && !s.tgt)) return;
+  if (s.ord && s.ord.paid) { giveBack(g, s, s.ord.paid, s.p); s.ord.paid = 0; } s.sick = true; s.star = 0; const R = Math.max(1, Math.sqrt(c.x * c.x + c.y * c.y)); s.ord = { type: 'back', x: Math.round(c.x - c.x / R * D(3) + (s.id % 5 - 2) * 300), y: Math.round(c.y - c.y / R * D(3) + (s.id % 3 - 1) * 400) }; emit(g, 'standing', { squad: s.id, then: 'care', target: s.tgt, x: s.x, y: s.y }, { p: s.p });
+}
+export function toRally(g, s) { // where new and mended squads gather
+  const pl = g.players[s.p], r = pl.rally; if (!r || s.ai || s.unit === 'flagship') return; const ox = (s.id % 5 - 2) * 420, oy = (s.id % 3 - 1) * 520;
+  if (UNITS[s.unit].faction === 'fall') { const v = { tick: g.tick, clock: g.clock, still: g.still, squads: [{ id: s.id, x: s.x, y: s.y, age: 0, eta: 0 }], stars: g.stars.filter((w) => pl.know.seen[w.id] && !pl.know.in[w.id]).map((w) => ({ x: pl.know.seen[w.id].x, y: pl.know.seen[w.id].y, age: Math.max(0, g.tick - pl.know.seen[w.id].t), mass: w.mass, state: pl.know.seen[w.id].st })) }, a = dist(s.x, s.y, r.x, r.y) > D(5) && aim(v, { squad: s.id, x: r.x + ox, y: r.y + oy }); if (a) launch(g, s, a); return; }
+  s.ord = { type: 'go', x: r.x + ox, y: r.y + oy }; s.home = { x: s.x, y: s.y }; s.trig = 0;
+}
+export function escort(g) { // the flagship stays behind the army, for whoever wants that
+  for (const pl of g.players) { if (!pl.escort || pl.gone || !pl.flag.sq) continue; const f = squadOf(g, pl.flag.sq); if (!f || f.dead) continue; let n = 0, x = 0, y = 0; for (const s of g.squads) if (s.p === pl.i && !s.dead && s !== f && !s.star && !s.sick && s.unit !== 'tug') { x += s.x; y += s.y; n++; } if (!n) continue; x = idiv(x, n); y = idiv(y, n);
+    const c = g.cores[pl.i], d = Math.max(1, dist(c.x, c.y, x, y)), k = Math.max(0, d - AUTO.escort) / d, tx = Math.round(c.x + (x - c.x) * k), ty = Math.round(c.y + (y - c.y) * k); if (dist(f.x, f.y, tx, ty) > D(4)) { f.ord = { type: 'go', x: tx, y: ty }; f.then = 'ignore'; } }
 }
 export function repair(g) { // once a second
   for (const s of g.squads) {

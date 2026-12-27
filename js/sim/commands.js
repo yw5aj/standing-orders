@@ -5,14 +5,15 @@ import { etaTo, sendOrder, eyeOf, seenAt, delay, gap } from './light.js';
 import { stand, lineCount, linesKnown, letGo, giveBack } from './stars.js';
 import { think, drop, willDelay, inCircle } from './slow.js';
 import { launch } from './throw.js';
+import { screenUp } from './squads.js';
 import { capOf } from './view.js';
 
 const no = (reason, more) => ({ ok: false, reason, ...more });
 const num = (...v) => v.every((x) => Number.isFinite(x) && Math.abs(x) < 1e6);
-const ONLY = { recall: 'man', move: 'man', retreat: 'man', ability: 'man', flag: 'man', ignite: 'man', will: 'slow', unwill: 'slow', launch: 'fall' };
+const ONLY = { recall: 'man', escort: 'man', move: 'man', retreat: 'man', ability: 'man', flag: 'man', ignite: 'man', will: 'slow', unwill: 'slow', launch: 'fall' };
 // Everything here is decided from what the player knows, never from the truth: a refusal must not tell him more than light has.
 const known = (g, p, id) => { const k = g.players[p].know.squads[id]; return k && squadOf(g, id) && (k.p === p || squadOf(g, id).lent === p) ? k : null; };
-const reachOf = (f) => (f === 'man' ? 1e9 : f === 'slow' ? WINCH.reach : WINCH.near); // the Slow and the Falling pull only what they stand at
+const reachOf = (f) => (f === 'man' ? 1e9 : f === 'slow' ? WINCH.reach : WINCH.creep); // the Slow and the Falling pull only what they stand at
 function guardFor(g, p, c) { // which squad goes to that star
   if (c.squad) return known(g, p, c.squad) ? c.squad : 0; const pl = g.players[p], w = pl.know.seen[c.star], K = pl.know.squads;
   let best = 0, bs = Infinity; const reach = reachOf(pl.faction);
@@ -51,6 +52,9 @@ export function canDo(g, p, c) {
     }
     case 'unfling': return pl.pulled.some((z) => z.id === c.star && z.at) ? { ok: true } : no('noTarget');
     case 'leave': return c.on === false ? (pl.leaveAt ? { ok: true } : no('off')) : pl.leaveAt ? no('busy') : pl.leaveWait > t ? no('cooldown') : g.opt.leave === false ? no('off') : g.tick < LEAVE.from ? no('early') : { ok: true };
+    case 'rally': return c.x === null || c.x === undefined || num(c.x, c.y) ? { ok: true } : no('noTarget');
+    case 'escort': return { ok: true };
+    case 'care': return s || c.squad === undefined ? { ok: true } : no('noSquad');
     case 'stand': { if (pl.stood) return no('cooldown'); if (g.opt.stand === false) return no('off'); const h = seenAt(g, g.cores[p].id, eyeOf(g, p)); return h && h.grip * 100 <= h.max * STAND.grip ? { ok: true } : no('early'); }
     case 'ceasefire': return M ? { ok: true } : no('off');
     case 'answer': return M ? { ok: true } : no('off');
@@ -79,6 +83,9 @@ export function apply(g, p, c, free = false) { // free = by a mission: at once, 
     case 'fling': if (pl.pulled.some((z) => z.id === c.star)) { const q = pl.pulled.find((z) => z.id === c.star), h = g.cores[p]; if (!free) pl.money -= FLING.cost * q.mass * 100; q.at = t + FLING.time; q.tx = Math.round(c.x); q.ty = Math.round(c.y); emit(g, 'flingStart', { star: q.id, owner: p, x: h.x, y: h.y, tx: q.tx, ty: q.ty }, 'all'); break; }
     case 'unfling': { const q = pl.pulled.find((z) => z.id === c.star); if (q) { q.at = 0; pl.money += FLING.cost * q.mass * 50; const h = g.cores[p]; emit(g, 'flingStop', { star: q.id, owner: p, x: h.x, y: h.y }, 'all'); } break; }
     case 'leave': { const h = g.cores[p]; pl.leaveAt = c.on === false ? 0 : t + LEAVE.time; pl.leaveWait = t + LEAVE.again; emit(g, pl.leaveAt ? 'leaveStart' : 'leaveStop', { owner: p, x: h.x, y: h.y }, 'all'); break; }
+    case 'rally': pl.rallyNext = { t: t + (free ? 0 : delay(eyeOf(g, p), g.cores[p])), at: num(c.x, c.y) ? { x: Math.round(c.x), y: Math.round(c.y) } : null }; break;
+    case 'escort': pl.escort = c.on !== false; break;
+    case 'care': if (c.squad === undefined) { pl.care = c.on !== false; for (const id in pl.know.squads) if (known(g, p, id)) sendOrder(g, squadOf(g, id), { type: 'care', on: pl.care }, p); } else sendOrder(g, squadOf(g, c.squad), { type: 'care', on: c.on !== false }, p); break;
     case 'stand': stand(g, p); break;
     case 'ceasefire': pl.ceasefire = c.on !== false; break;
     case 'answer': g.mission.flags[c.id] = 1; if (g.mission.ask) { g.mission.flags[g.mission.ask.id] = c.id; g.mission.ask = null; } emit(g, 'answered', { id: c.id }, p); break;
@@ -108,16 +115,18 @@ export function apply(g, p, c, free = false) { // free = by a mission: at once, 
 const boarding = (g, p, id) => FLAG.board + delay(eyeOf(g, p), g.players[p].know.squads[id] || squadOf(g, id));
 export function lost(g, f, s) { if (f.cmd.paid) giveBack(g, s || f, f.cmd.paid, f.p); } // an order that found nobody
 export function deliver(g, s, c) { // the light has arrived
+  if (c.type === 'care') { s.care = c.on; return; }
+  s.sick = false; if (s.unit === 'flagship' && c.type === 'move') g.players[s.p].escort = false;
   if (c.type === 'recall') { // take back the last order: whoever still carries it out stops and holds. A fight that has begun goes on
-    const o = s.ord, w = s.star && starOf(g, s.star), late = !!s.trig || s.st === 'fight' || s.st === 'hook' || !o || o.type === 'hold' || (w && w.sq === s.id && w.prog > w.roped + 100);
+    const o = s.ord, w = s.star && starOf(g, s.star), late = !!s.trig || s.st === 'fight' || s.st === 'hook' || !o || o.type === 'hold' || o.type === 'back';
     if (!late) { if (o.paid) { giveBack(g, s, o.paid, s.p); o.paid = 0; } if (w && w.sq === s.id) letGo(g, w, 'recalled'); s.star = 0; s.ord = { type: 'hold', x: s.x, y: s.y }; s.home = { x: s.x, y: s.y }; }
-    emit(g, 'recalled', { squad: s.id, late, x: s.x, y: s.y }, { p: s.lent === undefined ? s.p : s.lent }); return;
+    emit(g, 'recalled', { squad: s.id, late: !!late, x: s.x, y: s.y }, { p: s.lent === undefined ? s.p : s.lent }); return;
   }
   if (s.ord && s.ord.paid && c.type !== 'ability') { giveBack(g, s, s.ord.paid, s.p); s.ord.paid = 0; }
   if (c.type !== 'ability') { const w = s.star && starOf(g, s.star); if (w && w.sq === s.id && c.star !== w.id) letGo(g, w, 'ordered'); s.star = 0; s.trig = 0; s.home = { x: s.x, y: s.y }; }
   if (c.type === 'move') { s.ord = { type: 'go', x: c.x, y: c.y }; s.then = c.then || s.then; s.pinned = false; }
   if (c.type === 'retreat') { const e = eyeOf(g, s.p), h = e.squad && e.squad !== s.id ? e : g.cores[s.p] || e; s.ord = { type: 'back', x: h.x + (s.id % 3 - 1) * 300, y: h.y + (s.id % 2 ? 300 : -300) }; }
-  if (c.type === 'ability') { s.screen = g.tick + SCREEN.time; s.abAt = g.tick + SCREEN.cd; emit(g, 'screen', { squad: s.id, owner: s.p, x: s.x, y: s.y }); }
+  if (c.type === 'ability') { screenUp(g, s); }
   if (c.type === 'winch') { s.gratis = false; s.ord = { type: 'winch', star: c.star, x: s.x, y: s.y, paid: c.paid || 0, out: c.out || null }; s.star = c.star; }
   if (c.type === 'launch') launch(g, s, c);
 }

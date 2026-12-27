@@ -55,3 +55,8 @@ test('stars keep falling in: fair, known in time, and never because of what anyb
   assert.ok(A.length > 5); const n = Math.min(A.length, C.length); assert.deepEqual(A.slice(0, n), C.slice(0, n)); assert.ok(firstSeen > 0 && A[0][2] - firstSeen > S(20), 'seen in time');
   for (const [, , land, m, x, y] of A) { const twin = A.find((q) => q[2] === land && q[4] === -x && q[5] === -y), alone = A.filter((q) => q[2] === land).length === 1; assert.ok(alone ? Math.abs(x) < D(3) : twin && twin[3] === m, 'fair'); }
 });
+test('a siege nobody answers is short; the last stand breaks it once', () => {
+  const siege = (stand) => { const g = createGame({ seed: 2, players: man2 }); for (const s of g.squads) if (s.p === 0) kill(g, s, 1); const c = g.cores[0]; g.stars.slice(0, 3).forEach((w) => { w.st = 'core'; w.by = 0; g.players[0].pulled.push({ id: w.id, kind: w.kind, mass: w.mass, at: 0, tx: 0, ty: 0 }); });
+    for (const s of g.squads) if (s.p === 1) { s.x = c.x + D(3) + s.id % 5 * 100; s.y = c.y + s.id % 7 * 100; s.home = { x: s.x, y: s.y }; } const at = g.tick; let stood = 0; while (!g.result && g.tick < 3000) { const ok = stand && canDo(g, 0, { type: 'stand' }).ok; if (ok) stood = g.tick; step(g, ok ? [{ p: 0, type: 'stand' }] : []); if (stood && stood === g.tick - 1) { assert.equal(g.players[0].pulled.length, 0); assert.equal(c.hooks.length, 0); assert.ok(g.squads.some((s) => s.p === 0 && !s.dead)); assert.equal(canDo(g, 0, { type: 'stand' }).reason, 'cooldown'); } } return [g.tick - at, stood]; };
+  const [quick] = siege(false), [long, stood] = siege(true); assert.ok(quick < S(45), `took ${quick / 20} s`); assert.ok(stood && long > quick);
+});

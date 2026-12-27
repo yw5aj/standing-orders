@@ -107,3 +107,5 @@ input[type=range]{-webkit-appearance:none;appearance:none;width:200px;height:44p
 .radio,.teach{transition:opacity .12s}.wheel .radio,.wheel .teach,.wheel .goals{opacity:0}
 /* layout (UI lead): what is said stands under the numbers in one column and covers none of them; long English fits beside the money on 740 px */
 .top .radio,.top .teach{position:static;transform:none;left:auto;top:auto}.top .radio{width:max-content;max-width:min(520px,calc(100vh * 1.15))}html[lang=en] .short .cm-num{gap:10px;padding-left:8px;padding-right:8px;font-size:12px}html[lang=en] .short .cm-num b{font-size:14px}html[lang=en] .short .cm-num .pp{display:none}
+/* layout (UI lead): a refused purchase answers at the number that refuses it, once; the last stand fills while it is held */
+.rw.bump{animation:bump .45s cubic-bezier(.2,.7,.2,1)}@keyframes bump{30%{filter:brightness(1.9)}}.rw.bump b,.rw.bump i{color:var(--lamp)}.stand{position:relative;overflow:hidden}.stand .wipe{transition:none}
