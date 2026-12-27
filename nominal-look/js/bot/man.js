@@ -4,7 +4,7 @@ import { U, C, dist, near, int, mid, toward, worth, sec, INF } from './mind.js';
 export function man(m) {
   const { t, me, live, home, L, P } = m, line = live.filter((s) => s.unit !== 'tug'), fast = live.filter((s) => s.unit === 'picket');
   const go = (w, list, at, then, id, again = 260) => {
-    const k = list.filter((s) => { const j = m.job(s); return !(j.sig === id && (t - j.at < again || near(s, at, 2))) && !(s.pending > 1); }); if (!k.length) return;
+    const k = list.filter((s) => { const j = m.job(s); return !(j.sig === id && (t - j.at < again || near(s, at, id[0] === 's' ? 3.5 : 2))) && !(s.pending > 1); }); if (!k.length) return;
     const cmd = { type: 'move', ...int(at), then }; if (k.length > 1) cmd.squads = k.map((s) => s.id); else cmd.squad = k[0].id;
     m.want(w, cmd, () => { for (const s of k) { const j = m.job(s); j.sig = id; j.at = t; } });
   };
@@ -47,15 +47,24 @@ export function man(m) {
   }
   const idleTugs = team.filter((s) => s.unit === 'tug'); team = team.filter((s) => s.unit !== 'tug');
   if (idleTugs.length && team.length && L.lead) go(42, idleTugs, toward(mid(team), home, 4), 'back', 'mend' + (t / 300 | 0)); // nothing to pull: mend
+  // --- one army, not a string of squads: whoever is far behind waits near home until there are enough to go after the others
+  if (team.length > 2 && !P.home && !P.rush && L.lead && !m.no.has('mass')) {
+    let core = null, bv = 0; for (const s of team) { const k = m.ourAt(s, 9); if (k > bv) { bv = k; core = s; } }
+    const main = team.filter((s) => near(s, core, 9)), rest = team.filter((s) => !main.includes(s)), sum = (l) => l.reduce((a, s) => a + worth(s), 0), mc = mid(main);
+    if (rest.length && main.length && m.left > 60) { const enough = sum(rest) > Math.max(220, sum(main) * 0.4), at = near(mid(rest), mc, 13) || enough ? mc : toward(home, mc, Math.min(10, dist(home, mc))); go(61, rest.filter((s) => s.state !== 'fight'), at, 'fight', (enough ? 'after' : 'wait') + (t / 240 | 0), 200); team = main; }
+  }
   // --- the rest together: the squad at one of their ropes, or the core
   if (team.length && !P.home) {
-    const c = mid(team), my = team.reduce((a, s) => a + worth(s), 0), u = m.urge(); let b = null, bv = 0;
+    const c = mid(team), my = team.reduce((a, s) => a + worth(s), 0), u = m.urge(), big = m.foeAt(c, 13, 170); let b = null, bv = 0;
+    // a body bigger than ours is coming: not one squad after the other. Home, where the new ones stand, and then all at once
+    if (L.lead && !m.no.has('fallback') && big > my * 1.2 && big > 200 && dist(c, home) > 8 && !(m.rival && dist(c, m.rival) < 10)) { go(79, team, toward(home, c, 4), 'back', 'gather' + (t / 200 | 0)); m.chores(toward(home, c, 5)); m.buy({ frigate: 3, lancer: 3, picket: 2 }); return; }
     if (m.begun(30)) ({ b, bv } = m.prey(c, my));
     if (u !== 1 && L.lead) { const q = m.race(c, 2.6); if (q) { const k = 34 + q.mass * 2 - dist(q, c) * 0.4; if (k > bv) { bv = k; b = q; } } }
     if (m.rival && m.ready()) { const r = m.rival, g = m.foeAt(r, 12), k = (u === 1 ? 200 : 32) + 40 * (1 - r.grip / r.gripMax) - dist(r, c) * 0.3 - Math.max(0, g - my) * (u === 1 ? 0 : 0.4); if (k > bv) { bv = k; b = r; } }
     if (b) {
       const lone = team.filter((s) => dist(s, c) > 7), d = dist(c, b), g = m.foeAt(b, 9), hot = team.some((s) => s.state === 'fight') || m.foeAt(c, 9, 160) > 0;
       if (!hot && lone.reduce((a, s) => a + worth(s), 0) > my * 0.3 && d > 14 && (u !== 1 || m.left > 100)) { go(60, team, toward(c, b, 1), 'fight', 'join' + b.id + (t / 240 | 0)); }
+      else if (!hot && team.length > 2 && L.lead && d > 17 && !m.no.has('steps')) go(63, team, toward(c, b, 8), 'fight', 'step' + b.id + Math.round(d / 7), 200); // the quick ones must not be there before the heavy ones
       else if (b === m.rival && g < my * 0.4 && (d < 16 || !hot)) go(66, team, toward(b, c, 2.5), 'ignore', 'hook' + b.id); // nobody left there: stand still and hang the hooks
       else go(63, team, b === m.rival ? toward(b, c, 3) : b, team.length > 1 && my > g * 0.9 ? 'surround' : 'fight', 't' + b.id + (g > 0));
     } else go(40, team, toward(home, m.rival || { x: 0, y: 0 }, t < sec(150) ? 9 : 14), 'fight', 'front' + (t / 900 | 0), 600);

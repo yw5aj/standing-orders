@@ -29,7 +29,7 @@ export function driftAll(g) {
   for (const c of g.cores) at(c);
   for (const z of g.zones) at(z);
   for (const z of g.thoughts) at(z);
-  for (const pl of g.players) { at(pl.rally); if (pl.rallyNext) at(pl.rallyNext.at); if (pl.will) { at(pl.will); pl.will.tx = f(pl.will.tx); pl.will.ty = f(pl.will.ty); } for (const q of pl.pulled) if (q.at) { q.tx = f(q.tx); q.ty = f(q.ty); } }
+  for (const pl of g.players) { at(pl.rally); at(pl.mid); if (pl.rallyNext) at(pl.rallyNext.at); if (pl.will) { at(pl.will); pl.will.tx = f(pl.will.tx); pl.will.ty = f(pl.will.ty); } for (const q of pl.pulled) if (q.at) { q.tx = f(q.tx); q.ty = f(q.ty); } }
   for (const q of g.flights) if (q.cmd.x !== undefined && q.cmd.type === 'move') at(q.cmd);
 }
 // ---- events. how: a player number = told at once; 'at' = by light to whoever looks there; 'all' = bright, by light to everybody
@@ -84,8 +84,8 @@ export const massOf = (pl) => pl.pulled.reduce((a, q) => a + q.mass, 0);
 export const powerOf = (g, p) => { let a = 0; for (const s of g.squads) if (s.p === p && !s.dead) { const U = UNITS[s.unit]; a += idiv(U.cost * s.hp, U.hp * U.n); } return a; };
 export const costOf = (g, p) => { let a = 0; for (const s of g.squads) if ((s.p === p || (s.p === STRAY && s.from === p)) && !s.dead && s.unit !== 'flagship') a += UNITS[s.unit].cost; for (const q of g.players[p].queue) a += UNITS[q.unit].cost; return a; };
 export function thin(t) { // percent of the grip that is left at this time
-  const T = CORE.thin, P = CORE.thinTo;
-  if (t <= T[0]) return P[0]; if (t >= T[2]) return P[2];
-  const i = t < T[1] ? 0 : 1; return P[i] - (P[i] - P[i + 1]) * (t - T[i]) / (T[i + 1] - T[i]);
+  const T = CORE.thin, P = CORE.thinTo; let i = T.length - 1; // any number of steps
+  if (t <= T[0]) return P[0]; if (t >= T[i]) return P[i];
+  i = 0; while (t >= T[i + 1]) i++; return P[i] - (P[i] - P[i + 1]) * (t - T[i]) / (T[i + 1] - T[i]);
 }
 export { d2, dist, isqrt, clamp, idiv, face32, rnd };

@@ -17,7 +17,7 @@ export function createRenderer(canvas, { quality = 'auto' } = {}) {
   const ppc = () => H / ROWS * camera.zoom, dist = () => H / ppc() / 2 / TAN;
   function keep() { camera.zoom = clamp(camera.zoom || 1, camera.minZoom, camera.maxZoom); const d = Math.hypot(camera.x, camera.y), m = limit * C; if (d > m) { camera.x *= m / d; camera.y *= m / d; } }
   function place() { keep(); const d = dist(), c = st.cam; c.fov = FOV; c.aspect = W / H; c.near = Math.max(1, d * .35); c.far = d * 2.2 + 170; c.up.set(0, 1, 0); c.position.set(camera.x / C, SP * d, camera.y / C + Math.cos(PITCH) * d); c.rotation.set(-PITCH, 0, 0); st.camDone(); }
-  const _r = new T.Vector3();
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; const _r = new T.Vector3();
   function screenToWorld(sx, sy) { place(); const o = st.cam.position; _r.set(sx / W * 2 - 1, 1 - sy / H * 2, .5).unproject(st.cam).sub(o); const t = o.y / Math.max(1e-4, -_r.y); return { x: Math.round((o.x + _r.x * t) * C), y: Math.round((o.z + _r.z * t) * C) }; }
   /** Points far off or behind the camera come out on the correct side of the picture, never mirrored. */
   function toScreen(X, Y, Z) { _r.set(X, Y, Z).applyMatrix4(st.cam.matrixWorldInverse); const dep = -_r.z, near = dist() * .3, k = H / 2 / TAN / Math.max(dep, near), x = W / 2 + _r.x * k, y = dep < near ? H * 1.5 : H / 2 - _r.y * k; return { x, y, on: dep > 0, inside: dep > near && x >= 0 && y >= 0 && x <= W && y <= H }; }
@@ -27,7 +27,9 @@ export function createRenderer(canvas, { quality = 'auto' } = {}) {
   function tear() { if (films) films.dispose(); films = null; battle.dispose(); st.dispose(); badges.dispose(); }
 
   // ---------------------------------------------------------------- size and pace
-  function resize(w, h) { W = Math.max(1, w || canvas.clientWidth || canvas.width); H = Math.max(1, h || canvas.clientHeight || canvas.height); ratio = Math.min(ratio, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1, MAXR[tier]); size(); }
+  /** Pixels per CSS pixel at most: by tier; at the best tier on a computer up to the real ones, as long as the picture stays under nine million. */
+  const most = () => tier === 2 && typeof matchMedia === 'function' && matchMedia('(pointer:fine)').matches ? Math.max(MAXR[2], Math.sqrt(9e6 / (W * H))) : MAXR[tier];
+  function resize(w, h) { W = Math.max(1, w || canvas.clientWidth || canvas.width); H = Math.max(1, h || canvas.clientHeight || canvas.height); ratio = Math.min(auto ? ratio : 9, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1, most()); size(); }
   function size() { gl.setPixelRatio(ratio); gl.setSize(W, H, false); st.resize(canvas.width, canvas.height, ratio); }
   function setTier(t) { if (t === tier) return; tier = t; tear(); build(); ratio = 9; frames = 0; resize(W, H); }
   function pace(dt) { const ms = Math.min(dt * 1000, 60); if (ms <= 0 || dt > .25) return; if (frames < 90) return; ema += (ms - ema) * .04; /* hitches while things load prove nothing */ const dev = Math.min(devicePixelRatio || 1, MAXR[tier]); if (ema > 21) { slow++; fast = 0; } else if (ema < 17.4) { fast++; slow = 0; } else slow = fast = 0; if (slow > 110) { slow = 0; if (ratio > .85) { ratio = Math.max(.8, ratio * .86); size(); } else if (tier > 0) setTier(tier - 1); } else if (fast > 600 && ratio < dev - .02) { ratio = Math.min(dev, ratio * 1.08); fast = 0; size(); } }
@@ -36,7 +38,7 @@ export function createRenderer(canvas, { quality = 'auto' } = {}) {
   function setGame() { battle.reset(); args = null; }
   function frame(a = {}) {
     if (disposed || lost || !a.view) return; args = a; const dt = clamp(a.dt ?? 1 / 60, 0, .25); if (films) { films.dispose(); films = null; battle.reset(); } frames++; if (auto) pace(a.real ?? dt); if (a.camera && a.camera !== camera) { camera.x = a.camera.x; camera.y = a.camera.y; camera.zoom = a.camera.zoom ?? camera.zoom; }
-    limit = Math.max(12, a.view.field ? a.view.field.r / C + 2 : 48); st.begin(Math.max(0, (a.view.tick - 1 + (a.alpha ?? 1)) / 20)); place(); const w = battle.wide(a.view); if (w > 0) { const c = st.cam, d = dist(); wide(st, w, { p: c.position.toArray(), l: [camera.x / C, 0, camera.y / C], f: FOV }); battle.far = true; } else battle.far = false; battle.draw(a, dt); st.end({ vig: .55 }); badges.draw(gl, ratio, dt);
+    limit = Math.max(12, a.view.field ? a.view.field.r / C + 2 : 48); st.begin(Math.max(0, (a.view.tick - 1 + (a.alpha ?? 1)) / 20)); place(); const w = battle.wide(a.view); if (w > 0) { const c = st.cam, d = dist(); wide(st, w, { p: c.position.toArray(), l: [camera.x / C, 0, camera.y / C], f: FOV }); battle.far = true; } else battle.far = false; battle.draw({ ...a, calm: a.calm ?? still }, dt); const k = battle.kick; if (k[0] || k[1]) { const c = st.cam, q = dist() / 26 * .32; c.position.x += k[0] * q; c.position.z += k[1] * q; st.camDone(); } st.end({ vig: .55 }); badges.draw(gl, ratio, dt);
   }
 
   // ---------------------------------------------------------------- portraits: the same models in the same light

@@ -28,7 +28,7 @@ void main(){ hit(); float seed = fB.x, heat = fB.z, vis = fB.w; vec3 q = Q; q = 
   vec3 H = normalize(L + V); float sp = pow(max(dot(n, H), 0.0), mix(26.0, 130.0, id2))*term*(0.22 + 0.9*id2*id2)*ef; float fr = pow(1.0 - mu, 4.0);
   float graze = pow(1.0 - mu, 2.2)*smoothstep(-0.12, 0.35, geom); vec3 K = coldLight()*I;
   vec3 c = K*(alb*d*1.9 + sp*0.55*(0.35 + fr*3.0)) + uLampC*I*(graze*0.42*(0.35 + 0.65*ef) + fr*term*0.9) + uLampC*I*alb*d*0.22;
-  vec3 Ls = normalize(uStar.xyz - P); c += starAt(P)*(alb*max(dot(n, Ls), 0.0)*1.6 + 0.35*pow(max(dot(n, normalize(Ls + V)), 0.0), 60.0) + fr*0.2*max(dot(N, Ls) + 0.2, 0.0));
+  vec3 Ls = normalize(uStar.xyz - P); c += flashOn(P, n)*(alb*1.6 + 0.02); c += starAt(P)*(alb*max(dot(n, Ls), 0.0)*1.6 + 0.35*pow(max(dot(n, normalize(Ls + V)), 0.0), 60.0) + fr*0.2*max(dot(N, Ls) + 0.2, 0.0));
   c += uAmb*alb*(0.8 + 3.2*pow(max(dot(n, normalize(vec3(-0.35,0.75,0.55))), 0.0), 3.0) + 5.0*pow(max(dot(n, normalize(V + vec3(-0.3,0.8,0.2))), 0.0), 40.0)) + uAmb*fr*0.35*(0.5 + 0.5*N.y);
   c += (uLampC*0.02 + vec3(0.026,0.029,0.036))*pow(1.0 - mu, 2.6)*(0.25 + 0.75*smoothstep(-0.9, 0.3, geom))*(0.5 + ef*0.5);   // the thin line by which one knows there is something there
   if(fC.w != 0.0){ float k = abs(fC.w); float seam = exp(-F.w*26.0)*step(0.45, fract(id2*7.1 + M.r*3.0)) + 0.7*exp(-A.w*34.0); float tw = 0.75 + 0.25*sin(uTime*1.3 + id2*40.0); c += fC.rgb*seam*k*0.95*tw*(0.25 + 0.75*mu)*(1.0 - 0.7*term); }
@@ -39,7 +39,7 @@ void main(){ hit(); float seed = fB.x, heat = fB.z, vis = fB.w; vec4 M = texture
   float x = lat*11.0 + seed*20.0, b1 = 0.5 + 0.5*sin(x), b2 = 0.5 + 0.5*sin(x*2.7 + 1.3), b3 = 0.5 + 0.5*sin(x*6.1 + M.b*3.0); float band = b1*0.55 + b2*0.28 + b3*0.17; float curl = M2.b*0.6 + M.b*0.6;
   vec3 a = mix(vec3(0.028,0.027,0.031), vec3(0.145,0.128,0.118), smoothstep(0.15, 0.95, band)); a = mix(a, vec3(0.215,0.205,0.20), smoothstep(0.72, 0.96, b2*curl)*0.8); a = mix(a, vec3(0.070,0.070,0.082), smoothstep(0.55, 1.0, abs(Q.y))); a *= 0.55 + 0.85*curl;
   vec3 sq = normalize(vec3(cos(seed*17.0), 0.42*sin(seed*31.0), sin(seed*17.0))); vec3 sd = (Q - sq)*vec3(1.0,1.9,1.0); float s = length(sd); a = mix(a, vec3(0.19,0.155,0.135)*(0.7 + 0.5*sin(s*46.0 - M.r*5.0)), smoothstep(0.26, 0.17, s));
-  vec3 L = normalize(uLamp.xyz - P); float I = lampAt(P)*vis, g = dot(N, L), d = smoothstep(-0.12, 1.0, g); vec3 c = (coldLight()*1.7 + uLampC*0.16)*I*a*d; float fr = pow(1.0 - mu, 3.0); c += uLampC*I*fr*smoothstep(-0.15, 0.4, g)*0.34;
+  vec3 L = normalize(uLamp.xyz - P); float I = lampAt(P)*vis, g = dot(N, L), d = smoothstep(-0.12, 1.0, g); vec3 c = (coldLight()*1.7 + uLampC*0.16)*I*a*d + flashOn(P, N)*a*1.4; float fr = pow(1.0 - mu, 3.0); c += uLampC*I*fr*smoothstep(-0.15, 0.4, g)*0.34;
   c += uAmb*a*2.0; c += vec3(0.022,0.024,0.030)*pow(1.0 - mu, 2.6);
   if(fC.w < 0.0){ float q = length(P - uStar.xyz), h = -fC.w*exp(-q*fC.x)*(0.72 + 0.6*curl); c = c*(1.0 - 0.6*min(h, 1.0)) + ember(min(h, 1.02))*1.1; }   // where two of them touch
   else if(fC.w > 0.0){ float gr = step(0.90, fract(sin(floor(Q.y*22.0)*7.1 + floor(atan(Q.z,Q.x)*14.0)*3.7)*43.7)); c += fC.rgb*gr*abs(fC.w)*0.7*(1.0 - d); }
