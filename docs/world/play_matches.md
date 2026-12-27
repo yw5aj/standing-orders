@@ -27,3 +27,54 @@ Snapshot 6f3af2b9, seed 5.
 **Falling stars and door**: falling star yes, at once. The door never: 5 min left at the end, the sum never changed anything I did.
 **Money**: 339 at 1:36, 1122 at 2:45. Army cap stops buying, so half of the match the four build plates are grey.
 **Again?** Yes, once. The one change: let money do something at the cap (or raise the cap with money), so that the greed pays in the fight.
+
+## 2. man (me) v slow, level 2, seed 6: **won at 4:49**. Sum 36 : 18 (theirs flung to 0). Door 3 min away.
+The best one so far: I nearly threw it away twice.
+**Timeline**
+- 0:29 flagship and second picket straight to the lamp; both heavy stars mine by 1:48. Proud: nobody contested the middle at all, so also too cheap.
+- 1:30 a tug sent alone to a falling 6 in the south. Beautiful picture, real greed.
+- 1:36 sent three pickets forward as bait-scouts, 1:41 into five squads that had been one blob. Regret.
+- 1:48 pulled back; **the flagship would not go** (misread 1). It died at 1:56, and I watched it die six seconds later in old light. Terrible and wonderful: the light rule's finest moment, spoiled because the cause was a bug.
+- 2:32 whole army, both fronts meet, two motes gone in 5 s. Proud.
+- 3:20 three hooks on, "slipping", and then they stand: four spines, five of my squads dead in 7 s. I had seen the last stand the match before and still walked in. **Regret, and exactly the kind that makes one play again.**
+- 3:50 rebuilt eight squads from idle money in 25 s, home side of the lamp, turned round and won. Good comeback for both sides.
+**No decision over 15 s**: 0:53 to 1:09 (cap looked full, see below); 4:35 to 4:49 (it is over, they slip).
+**Misread orders**
+1. **A flagship in sight of an enemy cannot be ordered away.** Its standing order is `hold` from birth; a plain move is cancelled one tick later (order at tick 2258, `trig` 2259, `ord` = hold where it stood; squads.js `if (!s.trig) standing(...)`). Twice. It has no wheel, so the player cannot change that either. The same for any squad: with `hold` it stops, with `fight` it turns to the enemy within its leash. Dragging away does not break off a fight. A hold on the squad (0.5 s = retreat) would have; in two matches nothing on the screen told me it exists.
+2. **Dragging a card out diagonally takes the neighbours along.** `cardsBetween` counts rows; dragging the lancer card also took the tug off its star, a picket and the flagship. Then dragging any of them moves all four until one taps empty space.
+3. "Screen" pressed, "Flag" done: the column shifted because my last drag had changed the selection. The flag went to a squad about to die, and every order was 6 to 7 s late in the middle of the battle. Worst single slip of the match.
+4. "All" dragged, view moved: two squads had died and the button had gone up a row under my finger. The retreat never went out.
+5. "All" always takes the hauling squad off its star too.
+6. A star I had left: held 0.9 s, twice, 45 s apart: "On your rope. The squad must stay." There was no squad. It could not be pulled again. (input.js hold: `winched` and `by === s.me` returns at once; and the rules answer `busy` as long as the last light from it says so.)
+**Could not read**
+- **The army number lies.** It shows strength with the flagship in it (600/620), the check uses cost without it. At 600/620 I could buy 170 more; at 497/920 with 1025 in the bank a frigate was refused, because hurt squads count whole. I sat on money because of that number.
+- Whose move it is after "care": hurt squads leave by themselves, also from hooks; a small word says so for a second.
+- Half-ring on the heavy stars (they come half-pulled and cost nothing): found out from my purse.
+- What the four diamonds are. Hex, sun, fern, fork: after two matches I know them by the bodies, not by the badge. No counter hint anywhere.
+- Ten cards in two columns plus "All" cover the left sixth, and that is where my own squads stand when I look at the enemy.
+**Light delay**: strong. See 1:48. "-6s" over a dying ship is the best thing in the interface.
+**Falling stars**: greedy three times. **Door**: no. I looked at the time once, to see whether I could ignore it.
+**Money** 1757 at the end.
+**Again?** Yes, at once. The one change: a squad that is told to leave, leaves.
+
+## 3. slow (me) v fall, level 2, seed 7, snapshot dd5bf7a: **won at 2:37**. Sum 26 : 12 (theirs flung to 0). Door 5:30 away.
+**Timeline**
+- 0:12 one mote sent alone to the lamp. The white ring round it said it would soon be cut off, so I sent a second one behind as the link. First decision that only this people has; I like it.
+- 0:33 both motes on an anchor that was pulling the heavy star alone: anchor dead. Proud for four seconds, then two squads landed on them and both were gone (one dead, one limping home). Perfect counter-punch, my fault: I stood still on one point.
+- 1:09 purple trails leave the lamp. I did not know where they would land, so I marched my four squads out of the place where they stood. They were not coming for me at all. The fear was real and good; the reading was a guess.
+- 1:15 both heavy stars for me, one of them already half pulled by the enemy. Greedy and right.
+- 1:35 to 1:45 the only real battle, at the lamp, while both ropes held. Won.
+- 1:54 five squads to its core in one thought. Nobody there. Over.
+**No decision over 15 s**: 0:44 to 0:53 almost; 1:58 to 2:15 (march across the empty right half).
+**Misread orders**
+1. A large circle did not take a mote I meant. The circle is a flat ellipse on the screen, the finger measures it sideways, and squads inside are ringed only while the finger is down, not after, when one stops to think. I saw it 8 s later when only the bulk had moved. The left-behind mote nearly became a stray.
+2. Two spines stood hooking while a needle and a stone killed the bulk three cells away. Hooking squads look on.
+**Could not read**
+- Where a throw will land. The trail is lovely; the place is what I need.
+- "Volley" and "Close up": two more words, no hint what differs from March. Used Volley once, saw no difference.
+- The badge of my own mote under the sum plate at the start (the top one of the line).
+**Fixed since matches 1 and 2, seen here**: the dial round a star (line done, dots left, colour when pulled, grey when not) can be read at once; a star I had left could be taken up again; "All" has its own corner and stays there.
+**Light delay**: only as the 1 to 4 s on the cards. For this people the delay is the circle, and a small circle felt instant. I never had to pay for a big one, so the main idea of the people did not bite.
+**Falling stars**: yes. **Door**: no. **Money**: 918 at the end, cap again.
+**The enemy**: went for 6 and 8 with one squad each, spent its throws on a far star while I took the middle, and did not come home until the hooks were on. No last stand came this time (its stars went out, no new squads that I saw).
+**Again?** Yes, against something harder. The one change: make big circles tempting (the more squads in one thought, the harder the first blow, and say the number on the circle).

@@ -1,7 +1,7 @@
 /* Missions: starting forces, goals and deterministic triggers, run at the end of the step. Pure data; functions (api) => value are allowed if pure.
    Positions 256 = 1 cell, origin = lamp. Times in ticks (20 = 1 s). p = player. "tag" = your own name for a squad.
    MISSION { id, map, players:[{faction, team}], options:{light, door, winch, buy, leave, thin, cut}, start, goals:[{id,key,if}], triggers, win: COND, lose: COND, hero: 0, enemy: 1 }
-   START   (replaces the standard set-up; standard:true keeps it)  squads:[SQUAD], pulled:[{p,star}] (star = index), stars:[{i | kind,x,y, off:true}] (change or add), players:[{money, cap, income, grip}],
+   START   (replaces the standard set-up; standard:true keeps it)  squads:[SQUAD], pulled:[{p,star}] (star = index), stars:[{i | kind,x,y, off:true}] (change or add), players:[{money, cap, income, grip (percent)}],
            sum (base mass), clock: ticks (how far the field has already shrunk), still:true (no drift), day: tenths of a day at tick 0, fall:true (oneWay and asks from the campaign's one clock, fall.js),
            flags, timers:[TIMER], flag: tag, deny:[command types], may:[command types of another people the hero may use]
    SQUAD   { p, unit, x, y, tag, n, hpPct, then, order: COMMAND without squad, ai: AI, asleep, keep }     unit may be of any people. p:3 = the stray part
@@ -19,7 +19,7 @@
    COND also: ringPast:[ringId, tag] or [ringId, x, y], standing:[tag, then].  star:{tag,..} as well as star:{i,..}.  win: p with why:'my word' -> result.why.
    start.stars may be {kind,x,y,tag,p} entries together with start.bare:true (the map's own stars are left out).  start.players[p].ceasefire.  start.campaign: day in tenths = day, still door, fall:true in one word.
    api for functions: tick, flags, sum, asks, oneWay, alive(tag), near(tag,x,y,r), anyNear(p,x,y,r), dist(tag,tag), star(tag) -> {x,y,st,by,prog}, squads(p), pulled(p), money(p), grip(p), fired, events */
-import { UNITS, STRAY, THROW, LIGHT, D } from './data.js';
+import { CORE, UNITS, STRAY, THROW, LIGHT, D } from './data.js';
 import { squadOf, spawnSquad, emit, starOf, near, radiusAt, kill, hurt, hpMaxOf, hostile, massOf, idiv, dist } from './core.js';
 import { apply } from './commands.js';
 import { starIn, sumOf, out } from './stars.js';
@@ -40,12 +40,13 @@ export function setupMission(g, m, carried) {
   list(st.players).forEach((q, p) => { if (!q) return; const pl = g.players[p]; if (q.money !== undefined) pl.money = q.money * 100; if (q.cap) pl.capPlus = q.cap; if (q.income) pl.incomePlus = q.income * 100; if (q.ceasefire) { pl.ceasefire = true; for (const z of g.players) z.know.truce[p] = 1; } });
   if (g.fall) wayAt(g);
   for (const q of list(st.pulled)) take(g, q.star, q.p);
+  list(st.players).forEach((q, p) => { if (q && q.grip) g.cores[p].grip = idiv(g.cores[p].max * q.grip, 100); }); // percent
   for (const q of list(st.timers)) addTimer(g, q);
   for (const q of list(st.squads)) spawn(g, q);
   if (st.flag) { const s = byTag(g, st.flag); g.players[s.p].flag.sq = s.id; }
 }
 function star(g, q) { const w = g.addStar(q); if (q.tag) g.mission.stars[q.tag] = w.id; if (q.p !== undefined && q.p >= 0) take(g, g.stars.indexOf(w), q.p); }
-function take(g, i, p) { const w = g.stars[i]; w.by = p; starIn(g, w, null, true); for (const pl of g.players) { pl.know.in[w.id] = 1; pl.know.stars[p].push(w.id); pl.know.sum += w.mass; } }
+function take(g, i, p) { const w = g.stars[i], c = g.cores[p]; w.by = p; starIn(g, w, null, true); c.max += CORE.perMass * w.mass * 20; c.grip += CORE.perMass * w.mass * 20; for (const pl of g.players) { pl.know.in[w.id] = 1; pl.know.stars[p].push(w.id); pl.know.sum += w.mass; } }
 function addTimer(g, q) { const T = g.mission.timers.filter((z) => z.id !== q.id); T.push({ id: q.id, key: q.key || '', at: g.tick + q.ticks }); g.mission.timers = T; }
 function spawn(g, q) {
   const s = spawnSquad(g, q.p, q.unit, q.x, q.y, { n: q.n, then: q.then });

@@ -5,10 +5,20 @@ import { eyeOf } from './light.js';
 import { giveBack } from './stars.js';
 import { aim, launch } from './throw.js';
 
+const enemy = (g, s, q) => !q.dead && !q.fly && hostile(g, s.p, q.p) && !(s.p < 3 && q.p === STRAY && fac(g, s.p) === 'slow') && !(s.p === STRAY && fac(g, q.p) === 'slow');
+const contact = (g, s) => Math.max(UNITS[s.unit].sight, rangeOf(g, s));
+const wary = (s) => s.then === 'hold' || s.then === 'back';
+// An order to march beats the standing order. Whoever is in contact when it arrives has not been "met": with hold or back nothing counts until the squad has got clear of them all;
+// with fight or surround those it is led away from are left alone, those it is led towards are fought. s.met = whom it does not count
+export function depart(g, s) {
+  const o = s.ord; s.met = []; if (!o || o.type !== 'go' || s.then === 'ignore') return; const r = contact(g, s), dx = o.x - s.x, dy = o.y - s.y, d = dist(o.x, o.y, s.x, s.y);
+  for (const q of g.squads) if (enemy(g, s, q) && near(q, s, r)) { const x = q.x - s.x, y = q.y - s.y; if (wary(s) || !(near(q, o, rangeOf(g, s)) || 2 * (dx * x + dy * y) > d * dist(q.x, q.y, s.x, s.y))) s.met.push(q.id); }
+  if (s.met.length) s.tgt = 0;
+}
 const foes = (g, s, r) => { // best target within r: near ones first, those it beats count as nearer
   let best = null, bs = Infinity; const U = UNITS[s.unit];
   for (const q of g.squads) {
-    if (q.dead || q.fly || !hostile(g, s.p, q.p) || (s.p < 3 && q.p === STRAY && fac(g, s.p) === 'slow') || (s.p === STRAY && fac(g, q.p) === 'slow')) continue;
+    if (!enemy(g, s, q) || (s.met.length && s.ord && s.ord.type === 'go' && s.met.includes(q.id))) continue;
     const d = d2(s.x, s.y, q.x, q.y); if (d > r * r) continue;
     let w = d; if (BEATS[U.cls] === UNITS[q.unit].cls) w = w * 0.6; if (q.id === s.tgt) w = w * 0.6; if (q.id === s.mark) w = 0; if (UNITS[q.unit].cls === 'special') w = w * 0.85;
     if (w < bs) { bs = w; best = q; }
@@ -59,6 +69,7 @@ export function updateSquads(g) {
     if (s.unit === 'frigate' && s.p < 3 && t >= s.abAt && t - s.hurtT < 5 && s.hp * 100 < hpMaxOf(s) * AUTO.screen) screenUp(g, s);
     if (s.care && t % 10 === s.id % 10 && s.p < 3 && !s.ai) care(g, s);
     const U = UNITS[s.unit], slow = U.faction === 'slow', o = s.ord;
+    if (s.met.length && (t + s.id) % 5 === 0) s.met = s.met.filter((id) => { const q = squadOf(g, id); return q && enemy(g, s, q) && near(q, s, contact(g, s) + D(1)); });
     if ((t + s.id) % 5 === 0 || (s.tgt && (!squadOf(g, s.tgt) || squadOf(g, s.tgt).dead))) { const e = foes(g, s, s.unit === 'needle' || U.cls === 'far' ? Math.max(U.sight, rangeOf(g, s)) : U.sight); s.tgt = e ? e.id : 0; if (!e && s.trig && t - s.trig > 40) s.trig = 0; }
     let e = s.tgt ? squadOf(g, s.tgt) : null; if (e && (e.dead || e.fly)) e = null;
     s.st = 'idle';
@@ -82,30 +93,30 @@ export function updateSquads(g) {
     }
     s.star = 0;
     const hk = hookCore(g, s);
-    if (hk && !(o && o.type === 'go' && s.then === 'ignore' && !near(hk, o, CORE.hookR))) { // at a foreign core: stay, shoot, hang on
+    if (hk && !(o && o.type === 'go' && !near(hk, o, CORE.hookR))) { // at a foreign core: stay, shoot, hang on
       if (!near(hk, s, CORE.hookR - D(1.5))) step(g, s, hk.x, hk.y);
       if (e && dist(s.x, s.y, e.x, e.y) <= rangeOf(g, s)) { fire(g, s, e); s.st = 'fight'; } else s.st = 'hook';
-      if (o && o.type === 'go' && near(hk, o, CORE.hookR)) { s.ord = null; s.home = { x: s.x, y: s.y }; }
-      if (!o || o.type !== 'go') continue; if (s.ord === null) continue;
+      if (o && o.type === 'go') { s.ord = null; s.home = { x: s.x, y: s.y }; }
+      continue;
     }
     if (o && o.type === 'go') {
-      if (e && s.then !== 'ignore') {
+      if (e && s.then !== 'ignore' && !(wary(s) && s.met.length)) {
         if (!s.trig) { standing(g, s, e); if (!s.ord || s.ord.type !== 'go') continue; }
         if (s.then === 'surround' && pincer(g, s, e)) continue;
         const reach = ORDER.chase; // the leash moves on with the march: from where it saw them
         if (dist(e.x, e.y, s.home.x, s.home.y) <= reach + rangeOf(g, s)) { attack(g, s, e); continue; }
       }
-      s.st = 'move'; if (step(g, s, o.x, o.y)) { s.ord = o.stay ? { type: 'hold', x: s.x, y: s.y } : null; s.home = { x: s.x, y: s.y }; s.trig = 0; }
+      s.st = 'move'; if (step(g, s, o.x, o.y)) { s.ord = o.stay ? { type: 'hold', x: s.x, y: s.y } : null; s.home = { x: s.x, y: s.y }; s.trig = 0; if (!wary(s)) s.met = []; }
       continue;
     }
     if (o && o.type === 'hold') { s.st = 'hold'; if (e) { const d = dist(s.x, s.y, e.x, e.y), r = rangeOf(g, s); if (d <= r) fire(g, s, e); else if (dist(o.x, o.y, e.x, e.y) <= r + ORDER.holdR && !s.keep) step(g, s, e.x, e.y); else if (!near(s, o, 40)) step(g, s, o.x, o.y); } else if (!near(s, o, 40)) step(g, s, o.x, o.y); continue; }
     // no order: its place is `home`
     const leash = s.keep ? 0 : s.p === STRAY ? ORDER.stray : slow ? ORDER.body : s.then === 'hold' ? ORDER.holdR : ORDER.idle;
     if (e) {
-      if (!s.trig && !slow && s.p !== STRAY && U.speed && (s.then === 'back' || s.then === 'surround')) { standing(g, s, e); if (s.ord) continue; }
+      if (!s.trig && !s.met.length && !slow && s.p !== STRAY && U.speed && (s.then === 'back' || s.then === 'surround')) { standing(g, s, e); if (s.ord) continue; }
       if (s.then === 'surround' && dist(s.home.x, s.home.y, e.x, e.y) <= leash + rangeOf(g, s) && pincer(g, s, e)) continue;
       const d = dist(s.x, s.y, e.x, e.y), r = rangeOf(g, s);
-      if (d <= r) attack(g, s, e, false); else if (!s.keep && dist(s.home.x, s.home.y, e.x, e.y) <= leash + r && U.speed) attack(g, s, e); else if (!near(s, s.home, 60) && U.speed) step(g, s, s.home.x, s.home.y);
+      if (d <= r) attack(g, s, e, s.keep); else if (!s.keep && dist(s.home.x, s.home.y, e.x, e.y) <= leash + r && U.speed) attack(g, s, e); else if (!near(s, s.home, 60) && U.speed) step(g, s, s.home.x, s.home.y);
       if (d > r && s.st === 'idle' && !U.speed) s.st = 'idle';
     } else if (!near(s, s.home, 60)) { if (U.speed) { step(g, s, s.home.x, s.home.y); s.st = 'move'; } else s.home = { x: s.x, y: s.y }; }
   }

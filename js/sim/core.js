@@ -49,7 +49,7 @@ export const hpMaxOf = (s) => UNITS[s.unit].hp * UNITS[s.unit].n;
 export function spawnSquad(g, p, unit, x, y, o = {}) {
   const U = UNITS[unit], own = g.players[p], id = own ? ++own.seq * 4 + p : ++g.seq * 4 + 3, dx = -x, dy = -y;
   const s = { id, p, unit, n: o.n || U.n, hp: (o.n || U.n) * U.hp, x, y, face: face32(dx, dy), ord: null, then: 'fight', home: { x, y }, st: 'idle', tgt: 0, cd: 0, abAt: 0, star: 0,
-    screen: 0, pin: 0, side: 0, ax: 0, ay: 0, sync: 0, close: 0, slow: 0, held: 0, hurtT: -1000, hurtBy: -1, cutT: 0, backT: 0, trig: 0, chargeAt: 0, care: true, sick: false, fly: null, moved: 0, dead: false, keep: false };
+    screen: 0, pin: 0, side: 0, ax: 0, ay: 0, met: [], sync: 0, close: 0, slow: 0, held: 0, hurtT: -1000, hurtBy: -1, cutT: 0, backT: 0, trig: 0, chargeAt: 0, care: true, sick: false, fly: null, moved: 0, dead: false, keep: false };
   if (o.then) s.then = o.then;
   g.squads.push(s); g._sq.set(id, s);
   return s;
@@ -75,6 +75,7 @@ export function kill(g, s, by = -1, quiet = false) {
   if (s.ord && s.ord.paid) emit(g, 'reward', { amount: idiv(s.ord.paid, 100), pay: s.ord.paid, why: 'back', x: s.x, y: s.y, to: s.p }, { p: s.p });
   s.dead = true; s.n = 0; s.hp = 0; s.fly = null; g.anyDead = true;
   if (!quiet) emit(g, 'squadLost', { squad: s.id, unit: s.unit, owner: s.p, by, x: s.x, y: s.y });
+  if (s.p === STRAY && g.players[s.from]) emit(g, 'apartLost', { squad: s.id, unit: s.unit, x: s.x, y: s.y }, { p: s.from });
   if (s.p < g.players.length) g.players[s.p].lost++;
   if (by >= 0 && by < g.players.length && by !== s.p) g.players[by].killed++;
 }

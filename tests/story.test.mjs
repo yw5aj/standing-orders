@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { i18n, missions } from '../js/story/index.js';
-import { play, PLANS, text } from './story_play.mjs';
+import { play, PLANS, text, without } from './story_play.mjs';
 const flat = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? flat(v, p + k + '.') : [p + k]));
 test('both languages say the same things', () => assert.deepEqual(flat(i18n.zh).sort(), flat(i18n.en).sort()));
 for (const m of missions) {
@@ -29,3 +29,21 @@ test('m9 keeps the clock: door, rim, answer, end, and nothing shows the door', (
   const near = r.said.filter((e) => Math.abs(e[0] - 558.5) < 0.6).map((e) => e[2]); assert.deepEqual(near.filter((k) => !k.endsWith('.report')), []);
   assert.ok(!play(m, plans.m9(null)).keys.some((k) => ['gone', 'days', 'loose'].includes(k)));
 });
+
+// Whoever dies, and whenever: the mission goes on to an end that can be seen coming, never to its time limit with nothing left to do. STORY=full: every tag at six moments, and every set of flags.
+const FULL = process.env.STORY === 'full', limit = (m) => ((m.lose.any || []).find((c) => c && c.at) || { at: Infinity }).at / 20;
+for (const m of missions) test(`${m.id}: any named squad may die at any time`, () => {
+  const base = play(m, PLANS[m.id]()), own = m.start.squads.filter((q) => q.p === 0).map((q) => q.tag), all = Object.keys(base.g.mission.tags), few = own.filter((t) => t !== m.start.flag);
+  const cases = FULL ? all.flatMap((t) => [0, 0.15, 0.3, 0.45, 0.6, 0.8].map((f) => [[t], f])) : [...own, ...m.start.squads.filter((q) => q.p).map((q) => q.tag)].map((t, i) => [[t], [0, 0.3, 0.6][i % 3]]);
+  for (const [tags, f] of [...cases, [few, 0], [few, 0.4]]) { const r = play(m, without(PLANS[m.id](), tags, f * base.seconds)); assert.ok(r.winner !== null && r.seconds < limit(m), `without ${tags} from ${Math.round(f * base.seconds)} s: ended ${r.winner} at ${r.seconds} s`); }
+});
+// what earlier missions leave, given in the way js/ui/main.js does it: a mission's own keepFlags taken out
+const sets = (L) => L.reduce((o, l) => o.flatMap((a) => l.map((b) => ({ ...a, ...b }))), [{ signed: 1 }]);
+const LEFT = { m3: [{}, { deal_yes: 1 }, { deal_yes: 1, deal_broke: 1 }], m4: [{ rest_free: 1 }, { joined: 1 }], m5: [{}, { ship: 1 }], m6: [{ engage: 1, cr_pull: 1 }, { engage: 1, cr_fling: 1 }] };
+const NEEDS = { m6: { way: (F) => F.rest_free, eastdoor: (F) => F.deal_yes && !F.deal_broke }, m7: { drink: (F) => F.rest_free, passing: (F) => F.rest_free, twelve: (F) => F.ship }, m8: { three: (F) => F.rest_free, metoo: (F) => F.rest_free, arrive: (F) => F.ship }, m9: { going: (F) => F.rest_free, letter: (F) => !F.ship, letter12: (F) => F.ship, bright: (F) => !F.ship, bright12: (F) => F.ship } };
+for (const id of ['m6', 'm7', 'm8', 'm9']) test(`${id}: wins, and says the right lines, with ${FULL ? 'every' : 'the first and the last'} set of earlier choices`, () => {
+  const m = missions.find((q) => q.id === id), S = sets([LEFT.m3, LEFT.m4, LEFT.m5, ...(id === 'm6' ? [] : [LEFT.m6])]);
+  for (const F0 of FULL ? S : [S[0], S[S.length - 1]]) { const F = { ...F0 }; for (const k of m.keepFlags || []) delete F[k]; const r = play(m, PLANS[id](), { flags: F }); assert.equal(r.winner, 0, JSON.stringify(F)); for (const k in NEEDS[id]) assert.equal(r.keys.includes(k), !!NEEDS[id][k](F), `${k} ${JSON.stringify(F)}`); }
+});
+test('m8: throwing as fast as the game asks to does not lose it', () => { const m = missions.find((q) => q.id === 'm8'); let next = 30; const r = play(m, (v, s) => { const q = s >= next && v.mission.flags.sum >= 970 && v.me.pulled.find((w) => !w.fling); if (!q) return []; next = s + 14; return [{ p: 0, type: 'fling', star: q.id, x: -6656, y: 10240 }]; }); assert.equal(r.winner, 0, `ended ${r.seconds} s`); });
+test('m4: the hint about the threads comes twice at most, the second time in other words', () => { const k = play(missions.find((q) => q.id === 'm4'), () => []).keys.filter((q) => /^tCut/.test(q)); assert.deepEqual(k, ['tCut', 'tCut2']); });
