@@ -33,7 +33,8 @@ export function slow(m) {
   // --- losing: close up towards home. Something falling on us: the same
   const f = m.foeAt(c, 10, 160), falling = (m.v.flying || []).some((q) => q.owner !== m.p && near({ x: q.x + q.vx / 16 * 30, y: q.y + q.vy / 16 * 30 }, c, 6));
   if (!P.rush && t - (m.closed || -999) > 180 && ((f > my * 1.6 && !near(c, home, 6)) || (falling && ring(all).r < 7 && !m.miss()))) { if (say(91, body.length ? body : all, 'close', falling ? c : toward(c, home, 6))) m.closed = t; }
-  const go = (w, list, to, again = 220) => { if (!list.length) return false; const stale = list.filter((s) => { const j = m.job(s); return !(j.to && j.sig === 'go' && near(j.to, to, 2.5) && t - j.at < again); }); if (stale.length < Math.max(1, list.length * 0.5) || list.every((s) => near(s, to, 2.6))) return false; return say(w, list, 'go', to); };
+  const go = (w, list, to, again = 220) => { if (!list.length) return false; const o = mid(list); if (list.length > 2 && L.lead && dist(o, to) > 12) { if (ring(list).r > 8.5 && !list.some((s) => s.state === 'fight')) return say(w, list, 'go', o); to = toward(o, to, 10); again = Math.min(again, 110); } // in steps: the quick ones must not run ahead of the heavy ones
+    const stale = list.filter((s) => { const j = m.job(s); return !(j.to && j.sig === 'go' && near(j.to, to, 2.5) && t - j.at < again); }); if (stale.length < Math.max(1, list.length * 0.5) || list.every((s) => near(s, to, 2.6))) return false; return say(w, list, 'go', to); };
   // --- somebody at our core or at a rope
   const post = [home, ...m.stars.filter((q) => q.by === m.p && q.state === 'winched')].map((h) => ({ h, f: m.foeAt(h, h === home ? 12 : 8, 200) })).filter((q) => q.f > 25).sort((a, b) => b.f - a.f)[0];
   if (post && body.length && (post.h === home || post.f < my * 1.6)) { const x = foes.filter((q) => near(q, post.h, 12)).sort((a, b) => dist(a, post.h) - dist(b, post.h))[0]; go(85, body, x ? m.where(x, 30) : post.h, 140); return; }
