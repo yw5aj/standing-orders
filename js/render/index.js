@@ -223,6 +223,7 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'riv
       case 'claimed': case 'techDone': if (e.x !== undefined) fx.timer(.9, k => fx.decal(DK.shock, x, z, 4.5, teamHex(e.owner ?? e.p ?? me), k, .8)); break;
       case 'sling': case 'slingLand': case 'slingCut': if (inSight(x, z)) { const p = [x, surface(x, z) + 1.2, z]; cast.blast(x, z, e.type === 'sling' ? 2.2 : 3.2, FACTIONS.chord.team, .8); cast.sparks(p, 0, 0, 14, 0xf3c4ff); } break;
       case 'coreHit': fx.shake = Math.max(fx.shake, .12); break;
+      case 'wave': cast.surge(e.x0 / C, e.y0 / C, e.x1 / C, e.y1 / C, e.dx, e.dy, (e.ticks || 40) / 20); break;
       case 'gameOver': break;
     }
   }

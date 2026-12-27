@@ -5,9 +5,9 @@ const base = { wells: [2, 3, 4, 5], bold: 1.05, flee: 0.55, raid: 1, tech: [0, 0
 const S = (o) => ({ ...base, ...o });
 export const STYLES = {
   ebb: {
-    drop: S({ mix: { ferry: 3, caller: 3, slinger: 3, warden: 2, leviathan: 1 }, raid: 2, tech: ['deepVortex', 'undertow'], open: ['ferry', 'caller'] }),
-    flood: S({ mix: { warden: 3, slinger: 3, ferry: 2, caller: 2, leviathan: 1 }, tide: 1, tech: ['longReach', 'undertow'], bold: 0.95, open: ['slinger', 'ferry'] }),
-    dam: S({ mix: { leviathan: 2, slinger: 3, warden: 3, caller: 2, ferry: 1 }, tech: ['longReach', 'seawall'], bold: 1.2, raid: 0.6, relays: 4, goal: { gate: 1.4, relay: 1.3 }, open: ['caller', 'leviathan'] }),
+    drop: S({ mix: { ferry: 3, caller: 2, slinger: 3.5, warden: 1.5, leviathan: 0.7 }, raid: 2, tech: ['deepVortex', 'undertow'], open: ['ferry', 'caller'] }),
+    flood: S({ mix: { warden: 2, slinger: 4, ferry: 2, caller: 1.5, leviathan: 0.8 }, tide: 1, tech: ['longReach', 'undertow'], bold: 0.95, open: ['slinger', 'ferry'] }),
+    dam: S({ mix: { leviathan: 1.6, slinger: 3.6, warden: 2, caller: 1.6, ferry: 1.8 }, tech: ['longReach', 'seawall'], bold: 1.05, raid: 0.8, relays: 4, goal: { gate: 1.4, relay: 1.3 }, open: ['slinger', 'leviathan'] }),
   },
   wane: {
     ash: S({ mix: { stripper: 1.5, thrower: 3, hulk: 3, tinder: 2, furnace: 1.5 }, tech: ['richAsh', 'hullPlate'], wells: [2, 3, 5, 6], burnRich: 1, open: ['thrower', 'hulk'] }),
@@ -17,7 +17,7 @@ export const STYLES = {
   chord: {
     web: S({ mix: { arbalest: 3, piler: 3, mender: 2, bell: 2, glider: 1 }, tech: ['quickQueue', 'resonance'], wells: [2, 4, 6, 7], relays: 4, bold: 1.1, open: ['arbalest', 'mender'] }),
     lance: S({ mix: { glider: 4, arbalest: 3, piler: 2, mender: 1, bell: 1 }, tech: ['quickQueue', 'longSpan'], raid: 2, bold: 0.95, open: ['glider', 'arbalest'] }),
-    toll: S({ mix: { bell: 3, piler: 3, arbalest: 2, mender: 2, glider: 1 }, tech: ['twinLine', 'resonance'], wells: [2, 3, 5, 6], bold: 1.0, relays: 4, goal: { gate: 1.3, relay: 1.2 }, open: ['bell', 'glider'] }),
+    toll: S({ mix: { bell: 1.8, piler: 2, arbalest: 3, mender: 1.3, glider: 1.8 }, tech: ['twinLine', 'resonance'], wells: [2, 3, 5, 6], bold: 1.0, relays: 4, goal: { gate: 1.3, relay: 1.2 }, open: ['arbalest', 'bell'] }),
   },
 };
 // One-trick players. None of them may win more than 60 % against the good styles.

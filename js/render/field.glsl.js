@@ -3,9 +3,18 @@ import { FCOMMON } from './glsl.js';
 import { FIRE, SKY } from './sky.js';
 export const SPAN = [2.72, 1.36];
 export const FIELD_FRAG = FCOMMON + /* glsl */`
-uniform sampler2D uTerr, uGas, uSky, uFlow; uniform vec3 uCam; uniform float uLinkOn, uLevel, uRise; uniform vec2 uAim; uniform vec4 uRing; in vec3 vD; in vec2 vS; out vec4 o;
+uniform sampler2D uTerr, uGas, uSky, uFlow; uniform vec3 uCam; uniform float uLinkOn, uLevel, uRise; uniform vec2 uAim; uniform vec4 uRing; uniform vec3 uCity, uWheat; in vec3 vD; in vec2 vS; out vec4 o;
 ${FIRE}
 float stars(vec2 p, float dens, float sz){ vec2 i = floor(p); float h = hash21(i); if(h < dens) return 0.0; vec2 f = fract(p) - 0.5, j = vec2(fract(h*173.3), fract(h*571.7)) - 0.5; return smoothstep(sz, 0.0, length(f - j*0.6))*(0.25 + 0.75*fract(h*91.0)); }
+#ifdef CITY
+// Wheatport by day, from far above: rings and spokes round the field, roofs of every age, long shadows. h = height of the roof, 0 = street
+vec4 roofs(vec2 g){ vec2 q = g - uCity.xy; float rho = length(q), th = atan(q.y, q.x)*0.159155, ring = floor(rho/0.70), n = floor(6.2832*(ring + 0.5)*0.70/1.05); vec2 f = vec2(fract(rho/0.70), fract(th*n + hash21(vec2(ring, 3.0)))), id = vec2(ring, floor(th*n + hash21(vec2(ring, 3.0)))); id.y = mod(id.y + n*4.0, n);
+  float road = step(0.16, f.x)*step(0.10, f.y); road *= step(0.09, abs(fract(th*8.0 + 0.5) - 0.5)*rho*0.785); vec2 sub = floor(f*vec2(2.0,3.0)); float h = hash21(id*1.7 + sub*7.3 + 2.0); return vec4(road*(0.25 + 0.75*h), id + sub*0.31, h); }
+vec3 city(vec2 g, float rho){ vec4 a = roofs(g); vec2 L = vec2(0.52,-0.42); float b = roofs(g + L*0.27).x, b2 = roofs(g + L*0.11).x, sh = max(step(a.x + 0.38, b), step(a.x + 0.14, b2)); float k = hash21(a.yz*3.1 + 1.0);
+  vec3 roof = mix(vec3(0.34,0.27,0.20), vec3(0.42,0.36,0.29), a.w); roof = mix(roof, vec3(0.36,0.150,0.080), step(0.62, k)); roof = mix(roof, vec3(0.17,0.21,0.24), step(0.86, k)); float park = step(0.90, hash21(floor(a.yz) + 40.0)); roof = mix(roof, vec3(0.115,0.165,0.055)*(0.6 + texture(uGas, g*0.9).b), park);
+  vec3 c = a.x > 0.0 ? roof*(0.80 + 0.35*a.x) : vec3(0.27,0.235,0.19); float walk = a.x > 0.0 ? 0.0 : step(0.93, hash21(floor(vec2(g.x*7.0 + uTime*0.35*sign(hash21(vec2(floor(g.y*7.0),2.0)) - 0.5), g.y*7.0)))); c = mix(c, vec3(0.62,0.50,0.34), walk*0.8);
+  c *= mix(vec3(1.25,1.10,0.86), vec3(0.30,0.33,0.46), sh*(1.0 - 0.6*park)); return c*(0.82 + 0.36*texture(uGas, g*0.045).a); }
+#endif
 float path(float x){ return 27.0 + 9.5*sin(x*0.052 + 2.6) + 3.0*sin(x*0.121 + 0.7); }      // the great river's bed, in cells of its own layer
 vec4 terr(vec2 p){ return texture(uTerr, (p + 4.0)/(uMap.xy + 8.0)); }
 void main(){
@@ -35,9 +44,9 @@ void main(){
 #ifdef CURRENT
   // ---- the disc: the whole ground turns. Threads move at the true speed of the current; the faster, the longer, denser and hotter
   float sp = F.a; vec2 rp = (g - uRing.xy)*vec2(1.0, uRing.z); float rho = length(rp), th = atan(rp.y, rp.x)*0.159155, lod = clamp(log2(90.0*px), 0.0, 5.0), ringN = 0.5;
-  if(sp > 0.05){ float om = uRing.w*sp/(6.2832*max(rho, 3.0)), p1 = fract(t*0.25), p2 = fract(t*0.25 + 0.5);                       // two lives cross-faded: any shear, no tearing
+  if(sp > 0.02){ float on = smoothstep(0.02, 0.45, sp), om = uRing.w*sp/(6.2832*max(rho, 3.0)), p1 = fract(t*0.25), p2 = fract(t*0.25 + 0.5);                       // two lives cross-faded: any shear, no tearing
     float n1 = textureLod(uGas, vec2((th - om*(p1 - 0.5)*4.0)*2.0, rho*0.215), lod).r, n2 = textureLod(uGas, vec2((th - om*(p2 - 0.5)*4.0)*2.0 + 0.37, rho*0.215 + 0.5), lod).a;
-    ringN = 0.5 + (mix(n1, n2, abs(p1*2.0 - 1.0)) - 0.5)*1.5; float q = clamp(sp/2.3, 0.0, 1.0); c = mix(c, vec3(0.030,0.0035,0.0020)*(0.7 + 1.8*q), 0.62); c += mix(vec3(0.30,0.034,0.011), vec3(1.15,0.30,0.055), q)*smoothstep(mix(0.58,0.42,q), 0.98, ringN)*mix(0.42, 0.72, q); }
+    ringN = 0.5 + (mix(n1, n2, abs(p1*2.0 - 1.0)) - 0.5)*1.5; float q = clamp(sp/2.3, 0.0, 1.0); c = mix(c, vec3(0.030,0.0035,0.0020)*(0.7 + 1.8*q), 0.62*on); c += on*mix(vec3(0.30,0.034,0.011), vec3(1.15,0.30,0.055), q)*smoothstep(mix(0.58,0.42,q), 0.98, ringN)*mix(0.42, 0.72, q); }
 #endif
 
   // ---- the plane: the flood lays thin bright threads over low ground
@@ -69,6 +78,11 @@ void main(){
     c += exp(-abs(dd - 0.02)*mix(11.0,8.0,fk))*vec3(1.7,0.80,0.26)*mix(0.30,0.62,fk) + vec3(0.30,0.050,0.010)*exp(-max(0.0,-dd)*3.4)*step(dd,0.0)*(0.25 + 0.55*fk); }
   }
 
+#ifdef CITY
+  float rho = length(g - uCity.xy);
+  if(hi < 0.04 && rho < uCity.z + 1.6){ float e = uCity.z - rho, south = smoothstep(-0.2, 0.6, (g.y - uCity.y)/uCity.z); if(e > 0.0){ c = city(g, rho)*smoothstep(0.0, 0.10, e); c = mix(c, vec3(0.70,0.62,0.50), 1.0 - smoothstep(0.10, 0.16, abs(e - 0.25))); }
+    else { vec2 wq = vec2(atan(g.y - uCity.y, g.x - uCity.x)*uCity.z*6.0, -e*6.0); c = mix(c, vec3(0.030,0.024,0.022) + step(0.80, hash21(floor(wq)))*vec3(0.55,0.34,0.13)*step(0.3, fract(wq.x))*step(0.35, fract(wq.y)), step(-e, 1.5*south)); } }
+#endif
   // ---- the crest of the dam from very far above: ribs, sunken channels that carry plasma, towns along the rim with their traffic
   if(hi > -0.03){
     vec4 A = texture(uGas, g*0.021 + 0.2); float grime = texture(uGas, g*0.13).b, bay = floor(g.x/6.0), inb = g.x - bay*6.0; vec3 deck = vec3(0.0125,0.0120,0.0160)*(0.55 + 0.9*A.r)*(0.75 + 0.5*grime);
@@ -89,20 +103,32 @@ void main(){
 #endif
     if(hi < 0.4){ vec2 gr = vec2(terr(g + vec2(0.3,0.0)).r, terr(g + vec2(0.0,0.3)).r) - K.r, nn = -gr/(length(gr) + 0.002);
       lit += (1.0 - smoothstep(0.045, 0.045 + px*1.3, abs(hi - 0.05)))*(LKEY*0.40*max(0.0, dot(nn, vec2(0.77,-0.63))) + LGI*0.70*max(0.0, dot(nn, vec2(-0.78,-0.62))) + vec3(0.040,0.016,0.009)); }
+#ifdef CITY
+    lit = mix(vec3(0.30,0.26,0.205), vec3(0.24,0.20,0.155), step(0.5, fract(length(g - uCity.xy)*0.8)))*(0.85 + 0.3*grime)*vec3(1.2,1.07,0.86);
+    { vec2 w = g - uWheat.xy; float wr = length(w), ed = uWheat.z - wr; if(ed > -0.30){ float wind = texture(uGas, g*vec2(0.050,0.085) - t*vec2(0.055,0.018)).r, tuft = texture(uGas, g*0.95).b*0.6 + texture(uGas, g*2.3 + 0.3).b*0.5, rows = 0.5 + 0.5*sin((w.x*0.8 + w.y*0.6)*13.0 + (wind - 0.5)*7.0);     // the wheat, with the wind going over it
+      vec3 wh = mix(vec3(0.40,0.245,0.045), vec3(1.00,0.70,0.20), clamp(tuft*0.55 + smoothstep(0.35,0.75,wind)*0.55 + rows*0.16 - 0.12, 0.0, 1.0)); wh = mix(wh, vec3(0.36,0.29,0.19), max(1.0 - smoothstep(0.10, 0.16, abs(w.x*0.8 + w.y*0.6)), 1.0 - smoothstep(0.08, 0.14, abs(w.x*0.6 - w.y*0.8)))); wh *= 1.0 - 0.45*smoothstep(0.55, 0.0, ed)*step(0.0, dot(w, vec2(0.5,-0.5))); lit = mix(vec3(0.60,0.53,0.43), wh, smoothstep(-0.02, 0.03, ed)); } }
+#endif
     c = mix(c, lit, smoothstep(-0.03, 0.03, hi)); }
   else if(wall > 0.5){ float k = wy/1.44; vec2 wq = vec2(g.x*9.0, wy*10.0), wf = fract(wq); float hh = hash21(floor(wq)), rib = smoothstep(0.40,0.5,abs(fract(g.x/1.5) - 0.5));
     c = vec3(0.013,0.011,0.015)*(1.3 - 0.7*rib) + vec3(0.40,0.075,0.016)*k*k*(0.25 + 0.65*fl)*(1.0 - 0.5*rib) + step(0.86,hh)*step(0.35,wf.x)*step(0.40,wf.y)*vec3(1.4,0.75,0.26)*0.7*(1.0 - k)*(1.0 - rib); }
 
+#ifdef CITY
+  { vec2 sun = vS - vec2(1.05, 1.10); c += vec3(0.42,0.33,0.20)*exp(-dot(sun,sun)*1.1) + vec3(0.050,0.036,0.020); }    // the day itself: the dwarf is up
+#endif
   // ---- sight, link, borders
   c += vec3(0.10,0.045,0.02)*dynLight(vec3(g.x, 0.0, g.y), vec3(0.0,1.0,0.0))*(0.35 + smoothstep(-0.03,0.03,hi));
-  float gy = dot(c, vec3(0.35,0.45,0.2)); c = mix(vec3(gy)*vec3(0.75,0.72,1.00), c, 0.68 + 0.32*vis)*(0.30 + 0.70*vis);
+  float gy = dot(c, vec3(0.35,0.45,0.2)); c = mix(vec3(gy)*vec3(0.75,0.72,1.00), c, 0.68 + 0.32*vis)*(DARK + (1.0 - DARK)*vis);
   if(uLinkOn > 0.0){ float f = (fg.g - 0.5)*32.0, aa = 0.05 + fwidth(f), ed = 1.0 - smoothstep(0.05, 0.05 + aa, abs(f) - 0.05), dash = step(0.32, fract((g.x + g.y)*0.42 - t*0.25)), inner = smoothstep(0.0,0.2,f)*(1.0 - smoothstep(0.0,2.4,f));
     c *= 1.0 - inMap*uLinkOn*(1.0 - smoothstep(-0.3,0.2,f))*0.42; c += inMap*uLinkOn*vec3(0.42,0.78,1.0)*(ed*(0.35 + 0.65*dash) + inner*0.10); }
   float od = max(max(-g.x, g.x - uMap.x), max(-g.y, g.y - uMap.y)); c += vec3(0.16,0.20,0.30)*(1.0 - smoothstep(0.03, 0.03 + px*1.5, abs(od)))*step(0.55, fract((g.x + g.y)*0.5))*0.6; c *= 1.0 - 0.35*smoothstep(0.0, 3.0, od);
   o = vec4(grade(c), 1.0);
 }`;
 /** The backdrop at small size: drawn once every few frames, sampled once per pixel in play. sqrt-coded, dithered. */
-export const SKY_FRAG = FCOMMON + `uniform sampler2D uGas; in vec2 vS; out vec4 o;\n${SKY}
+export const SKY_FRAG = FCOMMON + `
+#ifndef GIANTR
+#define GIANTR 1.42
+#endif
+uniform sampler2D uGas; in vec2 vS; out vec4 o;\n${SKY}
 void main(){ vec2 s = vS*vec2(${SPAN[0] / 2},${SPAN[1] / 2}); float t = uTime; vec3 c = vec3(0.0036,0.0032,0.0075); float n = texture(uGas, s*0.21 + 0.17).r*0.6 + texture(uGas, s*0.55 + 0.55).a*0.4;
-  c += vec3(0.013,0.0036,0.0080)*smoothstep(0.45,0.80,n) + vec3(0.002,0.0055,0.015)*smoothstep(0.55,0.25,n); c = giant(s - vec2(-1.30, 1.31), 1.42*(1.0 + 0.018*uTide), t*3.0, 1.0, c); c += dwarf(s - vec2(0.80, 0.335), t);
+  c += vec3(0.013,0.0036,0.0080)*smoothstep(0.45,0.80,n) + vec3(0.002,0.0055,0.015)*smoothstep(0.55,0.25,n); c = giantFar(s - vec2(-1.30, 1.31), GIANTR*(1.0 + 0.018*uTide), t*3.0, c); c += dwarf(s - vec2(0.80, 0.335), t);
   o = vec4(sqrt(clamp(c*0.25, 0.0, 1.0)) + (hash21(gl_FragCoord.xy) - 0.5)/255.0, 1.0); }`;
