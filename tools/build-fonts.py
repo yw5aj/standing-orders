@@ -27,5 +27,6 @@ got |= set('×▪')  # × is in the Latin typeface, the small square is drawn by
 lat = [chr(c) for c in list(range(0x20, 0x7f)) + list(range(0xa0, 0x100))] + list('–—−‘’“”…•×')
 for w in (300, 400, 500): cut(f'{nm}/@fontsource/chakra-petch/files/chakra-petch-latin-{w}-normal.woff2', f'{out}/la-{w}.woff2', lat, ['*'])
 cut(f'{nm}/@fontsource/chakra-petch/files/chakra-petch-latin-500-normal.woff2', f'{out}/nu-500.woff2', lat, ['*']); even(f'{out}/nu-500.woff2', 596)
+cut(f'{nm}/@fontpkg/glow-sans-sc/GlowSansSC-Normal-Regular.otf', f'{out}/pp-400.woff2', lat, ['kern'])  # Latin and printed figures on paper: nothing technical there
 f = TTFont(f'{out}/nu-500.woff2'); print('digits', {f['hmtx'][f.getBestCmap()[ord(c)]][0] for c in '0123456789'})
 json.dump(''.join(sorted(got)), open(out + '/chars.json', 'w'), ensure_ascii=False)

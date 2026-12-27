@@ -49,7 +49,8 @@ export class Session {
   }
   tick() {
     const cmds = this.queue; this.queue = [];
-    this.bots.forEach((b, i) => { if (!b) return; try { for (const c of b.think(this.m.sim.view(this.game, i)) || []) cmds.push({ ...c, p: i }); } catch (e) { if (!this.botDead) console.error('[so] bot', e); this.botDead = true; } });
+    // the very first opponent is half asleep: it looks up every four seconds
+    this.bots.forEach((b, i) => { if (!b || (this.cfg.dull && this.view.tick % 80)) return; try { for (const c of b.think(this.m.sim.view(this.game, i)) || []) cmds.push({ ...c, p: i }); } catch (e) { if (!this.botDead) console.error('[so] bot', e); this.botDead = true; } });
     this.m.sim.step(this.game, cmds); this.prev = this.view; this.view = this.look(); if (this.onTick) this.onTick(this.view, this.prev);
   }
 }
