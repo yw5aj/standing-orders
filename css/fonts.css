@@ -1,0 +1,15 @@
+/* Oxanium for figures and Latin, Noto Sans SC for Chinese; both SIL OFL 1.1 (css/fonts). Cut by tools/build-fonts.py. */
+@font-face{font-family:"SO Sans";font-weight:100 200;font-display:swap;src:url(fonts/sc-200.woff2) format("woff2")}
+@font-face{font-family:"SO Sans";font-weight:100 200;font-display:swap;src:url(fonts/sp-200.woff2) format("woff2");unicode-range:U+B7,U+2014,U+2018-201D,U+2026}
+@font-face{font-family:"SO Sans";font-weight:300;font-display:swap;src:url(fonts/sc-300.woff2) format("woff2")}
+@font-face{font-family:"SO Sans";font-weight:300;font-display:swap;src:url(fonts/sp-300.woff2) format("woff2");unicode-range:U+B7,U+2014,U+2018-201D,U+2026}
+@font-face{font-family:"SO Sans";font-weight:400 500;font-display:swap;src:url(fonts/sc-500.woff2) format("woff2")}
+@font-face{font-family:"SO Sans";font-weight:400 500;font-display:swap;src:url(fonts/sp-500.woff2) format("woff2");unicode-range:U+B7,U+2014,U+2018-201D,U+2026}
+@font-face{font-family:"SO Sans";font-weight:600 900;font-display:swap;src:url(fonts/sc-700.woff2) format("woff2")}
+@font-face{font-family:"SO Sans";font-weight:600 900;font-display:swap;src:url(fonts/sp-700.woff2) format("woff2");unicode-range:U+B7,U+2014,U+2018-201D,U+2026}
+@font-face{font-family:"SO Num";font-weight:100 300;font-display:swap;src:url(fonts/ox-300.woff2) format("woff2");unicode-range:U+20-7E,U+A0-B6,U+B8-FF}
+@font-face{font-family:"SO Latin";font-weight:100 300;font-display:swap;src:url(fonts/ox-300.woff2) format("woff2")}
+@font-face{font-family:"SO Num";font-weight:400 500;font-display:swap;src:url(fonts/ox-500.woff2) format("woff2");unicode-range:U+20-7E,U+A0-B6,U+B8-FF}
+@font-face{font-family:"SO Latin";font-weight:400 500;font-display:swap;src:url(fonts/ox-500.woff2) format("woff2")}
+@font-face{font-family:"SO Num";font-weight:600 900;font-display:swap;src:url(fonts/ox-700.woff2) format("woff2");unicode-range:U+20-7E,U+A0-B6,U+B8-FF}
+@font-face{font-family:"SO Latin";font-weight:600 900;font-display:swap;src:url(fonts/ox-700.woff2) format("woff2")}

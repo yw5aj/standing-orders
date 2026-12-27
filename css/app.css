@@ -1,6 +1,6 @@
 /* Black space, ember on one side, white-blue light on the other. Ember (--lumen) is the world and what it pays; white-blue (--call) is an order: only what the player can act on now wears it. */
-:root{--ink:#08070a;--slate:#17141a;--lift:#262029;--plate:rgba(11,9,13,.91);--rule:rgba(224,204,192,.2);--paper:#f2ede7;--dim:#a89f9b;--call:#c9deff;--bad:#ff6a56;--good:#7fd99a;--lumen:#ffb27a;--mine:#5fe3c0;
---side:32px;--serif:"Noto Serif SC","Noto Serif CJK SC","Source Han Serif SC","Songti SC",Georgia,serif;--sans:system-ui,-apple-system,"Noto Sans SC","Noto Sans CJK SC","PingFang SC",sans-serif}
+:root{--ink:#05070c;--slate:#111722;--lift:#1b2433;--plate:rgba(7,10,17,.86);--rule:rgba(176,204,255,.22);--paper:#eef3fb;--dim:#9aa6b8;--call:#c9deff;--bad:#ff6a56;--good:#7fd99a;--lumen:#ffb27a;--mine:#5fe3c0;
+--side:32px;--sans:"SO Num","SO Sans",system-ui,-apple-system,"Noto Sans SC","PingFang SC",sans-serif;--serif:var(--sans)}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--paper);font:15px/1.35 var(--sans);overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}

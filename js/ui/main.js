@@ -75,7 +75,7 @@ class App {
   lineEnds(l) { const s = this.session; if (l.x0 !== undefined) return { a: { x: l.x0, y: l.y0 }, b: { x: l.x1, y: l.y1 } }; if (l.ax !== undefined) return { a: { x: l.ax, y: l.ay }, b: { x: l.bx, y: l.by } }; const a = s.st(l.a), b = s.st(l.b); return a && b ? { a, b } : null; }
 
   // ---------------------------------------------------------------- small services
-  sound(n) { try { this.audio && this.audio.ui(n); } catch (e) { console.warn('[so] audio', e); } }
+  sound(n) { this.sndAt = performance.now(); try { this.audio && this.audio.ui(n); } catch (e) { console.warn('[so] audio', e); } }
   cue(k) { try { this.audio && this.audio.cue && this.audio.cue(k); } catch (e) { console.warn('[so] audio', e); } }
   /** sys: the game speaks by itself. While a story line is up, it does not. */
   toast(s, sys) { if (!this.hud || this.quietScene || (sys && this.storyUp())) return; this.hud.toast(s); }
@@ -140,7 +140,7 @@ class App {
   }
   end() { if (this.input) this.input.dispose(); this.input = null; if (this.press) this.press.cancel(); this.press = null; this.session = null; this.radioQ = []; { const H = $('hud'); H.hidden = true; H.className = ''; for (const k of Object.keys(H)) if (k.startsWith('_c')) delete H[k]; } this.quietScene = false; this.cine = null; if (this.overlay) this.overlay.clear(); $('hand').hidden = true; }
   toTitle() { this.end(); this.audio && this.audio.scene && this.audio.scene('title'); this.screens.show('title'); }
-  togglePause(on) { const s = this.session; if (!s || s.over()) return; on = on ?? !s.paused; if (on === s.paused && on) return; s.paused = on; this.input.abort(); this.press && this.press.cancel(); if (!on && this.quietScene) this.sceneAt = performance.now(); if (on) { this.audio && this.audio.suspend(); this.screens.show('pause'); } else { this.audio && this.audio.resume(); this.screens.show(null); this.last = 0; this.fullscreen(); } }
+  togglePause(on) { const s = this.session; if (!s || s.over()) return; on = on ?? !s.paused; if (on === s.paused && on) return; this.sound(on ? 'close' : 'open'); s.paused = on; this.input.abort(); this.press && this.press.cancel(); if (!on && this.quietScene) this.sceneAt = performance.now(); if (on) { this.audio && this.audio.suspend(); this.screens.show('pause'); } else { this.audio && this.audio.resume(); this.screens.show(null); this.last = 0; this.fullscreen(); } }
 
   setMood(x) { const s = this.session; try { this.audio && this.audio.setMood({ intensity: x, tide: s.view.tide.phase, faction: s.faction, slow: s.slow, last: s.view.tick > ((s.data.END || {}).notice || 8400) }); } catch (e) { console.warn('[so] audio', e); } }
   onTick(v) {
@@ -152,7 +152,7 @@ class App {
     if (settings.hints && progress.matches <= 3 && !this.session.slow && this.session.focusNow > 0.4 && (v.events || []).some(e => (e.type === 'strikeWarning' && e.owner !== this.session.me) || (e.type === 'minersAttacked' && e.owner === this.session.me)) && this.session.setSlow(true).ok) this.autoSlow = performance.now() + 2500;
     if (v.mission && v.mission.rev !== this.rev) { if (this.rev !== undefined) { this.ground(); if (v.mission.id === 'm1') this.cinema('m1_dawn'); } this.rev = v.mission.rev; } if (v.mission && v.mission.flags.sixOut) this.cinema('m9_end'); else if (v.mission && v.mission.id === 'm9' && v.mission.flags.askHold && this.r.cinemaPrepare && !this.prepared) { this.prepared = true; try { this.r.cinemaPrepare('m9_end'); } catch (e) { console.warn('[so] cinema', e); } }
     if (v.tick % 20 === 0) { const f = this.session.mine().filter(q => q.state === 'fight').length; this.setMood(Math.min(1, f * 0.45)); }
-    for (const e of v.events || []) { if (e.type === 'missionEvent') this.missionEvent(e); if (e.type === 'control') this.changeSides(); if (e.type === 'goalDone') this.sound('cast'); if (e.type === 'rejected' && (e.p === undefined || e.p === this.session.me) && e.reason && !['claim', 'focusFire'].includes(e.command || e.cmd)) this.toast(t('reason.' + e.reason), true); if ((e.type === 'dropped' || e.type === 'unloaded') && e.owner === this.session.me && e.squad !== undefined && !this.input.aim) this.input.select(e.squad, false); if (e.type === 'flagSet' && e.squad) this.learn('flag'); if (e.type === 'courierSent' || e.type === 'orderSent' && e.boat) this.toast(t('hud.courier'), true); if (e.type === 'queued') this.toast(t('hud.queued'), true); if (e.type === 'goalDone') { this.point = null; this.goalId = null; } }
+    for (const e of v.events || []) { if (e.type === 'missionEvent') this.missionEvent(e); if (e.type === 'control') this.changeSides(); if (e.type === 'goalDone') this.sound('confirm'); if (e.type === 'rejected' && (e.p === undefined || e.p === this.session.me) && e.reason && !['claim', 'focusFire'].includes(e.command || e.cmd)) this.toast(t('reason.' + e.reason), true); if ((e.type === 'dropped' || e.type === 'unloaded') && e.owner === this.session.me && e.squad !== undefined && !this.input.aim) this.input.select(e.squad, false); if (e.type === 'flagSet' && e.squad) this.learn('flag'); if (e.type === 'courierSent' || e.type === 'orderSent' && e.boat) this.toast(t('hud.courier'), true); if (e.type === 'queued') this.toast(t('hud.queued'), true); if (e.type === 'goalDone') { this.point = null; this.goalId = null; } }
   }
   /** The mission changed the ground itself (a tower falls, a river parts). */
   ground() { const s = this.session, r = this.r; this.map = mapInfo(this.m, s); this.hud.miniBase = null; if (r.setTerrain) { r.setTerrain(this.map); return; } const c = { x: r.camera.x, y: r.camera.y, z: r.camera.zoom }; r.setGame(this.map, this.gameInfo()); r.camera.zoom = c.z; r.camera.jumpTo(c.x, c.y, true); }
@@ -226,6 +226,11 @@ async function boot() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (app.session) app.togglePause(true); else app.audio && app.audio.suspend(); } else if (!app.session) app.audio && app.audio.resume(); });
   addEventListener('contextmenu', e => e.preventDefault()); addEventListener('gesturestart', e => e.preventDefault());
   addEventListener('pointerdown', () => app.unlock(), { capture: true }); reliableTaps($('stage'), id => app.tips.used.has(id));
+  // No button is ever mute: whatever handled the touch and made no sound of its own gets the plain one.
+  { const plain = b => { const at = performance.now(); setTimeout(() => { if (!(app.sndAt >= at - 90)) app.sound('tap'); }, 0); }; let dn = null;
+    addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.dataset.g) plain(b); }, true);
+    addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('button[data-g]'); dn = b ? { b, x: e.clientX, y: e.clientY } : null; }, true);
+    addEventListener('pointerup', e => { if (dn && Math.hypot(e.clientX - dn.x, e.clientY - dn.y) < 9) plain(dn.b); dn = null; }, true); }
   app.m = await loadModules(); window.__soUp = true; preloadRenderer();
   setupWorker(app);
   if (Q.has('mission')) { const m = app.missions().find(x => x.id === Q.get('mission')) || app.missions()[Number(Q.get('mission')) - 1]; if (m) return app.startMission(m); }

@@ -8,7 +8,8 @@
 //   audio.setMood({intensity, tide, faction, slow, last}); // intensity 0..1; tide 'flood'|'ebb'; the last two are optional
 //   audio.scene('title'|'match'|'win'|'lose'|'silence');   // optional: setMood starts a match and gameOver ends it by themselves
 //   audio.cue(key);                         // the UI calls it with a story card's text key when the card appears ('story.m9.close5')
-//   audio.ui('tap'|'select'|'order'|'retreat'|'cast'|'strike'|'tide'|'cancel'|'confirm'|'deny'|'open'|'close'|'focusOn'|'focusOff');
+//   audio.ui('tap'|'select'|'order'|'retreat'|'cast'|'strike'|'tide'|'cancel'|'confirm'|'buy'|'deny'|'open'|'close'|'focusOn'|'focusOff');
+//                                           // an unknown name sounds as 'tap'; call it before suspend(), which lets a button ring out
 //   audio.ack(unit, 'go'|'back'|'here');    // optional: a squad's wordless answer; onEvents gives it when an order has really arrived
 //   audio.setVolume({music, sfx}); audio.suspend(); audio.resume();
 //
@@ -35,7 +36,9 @@ const RULE = {
 };
 // Heavy bodies answer lower, light ones higher; the ratios keep every answer on D E G A.
 const SIZE = { siege: 2 / 3, heavy: 3 / 4, ranged: 1, caster: 1, fast: 4 / 3 };
-const UI = { retreat: 'back', cancel: 'close', cast: 'tap', strike: 'tap', tide: 'confirm' };
+const UI = { retreat: 'back', cancel: 'close', cast: 'tap', strike: 'tap', tide: 'confirm', buy: 'confirm' };
+/** the effect behind a name the interface uses; null if there is none */
+export const uiEffect = name => { const n = 'ui.' + (UI[name] ?? name); return VARIANTS[n] ? n : null; };
 const rule = n => RULE[n] || RULE[n.split('.')[0]] || { pr: 5, gap: 0.25 };
 const MAX_VOICES = 18;
 // What a scene needs. Interface first; a faction's own sounds only when that faction is on the field; story sounds only in their mission.
@@ -125,11 +128,11 @@ export function createAudio(opts = {}) {
     const clip = ctx.createWaveShaper(), n = 2049, cv = new Float32Array(n);
     for (let i = 0; i < n; i++) { const x = (i / (n - 1) * 2 - 1), a = Math.abs(x); cv[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.26 * Math.tanh((a - 0.7) / 0.26)); } // cannot pass 0.96
     clip.curve = cv;
-    G = { music: g(vol.music ** 2), dip: g(1), set: g(1), piece: g(1), lp, sfx: g(vol.sfx ** 2), master: g(db(6)) };
+    G = { music: g(vol.music ** 2), dip: g(1), set: g(1), piece: g(1), lp, sfx: g(vol.sfx ** 2), master: g(db(6)), hold: g(1) };
     // the browser's compressor adds make-up gain of its own; take it back out
     const full = -4 + 4 / 12, makeup = g(db(full * 0.6));
     G.set.connect(G.lp); G.piece.connect(G.music); // pieces are never dipped or muffled
-    G.lp.connect(G.dip).connect(G.music).connect(G.master); G.sfx.connect(G.master);
+    G.lp.connect(G.dip).connect(G.music).connect(G.hold).connect(G.master); G.sfx.connect(G.master);
     G.master.connect(hp).connect(comp).connect(makeup).connect(clip).connect(ctx.destination);
     return true;
   }
@@ -175,6 +178,9 @@ export function createAudio(opts = {}) {
     return true;
   }
   const log = opts.log || null;
+  /** A button. No two presses are quite alike: 1.5 % in pitch, 1 dB in level. */
+  const press = name => play(uiEffect(name) ?? 'ui.tap', { rate: 1 + (Math.random() - 0.5) * 0.03, gain: db(Math.random() * 2 - 1) });
+  let sleep = 0;
 
   // ------------------------------------------------------------ music transport
   let cur = null, timer = 0, slow = false, want_ = 'title', ended = false, mission = null, home = null, hushed = 0, titleLater = false; const joined = new Set(), pieces = new Set();
@@ -361,14 +367,14 @@ export function createAudio(opts = {}) {
     unlock() {
       if (dead) return; try { if (!boot()) return; } catch (e) { console.warn('[so] audio off', e); dead = true; return; }
       if (!opts.context && ctx.state !== 'running') ctx.resume?.().catch(() => {});
-      suspended = false; prepareEffects();
+      if (suspended) api.resume(); prepareEffects();
       if (want_ === 'title') want('m/title/piece', 0.5);
       if (!timer && !opts.context) timer = setInterval(update, 200);
       if (!cur && !pieces.size && !home) { if (mood.faction && want_ === 'match') startSet(MISSION_SET[mission] ?? mood.faction); else if (want_ === 'title') { startSet('title'); } }
     },
     prepare, prepareEffects, scene, onEvents, update,
     cue(name) { if (line(name)) return true; if (PIECES[name]) { hush(5); return !!playOnce(name); } return VARIANTS[name] ? play(name) : false; },
-    ui(name) { play('ui.' + (UI[name] ?? name)); }, ack,
+    ui(name) { press(name); }, ack,
     play,
     setMood({ intensity, tide, faction, slow: sl, last } = {}) {
       if (intensity !== undefined) mood.given = Math.max(0, Math.min(1, intensity)); if (tide) mood.tide = tide.phase ?? tide; if (last !== undefined) mood.last = !!last;
@@ -378,9 +384,12 @@ export function createAudio(opts = {}) {
       update();
     },
     setVolume({ music: m, sfx: s } = {}) { if (m !== undefined) vol.music = m; if (s !== undefined) vol.sfx = s; if (G) { glide(G.music.gain, vol.music ** 2, now(), 0.03); glide(G.sfx.gain, vol.sfx ** 2, now(), 0.03); } },
-    suspend() { suspended = true; if (ctx && !opts.context) ctx.suspend?.().catch(() => {}); },
-    resume() { suspended = false; if (ctx && G && !opts.context) ctx.resume?.().catch(() => {}); },
-    dispose() { dead = true; clearInterval(timer); for (const w of crew) w.port.terminate(); if (ctx && !opts.context) ctx.close?.(); bank.clear(); },
+    suspend() { // the music goes at once, the button that did it may finish; a hidden page is cut off
+      suspended = true; if (!ctx || opts.context) return; clearTimeout(sleep); const off = () => { sleep = 0; if (suspended && !dead) ctx.suspend?.().catch(() => {}); };
+      if (!G || ctx.state !== 'running' || globalThis.document?.hidden) return off(); glide(G.hold.gain, 0, now(), 0.03); sleep = setTimeout(off, 450);
+    },
+    resume() { suspended = false; clearTimeout(sleep); sleep = 0; if (G) glide(G.hold.gain, 1, now(), 0.03); if (ctx && G && !opts.context) ctx.resume?.().catch(() => {}); },
+    dispose() { dead = true; clearInterval(timer); clearTimeout(sleep); for (const w of crew) w.port.terminate(); if (ctx && !opts.context) ctx.close?.(); bank.clear(); },
     get ready() { return { bank: bank.size, waiting: queue.length + pending.size, set: cur?.set, state: mood.state, voices: voices.length, cpu: Math.round(stats.ms), worst: stats.worst, workers: crew.length, mission, home: home && { ...home, a: undefined }, pieces: [...pieces].map(p => p.n), hushed: hushed > (ctx ? ctx.currentTime : 0), stems: cur ? Object.fromEntries(Object.entries(cur.stems).map(([k, v]) => [k, v.level])) : {} }; },
     bank,
   };

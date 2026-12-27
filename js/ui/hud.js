@@ -161,7 +161,7 @@ export class Hud {
   // ---------------------------------------------------------------- commands from buttons
   lane(l) { if (this.curLane === l) return; const old = this.curLane; if (this.inp.send({ type: 'priority', lane: l }, old ? [{ type: 'priority', lane: old }] : null, 'tap')) { this.app.learn('lane'); this.touch(); } }
   cycleStance(id) { const s = this.s, q = id !== null && id !== undefined && s.squad(id); if (!q) return; const n = STANCES[(STANCES.indexOf(q.stance) + 1) % 3]; if (this.inp.send({ type: 'stance', squad: id, stance: n }, [{ type: 'stance', squad: id, stance: q.stance }], 'tap')) { this.toast(`${t('stance.' + n)}：${t('stance.' + n + 'd')}`.replace('：', document.documentElement.lang === 'en' ? ': ' : '：')); this.app.learn('stance'); } }
-  toggleSlow() { const s = this.s; if (!s.slow && s.focusNow < (s.rates.min || 100) / s.rates.max) { this.toast(t('reason.focus')); this.app.sound('deny'); return; } const r = s.setSlow(!s.slow); if (!r.ok) { this.toast(t('reason.' + r.reason)); return; } this.app.sound('tap'); this.app.learn('slow'); this.touch(); }
+  toggleSlow() { const s = this.s; if (!s.slow && s.focusNow < (s.rates.min || 100) / s.rates.max) { this.toast(t('reason.focus')); this.app.sound('deny'); return; } const r = s.setSlow(!s.slow); if (!r.ok) { this.toast(t('reason.' + r.reason)); return; } this.app.sound(s.slow ? 'focusOn' : 'focusOff'); this.app.learn('slow'); this.touch(); }
   toggleTide() { if (!this.e.tide) return; this.inp.tide = !this.inp.tide; if (this.inp.tide) this.toast(t('hud.tideDrag')); this.app.sound('tap'); this.touch(); }
   steady(id) { if (id === undefined || id === null) return; const s = this.s, cost = ((s.data.MORALE || {}).steadyFocus || 300) / s.rates.max; if (s.focusNow < cost) return this.toast(t('reason.focus')); if (this.inp.send({ type: 'steady', squad: id })) { if (s.simFocus === null) s.focus -= cost; this.app.alerts.clear(); } }
   alertTap() { const a = this.app.alerts.cur; if (!a) return; if (a.x !== undefined && a.x !== null) this.app.jump(a); this.app.alerts.clear(); }
@@ -219,7 +219,7 @@ export class Hud {
     curve(); g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fillStyle = 'rgba(255,122,60,.34)'; g.fill(); curve(); g.strokeStyle = '#ffb27a'; g.lineWidth = 1.5; g.stroke();
     g.fillStyle = 'rgba(242,237,231,.35)'; for (let s = 15; s <= span; s += 15) g.fillRect(now + s * px, H - (s % 45 ? 3 : 5), 1, 5);
     const mark = (sec, col, ic) => { if (sec < 0 || sec > span) return; const x = now + sec * px; g.fillStyle = col; g.fillRect(x - 1, 2, 2, H - 2); if (ic) { g.save(); g.translate(x + 3, 1); g.scale(0.55, 0.55); g.lineWidth = 2.6; g.strokeStyle = col; g.stroke(path2d(ic)); g.restore(); } };
-    let u = left; while (u < span) { const x = now + u * px; g.font = `600 11px ${FONT}`; g.fillStyle = '#f2ede7'; g.textAlign = x > W - 24 ? 'right' : 'center'; g.fillText(Math.ceil(u), x, 11); u += half; }
+    let u = left; while (u < span) { const x = now + u * px; g.font = `600 11px ${FONT}`; g.fillStyle = '#eef3fb'; g.textAlign = x > W - 24 ? 'right' : 'center'; g.fillText(Math.ceil(u), x, 11); u += half; }
     for (const k of strikesOf(v, this.s.me)) mark((k.at - v.tick) / 20, k.mine ? COL.call : COL.bad, 'strike');
     const E = this.s.data.END; if (E && !this.s.cfg.mission) mark((E.start - v.tick) / 20, COL.paper, 'gate');
     g.fillStyle = '#fff'; g.fillRect(now - 1, 0, 2, H); g.beginPath(); g.moveTo(now - 5, 0); g.lineTo(now + 5, 0); g.lineTo(now, 6); g.fill();
@@ -261,7 +261,7 @@ export class Hud {
   lineCard(l, pt) { this.openCard(pt, t('hud.cut'), t('hud.cutNote'), [{ text: t('hud.cut'), icon: 'cut', main: true, go: () => this.inp.send({ type: 'cutLine', line: l.id }, null, 'cast') }]); }
 
   // ---------------------------------------------------------------- drawer
-  toggleDrawer(on = !this.drawerOpen, tab) { this.drawerOpen = on; if (tab) this.tab = tab; this.e.drawer.hidden = !on; cls(this.root, 'drawered', on); cls(this.e.build, 'on', on); this.dk = null; this.closeCard(); if (on) { this.showUndo(null); this.drawDrawer(); } this.app.sound('tap'); }
+  toggleDrawer(on = !this.drawerOpen, tab) { this.drawerOpen = on; if (tab) this.tab = tab; this.e.drawer.hidden = !on; cls(this.root, 'drawered', on); cls(this.e.build, 'on', on); this.dk = null; this.closeCard(); if (on) { this.showUndo(null); this.drawDrawer(); } this.app.sound(on ? 'open' : 'close'); }
   roster() { const s = this.s, D = s.data; return (D.ROSTER && D.ROSTER[s.faction]) || Object.keys(D.UNITS || {}); }
   drawDrawer() {
     const s = this.s, v = s.view, m = v.me, D = s.data, tab = this.tab || 'squads', L = document.documentElement.lang, mine = this.order.map(id => (id === null ? null : s.squad(id)));

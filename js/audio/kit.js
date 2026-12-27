@@ -162,9 +162,9 @@ export function* renderPiece(def) {
   if (def.cut) { const c = Math.round(def.cut * spb * rate); for (const d of [k.L, k.R]) for (let x = 0; x < len - c; x++) d[c + x] *= x < 90 ? 1 - x / 90 : 0; } // stopped dead, room and all
   return { rate, data: [k.L, k.R] };
 }
-/** Render one effect. def: {len, ch, space, wet, drive, make(k)} */
+/** Render one effect. def: {len, ch, space, wet, drive, fade, make(k)}; fade = seconds of fade-out at the end */
 export function* renderEffect(def) {
   const rate = def.rate ?? 24000, k = new Kit(rate, Math.ceil(def.len * rate), { wet: def.wet ?? 0.4, seed: def.seed ?? 3, mono: (def.ch ?? 1) === 1 }); def.make(k); yield; yield* k.room(def.space ?? 'hull');
-  const out = k.mono ? [k.L] : [k.L, k.R], n = Math.min(k.len, rate * 0.03 | 0); for (const d of out) { if (def.drive) k.sat(d, def.drive); for (let x = 0; x < n; x++) d[k.len - 1 - x] *= x / n; } return { rate, data: out };
+  const out = k.mono ? [k.L] : [k.L, k.R], n = Math.min(k.len, rate * (def.fade ?? 0.03) | 0); for (const d of out) { if (def.drive) k.sat(d, def.drive); for (let x = 0; x < n; x++) d[k.len - 1 - x] *= x / n; } return { rate, data: out };
 }
 export function drain(gen) { let r; do r = gen.next(); while (!r.done); return r.value; }

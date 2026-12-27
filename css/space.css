@@ -1,0 +1,78 @@
+/* The look of the console: glass, thin light, one cut corner. Loaded after app.css. */
+html[lang=en]{--sans:"SO Latin",system-ui,sans-serif}
+:root{--glass:linear-gradient(180deg,rgba(40,54,82,.66),rgba(8,11,19,.88) 62%);--edge:inset 0 0 0 1px rgba(176,204,255,.17),inset 0 1px 0 rgba(214,230,255,.5)}
+.ttl h1{font-weight:200;letter-spacing:.2em;margin-right:-.2em;font-size:clamp(46px,15vh,80px);color:#fff;background:linear-gradient(100deg,#fff 30%,#cfe0ff 62%,#ffc08a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 16px rgba(160,196,255,.42))}
+.ttl.en h1{font-weight:300;letter-spacing:.02em;margin-right:0;font-size:clamp(34px,10.4vh,56px)}
+.ttl .col p{color:#b9c6da;letter-spacing:.05em;font-weight:400}
+.ttl .col{width:380px}
+.scr h1{font-weight:300;letter-spacing:.16em}html[lang=en] .scr h1{letter-spacing:.04em}
+.cards .say{font-weight:300;letter-spacing:.06em}html[lang=en] .cards .say{letter-spacing:.01em}
+.cards .cap{letter-spacing:.22em}.cards .who{letter-spacing:.14em}
+.ttl .menu button{letter-spacing:.16em;font-weight:400;border-bottom-color:rgba(176,204,255,.16);transition:padding .16s,color .16s}.ttl .menu .m:active{padding-left:12px;color:var(--call)}
+.ttl .menu .hot{color:#fff;font-weight:500;background:linear-gradient(90deg,rgba(176,206,255,.42),rgba(120,160,235,.1) 78%,rgba(120,160,235,.02));box-shadow:inset 3px 0 0 #eaf2ff,inset 0 1px 0 rgba(214,230,255,.45),inset 0 -1px 0 rgba(214,230,255,.16),-10px 0 30px -8px rgba(160,196,255,.55)}
+.ttl .menu .hot i{color:#d5e2f8;letter-spacing:.08em}
+.ab,.retreat,.buildb,.tideb,.slow,.flagb,.st,.sec{background:var(--glass);box-shadow:var(--edge)}
+.ab,.retreat,.buildb,.tideb,.slow,.flagb,.sec,.main,.go,.undo{clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)}
+.ab .lb,.retreat .lb,.buildb .lb,.tideb .lb,.slow .lb,.flagb .lb,.st .lb,.lane .lb{letter-spacing:.06em}
+html[lang=en] .ab .lb,html[lang=en] .retreat .lb,html[lang=en] .buildb .lb,html[lang=en] .tideb .lb,html[lang=en] .slow .lb,html[lang=en] .flagb .lb,html[lang=en] .lane .lb{letter-spacing:0}
+.lanes{background:var(--glass);box-shadow:var(--edge)}
+.retreat{background:linear-gradient(180deg,#f7faff,#b9c9e4)}.nosel .retreat{background:var(--glass)}.retreat.pick,.ab.aiming,.flagb.aiming{background:linear-gradient(180deg,#f1f6ff,#a9c6f7)}
+.buildb.on,.tideb.on,.slow.on{background:linear-gradient(180deg,#f7faff,#b9c9e4)}.flagb.down2{background:var(--bad)}
+.main,.go,.undo{background:linear-gradient(180deg,#f3f8ff,#a9c6f7);letter-spacing:.08em}html[lang=en] .main,html[lang=en] .go{letter-spacing:.01em}
+.hint{background:linear-gradient(180deg,#eaf2ff,#b4cdf8)}
+.toast,.radio,.alert,.goals div,.cores{box-shadow:var(--edge)}
+.radio{letter-spacing:.03em}
+/* touch: the plate lights up at once and cools down */
+.ab:active,.buildb:active,.tideb:active,.slow:active,.flagb:active,.sec:active,.st:active,.lane:active,.retreat:active,.main:active,.go:active{filter:brightness(1.55)}
+.ab,.buildb,.tideb,.slow,.flagb,.sec,.st,.lane,.retreat,.main,.go{transition:filter .3s ease-out}.ab:active,.buildb:active,.tideb:active,.slow:active,.flagb:active,.sec:active,.st:active,.lane:active,.retreat:active,.main:active,.go:active{transition:none}
+/* ------------------------------------------------ hologram: the battle shows through every plate; each faction has its own light */
+#hud,#screen{--lit:color-mix(in srgb,var(--mine) 62%,#dbe8ff);
+ --plate:linear-gradient(180deg,color-mix(in srgb,var(--mine) 17%,rgba(8,12,22,.5)),rgba(6,9,17,.56));
+ --scan:repeating-linear-gradient(0deg,rgba(235,244,255,.05) 0 1px,transparent 1px 3px);
+ --cutline:linear-gradient(135deg,transparent calc(100% - 7.9px),var(--lit) calc(100% - 7.8px));
+ --glass:var(--cutline),var(--scan),linear-gradient(180deg,color-mix(in srgb,var(--mine) 34%,rgba(10,15,28,.42)),rgba(6,9,17,.5) 55%,color-mix(in srgb,var(--mine) 14%,rgba(6,9,17,.5)));
+ --edge:inset 0 0 0 1px color-mix(in srgb,var(--mine) 46%,transparent),inset 0 1px 0 var(--lit),inset 0 0 12px color-mix(in srgb,var(--mine) 24%,transparent);
+ --glow:0 0 7px color-mix(in srgb,var(--mine) 80%,transparent),0 1px 2px rgba(2,4,9,.95),0 0 3px rgba(2,4,9,.9);
+ --rule:color-mix(in srgb,var(--mine) 40%,transparent)}
+#hud{text-shadow:var(--glow)}
+#hud .hint,#hud .main,#hud .go,#hud .undo,#hud .steady,#hud .aiming,#hud .slow.on,#hud .buildb.on,#hud .tideb.on,#hud .retreat.pick,#hud .sq .tag.lt{text-shadow:none}
+.res,.time,.pausebtn,.mini{box-shadow:var(--edge)}.res{border-bottom-color:var(--lit)}.pausebtn{background:var(--glass);clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)}
+.mini{border-color:var(--lit)}
+.ab .ico,.lane.on .ico,.buildb .ico,.flagb .ico,.slow .ico,.st .ico,.pausebtn .ico{color:var(--lit)}.ab.aiming .ico,.flagb.aiming .ico,.slow.on .ico,.buildb.on .ico{color:inherit}
+/* squad cards: tinted glass, the light is in the frame and in the emblem */
+#hud .sq{color:#fff;border:0;background:var(--scan),linear-gradient(180deg,color-mix(in srgb,var(--sqc,var(--mine)) 62%,rgba(8,12,22,.45)),color-mix(in srgb,var(--sqc,var(--mine)) 26%,rgba(6,9,17,.5)));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sqc,var(--mine)) 75%,transparent),inset 0 2px 0 color-mix(in srgb,var(--sqc,var(--mine)) 55%,#fff),inset 0 0 14px color-mix(in srgb,var(--sqc,var(--mine)) 45%,transparent)}
+#hud .sq .hp{background:rgba(3,5,10,.6);height:5px;padding:1px}
+#hud .sq.sel,#hud .sq.armed{outline:0;background:linear-gradient(180deg,color-mix(in srgb,var(--sqc,var(--mine)) 78%,#fff),color-mix(in srgb,var(--sqc,var(--mine)) 70%,transparent));color:#05070c;text-shadow:none;box-shadow:inset 0 0 0 2px #fff,0 0 16px color-mix(in srgb,var(--sqc,var(--mine)) 85%,transparent)}
+#hud .sq.lost{background:rgba(6,9,17,.4);color:var(--mine);box-shadow:none;border:1.5px dashed var(--mine)}
+#hud .sq.rout{background:linear-gradient(180deg,rgba(255,106,86,.8),rgba(255,106,86,.35))}
+.plus{background:rgba(6,9,17,.28);border:1px dashed color-mix(in srgb,var(--mine) 60%,transparent);color:var(--lit)}
+.goals div,.toast,.radio,.alert,.cores{background:linear-gradient(90deg,color-mix(in srgb,var(--mine) 12%,rgba(6,9,17,.74)),rgba(6,9,17,.5))}
+.alert.bad{background:linear-gradient(90deg,rgba(120,28,20,.85),rgba(90,20,16,.5))}
+/* the console comes on like a projection */
+@keyframes holo{0%{opacity:0}18%{opacity:.7}30%{opacity:.15}52%{opacity:1}64%{opacity:.6}100%{opacity:1}}
+.squads,.mapbox,.res{animation:holo .5s linear}.acts,.bottom{animation:holo .5s .1s linear backwards}
+@media (prefers-reduced-motion:reduce){.squads,.mapbox,.res,.acts,.bottom{animation:none}}
+/* ------------------------------------------------ menus, pause, drawer: the same glass over deep space */
+.scr:not(.ttl):not(.cards):not(.over){background:
+ radial-gradient(circle at 106% 150%,#070509 0 36%,#1c0a08 42%,#5a1c0e 44.4%,#d88850 45%,rgba(230,96,44,.34) 45.7%,rgba(190,50,24,.17) 52%,transparent 66%),
+ radial-gradient(1.4px 1.4px at 37px 61px,#dfeaff 99%,transparent),radial-gradient(1px 1px at 139px 23px,#9fb8e0 99%,transparent),radial-gradient(1px 1px at 211px 157px,#c6d6f2 99%,transparent),radial-gradient(1.2px 1.2px at 91px 203px,#7f95bd 99%,transparent),radial-gradient(1px 1px at 263px 97px,#6f84ab 99%,transparent),
+ linear-gradient(200deg,#0c1424,#05070c 60%);background-size:auto,283px 241px,317px 199px,241px 277px,199px 263px,307px 223px,auto}
+.scr.over{background:radial-gradient(ellipse at 50% 50%,rgba(8,14,28,.8),rgba(3,5,10,.9))}
+#hud:has(~ #screen .over){opacity:.28}
+#screen{--mine:#8fb4ff}
+.fac button,.seg button,.mis,.pan .menu button,.unit,.tc,.up{background:var(--scan),linear-gradient(180deg,rgba(140,176,240,.17),rgba(90,124,190,.07));box-shadow:inset 0 0 0 1px rgba(160,194,255,.2),inset 0 1px 0 rgba(214,230,255,.34)}
+.fac button,.mis,.pan .menu button,.unit,.tc{clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
+.fac button.on{background:var(--scan),linear-gradient(90deg,color-mix(in srgb,var(--fc) 46%,transparent),color-mix(in srgb,var(--fc) 9%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fc) 60%,transparent),inset 0 1px 0 color-mix(in srgb,var(--fc) 50%,#fff),inset 0 0 26px color-mix(in srgb,var(--fc) 22%,transparent)}
+.seg button.on{background:var(--scan),linear-gradient(180deg,color-mix(in srgb,var(--fc,#9fc4ff) 22%,transparent),color-mix(in srgb,var(--fc,#9fc4ff) 48%,transparent));border-bottom-color:var(--fc,#d6e6ff);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fc,#9fc4ff) 60%,transparent),0 6px 18px -6px color-mix(in srgb,var(--fc,#9fc4ff) 70%,transparent)}
+.fac b,.mis b{font-weight:500;letter-spacing:.08em}html[lang=en] .fac b,html[lang=en] .mis b{letter-spacing:.01em}
+.mis .num{font-weight:300}
+.mis[disabled]{background:rgba(120,150,210,.04);box-shadow:inset 0 0 0 1px rgba(160,194,255,.12)}
+.mis.cur{color:#fff;background:var(--scan),linear-gradient(110deg,rgba(176,206,255,.55),rgba(110,150,230,.16));box-shadow:inset 3px 0 0 #eaf2ff,inset 0 1px 0 rgba(230,240,255,.7),inset 0 0 30px rgba(160,196,255,.3)}.mis.cur .num,.mis.cur p{color:#dbe7fb}
+.pan .menu .go{color:#fff;background:linear-gradient(90deg,rgba(176,206,255,.6),rgba(120,160,235,.2));box-shadow:inset 3px 0 0 #eaf2ff,inset 0 1px 0 rgba(230,240,255,.7)}
+.go{box-shadow:0 0 30px rgba(160,196,255,.35)}
+.drawer{background:linear-gradient(180deg,color-mix(in srgb,var(--mine) 13%,rgba(7,10,18,.86)),rgba(5,8,14,.84));border-top-color:var(--lit);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mine) 35%,transparent),0 0 26px color-mix(in srgb,var(--mine) 22%,transparent)}
+.drawer .unit,.drawer .tc,.drawer .up{background:var(--scan),linear-gradient(180deg,color-mix(in srgb,var(--mine) 22%,transparent),color-mix(in srgb,var(--mine) 7%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mine) 30%,transparent),inset 0 1px 0 color-mix(in srgb,var(--mine) 60%,transparent)}
+.tab.on{box-shadow:inset 0 -3px var(--lit)}.unit,.tc,.up button{border-bottom-color:var(--lit)}
+.card{background:linear-gradient(180deg,color-mix(in srgb,var(--mine) 14%,rgba(7,10,18,.92)),rgba(5,8,14,.9))}
+.fac button{border-left:0;padding-left:19px}.fac button.on{box-shadow:inset 4px 0 0 var(--fc),inset 0 0 0 1px color-mix(in srgb,var(--fc) 60%,transparent),inset 0 1px 0 color-mix(in srgb,var(--fc) 50%,#fff)}
+.unit .pic canvas{mix-blend-mode:screen;-webkit-mask:radial-gradient(closest-side,#000 62%,transparent);mask:radial-gradient(closest-side,#000 62%,transparent)}
