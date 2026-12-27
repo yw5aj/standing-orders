@@ -67,7 +67,15 @@ export function updateSquads(g) {
     if (o && o.type === 'close') s.ord = null;
     if (o && o.type === 'back') { s.st = 'back'; if (step(g, s, o.x, o.y, 110)) { s.ord = null; s.home = { x: s.x, y: s.y }; s.trig = t; } continue; }
     if (o && o.type === 'winch') {
-      const w = starOf(g, o.star); if (!w || (w.st !== 'free' && w.st !== 'winched') || (w.sq && w.sq !== s.id && t > w.since + 5)) { giveBack(g, s, o.paid, s.p); s.ord = null; s.star = 0; s.home = { x: s.x, y: s.y }; continue; }
+      const w = starOf(g, o.star), q = w && w.sq && w.sq !== s.id ? squadOf(g, w.sq) : null;
+      if (!w || (w.st !== 'free' && w.st !== 'winched') || (q && !hostile(g, s.p, q.p))) { // somebody was quicker: go there all the same, and hold the place
+        giveBack(g, s, o.paid, s.p); emit(g, 'rejected', { cmd: 'winch', reason: q ? 'busy' : 'noTarget', squad: s.id, star: o.star, x: s.x, y: s.y }, { p: s.p }); s.star = 0; s.home = { x: s.x, y: s.y };
+        const to = w && w.st !== 'fling' && w.st !== 'gone' ? w : o; s.ord = { type: 'go', x: to.x + (s.id % 5 - 2) * 200, y: to.y + D(1.5), stay: true }; s.trig = t; continue;
+      }
+      if (q) { // a foe has his rope on it: drive him off first, then pull
+        s.star = w.id; s.st = 'move'; const T = e && dist(s.x, s.y, e.x, e.y) <= rangeOf(g, s) ? e : near(q, s, U.sight) ? q : null;
+        if (T) attack(g, s, T); else step(g, s, w.x, w.y); continue;
+      }
       s.star = w.id; s.st = 'winch';
       if (!near(w, s, WINCH.stand + (w.sq === s.id ? D(1) : 0))) { if (U.speed) step(g, s, w.x, w.y); else if (!near(w, s, WINCH.near)) { giveBack(g, s, o.paid, s.p); s.ord = null; s.star = 0; continue; } s.st = near(w, s, WINCH.near) ? 'winch' : 'move'; }
       if (e) { if (dist(s.x, s.y, e.x, e.y) <= rangeOf(g, s)) fire(g, s, e); }
@@ -88,7 +96,7 @@ export function updateSquads(g) {
         const reach = ORDER.chase; // the leash moves on with the march: from where it saw them
         if (dist(e.x, e.y, s.home.x, s.home.y) <= reach + rangeOf(g, s)) { attack(g, s, e); continue; }
       }
-      s.st = 'move'; if (step(g, s, o.x, o.y)) { s.ord = null; s.home = { x: s.x, y: s.y }; s.trig = 0; }
+      s.st = 'move'; if (step(g, s, o.x, o.y)) { s.ord = o.stay ? { type: 'hold', x: s.x, y: s.y } : null; s.home = { x: s.x, y: s.y }; s.trig = 0; }
       continue;
     }
     if (o && o.type === 'hold') { s.st = 'hold'; if (e) { const d = dist(s.x, s.y, e.x, e.y), r = rangeOf(g, s); if (d <= r) fire(g, s, e); else if (dist(o.x, o.y, e.x, e.y) <= r + ORDER.holdR && !s.keep) step(g, s, e.x, e.y); else if (!near(s, o, 40)) step(g, s, o.x, o.y); } else if (!near(s, o, 40)) step(g, s, o.x, o.y); continue; }

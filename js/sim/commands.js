@@ -127,6 +127,6 @@ export function deliver(g, s, c) { // the light has arrived
   if (c.type === 'move') { s.ord = { type: 'go', x: c.x, y: c.y }; s.then = c.then || s.then; s.pinned = false; }
   if (c.type === 'retreat') { const e = eyeOf(g, s.p), h = e.squad && e.squad !== s.id ? e : g.cores[s.p] || e; s.ord = { type: 'back', x: h.x + (s.id % 3 - 1) * 300, y: h.y + (s.id % 2 ? 300 : -300) }; }
   if (c.type === 'ability') { screenUp(g, s); }
-  if (c.type === 'winch') { s.gratis = false; s.ord = { type: 'winch', star: c.star, x: s.x, y: s.y, paid: c.paid || 0, out: c.out || null }; s.star = c.star; }
+  if (c.type === 'winch') { s.gratis = false; const at = g.players[s.p] && g.players[s.p].know.seen[c.star] || s; s.ord = { type: 'winch', star: c.star, x: at.x, y: at.y, paid: c.paid || 0, out: c.out || null }; s.star = c.star; }
   if (c.type === 'launch') launch(g, s, c);
 }

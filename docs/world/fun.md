@@ -22,3 +22,9 @@ From reading four whole bot matches line by line and measuring 18 more. Bots, no
 
 **The one thing I would change if nobody could object**
 Stars must never run out. The field falls; let it bring new dead stars from the rim during the whole match, one after another, seen by all, each a fight. Then the question "one more?" is asked at 6:50 as at 0:10, when it hurts most.
+
+---
+## What was done (12:58), with the designer and the player critic
+Both read two logs each before they saw this page. Agreed by all three: stars never run out; a lost match ends quickly, with one last stand; chores go by themselves. Built in that order.
+Corrections they made to the page above: 3:12 is a median, some matches still pulled at 4:07; the first heavy star is a habit rather than a choice; money is dead only for the winner, late losers are broke. The Slow does take the heavy star (seed 24).
+Dropped, and why: a price on `surround` (the 25 % more damage taken was there already; giving it again and again was the hole, now once in 20 s); automatic hauling and automatic buying (that is the lever itself); a new use for idle money (it would mostly help whoever is ahead).
