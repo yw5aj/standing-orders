@@ -17,7 +17,9 @@ export function newcomer(f, seed) {
     if (f === 'slow') { let cx = 0, cy = 0; for (const s of mine) { cx += s.x; cy += s.y; } cx /= mine.length; cy /= mine.length; if (me.will) return []; return [{ type: 'will', x: Math.round(cx), y: Math.round(cy), r: 14 * C, act: r() < 0.25 && foes.length ? 'strike' : 'go', tx: x, ty: y }]; }
     if (f === 'man' && idle.length > 3 && r() < 0.5) return [{ type: 'move', squads: idle.map((q) => q.id), x, y }]; // the button All is on the screen
     const s = idle[Math.floor(r() * idle.length)];
-    if (f === 'fall') { const a = SIM.aim && SIM.aim(v, { squad: s.id, x: x + Math.round((r() - 0.5) * 6 * C), y: y + Math.round((r() - 0.5) * 6 * C), speed: Math.round(((THROW && THROW.min) || 51) * 1.4) }); return a ? [{ type: 'launch', squad: s.id, vx: a.vx, vy: a.vy, ticks: a.ticks }] : []; }
+    if (f === 'fall') { // two or three of them to the same place, roughly together
+      const speed = Math.round(((THROW && THROW.min) || 51) * 1.4), out = []; for (const q of idle.slice(0, r() < 0.5 ? 3 : 1)) { const far = Math.sqrt(d2(q, at)), k = Math.min(1, ((THROW.reach || 1e9) * 0.95) / Math.max(1, far)), a = SIM.aim && SIM.aim(v, { squad: q.id, x: Math.round(q.x + (x - q.x) * k + (r() - 0.5) * 5 * C), y: Math.round(q.y + (y - q.y) * k + (r() - 0.5) * 5 * C), speed }); if (a) out.push({ type: 'launch', squad: q.id, vx: a.vx, vy: a.vy, ticks: a.ticks }); }
+      return out; }
     return [{ type: 'move', squad: s.id, x, y }];
   } };
 }

@@ -1,4 +1,4 @@
-// Balance runs for All Nominal (owner: bots). node tools/balance.mjs [--mode mix|personas|nasty|level|three|vs|off|newcomer] [--n 10] [--workers 1] [--level 3]
+// Balance runs for All Nominal (owner: bots). node tools/balance.mjs [--mode mix|personas|nasty|level|three|vs|off|newcomer|person] [--n 10] [--workers 1] [--level 3]
 //   [--maps ..] [--pairs man:slow,..] [--pa persona --pb persona] [--nasty a,b] [--what x,y] [--old /path/js/bot/index.js] [--seed 1] [--part 100] [--json file]
 // Same seeds for every variant. Bots see only view(). A crash is reported, never hidden.
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
@@ -61,6 +61,7 @@ if (isMainThread && process.argv[1] && process.argv[1].endsWith('balance.mjs')) 
   if (mode === 'nasty') for (let i = 0; i < n; i++) for (const x of nas) for (const [a, b] of cross) add({ f: a, level, persona: x, k: x }, { f: b, level }, i);
   if (mode === 'level') for (let i = 0; i < n; i++) for (const [hi, lo] of [[3, 2], [2, 1]]) for (const [a, b] of cross) add({ f: a, level: hi, k: `L${hi} v L${lo}` }, { f: b, level: lo }, i);
   if (mode === 'newcomer') for (let i = 0; i < n; i++) for (const lv of [1, 2]) for (const [a, b] of cross) add({ f: a, new: 1, k: 'newcomer v L' + lv }, { f: b, level: lv }, i);
+  if (mode === 'person') for (let i = 0; i < n; i++) for (const lv of [2, 3]) for (const [a, b] of cross) add({ f: a, level: 'person', k: 'person v L' + lv }, { f: b, level: lv }, i);
   if (mode === 'vs') for (let i = 0; i < n; i++) for (const a of F3) add({ f: a, level, k: 'new ' + a }, { f: a, level, src: arg('old') }, i);
   if (mode === 'off') for (let i = 0; i < n; i++) for (const w of arg('what', 'none').split(',')) for (const [a, b] of cross) if (!arg('f') || arg('f') === a) add({ f: a, level, off: [w], k: 'without ' + w + ' ' + a }, { f: b, level }, i);
   if (mode === 'three') for (let i = 0; i < n; i++) { const o = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]][i % 6]; jobs.push({ seed: seed0 + i * 37, map: maps[i % maps.length], p: o.map((k) => ({ f: F3[k], level })) }); }
@@ -69,6 +70,6 @@ if (isMainThread && process.argv[1] && process.argv[1].endsWith('balance.mjs')) 
   const skip = process.argv.includes('--stop') ? (j) => over(tally[keyOf(j)]) : null, note = (r) => { if (r.winner < 0) return; const k = keyOf(r.job), f0 = r.job.p.map((q) => q.f + (q.k || '')).sort()[0], w = r.job.p[r.winner], x = tally[k] ||= { w: 0, l: 0 }; if (w.f + (w.k || '') === f0) x.w++; else x.l++; };
   const t0 = Date.now(), done = [], every = +arg('part', 0); let k = 0, bad = 0;
   await run(jobs, +arg('workers', 1), (r) => { k++; if (r.crash) { if (bad++ < 4) console.log('CRASH', JSON.stringify(r.job), r.crash); } else { done.push(r); note(r); } if (every && k % every === 0) { console.log(`--- ${k} of ${jobs.length}`); report(done); } }, skip);
-  if (['nasty', 'level', 'newcomer', 'vs', 'off'].includes(mode)) { show(rate(done, (r, p) => r.job.p[p].k)); if (mode === 'nasty' && cross.length > 1) show(rate(done, (r, p) => (r.job.p[p].k ? r.job.p[p].k + ' ' + r.job.p[p].f : null))); }
+  if (['nasty', 'level', 'newcomer', 'person', 'vs', 'off'].includes(mode)) { show(rate(done, (r, p) => r.job.p[p].k)); if (['nasty', 'newcomer', 'person'].includes(mode) && cross.length > 1) show(rate(done, (r, p) => (r.job.p[p].k ? r.job.p[p].k + ' ' + r.job.p[p].f : null))); }
   report(done); console.log(`${done.length} games of ${jobs.length}, ${bad} crashes, ${((Date.now() - t0) / 1000).toFixed(0)} s`); if (arg('json')) fs.writeFileSync(arg('json'), JSON.stringify(done));
 }

@@ -1,12 +1,13 @@
-# python3 tools/art_shots.py [out_dir] [--only name,name] [--lang zh|en] [--size 915x412] [--real]
+# python3 tools/art_shots.py [out_dir] [--only name,name] [--lang zh|en] [--size 915x412] [--real] [--skin deck|glass]
 # 审美关用：一只无头 Chrome 走完每一屏，存单张，再拼两张大图：sheet.png（看细节）和 small.png（每屏四分之一大，看第一眼）。规矩见 tools/art_check.md。
+# --only moments：每一关最忙和最重要的一刻（m9_busy、m9_key 这样单点也行），要几分钟，发布前必拍，用主人的屏幕：--size 863x419 --real。
 # --real：最后抽查三维画面（没有显卡的机器上很慢）。没有它时用二维底图，只审界面。别人的浏览器在跑时用 NOWAIT=1 不排队。
-import sys, os, re; sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sys, os, re, json, subprocess; sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ui_harness import *
 from PIL import Image, ImageDraw, ImageFont
 A = sys.argv[1:]; opt = lambda k, d=None: A[A.index(k) + 1] if k in A else d
 out = A[0] if A and A[0][0] != '-' else '/tmp/art/now'; lang = opt('--lang', 'zh'); w, hh = map(int, opt('--size', '915x412').split('x')); only = set((opt('--only') or '').split(',')) - {''}; real = '--real' in A; os.makedirs(out, exist_ok=True); os.environ['SHOTS'] = out
-FAKE = '&fake=audio' if real else '&fake=render,audio'; SO = 'window.__so.app'; done = []; failed = []
+FAKE = ('&fake=audio' if real else '&fake=render,audio') + (f"&skin={opt('--skin')}" if opt('--skin') else ''); SO = 'window.__so.app'; done = []; failed = []
 def store(**p): return {'an.settings': {'lang': lang, 'quality': 'low', 'music': 0, 'sfx': 0, 'hints': False}, 'an.progress': {'done': {}, 'known': {}, 'flags': {}, 'lesson': 9, 'matches': 9, 'setup': {'me': 'man', 'foes': ['slow'], 'level': 1}, **p}}
 def want(*names): return not only or any(n in only for n in names)
 def take(P, name, ms=250):
@@ -19,6 +20,11 @@ def group(f):
 UP = 'window.__so&&window.__so.app.session&&window.__so.app.hud&&window.__so.app.overlay&&window.__so.app.overlay.badges.length'
 RES = """k=>{const p=[[1,0,0,0],[2000,4,2,8],[4200,8,8,8],[6000,12,20,16],[9000,16,36,20],[10400,16,36,20]],a=window.__so.app,C=['#ffd9a0','#7df0d0','#a79bff'],no=k==='noRecord';a.end();
 a.screens.show('result',{result:{winner:no?-1:k==='win'?0:1,reason:no?'noRecord':k==='left'?'left':'flung',apparent:0,record:{doorTick:no?9800:0,endTick:10660,mass:p,outs:[{tick:10300,p:1,how:'flung'}],pulls:[{tick:1200,p:0,star:1,mass:4,kind:'in',sooner:420},{tick:3300,p:1,star:2,mass:8,kind:'in',sooner:640},{tick:8000,p:1,star:3,mass:8,kind:'in',sooner:150}]}},me:0,players:[{faction:'man'},{faction:'slow'},{faction:'fall'}],colours:C,ticks:10660,won:k==='win',left:k==='left',lesson:k==='win'?0:undefined})}"""
+# the most important moment of each mission: [trigger, seconds after it] or 'ask' = the question is open
+KEY = {'m1': ('off', 2), 'm2': ('all1h', 7), 'm3': ('fell~', 1.5), 'm4': ('ask', 1.5), 'm5': ('berth~', 1), 'm6': ('hold0', 20), 'm7': ('shot', 1), 'm8': ('under', 2), 'm9': ('ask', 6)}
+PLAY = """async([id,tick,on,plus])=>{window.process||={argv:[]};const {PLANS}=await import('/tests/story_play.mjs'),a=window.__so.app,s=a.session,adv=s.advance;s.advance=()=>1;const plan=PLANS[id](...(on==='ask'?[null]:[]));let t0=0,at=null;const look=s.onTick;s.onTick=(v,p)=>{for(const e of v.events||[])if(e.type==='missionEvent'&&e.x!==undefined)at=e;look&&look(v,p)};
+for(let n=0;n<14000&&!s.over();n++){const v=s.view,M=v.mission||{};if(tick?v.tick>=tick:t0&&v.tick>=t0+plus*20)break;if(!tick&&!t0&&(on==='ask'?M.ask:s.game.mission.fired[on]))t0=v.tick;for(const c of (t0&&on==='ask'?[]:plan(v,v.tick/20,s.game)||[]))if(s.can(c).ok)s.queue.push({...c,p:s.me});s.tick()}
+a.radioQ=a.radioQ.slice(-1);a.radioUp=0;const f=s.mine().filter(q=>q.state==='fight'),q=tick?f[0]:null;if(q)a.camTo(q);else if(at&&!tick&&id!=='m8')a.camTo(at);else a.homeView(s);setTimeout(()=>{s.advance=adv},50);return Math.round(s.view.tick/20)}"""
 sv = serve(); base = f'http://127.0.0.1:{sv.server_port}'
 def main(b):
     @group
@@ -63,6 +69,15 @@ def main(b):
         for m in (2, 5):
             if not want(f'mission{m}'): continue
             P = Phone(b, base, w, hh, store=store()); P.go(f'?mission=m{m}&unlock&nocards' + FAKE, UP); take(P, f'mission{m}', 5200); P.close()
+    @group
+    def moments():
+        """Of every mission its busiest second (found by tools/moments.mjs) and its most important one: m9_busy, m9_key ... The missions play themselves up to there, by the scripts of tests/story_play.mjs."""
+        ids = [f'm{i}' for i in (9, 8, 7, 1, 2, 3, 4, 5, 6)]; todo = [(i, k) for i in ids for k in ('busy', 'key') if (f'{i}_{k}' in only or 'moments' in only)]
+        if not todo: return # only when asked for by name: they take minutes
+        busy = json.loads(subprocess.run(['node', ROOT + '/tools/moments.mjs', *sorted({i for i, k in todo if k == 'busy'})], capture_output=True, text=True, check=True).stdout) if any(k == 'busy' for _, k in todo) else {}
+        for i, k in todo:
+            P = Phone(b, base, w, hh, store=store(flags={'signed': 1, 'seen': 1})); P.p.set_default_timeout(240000); P.go(f'?mission={i}&unlock&nocards&seed=3' + FAKE, UP)
+            r = P.js(PLAY, [i, busy[i]['busy'] if k == 'busy' else None, *(KEY[i] if k == 'key' else (None, 0))]); print(f'  {i} {k}: second {r}'); only.add(f'{i}_{k}'); take(P, f'{i}_{k}', 1500 if real else 600); P.close()
     @group
     def cards():
         kinds = 'report say pic letter table timetable ledger ledger_sign ledger_last row ask epilogue record case plates log'.split()

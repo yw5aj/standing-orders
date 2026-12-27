@@ -17,8 +17,9 @@ export const beats = (a, b) => { const x = U(a).cls, y = U(b).cls; if (DATA.BEAT
 
 // every: ticks between thoughts. delay: thought to touch. idle: chance to be looking elsewhere. slip: chance to miss a good moment.
 export const LEVELS = {
-  1: { every: 80, delay: 34, apm: 6, burst: 2, idle: 0.45, slip: 0.8, from: 270, bold: 1.8, lead: 0, slots: 3, lines: 1 },
+  1: { every: 90, delay: 40, apm: 5, burst: 2, idle: 0.5, slip: 0.8, from: 290, bold: 1.8, lead: 0, slots: 3, lines: 1 },
   2: { every: 30, delay: 16, apm: 20, burst: 4, idle: 0.1, slip: 0.35, from: 80, bold: 1.2, lead: 0.6, slots: 7, lines: 2 },
+  person: { every: 24, delay: 18, apm: 16, burst: 3, idle: 0.1, slip: 0.25, from: 60, bold: 1.1, lead: 0.8, slots: 9, lines: 3 }, // not for sale: stands for somebody who knows the genre and has one thumb (tables only)
   3: { every: 10, delay: 6, apm: 40, burst: 6, idle: 0, slip: 0, from: 0, bold: 1, lead: 1, slots: 99, lines: 9 },
 };
 // How a character holds the lever.
@@ -26,9 +27,9 @@ export const LEVELS = {
 // quota: mass it allows itself beyond what the others have. trust: how it reads the band (0 = the early end, 1 = the late end).
 // steal: how much it prefers what others are pulling to what lies about. shy: how much stronger it must be to stay in a fight. stand: at what share of its grip it makes the last stand.
 export const PERSONAS = {
-  greedy: { go: 25, nerve: 0.3, floor: 80, save: 25, quota: 99, trust: 0.8, bold: 1.2, from: 130, spite: 0.2, steal: 0, stand: 0.45 },   // builds first, and is dangerous late
-  careful: { go: 60, nerve: 0.6, floor: 150, save: 90, quota: 8, trust: 0.15, bold: 1, from: 75, spite: 0, steal: 0.2, stand: 0.6 },     // believes the early end of the band, throws stars out, finishes in good time
-  thief: { go: 35, nerve: 0.4, floor: 100, save: 45, quota: 10, trust: 0.5, bold: 0.95, from: 45, spite: 0.6, steal: 1, stand: 0.5 },    // lets others do the pulling and comes when the star is nearly in
+  greedy: { pledge: 24, go: 25, nerve: 0.3, floor: 80, save: 25, quota: 99, trust: 0.8, bold: 1.2, from: 130, spite: 0.2, steal: 0, stand: 0.45 },   // builds first, and is dangerous late
+  careful: { pledge: 34, go: 60, nerve: 0.6, floor: 150, save: 90, quota: 8, trust: 0.15, bold: 1, from: 75, spite: 0, steal: 0.2, stand: 0.6 },     // believes the early end of the band, throws stars out, finishes in good time
+  thief: { pledge: 12, go: 35, nerve: 0.4, floor: 100, save: 45, quota: 10, trust: 0.5, bold: 0.95, from: 45, spite: 0.6, steal: 1, stand: 0.5 },    // lets others do the pulling and comes when the star is nearly in
 };
 // One idea each, for testing the rules. None may win more than 55 % against the four above.
 export const NASTY = {
@@ -55,6 +56,7 @@ export const OPENINGS = {
 };
 const massOf = (q) => (q.pulled || []).length ? (typeof q.pulled[0] === 'object' ? q.pulled.reduce((a, s) => a + s.mass, 0) : q.mass || 0) : q.mass || 0;
 
+const L_ = (m) => m.level > 1;
 export class Mind {
   constructor({ faction, level = 2, persona, style, opening, seed = 1, apm, off = [] }) {
     let r = (Math.imul(seed | 0, 2654435761) ^ 0x5bd1e995) | 0 || 1;
@@ -62,7 +64,7 @@ export class Mind {
     for (let i = 0; i < 4; i++) this.rnd();
     const names = Object.keys(PERSONAS); this.persona = persona || style || names[Math.floor(this.rnd() * names.length)];
     this.P = PERSONAS[this.persona] || NASTY[this.persona] || PERSONAS.careful;
-    this.L = LEVELS[level] || LEVELS[2]; this.level = level; this.faction = faction; this.no = new Set(off); this.rate = (apm || this.L.apm) / 1200;
+    this.L = LEVELS[level] || LEVELS[2]; this.level = level === 'person' ? 2 : level; this.faction = faction; this.no = new Set(off); this.rate = (apm || this.L.apm) / 1200;
     const O = OPENINGS[faction] || ['']; this.opening = opening || (level > 1 && PERSONAS[this.persona] ? O[Math.floor(this.rnd() * O.length)] : level > 1 ? O[0] : '');
     this.tokens = this.L.burst; this.last = -99; this.pipe = []; this.foes = new Map(); this.jobs = new Map(); this.bad = new Map(); this.hooked = new Map(); this.graves = []; this.wish = [];
     this.kills = 0; this.lastPull = -999; this.lastFling = -9999; this.bought = 0; this.asked = new Map();
@@ -94,6 +96,7 @@ export class Mind {
     for (const id of this.jobs.keys()) if (!this.mine.some((s) => s.id === id)) this.jobs.delete(id);
     this.rival = this.pickRival();
   }
+  road() { return (this.me.pledge && this.me.pledge.road) || ''; }
   job(s) { let j = this.jobs.get(s.id); if (!j) this.jobs.set(s.id, j = { sig: '', at: -999, till: 0 }); return j; }
   rope(s) { return !!s.star || s.state === 'winch' || (this.job(s).rope && this.t - this.job(s).ropeAt < 200); } // tied to a star
   where(f, ahead = 0) { const a = Math.min(200, this.t - f.at + ahead) * this.L.lead; return { x: f.x + f.vx * a, y: f.y + f.vy * a }; } // old light, corrected
@@ -175,6 +178,8 @@ export class Mind {
       const big = me.pulled.filter((q) => !q.fling).sort((a, b) => b.mass - a.mass)[0], winning = this.power > this.foePower(r.owner) * 0.8 || r.grip < r.gripMax * 0.6;
       if (winning && big && !me.pulled.some((q) => q.fling) && me.money >= big.mass * 10) this.want(74, { type: 'fling', star: big.id, ...int(r) }, () => { this.lastFling = t; });
     }
+    // a star for a road: never to be thrown out again, so whoever fears the door pledges late or not at all
+    const J = me.pledge; if (J && J.roads.length && !J.used && !J.next && t - (this.sworn || -999) > 240 && L_(this) && !this.no.has('pledge') && this.mass >= Math.max(J.from, P.pledge === undefined ? 20 : P.pledge)) { const q = (me.pulled || []).filter((x) => x.mass >= J.mass && !x.fling && !x.pledged).sort((a, b) => a.mass - b.mass)[0]; if (q) this.want(71, { type: 'pledge', star: q.id, road: J.roads[Math.floor(this.rnd() * J.roads.length)] }, () => { this.sworn = t; }); }
     // the last stand: while there are still stars to burn and somebody close enough to be hit by it
     if (me.canStand && !this.no.has('stand')) { const share = this.home.grip / this.home.gripMax, f = this.foeAt(this.home, 8, 120), o = this.ourAt(this.home, 9), line = this.level === 1 ? 0.25 : P.stand || 0.5; if (f > 150 && f > o * 1.2 && (share < line || this.home.slip) && this.mass >= 8) this.want(97, { type: 'stand' }); }
     if (this.v.canLeave && !me.leaveAt && this.level > 1 && !P.spite && !P.home && this.home.grip < this.home.gripMax * 0.35 && this.power < this.foePower() * 0.35 && !this.no.has('leave')) this.want(91, { type: 'leave', on: true });

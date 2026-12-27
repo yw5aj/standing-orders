@@ -11,9 +11,10 @@
 1. 截图，一次一个浏览器：
    `python3 tools/art_shots.py /tmp/art/zh`　`python3 tools/art_shots.py /tmp/art/en --lang en --size 740x360`
    动过渲染再加：`python3 tools/art_shots.py /tmp/art/real --real --only title,man,man_hand,slow,slow_hand,fall,fall_hand,mission2,mission5,melee,pause`
+   每一关最忙和最重要的一刻，必拍，用主人的屏幕比例：`python3 tools/art_shots.py /tmp/art/mo --size 863x419 --real --only moments`（九关十八张，自动打到那一刻，要几分钟；单拍用 `--only m9_key,m9_busy`）
    工具报 FAIL 就是没截全，不算过。加了新屏，先把它写进 art_shots.py。
 2. **先看 small.png 三秒**，关掉，写下第一感觉：最亮的是什么，哪一屏像网页，哪一屏不像同一部作品。写完才许放大。
-3. 逐张看原图。每屏五项，1 到 10：科技感、未来感、统一、易读、有没有自己的样子。对照“十条一看就土”。
+3. 逐张看原图。每屏五项，1 到 10：有重量、冷、三族是三种造物、易读好按、有没有自己的样子。对照 art_direction.md 的“十条一看就不行”。第一个问题永远是：如果推倒重来，还会这样做吗？
 4. 低于 8 的写：文件或选择器、毛病、改成什么（像素、颜色、字重）。不许只写“再精致一点”。
 5. 改完重截，换一个新的人从零评，不给他看上一轮。
 6. 跑 `ui_check.py fit door` 和 `ui_check_campaign.py`；有新字先跑 `build-fonts.py`。好看不能换来看不清或泄密。
@@ -26,7 +27,7 @@
 
 ## 放行线
 - 每屏平均不低于 8，单项不低于 7；标题、对局、战役地图这三张脸不低于 8.5。
-- 第 2 步里没有任何一屏被说成“像网页”“像默认字体”“像坏了”。
+- 第 2 步里没有任何一屏被说成“像网页”“像默认字体”“像蒸汽朋克”“像坏了”。
 - “十条”里一条都不犯。
 - 主人自己挑出来、而这一关没挑出来的毛病：当场改，并且把它加进标准或截图清单。这是这一关失手，要记在下面。
 - 不过就不发。急着修崩溃可以先发，下一次发布前补过。

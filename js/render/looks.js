@@ -58,4 +58,4 @@ export const LOOKS = {
     const e = ss(.86, 1, k); if (e > 0) st.bend(0, 0, 0, 10.5, { s: 7.2, k: .28 * e, c: [1, .36, .12] }); return { vig: .3 }; },
 };
 /** The battle camera at phone zoom. */
-export function topdown(st, x, z, zoom) { const H = 16.5 / zoom, P = 52 * Math.PI / 180, fov = 26, d = H / 2 / Math.tan(fov * Math.PI / 360); const c = st.cam; c.fov = fov; c.aspect = st.sh.uRes.value.x / st.sh.uRes.value.y; c.near = Math.max(1, d - 30); c.far = d + 160; c.position.set(x, Math.sin(P) * d, z + Math.cos(P) * d); c.rotation.set(-P, 0, 0); st.camDone(); }
+export function topdown(st, x, z, zoom) { const H = 16.5 / zoom, P = 52 * Math.PI / 180, fov = 26, d = H / 2 / Math.tan(fov * Math.PI / 360); const c = st.cam; c.view = null; c.fov = fov; c.aspect = st.sh.uRes.value.x / st.sh.uRes.value.y; c.near = Math.max(1, d - 30); c.far = d + 160; c.position.set(x, Math.sin(P) * d, z + Math.cos(P) * d); c.rotation.set(-P, 0, 0); st.camDone(); }

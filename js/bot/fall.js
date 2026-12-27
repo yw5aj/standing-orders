@@ -20,8 +20,6 @@ export function fall(m) {
     m.opened = true; const d = (DATA.START_AT[v.players[m.rival.owner].faction] || 800) / C, pl = plan(idle.slice(), toward(m.rival, home, d), 1, 400); if (pl.length) { send(99, pl, 'core'); return; } }
   // --- out of a losing fight: up and away
   for (const s of idle.slice()) { if (s.state !== 'fight' || P.rush || near(s, home, 6) || m.miss()) continue; const f = m.foeAt(s, 6, 140), o = m.ourAt(s, 6); if (f > 60 && (o < f * 0.5 || s.hp < s.hpMax * 0.3)) { const q = shot(s, toward(home, { x: 0, y: 0 }, 3), 1); if (q) send(90, [q], 'away'); } }
-  // --- the worn ones fall home, where they mend
-  if (!P.rush && L.lead) { const s = idle.filter((q) => q.state !== 'fight' && q.hp < q.hpMax * 0.45 && !near(q, home, 7)).sort((a, b) => a.hp - b.hp)[0]; if (s && !(m.rival && near(s, m.rival, 6) && m.rival.grip < m.rival.gripMax * 0.3)) { const q = shot(s, toward(home, { x: 0, y: 0 }, 3), 0.8); if (q) send(62, [q], 'mend'); } }
   // --- they hang on our core or stand at our rope: land on their heads
   const posts = [home, ...m.stars.filter((q) => q.by === m.p && q.state === 'winched')].map((h) => ({ h, f: m.foeAt(h, h === home ? 9 : 6, 180) })).filter((q) => q.f > 25).sort((a, b) => b.f - a.f);
   for (const { h, f } of posts) { const x = foes.filter((q) => near(q, h, 9)).sort((a, b) => worth(b) - worth(a))[0], l = idle.filter((s) => !(s.state === 'fight') && (!x || !near(s, x, 3))); if (!x || !l.length) continue; const pl = plan(l, m.where(x, 50), 1, 120).slice(0, f > 180 ? 3 : 2); if (pl.length) { send(87, pl, 'defend'); break; } }

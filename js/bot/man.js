@@ -5,7 +5,7 @@ export function man(m) {
   const { t, me, live, home, L, P } = m, line = live.filter((s) => s.unit !== 'tug'), fast = live.filter((s) => s.unit === 'picket');
   const go = (w, list, at, then, id, again = 260) => {
     const k = list.filter((s) => { const j = m.job(s); return !(j.sig === id && (t - j.at < again || near(s, at, id[0] === 's' ? 3.5 : 2))) && !(s.pending > 1); }); if (!k.length) return;
-    const cmd = { type: 'move', ...int(at), then }; if (k.length > 1) cmd.squads = k.map((s) => s.id); else cmd.squad = k[0].id;
+    const cmd = { type: 'move', ...int(at), then }; if (k.length > 1) cmd.squads = k.map((s) => s.id); else cmd.squad = k[0].id; if (m.road() === 'double' && (then === 'fight' || then === 'surround') && m.urge() < 1) cmd.then2 = 'back'; // half gone: out of it, without being told
     m.want(w, cmd, () => { for (const s of k) { const j = m.job(s); j.sig = id; j.at = t; } });
   };
   // --- outnumbered: out of it. Who is merely hurt goes home by itself
