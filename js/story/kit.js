@@ -45,7 +45,7 @@ export function book(id) {
     return done(name + '.');
   };
   // nag: says it again and again as long as the condition holds
-  const nag = (name, cond, every, who, k, o) => triggers.push({ id: name + '^', if: cond, delay: sec(every), do: flag('_' + name + '^') }, { id: name, if: all(done(name + '^'), cond), repeat: sec(every), times: 12, do: say(who, k, o) });
+  const nag = (name, cond, every, who, k, o) => triggers.push({ id: name + '^', if: cond, delay: sec(every), do: flag('_' + name + '^') }, { id: name, if: all(done(name + '^'), cond), repeat: sec(every), times: 5, do: say(who, k, o) });
   const story = (k, o = {}) => ({ text: key(k), ...o });
   return { triggers, say, T, talk, nag, story, key };
 }

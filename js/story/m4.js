@@ -6,7 +6,7 @@ const sl = (tag, unit, x, y, o = {}) => at(1, unit, x, y, { tag, ai: { mode: 'gu
 const go = (tags, x, y) => ({ ai: tags.map((tag, i) => ({ tag, mode: 'path', path: [P(x + (i % 2) * 2, y + (i >> 1) * 2)] })) });
 
 talk('start', { at: sec(1) }, [[0, 'ruta', 'dough'], [0.3, 'marit', 'in'], [0.3, { reveal: { p: 0, ...P(13, 0), r: U(7), ticks: sec(300) } }, say('', 'tCut', { vars: { point: 'squad:marit', to: spot(13, -3) }, ...P(13, 0), look: true })]]);
-nag('nagCut', all(done('start.'), not(dead('r1', 'r2'))), 16, '', 'tCut', { vars: { point: 'squad:marit', to: spot(13, -3) }, ...P(13, 0) });
+T('cut2', all({ since: ['start~', sec(38)] }, not(dead('r1', 'r2'))), [say('', 'tCut2', { vars: { point: 'squad:marit', to: spot(13, -3) }, ...P(13, 0) })]); // the hint comes twice, not more
 // it comes at you, one half after the other thought
 T('north', { at: sec(24) }, [go(['n1'], -10, -6)]); T('south', { at: sec(40) }, [go(['s1'], -10, 7)]);
 T('apart0', dead('r1', 'r2'), [say('ruta', 'waits'), timer('apart', 20, key('timer')), go(['n2'], 13, -5), go(['s2'], 13, 5)]);
