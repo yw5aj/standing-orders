@@ -11,7 +11,12 @@ const reached = (g, a, b, t0) => { const x = a.x - b.x, y = a.y - b.y, run = (g.
 export function eyeOf(g, p) { // where he stands
   const pl = g.players[p], c = g.cores[p];
   if (pl.faction !== 'slow' && pl.flag.sq) { const s = squadOf(g, pl.flag.sq); if (s && !s.dead) return { x: s.x, y: s.y, squad: s.id }; }
-  if (pl.faction === 'slow') { let n = 0, x = 0, y = 0; const K = pl.know.squads; for (const id in K) if (K[id].p === p) { x += K[id].x; y += K[id].y; n++; } if (n) return { x: idiv(x, n), y: idiv(y, n), squad: null }; } // the middle of its body, as far as it knows
+  if (pl.faction === 'slow' && pl.mid) return { x: pl.mid.x, y: pl.mid.y, squad: null };
+  return middle(g, pl);
+}
+function middle(g, pl) {
+  const c = g.cores[pl.i];
+  if (pl.faction === 'slow') { let n = 0, x = 0, y = 0; const K = pl.know.squads; for (const id in K) if (K[id].p === pl.i) { x += K[id].x; y += K[id].y; n++; } if (n) return { x: idiv(x, n), y: idiv(y, n), squad: null }; } // the middle of its body, as far as it knows
   return { x: c.x, y: c.y, squad: null };
 }
 export function updateEyes(g) { // circles each player sees into, every 4 ticks
@@ -43,6 +48,9 @@ export function trailAt(g, id, k, eye) {
 }
 export function glide(g) { // every tick: what a player has in sight moves on to the newest light
   for (const pl of g.players) {
+    if (pl.faction === 'slow') { // the middle of a body does not leap when a limb is lost: it wanders there, at half the speed of light at most, so that nobody ever sees time run backwards
+      const m = middle(g, pl), at = pl.mid || (pl.mid = { x: m.x, y: m.y }), d = gap(m, at), k = d > LIGHT / 2 ? LIGHT / 2 / d : 1; at.x += Math.round((m.x - at.x) * k); at.y += Math.round((m.y - at.y) * k);
+    }
     const eye = eyeOf(g, pl.i), k = pl.know;
     for (const id in k.squads) { const q = k.squads[id]; if (!q.vis) continue; const n = newest(g, +id, q.t - 1, eye); if (n < 0) continue; const p = trailAt(g, +id, n, eye); q.t = n; q.x = p.x; q.y = p.y; q.hp = p.v; q.n = p.n; q.face = p.face; }
     for (const w of g.stars) { const m = k.seen[w.id]; if (!m || !m.vis || k.in[w.id]) continue; const n = newest(g, w.id, m.t - 1, eye); if (n < 0) continue; const p = trailAt(g, w.id, n, eye); m.t = n; m.x = p.x; m.y = p.y; m.prog = p.v; }

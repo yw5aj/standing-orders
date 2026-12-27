@@ -12,6 +12,8 @@ export function keep(app) {
   const K = { v: VERSION, at: Date.now(), cfg: { ...cfg, mission: mission ? mission.id : undefined }, tick: s.view.tick, sum: s.sum(), log: s.log, cam: k && [Math.round(k.x), Math.round(k.y), k.zoom], teach: T && [T.steps, [...T.done]], waits: app.input ? [...app.input.waits] : [] };
   try { localStorage.setItem(KEY, JSON.stringify(K)); } catch { /* private mode, or full: this match lives as long as the page */ }
 }
+/** After a loss: the point to play on from. list = ticks, loss = when it was lost, last = {tick, loss} of the time before. 40 s or more before the loss; no further than last time from the same point: the one before it. */
+export function redoFrom(list, loss, last) { const L = (list || []).filter(t => t <= loss - 800); if (last && L.length && L[L.length - 1] === last.tick && loss <= last.loss) L.pop(); return L.length ? L[L.length - 1] : null; }
 /** Counts the tries, so that a match that kills the page cannot do it for ever. */
 export function trying(K) { try { localStorage.setItem(KEY, JSON.stringify({ ...K, tries: (K.tries || 0) + 1 })); } catch { /* */ } }
 /** Bring a new session to where the old one was, a slice at a time. say(0..1). true = the very same match. */
@@ -19,5 +21,5 @@ export async function replay(s, K, say = () => {}) {
   const L = K.log; let i = 0, t = 0; const due = () => { while (i < L.length && L[i][0] === t) { s.queue.push({ ...L[i][1], p: s.me }); i++; } };
   s.look = () => ({ tick: ++t }); s.view = s.prev = { tick: 0 }; // nobody is watching: no picture is made of it
   while (t < K.tick && !s.game.result) { const end = performance.now() + 24; while (t < K.tick && !s.game.result && performance.now() < end) { due(); s.tick(); } say(t / K.tick); await new Promise(r => setTimeout(r, 0)); }
-  due(); delete s.look; s.view = s.prev = s.look(); s.log = L.slice(); return s.view.tick === K.tick && s.sum() === K.sum;
+  due(); delete s.look; s.view = s.prev = s.look(); s.log = L.slice(); return s.view.tick === K.tick && (K.sum === undefined || s.sum() === K.sum);
 }

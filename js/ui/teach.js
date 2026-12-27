@@ -42,7 +42,7 @@ export class Teach {
   frame(now) {
     if (this.cap) { const n = now - this.cap.at; if (now > this.cap.until) { this.cap = null; this.app.hud.teach(null); } else if (n > 5500) this.app.hud.teach(null); return; }
     const s = this.app.session; if (this.home) { if (now > this.home) { this.home = 0; this.app.hud.teach(null); } return; }
-    if (this.app.settings.hints && s.live && !this.steps.length && !this.told && s.faction === 'man' && !this.known.retreat && !this.app.input.ptrs.size && s.mine().some(q => q.unit !== 'flagship' && q.state === 'fight' && q.hp < q.hpMax * 0.55)) { this.told = true; this.home = now + 6000; this.app.hud.teach(t('teach.retreat')); return; } // the way out of a fight, said when it is needed
+    if (this.app.settings.hints && !(s.cfg.mission && s.cfg.mission.noTips) && s.live && !this.steps.length && !this.told && s.faction === 'man' && !this.known.retreat && !this.app.input.ptrs.size && s.mine().some(q => q.unit !== 'flagship' && q.state === 'fight' && q.hp < q.hpMax * 0.55)) { this.told = true; this.home = now + 6000; this.app.hud.teach(t('teach.retreat')); return; } // the way out of a fight, said when it is needed
     const k = this.steps[0]; if (!k || !s.live || this.app.radioUp) { if (this.cur) { this.app.hud.teach(null); this.cur = null; } return; }
     if (!this.cur) { if (now - this.at < this.wait) return; if (this.done.has(k) && k !== 'far') return this.next(300); if (!this.can(k)) return; this.cur = k; this.at = now; }
     if (this.app.cfg.lesson === undefined && now - this.at > AGAIN + 2 * ROUND) return this.next(900); /* in an ordinary match a hint is offered three times; in a lesson until it is done */

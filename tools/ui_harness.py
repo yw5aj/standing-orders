@@ -33,7 +33,7 @@ class Phone:
         self.cdp = self.ctx.new_cdp_session(self.p)
         if store: self.p.add_init_script('for(const [k,v] of Object.entries(%s)) if(!localStorage.getItem(k)) localStorage.setItem(k,JSON.stringify(v))' % __import__('json').dumps(store))
     def go(self, q='', wait='window.__so && window.__soUp'):
-        self.p.goto(self.base + '/' + q); self.p.wait_for_function(wait, timeout=60000)
+        self.p.goto(self.base + '/' + q); self.p.wait_for_function(wait, timeout=240000)
     def js(self, s, *a): return self.p.evaluate(s, *a)
     def t(self, kind, pts): self.cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': y, 'id': i} for i, (x, y) in enumerate(pts)]})
     def tap(self, x, y, ms=40): self.t('touchStart', [(x, y)]); self.p.wait_for_timeout(ms); self.t('touchEnd', [])

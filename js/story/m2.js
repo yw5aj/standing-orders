@@ -2,7 +2,7 @@
 // Teaches: ghosts, scouting, how the Slow strikes; and one small errand that saves the flagship in m5.
 import { book, P, U, at, sec, flag, done, all, any, not, near, dead, mend, truce, spot } from './kit.js';
 const { triggers, say, T, talk, nag, story, key } = book('m2');
-export const BERTH = [-11, 0], NEXT = [-11, -7]; // where the flagship lies, and two berths to the left
+export const BERTH = [-11, 0], NEXT = [-11, 8]; // where the flagship lies, and two berths over: below her, since her badge hangs above her and a drag from it upwards is too short to count
 const G1 = ['a1', 'a2', 'a3', 'a4'], G2 = ['b1', 'b2', 'b3', 'b4', 'b5'], IMG = [22, -9], REAL = [15, 13];
 const body = (tags, units, x, y, o) => tags.map((tag, i) => at(1, units[i], x + (i % 3) * 2.2 - 2, y + Math.floor(i / 3) * 2.4, { tag, ai: { mode: 'guard' }, ...o }));
 const will = (tags, x, y, r, tx, ty) => [{ ai: tags.map((tag) => ({ tag, mode: null })) }, { command: { p: 1, type: 'will', act: 'go', ...P(x, y), r: U(r), tx: U(tx), ty: U(ty) } }];
@@ -34,7 +34,7 @@ T('all2', { since: ['second', sec(31)] }, will(G2, REAL2[0] + 2, REAL2[1] + 1, 9
 triggers.push({ id: 'again', if: { since: ['all2', sec(15)] }, do: { ai: G2.map((tag) => ({ tag, mode: 'hunt' })) } });
 T('beat2', all(done('all2'), dead(...G2)), [{ spawn: at(0, 'frigate', -20, 0, { tag: 'fourth' }) }], { delay: sec(2) });
 // two images. The northern one is true: they are there, asleep. The southern one is not: those are already on their way to the flagship.
-const C = ['c1', 'c2', 'c3'], E = ['d1', 'd2', 'd3'], NORTH = [19, -17], SOUTH = [15, 21], SIDE = [-9, 19];
+const C = ['c1', 'c2', 'c3'], E = ['d1', 'd2', 'd3'], NORTH = [19, -17], SOUTH = [15, 21], SIDE = [-9, 26];
 talk('two', done('beat2'), [[3, { spawn: [...body(C, ['bulk', 'spine', 'mote'], ...NORTH, { hpPct: 55 }), ...body(E, ['mote', 'mote', 'spine'], ...SOUTH, { hpPct: 50 })] }, { reveal: [NORTH, SOUTH].map((q) => ({ p: 0, ...P(...q), r: U(6), ticks: sec(4) })) }, say('marit', 'two', { ...P(17, 2), look: true })]]);
 triggers.push({ id: 'moved3', if: { since: ['two~', sec(7.5)] }, do: { order: E.map((tag, i) => ({ tag, type: 'move', ...P(SIDE[0] + i * 2, SIDE[1]), then: 'ignore' })) } });
 const OUR = ['marit', 'first', 'second', 'third', 'fourth'], touch = (q) => any(...OUR.map((t) => near(t, ...q, 6)));

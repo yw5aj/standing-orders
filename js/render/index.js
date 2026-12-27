@@ -27,7 +27,9 @@ export function createRenderer(canvas, { quality = 'auto' } = {}) {
   function tear() { if (films) films.dispose(); films = null; battle.dispose(); st.dispose(); badges.dispose(); }
 
   // ---------------------------------------------------------------- size and pace
-  function resize(w, h) { W = Math.max(1, w || canvas.clientWidth || canvas.width); H = Math.max(1, h || canvas.clientHeight || canvas.height); ratio = Math.min(ratio, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1, MAXR[tier]); size(); }
+  /** Pixels per CSS pixel at most: by tier; at the best tier on a computer up to the real ones, as long as the picture stays under nine million. */
+  const most = () => tier === 2 && typeof matchMedia === 'function' && matchMedia('(pointer:fine)').matches ? Math.max(MAXR[2], Math.sqrt(9e6 / (W * H))) : MAXR[tier];
+  function resize(w, h) { W = Math.max(1, w || canvas.clientWidth || canvas.width); H = Math.max(1, h || canvas.clientHeight || canvas.height); ratio = Math.min(auto ? ratio : 9, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1, most()); size(); }
   function size() { gl.setPixelRatio(ratio); gl.setSize(W, H, false); st.resize(canvas.width, canvas.height, ratio); }
   function setTier(t) { if (t === tier) return; tier = t; tear(); build(); ratio = 9; frames = 0; resize(W, H); }
   function pace(dt) { const ms = Math.min(dt * 1000, 60); if (ms <= 0 || dt > .25) return; if (frames < 90) return; ema += (ms - ema) * .04; /* hitches while things load prove nothing */ const dev = Math.min(devicePixelRatio || 1, MAXR[tier]); if (ema > 21) { slow++; fast = 0; } else if (ema < 17.4) { fast++; slow = 0; } else slow = fast = 0; if (slow > 110) { slow = 0; if (ratio > .85) { ratio = Math.max(.8, ratio * .86); size(); } else if (tier > 0) setTier(tier - 1); } else if (fast > 600 && ratio < dev - .02) { ratio = Math.min(dev, ratio * 1.08); fast = 0; size(); } }

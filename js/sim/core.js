@@ -29,7 +29,7 @@ export function driftAll(g) {
   for (const c of g.cores) at(c);
   for (const z of g.zones) at(z);
   for (const z of g.thoughts) at(z);
-  for (const pl of g.players) { at(pl.rally); if (pl.rallyNext) at(pl.rallyNext.at); if (pl.will) { at(pl.will); pl.will.tx = f(pl.will.tx); pl.will.ty = f(pl.will.ty); } for (const q of pl.pulled) if (q.at) { q.tx = f(q.tx); q.ty = f(q.ty); } }
+  for (const pl of g.players) { at(pl.rally); at(pl.mid); if (pl.rallyNext) at(pl.rallyNext.at); if (pl.will) { at(pl.will); pl.will.tx = f(pl.will.tx); pl.will.ty = f(pl.will.ty); } for (const q of pl.pulled) if (q.at) { q.tx = f(q.tx); q.ty = f(q.ty); } }
   for (const q of g.flights) if (q.cmd.x !== undefined && q.cmd.type === 'move') at(q.cmd);
 }
 // ---- events. how: a player number = told at once; 'at' = by light to whoever looks there; 'all' = bright, by light to everybody
