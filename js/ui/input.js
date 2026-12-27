@@ -67,11 +67,13 @@ export class Input {
     this.select([P.squad]); set({ kind: 'throw', squad: P.squad, p0: P.p0 });
   }
   /** The button for all, dragged: an order to everybody, or the whole body and a place. */
-  everybody(P) { const L = this.s.mine().filter(q => q.unit !== 'flagship'); if (!L.length || !this.s.live) return; this.app.hud.closeCard(); this.main = P; if (this.s.faction === 'slow') { this.ringAll(); this.aim = { kind: 'will', pt: P.p }; return; } this.select(L.map(q => q.id)); this.whole = true; this.aim = { kind: 'order', lead: L[0].id, pt: P.p }; }
+  /** Everybody who is free to go: a squad that holds a rope stays with its star (it can still be sent by itself). */
+  free() { const L = this.s.mine().filter(q => q.unit !== 'flagship'), F = L.filter(q => q.state !== 'winch' && !(q.order && q.order.type === 'winch')); return F.length ? F : L; }
+  everybody(P) { const L = this.free(); if (!L.length || !this.s.live) return; this.app.hud.closeCard(); this.main = P; if (this.s.faction === 'slow') { this.ringAll(); this.aim = { kind: 'will', pt: P.p }; return; } this.select(L.map(q => q.id)); this.whole = true; this.aim = { kind: 'order', lead: L[0].id, pt: P.p }; }
   /** Down the strip with one finger: everybody it passes comes along; leave the strip sideways and it is an order. */
   swipe(P) {
     const z = this.app.hud.stripRect(); if (!z || this.s.faction !== 'man') { P.out = true; return; } const inside = this.app.lefty ? P.p.x > z.x - 10 : P.p.x < z.x + z.w + 10;
-    if (inside) { const ids = this.app.hud.cardsBetween(P.p0.y, P.p.y); if (ids.length > 1) { P.swept = ids; this.select(ids); } return; }
+    if (inside) { const ids = this.app.hud.cardsBetween(P.p0.y, P.p.y, P.p0.x); if (ids.length > 1) { P.swept = ids; this.select(ids); } return; }
     P.out = true; if (!P.swept && !this.sel.includes(P.squad)) this.select([P.squad]); if (!this.s.live) return; this.main = P; this.aim = { kind: 'order', lead: P.squad, pt: P.p }; this.app.hud.closeCard();
   }
 
@@ -95,7 +97,7 @@ export class Input {
     if (dbl) { if (card) return this.app.jump(q); return this.select(s.mine().filter(o => o.unit === q.unit).map(o => o.id)); }
     if (card && s.faction !== 'man') { this.select([id]); return this.app.jump(q); } this.select(this.sel.length === 1 && this.sel[0] === id ? [] : [id]);
   }
-  tapAll() { if (this.s.faction === 'slow') return this.ringAll(); const ids = this.s.mine().filter(q => q.unit !== 'flagship').map(q => q.id); this.select(this.sel.length === ids.length ? [] : ids); this.whole = this.sel.length > 1; }
+  tapAll() { if (this.s.faction === 'slow') return this.ringAll(); const ids = this.free().map(q => q.id); this.select(this.sel.length === ids.length ? [] : ids); this.whole = this.sel.length > 1; }
   tapMap(P, now) {
     const s = this.s, p = P.p, a = this.aim, hud = this.app.hud, w = this.app.r.screenToWorld(p.x, p.y); if (a && a.armed) { a.pt = p; this.refresh(); return this.commit(); }
     if (hud.card) { hud.closeCard(); if (P.squad === undefined && P.star === undefined && P.core === undefined) return; }
@@ -140,8 +142,8 @@ export class Input {
   /** The sling: the pull says where it lands, the ruler says when. Among all speeds that reach the place it takes one that meets a mark already there. */
   pull(a) {
     const s = this.s, q = s.squad(a.squad); if (!q) return this.abort(); const S = sling(a.pt.x - a.p0.x, a.pt.y - a.p0.y); a.cancel = !S; if (!S) { a.shot = a.tr = a.end = null; a.key = ''; a.met = false; return; } const key = `${Math.round(a.pt.x)},${Math.round(a.pt.y)},${Math.floor(s.view.tick / 3)}`; if (key === a.key) return; a.key = key;
-    const T = s.data.THROW || { min: 51, max: 102 }, k = a.scale ||= this.scale(q), L = (dist(a.pt, a.p0) - 20) * 4.2, land = this.clampW({ x: q.x + S.ux * L / k.x, y: q.y + S.uy * L / k.y }), D = Math.max(C, dist(q, land)), eta = q.eta || 0, now = s.view.tick, lo = Math.max(T.minTicks || 1, Math.ceil(D / T.max)), hi = Math.max(lo, Math.min(T.maxTicks || 999, Math.floor(D / T.min))), want = clamp(Math.round(D / (T.min + (T.max - T.min) * 0.2)), lo, hi) /* the first of several goes slowly, so that the next can still catch up with it */;
-    a.land = land; a.window = [eta + lo, eta + hi]; const all = this.marks(), near = all.filter(m => dist(m, land) < 4 * C), m = meet(near.map(m => m.at - now - eta), lo, hi, want), sp = d => clamp(Math.round(d), T.min, T.max); let g = s.aim({ squad: q.id, ...land, speed: sp(D / (m || want)) }); if (m && g && Math.abs(g.ticks - m) > 6) g = s.aim({ squad: q.id, ...land, speed: sp(D / m * g.ticks / m) }) || g;
+    const T = s.data.THROW || { min: 51, max: 102 }, k = a.scale ||= this.scale(q), L = (dist(a.pt, a.p0) - 20) * 4.2, far = this.clampW({ x: q.x + S.ux * L / k.x, y: q.y + S.uy * L / k.y }), R = (T.reach || 1e9) * 0.985, over = dist(q, far) / R, land = over > 1 ? { x: Math.round(q.x + (far.x - q.x) / over), y: Math.round(q.y + (far.y - q.y) / over) } : far, D = Math.max(C, dist(q, land)), eta = q.eta || 0, now = s.view.tick, lo = Math.max(T.minTicks || 1, Math.ceil(D / T.max)), hi = Math.max(lo, Math.min(T.maxTicks || 999, Math.floor(D / T.min))), want = clamp(Math.round(D / (T.min + (T.max - T.min) * 0.2)), lo, hi) /* the first of several goes slowly, so that the next can still catch up with it */;
+    a.land = land; a.limit = over > 1; a.window = [eta + lo, eta + hi]; const all = this.marks(), near = all.filter(m => dist(m, land) < 4 * C), m = meet(near.map(m => m.at - now - eta), lo, hi, want), sp = d => clamp(Math.round(d), T.min, T.max); let g = s.aim({ squad: q.id, ...land, speed: sp(D / (m || want)) }); if (m && g && Math.abs(g.ticks - m) > 6) g = s.aim({ squad: q.id, ...land, speed: sp(D / m * g.ticks / m) }) || g;
     const c = g && s.can({ type: 'launch', squad: q.id, vx: g.vx, vy: g.vy, ticks: g.ticks }); a.bad = !g ? 'tooFar' : c.ok ? null : c.reason; a.shot = g; a.tr = g && s.trace({ squad: q.id, vx: g.vx, vy: g.vy, ticks: g.ticks }); a.end = a.tr ? { x: a.tr.x, y: a.tr.y } : land; a.at = g ? now + eta + g.ticks : 0; const met = !!(m && g && Math.abs(g.ticks - m) <= 12); if (met && !a.met) { this.buzz(12); this.app.sound('focusOn'); } a.met = met; a.n = met ? 1 + near.filter(x => Math.abs(x.at - a.at) <= 20).length : 1;
   }
   /** Everything of mine that is still to land: {at (tick), x, y, unit}. */
@@ -174,7 +176,7 @@ export class Input {
       const c = { type: 'winch', star: id, squad: sq }, r = s.can(c); if (r.ok) { this.waits.delete(id); if (s.issue(c).ok) { this.app.sound('buy'); this.app.know('winch'); } } else if (!['busy', 'light', 'thinking'].includes(r.reason)) { this.waits.delete(id); this.app.toast(t('reason.' + r.reason)); }
     }
   }
-  send(cmd, snd = 'order') { const ids = cmd.squads || (cmd.squad !== undefined ? [cmd.squad] : []); for (const [k, q] of this.waits) if (ids.includes(q)) this.waits.delete(k); const r = this.s.issue(cmd); if (!r.ok) { this.app.toast(t('reason.' + (r.reason || 'off'))); this.app.sound('deny'); return false; } this.app.sound(snd); return true; }
+  send(cmd, snd = 'order') { const ids = cmd.squads || (cmd.squad !== undefined ? [cmd.squad] : []); for (const [k, q] of this.waits) if (ids.includes(q)) this.waits.delete(k); const r = this.s.issue(cmd); if (!r.ok) { this.app.toast(t('reason.' + (r.reason === 'cap' && this.s.hides('winch') ? 'full' : r.reason || 'off'))); this.app.sound('deny'); return false; } this.app.sound(snd); return true; }
   screen() { const s = this.s, F = s.mine().filter(q => q.unit === 'frigate' && !(q.cd > 0)), P = F.filter(q => this.sel.includes(q.id)), L = P.length ? P : F.filter(q => q.state === 'fight'); if (!L.length) { this.app.toast(t(F.length ? 'hud.pickFrigate' : 'reason.cooldown')); return this.app.sound('deny'); } for (const q of L) this.send({ type: 'ability', squad: q.id }, 'cast'); }
   ignite() { if (this.aim && this.aim.kind === 'ignite') { this.aim = null; return; } const r = this.s.can({ type: 'ignite', x: 0, y: 0 }); if (!r.ok) { this.app.toast(t('reason.' + r.reason)); return this.app.sound('deny'); } this.aim = { kind: 'ignite', armed: true, pt: null }; this.app.toast(t('hud.igniteAim')); }
   /** Squads whose last order is still on its way: those chosen, else those just ordered. Only they can be called back, and the word may come too late. */
@@ -186,7 +188,7 @@ export class Input {
   hold(P, now) {
     const s = this.s, ms = now - P.t0, a = this.main === P ? this.aim : null; if ((P.moved && !(a && a.lever)) || !s.live || P.ring || (this.main && !a)) return;
     if (P.star !== undefined && !s.hides('winch')) {
-      if (!a) { if (ms < 160) return; const st = s.star(P.star); if (!st || (st.state !== 'free' && !(st.state === 'winched' && st.by !== s.me))) return; const c = s.can({ type: 'winch', star: P.star }); this.main = P; this.aim = { kind: 'pull', star: P.star, pt: P.p, p0: P.p0, info: s.pullInfo(P.star), k: 0, bad: c.ok ? null : c.reason, cancel: true }; this.app.hud.closeCard(); return; }
+      if (!a) { if (ms < 160) return; const st = s.star(P.star); if (!st || (st.state !== 'free' && st.state !== 'winched')) return; const c = s.can({ type: 'winch', star: P.star }); if (c.reason === 'busy' && st.by === s.me) return; this.main = P; this.aim = { kind: 'pull', star: P.star, pt: P.p, p0: P.p0, info: s.pullInfo(P.star), k: 0, bad: c.ok ? null : c.reason, cancel: true }; this.app.hud.closeCard(); return; }
       if (a.kind === 'pull') { a.k = clamp((ms - 160) / (HOLD.pull - 160), 0, 1); if (a.k >= 1 && !a.full) { a.full = a.lever = true; if (!a.bad) { this.buzz(20); this.app.sound('select'); } } } return;
     }
     if (P.core !== undefined) {

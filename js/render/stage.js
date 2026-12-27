@@ -42,7 +42,7 @@ export class Stage {
   /** A curve made of beams. pts [[x,y,z]]. */
   curve(kind, pts, w, hex, al = 1, o = {}) { let L = 0; const n = pts.length - 1, p0 = o.p0 ?? 0; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[i + 1], tr = kind === BK.trail; this.marks.b(kind, a, b, w, hex, al, { ...o, p: tr ? p0 + (1 - p0) * i / n : L, q: tr ? p0 + (1 - p0) * (i + 1) / n : o.q ?? 1 }); L += Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); } }
   /** One body of the Slow: a splinter of crystal with a light inside. */
-  mote(x, y, z, r, c, k, spin = 0, seed = .3) { this.bodies.put('white', x, y, z, r, { seed, spin, heat: 0, vis: this.bodies.light(x, z, this.L), hold: [c[0], c[1], c[2], .5 + k * 1.6], shadow: 0 }); this.marks.g(SK.glow, x, y, z, r * 3.6, c, .22 + k * .9, { near: r }); }
+  mote(x, y, z, r, c, k, spin = 0, seed = .3, glow = 1) { this.bodies.put('white', x, y, z, r, { seed, spin, heat: 0, vis: this.bodies.light(x, z, this.L), hold: [c[0], c[1], c[2], .5 + k * 1.6], shadow: 0 }); this.marks.g(SK.glow, x, y, z, r * 3.6, c, (.22 + k * .9) * glow, { near: r }); }
   /** A thread between two of them; pulse 0..1 = where the thought is on its way, below 0 = none. */
   thread(a, b, c, base = .25, pulse = -1, w = .10) { this.marks.b(BK.thread, a, b, w, c, 1, { p: pulse, q: base, min: 1.6 }); }
 

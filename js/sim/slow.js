@@ -1,6 +1,7 @@
 // The Slow: one thought at a time, the same instant for everybody, and what is too far away becomes somebody else.
 import { MIND, LIGHT, UNITS, STRAY, BEATS, S } from './data.js';
 import { eyeOf, gap } from './light.js';
+import { depart } from './squads.js';
 import { squadOf, near, hostile, emit, hurt, dist, d2, idiv } from './core.js';
 // light has to cross the circle, and before that to come from the middle of the body to its far side. far = distance from view.eye to the centre of the circle
 export const willDelay = (r, far = 0) => Math.ceil(Math.max(2 * r, far + r) / LIGHT);
@@ -30,7 +31,7 @@ function act(g, p, w) {
     n++; s.star = 0;
     if (w.act === 'hold') s.ord = { type: 'hold', x: s.x, y: s.y };
     if (w.act === 'close') { s.close = t + MIND.close; s.ord = { type: 'close', x: w.tx + idiv(s.x - w.x, 4), y: w.ty + idiv(s.y - w.y, 4) }; s.home = { x: s.ord.x, y: s.ord.y }; }
-    if (w.act === 'go') { s.ord = { type: 'go', x: w.tx + idiv((s.x - w.x) * 3, 5), y: w.ty + idiv((s.y - w.y) * 3, 5) }; s.home = { x: s.x, y: s.y }; s.then = 'fight'; if (sync) s.sync = t + S(12); }
+    if (w.act === 'go') { s.ord = { type: 'go', x: w.tx + idiv((s.x - w.x) * 3, 5), y: w.ty + idiv((s.y - w.y) * 3, 5) }; s.home = { x: s.x, y: s.y }; s.then = 'fight'; depart(g, s); if (sync) s.sync = t + S(12); }
   }
   emit(g, 'willDone', { act: w.act, n, sync, x: w.x, y: w.y, r: w.r, owner: p }, 'at');
 }
