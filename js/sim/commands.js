@@ -70,7 +70,7 @@ export function canDo(g, p, c) {
     case 'unwill': return pl.will ? { ok: true } : no('off');
     case 'launch': {
       if (!s) return no('noSquad'); if (!num(c.vx, c.vy, c.ticks)) return no('noTarget'); if (s.st === 'fly' || pl.rings.some((r) => r.squad === c.squad)) return no('busy'); if ((s.landAt || -999) + THROW.rest > t) return no('cooldown');
-      const v = Math.sqrt(c.vx * c.vx + c.vy * c.vy) / 16; if (v > THROW.max * 1.4 || v < THROW.min * 0.7 || c.ticks < THROW.minTicks || c.ticks > THROW.maxTicks) return no('tooFar'); return { ok: true, eta: etaTo(g, p, real) };
+      const v = Math.sqrt(c.vx * c.vx + c.vy * c.vy) / 16; if (v > THROW.max * 1.4 || v < THROW.min * 0.7 || c.ticks < THROW.minTicks || c.ticks > THROW.maxTicks || v * c.ticks > THROW.reach * 1.1) return no('tooFar'); return { ok: true, eta: etaTo(g, p, real) };
     }
     default: return no('off');
   }
