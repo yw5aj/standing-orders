@@ -240,7 +240,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
       const w = st.mix[u] || 0; if (!w) continue;
       let v = w / tot - (have[u] || 0) / Math.max(5, n + 1) + rnd() * 0.06, a = 0, b = 0;
       for (const f of foes.values()) { a += strOf(f) * tri(u, f.unit); b += strOf(f); }
-      if (b) v += 0.35 * L.counter * a / b;
+      if (b) v += (no.has('ctr') ? 0.35 : 0.8) * L.counter * a / b;
       if (v > bv) { bv = v; best = u; }
     }
     return best;
@@ -303,7 +303,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
   }
   function survive() { // leave the fights that are being lost
     if (st.flee <= 0 || !can('retreat') || L.sloppy > 0.5) return;
-    const hot = live.filter((s) => s.state === 'fight' && s.linked);
+    const hot = live.filter((s) => s.state === 'fight' && s.linked && !(raid && raid.f && (raid.f === s.id || raid.k === s.id)));
     for (const s of hot) {
       const f = foeStr(s, 8, null, 40), m = ourStr(s, 8); if (!f) continue;
       const homeFight = near(s, home, 9), late = t > END.start - 200;
@@ -352,17 +352,17 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
       const w = V.structures.find((s) => s.id === raid.w);
       if (t > raid.until || (raid.f ? !F || !K : !S1) || !w) { raid = null; return; }
       if (raid.f) {
-        if (raid.step === 0) { if (F.cargo) raid.step = 1; else if (F.linked && K.linked && t - (raid.at || -99) > 200) want(74, { type: 'load', squad: K.id, transport: F.id }, () => { if (raid) raid.at = t; }); }
+        if (raid.step === 0) { if (F.cargo) raid.step = 1; else if (F.linked && K.linked && t - (raid.at || -99) > 200) want(86, { type: 'pickup', transport: F.id, squad: K.id, home: false }, () => { if (raid) raid.at = t; }); }
         else if (raid.step === 1) { // aim first, then go: once landed there may be no link
-          if (!F.cargo) { raid = null; return; }
+          if (!F.cargo) { if (raid.a2) { raid.step = 2; raid.t2 = t; } else raid = null; return; }
           const x = w.x + Math.sign(home.x - w.x) * 2.4 * C, y = w.y;
+          // go along yourself: only the flag's own circle reaches that far, and leaving takes one tap
+          const fl = me.flag; if (fl && fl.on !== false && fl.squad !== F.id && !no.has('flag') && level > 1) { if (!fl.movingUntil && F.linked && t - (raid.a0 || -999) > 100) want(89, { type: 'flag', squad: F.id }, () => { if (raid) raid.a0 = t; lastFlag = t; }); if (t < (raid.t0 || (raid.t0 = t)) + 200) return; }
           if (t - (raid.a1 || -99) > 80 && !K.landCast) want(88, { type: 'ability', squad: K.id, ...int(w) }, () => { if (raid) raid.a1 = t; });
           else if (K.landCast && t - (raid.a2 || -99) > 160 && (!F.order || F.order.type !== 'land') && !F.courier) want(87, { type: 'land', transport: F.id, ...int({ x, y }) }, () => { if (raid) raid.a2 = t; });
           if (F.linked && foeStr(w, 7, null, 60) > 260 && F.order && F.order.type === 'land') { back(85, F, 'guarded'); raid.until = t + 100; }
-          if (raid.a2 && !F.cargo) raid.step = 2;
         } else if (raid.step === 2) { raid.step = 3; raid.t2 = t; }
-        else if (raid.step === 3) { if (F.cargo) { raid = null; return; } if (t - raid.t2 > 34 && !F.courier && t - (raid.a3 || -99) > 120) want(98, { type: 'pickup', transport: F.id, squad: K.id }, () => { if (raid) { raid.a3 = t; raid.until = Math.min(raid.until, t + 300); } }); }
-        if (raid && raid.step === 1 && !F.cargo && raid.a2) raid.step = 2;
+        else if (raid.step === 3) { if (F.cargo) { raid = null; return; } if (t - raid.t2 > 24 && !F.courier && t - (raid.a3 || -99) > 120) want(98, { type: 'pickup', transport: F.id, squad: K.id }, () => { if (raid) { raid.a3 = t; raid.until = Math.min(raid.until, t + 300); } }); }
         return;
       }
       if (raid.step === 0) { go(73, S1, w, { id: 'raid' + w.id, again: 500, mode: 'attack' }); if (near(S1, w, 5)) { raid.step = 1; raid.t1 = t; } if (S1.linked && foeStr(w, 7, S1.unit, 60) > strOf(S1) * 1.1) { back(85, S1, 'guarded'); raid = null; } }
@@ -371,12 +371,12 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
     }
     if (!can('raids') || !L.raid || !st.raid || t < 1100 || rnd() > 0.06 * st.raid * L.raid || foeStr(home, 14) > 60) return;
     const prey = theirs.filter((w) => w.miners > 0 && !w.timers.stop && t - (raided.get(w.id) || -9999) > 1300 && !(st.leash && dist(w, home) > 26)).map((w) => ({ w, v: 20 + (w.main >= 0 ? 8 : 0) - foeStr(w, 9, null, 400) * 0.25 - dist(w, front) * 0.35 - (near(w, foeHome, 9) ? 12 : 0) })).sort((a, b) => b.v - a.v)[0];
-    if (!prey || prey.v < 0) return;
+    if (!prey || prey.v < (pairOk ? -22 : 0)) return;
     if (pairOk) {
       const f = live.find((s) => s.unit === 'ferry' && s.linked && !s.cargo && free(s) && s.state !== 'fight' && s.hp > s.hpMax * 0.5), k = live.find((s) => s.unit === 'caller' && s.linked && free(s) && s.state !== 'fight' && s.cd < 300 && s.hp > s.hpMax * 0.4);
       if (f && k && near(f, k, 22)) { raid = { f: f.id, k: k.id, w: prey.w.id, step: 0, until: t + 1500 }; return; }
     }
-    if (mine.length < 3) return;
+    if (mine.length < 3 || prey.v < 0) return;
     const s = live.filter((q) => q.linked && free(q) && cls(q.unit) === 'fast' && !q.cargo && q.state !== 'fight' && q.hp > q.hpMax * 0.6)[0];
     if (s) raid = { s: s.id, w: prey.w.id, step: 0, until: t + 1200 };
   }
@@ -434,7 +434,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
     if (rest.length) { const rc = centreOf(rest); if (late || rest.length >= 2 && rest.every((s) => near(s, rc, 9)) || near(rc, cc, 12) || restStr > my * 0.5) for (const s of rest) army.ids.add(s.id); else for (const s of rest) if (s.state !== 'fight') go(52, s, front, { id: 'front' + front.id, again: 400 }); }
     core = team.filter((s) => army.ids.has(s.id));
     const x = V.structures.find((s) => s.id === army.target) || target, c = centreOf(core);
-    if (!late && my - restStr < foeStr(x, 11, null, 300) * 0.75 * bold) { army.state = 'gather'; army.since = t; army.until = t + 200; return; }
+    if (!late && my - restStr < foeStr(x, 11, null, 300) * (no.has('care') ? 0.75 : 0.95) * bold) { army.state = 'gather'; army.since = t; army.until = t + 200; return; }
     // the column keeps together: the first wait for the last
     const guarded = foeStr(x, 11, null, 600) > 60 || x.kind === 'core', far = core.filter((s) => dist(s, x) > 11 && !near(s, c, 6)).length;
     if (army.goal !== x.id) { army.goal = x.id; army.stage = t; army.hit = false; }
@@ -463,8 +463,9 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
   }
   function flag() { // light delay: fly the flag with the army when orders from the core would come too late
     if (!me.flag || me.flag.on === false || me.flag.movingUntil || me.flag.silentUntil || !can('flag') || t - lastFlag < 500) return;
+    if (raid && raid.f && raid.step > 0) return;
     const F = me.flag, on = F.squad || 0, now = on && mine.find((s) => s.id === on);
-    if (now && (now.hp < now.hpMax * 0.4 || (now.state === 'fight' && ourStr(now, 8) < foeStr(now, 8) * 0.8) || (raid && (raid.s === on || raid.f === on || raid.k === on)) || job(now).role === 'claim')) { want(77, { type: 'flag', squad: 0 }, () => { lastFlag = t; }); return; }
+    if (now && (now.hp < now.hpMax * 0.4 || (now.state === 'fight' && ourStr(now, 8) < foeStr(now, 8) * 0.8) || (raid && raid.s === on) || job(now).role === 'claim' || now.unit === 'ferry')) { want(77, { type: 'flag', squad: 0 }, () => { lastFlag = t; }); return; }
     if (on || level === 1 || t < 1200) return;
     const s = live.filter((q) => q.linked && army.ids.has(q.id) && cls(q.unit) !== 'fast' && job(q).role === 'army' && q.hp > q.hpMax * 0.7 && dist(q, home) > 22 && q.state !== 'fight' && !q.aboard).sort((a, b) => (cls(b.unit) === 'ranged') - (cls(a.unit) === 'ranged') || b.hp - a.hp)[0];
     if (s && live.length >= 3 && (army.state === 'go' || dist(front, home) > 30)) want(63, { type: 'flag', squad: s.id }, () => { lastFlag = t; });

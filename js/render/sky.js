@@ -8,7 +8,7 @@ export function gasTexture(N = 256) {
   const v = (x, y, p, o) => { const a = Math.floor(x), b = Math.floor(y), u = sm(x - a), w = sm(y - b), q = (i, j) => L[(((j % p + p) % p) * 61 + ((i % p + p) % p) * 7 + o * 577) & 4095]; return (q(a, b) * (1 - u) + q(a + 1, b) * u) * (1 - w) + (q(a, b + 1) * (1 - u) + q(a + 1, b + 1) * u) * w; };
   const fbm = (x, y, p, n, o) => { let t = 0, k = 1, m = 0; for (let i = 0; i < n; i++) { t += v(x * p, y * p, p, o + i) * k; m += k; k *= .55; p *= 2; } return t / m; };
   const P = 12, pts = Array.from({ length: P * P }, () => [r(), r()]);
-  const cells = (x, y) => { x *= P; y *= P; const a = Math.floor(x), b = Math.floor(y); let d1 = 9, d2 = 9; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const q = pts[((b + j + P) % P) * P + (a + i + P) % P], d = Math.hypot(a + i + .1 + q[0] * .8 - x, b + j + .1 + q[1] * .8 - y); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; } return Math.min(1, (d2 - d1) * 1.3) * .55 + Math.max(0, 1 - d1) * .45; };
+  const cells = (x, y) => { x *= P; y *= P; const a = Math.floor(x), b = Math.floor(y); let t = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const q = pts[((b + j + P) % P) * P + (a + i + P) % P], d = (a + i + q[0] - x) ** 2 + (b + j + q[1] - y) ** 2; t += Math.exp(-d * 3.6) * (.6 + q[0] * .8); } return t; };   // soft bright bubbles, no borders between them
   const ch = [[], [], [], []]; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N, w = y / N; ch[0].push(fbm(u, w, 4, 4, 0)); ch[1].push(cells(u + (v(u * 6, w * 6, 6, 9) - .5) * .05, w + (v(u * 6, w * 6, 6, 11) - .5) * .05)); ch[2].push(fbm(u, w, 14, 3, 20)); ch[3].push(fbm(u, w, 3, 3, 40)); }
   const o = new Uint8Array(N * N * 4); ch.forEach((c, k) => { const m = c.reduce((a, b) => a + b) / c.length, sd = Math.sqrt(c.reduce((a, b) => a + (b - m) ** 2, 0) / c.length); c.forEach((q, i) => { o[i * 4 + k] = clamp(.5 + (q - m) / sd * .18, 0, 1) * 255; }); });
   const t = new T.DataTexture(o, N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
@@ -30,13 +30,13 @@ vec3 giant(vec2 q, float R, float t, float play, vec3 c){ // granules, slow conv
   vec2 e = q/R; float r = length(e);
   if(r < 1.0){ float z = sqrt(1.0 - r*r); vec2 s = e*asin(r)/max(r, 0.001);
     vec2 w = texture(uGas, s*0.45 + t*0.0010).ra - 0.5; float conv = texture(uGas, s*0.30 + w*0.16 - t*0.0007).a, g1 = texture(uGas, s*1.05 + w*0.10 + vec2(t*0.0016, -t*0.0010)).g, g2 = texture(uGas, s*2.90 - w*0.16 - vec2(t*0.0026, -t*0.0018)).g, fil = texture(uGas, s*vec2(0.55,1.7) + w*0.40 + 0.3).r;
-    float gran = 0.5 + (g1 - 0.5)*0.55 + (g2 - 0.5)*0.60, h = clamp(gran*0.55 + conv*0.62 - 0.08, 0.0, 1.0);
-    vec3 m = mix(vec3(0.20,0.016,0.006), vec3(0.62,0.105,0.020), smoothstep(0.12,0.62,h)); m = mix(m, vec3(1.10,0.300,0.055), smoothstep(0.55,0.98,h)*0.8); m *= 1.0 - 0.30*smoothstep(0.62,0.80,fil);
+    float gran = 0.5 + (g1 - 0.5)*0.45 + (g2 - 0.5)*0.50, h = clamp(gran*0.42 + conv*0.80 - 0.16, 0.0, 1.0);
+    vec3 m = mix(vec3(0.20,0.016,0.006), vec3(0.50,0.070,0.014), smoothstep(0.12,0.62,h)); m = mix(m, vec3(1.05,0.270,0.048), smoothstep(0.50,0.95,h)*0.8); m *= 1.0 - 0.30*smoothstep(0.62,0.80,fil);
     m = mix(m, vec3(0.058,0.0052,0.0032)*(0.35 + 1.3*smoothstep(0.25,0.75,conv*0.93 + gran*0.07)), play*0.93);
     float mu = pow(z, 0.62); m *= vec3(0.30 + 0.70*mu, 0.16 + 0.84*mu, 0.10 + 0.90*mu); return m + mix(vec3(1.4,0.33,0.07), vec3(0.62,0.100,0.018), play)*exp(-z*mix(16.0,11.0,play))*mix(0.9, smoothstep(0.0,0.16,z)*0.55 + 0.35, play); }
   float an = atan(e.y, e.x)*0.159155, d = r - 1.0; float k = textureLod(uGas, vec2(an*3.0, t*0.0012), 1.0).r, th = textureLod(uGas, vec2(an*17.0 + d*1.6, d*2.2 - t*0.006), 1.0).r, th2 = textureLod(uGas, vec2(an*9.0 - d*2.5, d*1.1 - t*0.004 + 0.4), 1.0).a;
-  float tall = smoothstep(0.58, 0.86, k), prom = exp(-d*mix(95.0, 13.0, tall))*smoothstep(0.40, 0.74, th*0.55 + th2*0.50)*(0.25 + 1.3*tall);
-  return c + vec3(1.25,0.20,0.045)*prom*mix(1.0,0.50,play) + vec3(1.5,0.40,0.09)*exp(-d*mix(190.0,70.0,play))*mix(0.8,0.16,play) + vec3(0.30,0.040,0.014)*exp(-d*19.0) + vec3(0.050,0.0055,0.006)*exp(-d*4.5); }
+  float tall = smoothstep(0.50, 0.74, k), prom = exp(-d*mix(95.0, 9.0, tall))*smoothstep(0.42, 0.72, th*0.55 + th2*0.50)*(0.25 + 2.0*tall);
+  return c + vec3(1.25,0.20,0.045)*prom*mix(1.0,0.22,play) + vec3(1.5,0.40,0.09)*exp(-d*mix(190.0,70.0,play))*mix(0.8,0.16,play) + vec3(0.30,0.040,0.014)*exp(-d*19.0) + vec3(0.050,0.0055,0.006)*exp(-d*4.5); }
 vec3 dwarf(vec2 q, float t){ // a point that hurts, with its disc
   float r = length(q); vec2 e = mat2(0.94,0.34,-0.34,0.94)*q; e.y *= 3.1; float rd = length(e), an = atan(e.y, e.x);
   float sw = textureLod(uGas, vec2(an*0.31831 + log(rd + 0.004)*0.55 + t*0.020, rd*3.0), 0.0).r, disc = smoothstep(0.100, 0.030, rd)*smoothstep(0.004,0.012,rd);

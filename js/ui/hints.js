@@ -7,7 +7,7 @@ export class Hints {
   pick() {
     const a = this.app, s = a.session, v = s.view, T = v.tick, mine = s.mine(), foe = v.squads.filter(q => q.owner !== s.me), hud = a.hud, ok = k => !this.done(k);
     const simple = a.simple, sel = a.input.sel !== null && s.squad(a.input.sel);
-    if (!mine.length || hud.drawerOpen || hud.card) return null;
+    if (!mine.length || hud.drawerOpen || hud.card || T < 40) return null; // the first radio line speaks first
     // the first three, in this order: give an order, watch the light carry it, go there yourself
     if (ok('drag')) return 'drag'; const lit = v.me.flag && v.me.flag.on !== false; if (lit && ok('ring') && (v.orders || []).some(o => o.t1 - T > 16)) return 'ring';
     if (lit && ok('flag') && !ok('ring') && hud.e.flag && !hud.off.has('flag') && !v.me.flag.squad && mine.some(q => q.linked && s.eta(q.id) > 30)) return 'flag';

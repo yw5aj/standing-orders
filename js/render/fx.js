@@ -208,17 +208,17 @@ function puffTexture() { // 2x2 sheet: rg = slope for fake light, a = density
   const t = new T.DataTexture(o, S, S); t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; return t; }
 
 export class Fx {
-  constructor(shared, detail, teamU, tier) {
+  constructor(shared, detail, teamU, tier, flat = false) {
     this.s = shared; this.tier = tier; this.time = 0; this.big = []; this.timed = []; this.lights = []; this.shake = 0; this.dim = 0; this.flash = 0; this.queue = []; this.group = new T.Group(); this.disposables = [];
     const mat = (v, f, u = {}, o = {}) => { const m = new T.RawShaderMaterial({ ...PRE, vertexShader: v, fragmentShader: f, uniforms: { ...shared, ...u }, ...o }); this.disposables.push(m); return m; };
     const quad = new T.PlaneGeometry(2, 2); const cap = [900, 1700, 3000][tier]; const puff = puffTexture(); this.disposables.push(puff);
     this.parts = new Pool(inst(quad), ['iA', 'iB', 'iC', 'iD', 'iE'], cap, mat(PART_VERT, PART_FRAG, { uPuff: { value: puff } }), 60);
     const sg = new T.PlaneGeometry(1, 2, 14, 1); sg.translate(.5, 0, 0);
     this.streaks = new Pool(inst(sg), ['iA', 'iB', 'iC', 'iD'], 240, mat(STREAK_VERT, STREAK_FRAG, {}, { side: T.DoubleSide }), 55);
-    const dg = new T.PlaneGeometry(2, 2, 18, 18); dg.rotateX(-Math.PI / 2); const flatK = s => s.replace('out float vR;', 'out float vR; flat out int vK;').replace('vR = iA.z;', 'vR = iA.z; vK = int(iA.w + 0.5);');
+    const dg = new T.PlaneGeometry(2, 2, flat ? 1 : 18, flat ? 1 : 18); dg.rotateX(-Math.PI / 2); const flatK = s => s.replace('out float vR;', 'out float vR; flat out int vK;').replace('vR = iA.z;', 'vR = iA.z; vK = int(iA.w + 0.5);');
     this.decals = new Pool(inst(dg), ['iA', 'iB', 'iC'], 200, mat(flatK(DECAL_VERT), DECAL_FRAG, { uDetail: { value: detail }, uOver: { value: 0 } }), 30);
     const over = new T.Mesh(this.decals.g, mat(flatK(DECAL_VERT), DECAL_FRAG, { uDetail: { value: detail }, uOver: { value: 1 } }, { depthTest: false })); over.frustumCulled = false; over.matrixAutoUpdate = false; over.renderOrder = 70; this.over = over;
-    const bg = new T.PlaneGeometry(1, 1, 3, 2); bg.rotateX(-Math.PI / 2); const L = Math.hypot(shared.uSun.value.x, shared.uSun.value.z), sd = { value: new T.Vector2(-shared.uSun.value.x / L, -shared.uSun.value.z / L) };
+    const bg = new T.PlaneGeometry(1, 1, flat ? 1 : 3, flat ? 1 : 2); bg.rotateX(-Math.PI / 2); const L = Math.hypot(shared.uSun.value.x, shared.uSun.value.z), sd = { value: new T.Vector2(-shared.uSun.value.x / L, -shared.uSun.value.z / L) };
     this.blobs = new Pool(inst(bg), ['iA', 'iB'], 420, mat(BLOB_VERT, BLOB_FRAG, { uShDir: sd, uRing: { value: 0 } }), 25);
     const st = { stencilWrite: true, stencilRef: 1, stencilFail: T.KeepStencilOp, stencilZFail: T.KeepStencilOp }, rim = (o, ring, x) => { const m = new T.Mesh(this.blobs.g, mat(BLOB_VERT, BLOB_FRAG, { uShDir: sd, uRing: { value: ring } }, { ...st, ...x })); m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = o; return m; };
     this.rims = [rim(26, 1, { colorWrite: false, stencilFunc: T.AlwaysStencilFunc, stencilZPass: T.ReplaceStencilOp }), rim(27, 2, { stencilFunc: T.NotEqualStencilFunc, stencilZPass: T.KeepStencilOp })];
