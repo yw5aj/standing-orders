@@ -17,8 +17,11 @@ export class Session {
   over() { return !!this.view.result; }
   /** One number for the whole state of the match. */
   sum() { try { return this.m.sim.hash ? this.m.sim.hash(this.game) : 0; } catch { return 0; } }
-  own(q) { return q.owner === this.me; }
-  mine() { return this.view.squads.filter(q => this.own(q)); }
+  /** His to command: his own, and those lent to him for a while. mine() stays with the owner: the strip and the button for all know only his own. */
+  own(q) { return q.owner === this.me || !!q.lent; }
+  /** Whose way of being led a squad has. */
+  hand(q) { return q && q.lent && q.owner !== this.me ? (this.players[q.owner] || {}).faction : this.faction; }
+  mine() { return this.view.squads.filter(q => q.owner === this.me); }
   squad(id) { return this.view.squads.find(q => q.id === id); }
   star(id) { return this.view.stars.find(q => q.id === id); }
   core(p = this.me) { return this.view.cores.find(c => c.owner === p); }

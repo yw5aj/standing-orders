@@ -50,10 +50,15 @@ export function trace(v, c) {
   }
   const e = path[path.length - 1]; return { path, x: e.x, y: e.y, ticks: Math.min(i, c.ticks), wait: q.wait };
 }
+// Slow starts are for short hops only (the pull of a star does the rest); nobody hangs in the air for long, and nobody hops on the spot
+export const SPOT = D(2);
+export const hangs = (vx, vy, ticks) => Math.sqrt(vx * vx + vy * vy) / 16 < THROW.min * 0.7 && ticks > THROW.minTicks * 1.2;
+// the sky as player pl knows it, for one of his squads that stands at `at`; enough for trace and aim
+export const skyOf = (g, pl, id, at) => ({ tick: g.tick, clock: g.clock, still: g.still, squads: [{ id, x: at.x, y: at.y, age: 0, eta: 0 }], stars: g.stars.filter((w) => pl.know.seen[w.id] && !pl.know.in[w.id]).map((w) => { const m = pl.know.seen[w.id]; return { x: m.x, y: m.y, age: Math.max(0, g.tick - m.t), mass: w.mass, state: m.st }; }) });
 export function aim(v, c) { // a throw that lands on (x, y), a place that drifts in with the field meanwhile
   const q = setup(v, c.squad); if (!q) return null;
   const speed = Math.max(THROW.min, Math.min(THROW.max, c.speed || THROW.max)), d = Math.sqrt((c.x - q.x) ** 2 + (c.y - q.y) ** 2), ticks = c.ticks || Math.max(THROW.minTicks, Math.round(d / speed));
-  if (ticks > THROW.maxTicks || d > THROW.reach) return null;
+  if (ticks > THROW.maxTicks || d > THROW.reach || d < SPOT) return null;
   const t0 = v.tick + v.clock, T = q.t + ticks, X = v.still ? c.x : carry(c.x, t0, T), Y = v.still ? c.y : carry(c.y, t0, T);
   let vx = Math.round((X - q.x) * 16 / ticks), vy = Math.round((Y - q.y) * 16 / ticks), best = null, bd = Infinity;
   for (let i = 0; i < 7; i++) {
@@ -61,5 +66,6 @@ export function aim(v, c) { // a throw that lands on (x, y), a place that drifts
     if (e < bd) { bd = e; best = { vx, vy, ticks, miss: Math.round(Math.sqrt(e)) }; } if (e < 900) break;
     vx += Math.round(ex * 13 / ticks); vy += Math.round(ey * 13 / ticks);
   }
+  if (hangs(best.vx, best.vy, ticks)) return c.ticks ? null : aim(v, { ...c, ticks: Math.max(THROW.minTicks, Math.trunc(ticks * 0.8)) }); // the stars pull it along: a shorter way through the air
   return Math.sqrt(best.vx ** 2 + best.vy ** 2) / 16 > THROW.max * 1.35 || bd > D(2) ** 2 ? null : best;
 }

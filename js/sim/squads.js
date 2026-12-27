@@ -3,7 +3,7 @@ import { AUTO, SCREEN, STAND, UNITS, C, ORDER, CORE, WINCH, REPAIR, MIND, STRAY,
 import { squadOf, starOf, near, hostile, emit, hurt, hpMaxOf, massOf, dist, d2, idiv, face32, fac } from './core.js';
 import { eyeOf } from './light.js';
 import { giveBack } from './stars.js';
-import { aim, launch } from './throw.js';
+import { aim, launch, skyOf } from './throw.js';
 
 const enemy = (g, s, q) => !q.dead && !q.fly && hostile(g, s.p, q.p) && !(s.p < 3 && q.p === STRAY && fac(g, s.p) === 'slow') && !(s.p === STRAY && fac(g, q.p) === 'slow');
 const contact = (g, s) => Math.max(UNITS[s.unit].sight, rangeOf(g, s));
@@ -150,7 +150,7 @@ function care(g, s) { // the hurt go home by themselves and come back when they 
 }
 export function toRally(g, s) { // where new and mended squads gather
   const pl = g.players[s.p], r = pl.rally; if (!r || s.ai || s.unit === 'flagship') return; const ox = (s.id % 5 - 2) * 420, oy = (s.id % 3 - 1) * 520;
-  if (UNITS[s.unit].faction === 'fall') { const v = { tick: g.tick, clock: g.clock, still: g.still, squads: [{ id: s.id, x: s.x, y: s.y, age: 0, eta: 0 }], stars: g.stars.filter((w) => pl.know.seen[w.id] && !pl.know.in[w.id]).map((w) => ({ x: pl.know.seen[w.id].x, y: pl.know.seen[w.id].y, age: Math.max(0, g.tick - pl.know.seen[w.id].t), mass: w.mass, state: pl.know.seen[w.id].st })) }, far = dist(s.x, s.y, r.x + ox, r.y + oy), k = Math.min(1, (THROW.reach - D(2)) / Math.max(1, far)), a = far > D(5) && aim(v, { squad: s.id, x: Math.round(s.x + (r.x + ox - s.x) * k), y: Math.round(s.y + (r.y + oy - s.y) * k) }); if (a) launch(g, s, a); return; }
+  if (UNITS[s.unit].faction === 'fall') { const v = skyOf(g, pl, s.id, s), far = dist(s.x, s.y, r.x + ox, r.y + oy), k = Math.min(1, (THROW.reach - D(2)) / Math.max(1, far)), a = far > D(5) && aim(v, { squad: s.id, x: Math.round(s.x + (r.x + ox - s.x) * k), y: Math.round(s.y + (r.y + oy - s.y) * k) }); if (a) launch(g, s, a); return; }
   s.ord = { type: 'go', x: r.x + ox, y: r.y + oy }; s.home = { x: s.x, y: s.y }; s.trig = 0;
 }
 export function escort(g) { // the flagship stays behind the army, for whoever wants that

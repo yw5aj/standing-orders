@@ -21,3 +21,31 @@ m1: two of the four losses came from a bug (the first order was refused), two fr
 6. Timers are drawn nowhere. Told to UI.
 7. A line on screen when the game is paused is gone afterwards. Told to UI.
 8. After 全队 one badge drags everybody. Told to UI.
+
+# m5 and m6 (second tester, 27 Dec, 740 x 360, zh, real 3D on the MacBook)
+How: every order was a synthetic touch at a place read off the screenshot. The clock stood still while the tester looked, 3 to 5 s of game between looks. Hidden state was read only when an order did nothing.
+
+| | m5 雨 | m6 灯下 |
+|---|---|---|
+| Result | won first time, 4:54 | lost 0:53 (the flagship could not be moved: bug), won second time, 4:35, with that bug patched in a copy |
+| First understanding | 0:33, when the first counting circle appears | 0:05, "旗舰站到灯边" |
+| First loss | none of the start squads; many near ones | flagship 0:52; second try Rest, about 2:10 |
+| Over 20 s with nothing to decide | 0:46 to 1:07 (talk, good) | 1:36 to 1:54; 3:40 to 4:12 (nothing comes in the hold) |
+| Covered or unreadable | flagship and boat badges under the radio plate and the day plate; the fight goes on under the buy buttons; goal text over a star | goal plate over the enemy badges at the start; "/1360" cut off by the day plate |
+| The next one tonight? | Yes. "还有一颗，落点在灯上，还早" is the hook | Yes, at once |
+
+What was felt. m5: the best action so far. Circles that count down, and getting everybody out from under one 3 s before it falls, need no rule explained. "那是我们原来的位子" lands. Calling the ship while stones fall is the right moment. m6: "半分钟后，我们开饭，从你们头上过。劳驾让一让" and "现在。那是家。" are the two best lines so far. After 拉过来: "开饭的钟点过了。今天没有人报。" The tester was sorry to have done it.
+
+Faults, m5:
+1. 二号绞索 is on no badge and no card. As soon as the player buys a second tug he cannot tell which one the mission is about (the tester nursed the wrong one).
+2. The hint "亮圈里要落石头" comes at 0:24 and is gone at 0:30, before the first circle is on the screen.
+3. The hint says nothing of an end: no count of stones until "三十颗，过半了" at 3:12.
+4. Stars are on the map with their numbers, but cannot be pulled, and nothing says so; a tug dragged to one just stands there.
+5. The ring of the call to the ship was labelled "下一阵" (overlay used the timer's text for every ring).
+6. 386/500 on the plate and all buttons grey: buying is checked against `used`, not the number shown. 1200 energy could not be spent. The toast says to pull stars.
+Faults, m6:
+1. The flagship could not leave an enemy in sight (fixed since, to be replayed).
+2. The Seventh Boats start with 后撤, meet somebody at about 0:14 and fly home through the enemy. When 丁未 says "他们远" they are beside the flagship.
+3. Rest arrives, says "顺路", and is dead within 15 s; nobody says a word.
+4. Marit's boat was lost at about 3:15; at 4:14 she sits on the flagship with a peeling face and speaks.
+5. The hold runs to 0:00 and nothing happens, because the flagship is not at the lamp; the hint comes 5 s later. It belongs at the start of the hold.
