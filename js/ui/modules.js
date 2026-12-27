@@ -43,4 +43,4 @@ export async function makeRenderer(oldCanvas, opts) {
   status.render = 'plain';
   return { r: createRenderer(c, opts), canvas: c, lite: !skip };
 }
-export function preloadRenderer() { rmod ||= tryImport('../render/index.js'); }
+export function preloadRenderer() { if (/all|render/.test(new URLSearchParams(location.search).get('fake') || '')) return Promise.resolve(null); return (rmod ||= tryImport('../render/index.js')); }

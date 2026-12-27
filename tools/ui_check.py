@@ -42,7 +42,7 @@ with chrome() as b:
     f = P.box('[data-slot=strike]'); P.drag([(f[0], f[1]), (520, 200)], hold=True); P.wait(250); P.shot('strike_aim'); P.t('touchEnd', []); P.wait(200); ok(last()['type'] == 'strike', 'strike'); P.wait(2500); P.shot('strike_count'); ok(P.js("window.__so.app.session.view.me.strike&&true"), 'strike state')
     print('\n'.join(e for e in P.errors if 'GPU stall' not in e and '404' not in e and 'not available' not in e)); ok(not [e for e in P.errors if e.startswith('PAGE') or '[so] frame' in e], 'no script errors'); P.close()
     # ---- layouts
-    for (w, h) in [(915, 412), (740, 360), (1366, 768)]:
+    for (w, h) in [(915, 412), (800, 360), (740, 360), (1366, 768)]:
         for lang in ['zh-CN', 'en-US']:
             L = lang[:2]; P = Phone(b, base, w, h, lang, touch=w < 1000, dpr=1.5 if w < 1000 else 1, store=prog(me='ebb')); tag = f'{w}_{L}_'
             P.go('?title' + Q); P.wait(300); P.shot(tag + 'title')

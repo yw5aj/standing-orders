@@ -40,6 +40,7 @@ export class Alerts {
         case 'slingCut': if (mine) A('slingCut', 4, e, { n }, { bad: true }); break;
         case 'trained': A('trained', 1, e, { n: n || '' }); break;
         case 'wellBack': A('wellBack', 1, e); break;
+        case 'flagLost': A('flagLost', 6, e, null, { bad: true, hold: 6000 }); break;
         case 'scoutLost': if (mine) A('scoutLost', 1, e); break;
         case 'queueRun': A('queueRun', 1, null, { x: t('queue.' + e.what) }); break;
       }

@@ -30,7 +30,7 @@ export class Input {
       if (others.some(q => q.dragging)) { this.abort(); return; }              // a second finger on the ground while aiming: call it off
       if (others.length === 1) { this.ptrs.set(P.id, P); this.capture(e); const o = others[0]; o.moved = P.moved = true; this.pinch = { a: o, b: P, d: dist(o.p, P.p), z: this.app.r.camera.zoom, m: this.mid(o, P) }; return; }
       if (others.length > 1) return;
-      const b = this.badgeAt(p, q => q.owner === this.s.me, P.touch ? 26 : 18); if (b && !(this.armed && this.sel !== b.q.id) && !(this.aim && this.aim.armed)) { P.kind = 'squad'; P.squad = b.q.id; P.onMap = true; }
+      const b = this.badgeAt(p, q => this.s.own(q), P.touch ? 26 : 18); if (b && !(this.armed && this.sel !== b.q.id) && !(this.aim && this.aim.armed)) { P.kind = 'squad'; P.squad = b.q.id; P.onMap = true; }
     }
     if (kind === 'squad') P.squad = Number(g.dataset.id);
     if (kind === 'abil') { P.slot = g.dataset.slot; if (g.dataset.on === '0') { P.dead = true; } }
@@ -82,7 +82,7 @@ export class Input {
   select(id, arm = true) { if (this.sel !== id) { this.sel = id; this.app.hud.touch(); } this.armed = arm; }
   tapSquad(id, P) {
     const now = performance.now(), dbl = this.lastTap && this.lastTap.id === id && now - this.lastTap.at < 340; this.lastTap = { id, at: now };
-    if (this.aim && this.aim.armed && (this.aim.kind === 'squadPick')) { this.aim.pick = id; this.refresh(); return this.commit(); }
+    if (this.aim && this.aim.armed && (this.aim.kind === 'squadPick' || this.aim.kind === 'flag')) { this.aim.pick = id; this.aim.pt ||= (P && P.p) || { x: 0, y: 0 }; this.refresh(); return this.commit(); }
     const q = this.s.squad(id); if (!q) return;
     if (dbl) { this.app.jump(q); this.select(id, true); return; }
     if (this.sel === id && this.armed) { this.armed = false; this.sel = null; this.app.hud.touch(); return; }
@@ -117,8 +117,9 @@ export class Input {
     if (a.kind === 'squad') {
       const q = s.squad(a.squad); if (!q) return this.abort();
       a.onto = over && over.squad !== undefined && over.squad !== a.squad ? over.squad : null; a.cancel = !!(over && over.home) && a.onto === null;
-      if (a.onto !== null) { const T = this.transportFor(q, s.squad(a.onto)); a.cancel = !T; a.load = T; a.route = null; a.text = T ? t('hud.load') : t('hud.cancel'); return; }
-      a.load = null;
+      const over2 = a.onto === null && !over && !mini && this.badgeAt(a.pt, b => s.own(b) && b.id !== a.squad && (b.asleep || this.transportFor(q, b)), 32), to = a.onto !== null ? s.squad(a.onto) : over2 ? over2.q : null; a.tow = null; a.load = null;
+      if (to) { const T = this.transportFor(q, to), tow = !T && to.asleep && s.can({ type: 'tow', squad: q.id, target: to.id }).ok; a.cancel = !T && !tow; a.load = T; a.tow = tow ? { squad: q.id, target: to.id } : null; a.route = null; if (over2) a.world = { x: to.x, y: to.y }; a.text = T ? t('hud.load') : tow ? t('hud.tow') : t('hud.cancel'); return; }
+      const prop = !over && !mini && s.view.mission && (s.view.mission.props || []).find(k => !k.by && dist(a.pt, r.worldToScreen(k.x, k.y)) < 40); if (prop && s.can({ type: 'tow', squad: q.id, prop: prop.id }).ok) { a.tow = { squad: q.id, prop: prop.id }; a.route = null; a.world = { x: prop.x, y: prop.y }; a.text = t('hud.tow'); return; }
       const src = { x: q.linked || !q.lastSeen ? q.x : q.lastSeen.x, y: q.linked || !q.lastSeen ? q.y : q.lastSeen.y };
       let dst = a.world; const e = mini ? null : this.badgeAt(a.pt, b => b.owner !== s.me, 40); if (e) { a.target = e.q; dst = { x: e.q.x, y: e.q.y }; a.match = s.matchup(q.unit, e.q.unit); }
       a.well = null; if (!e && !mini) { const w = this.structAt(a.pt, k => k.kind === 'well' && (k.owner === null || k.owner === undefined || k.owner < 0), 36); if (w) { a.well = w; dst = { x: w.x, y: w.y }; } }
@@ -128,8 +129,14 @@ export class Input {
       const mine = v.links.filter(l => l.owner === s.me); a.out = mine.length > 0 && !mine.some(l => (dst.x - l.x) ** 2 + (dst.y - l.y) ** 2 <= l.r * l.r);
       a.burn = s.faction === 'wane' && a.out && !this.tide; a.land = !!(q.cargo || q.miners);
       const act = a.cancel ? t('hud.cancel') : a.land ? t('hud.land') : a.well ? t('hud.claim') : t(curved ? 'hud.flank' : 'hud.attack');
-      a.text = this.tide && !a.cancel ? `${t('hud.tideOrder')} ${act}` : a.match !== undefined && !a.cancel ? `${act} ${t(a.match === 1 ? 'hud.good' : a.match === -1 ? 'hud.bad' : 'hud.even')}` : act;
+      a.eta = !a.cancel && q.linked ? s.eta(q.id) : 0;
+      a.text = this.tide && !a.cancel ? `${t('hud.tideOrder')} ${act}` : a.match !== undefined && !a.cancel ? `${act} ${t(a.match === 1 ? 'hud.good' : a.match === -1 ? 'hud.bad' : 'hud.even')}` : act; if (a.eta > 10 && !a.cancel) a.text += ` ${t('hud.light', { s: Math.max(1, Math.round(a.eta / 20)) })}`;
       return;
+    }
+    if (a.kind === 'flag') {
+      let id = a.pick ?? (over && over.squad); if (id === undefined && !over) { const b = this.badgeAt(a.pt, b => s.own(b), 44); if (b) id = b.q.id; } const q = id !== undefined ? s.squad(id) : null;
+      const core = !q && !over && this.structAt(a.pt, k => k.kind === 'core' && k.owner === s.me, 54); a.cancel = !!(over && over.squad === undefined && !over.mini); a.to = q ? q.id : core ? null : undefined; const f = v.me.flag || {}; const r = a.to === undefined ? { ok: false, reason: 'target' } : s.can({ type: 'flag', squad: a.to });
+      a.bad = !r.ok; a.why = r.reason; if (q) a.world = { x: q.x, y: q.y }; else if (core) a.world = { x: core.x, y: core.y }; a.text = a.cancel ? t('hud.cancel') : a.to === undefined ? t('hud.flagAim') : !r.ok ? t('reason.' + r.reason) : t(q ? 'hud.flagHere' : 'hud.flagHome'); a.soft = a.to === undefined; return;
     }
     a.cancel = !!(over && (over.abil || over.home && a.kind !== 'squadPick')); if (a.cancel) { a.text = t('hud.cancel'); return; }
     if (a.kind === 'ability') {
@@ -143,7 +150,7 @@ export class Input {
       const ok = k => k.owner === s.me && (a.kind === 'structure' ? k.kind !== 'core' && k.kind !== 'gate' : k.kind === 'well' || k.kind === 'relay' || k.kind === 'node' || (a.id === 'sling' && k.kind === 'core'));
       const k = mini ? this.nearW(a.world, ok, 8 * C) : this.structAt(a.pt, ok, 60); a.st = k; a.bad = !k; if (k) a.world = { x: k.x, y: k.y }; a.text = k ? a.name : t('reason.target');
     } else if (a.kind === 'squadPick') {
-      let id = a.pick ?? (over && over.squad); if (id === undefined) { const b = this.badgeAt(a.pt, b => b.owner === s.me, 40); if (b) id = b.q.id; }
+      let id = a.pick ?? (over && over.squad); if (id === undefined) { const b = this.badgeAt(a.pt, b => s.own(b), 40); if (b) id = b.q.id; }
       const q = id !== undefined && id !== a.squad ? s.squad(id) : null; a.tq = q; a.bad = !q; if (q) a.world = { x: q.x, y: q.y }; a.text = q ? a.name : t('reason.target');
     }
   }
@@ -155,7 +162,8 @@ export class Input {
     const a = this.aim, s = this.s; this.aim = null; this.app.hud.touch(); if (!a || a.cancel) { if (a) this.app.sound('cancel'); return; }
     if (a.kind === 'squad') {
       const q = s.squad(a.squad); if (!q) return;
-      if (a.load) return this.send({ type: 'load', ...a.load });
+      if (a.load) { const c = s.squad(a.load.squad); return this.send({ type: c && (c.asleep || !c.linked || a.squad === a.load.transport) ? 'pickup' : 'load', ...a.load }); }
+      if (a.tow) return this.send({ type: 'tow', ...a.tow });
       if (!a.route) return;
       const path = simplify(a.route, 64, 8).slice(1).map(p => ({ x: Math.round(p.x), y: Math.round(p.y) })), end = path[path.length - 1];
       if (this.tide) { this.tide = false; const o = a.land ? { type: 'land', transport: q.id, x: end.x, y: end.y } : { type: 'move', squad: q.id, path, mode: 'attack' }; this.send({ type: 'tideOrder', squad: q.id, order: o }, null, 'tide'); return; }
@@ -168,6 +176,7 @@ export class Input {
       }
       return;
     }
+    if (a.kind === 'flag') { if (a.to === undefined) { this.app.toast(t('hud.flagAim')); return; } if (a.bad && a.why === 'already') { this.app.toast(t('hud.flagStay')); return; } if (this.send({ type: 'flag', squad: a.to }, null, 'cast')) this.app.learn('flag'); return; }
     if (a.bad) { this.app.toast(t('reason.' + (a.why || 'target'))); this.app.sound('deny'); return; }
     if (!a.world) return; const { x, y } = a.world;
     if (a.kind === 'ability') { if (this.send({ type: 'ability', squad: a.squad, x, y }, null, 'cast')) this.app.learn('ability'); }
@@ -190,6 +199,7 @@ export class Input {
   startAbility(slot, P) {
     const s = this.s, D = s.data, hud = this.app.hud; if (!this.live) return false;
     const base = { slot: slot === 'f1' ? 1 : 0, touch: P ? P.touch : false, pt: P ? P.p : this.hover, armed: !P };
+    if (slot === 'flag') { this.aim = { ...base, kind: 'flag', r: C }; return true; }
     if (slot === 'strike') { if (!hud.ready('strike')) return this.deny('cooldown'); this.aim = { ...base, kind: 'strike', r: (D.STRIKE && D.STRIKE.r) || 5 * C }; return true; }
     if (slot === 'scout') { this.aim = { ...base, kind: 'scout', r: C }; return true; }
     if (slot === 'unit') {
@@ -209,7 +219,7 @@ export class Input {
   tapAbility(slot, P) {
     if (this.aim && this.aim.armed && this.aim.src === slot) { this.aim = null; this.app.hud.touch(); return; }
     this.armed = false; this.aim = null;
-    if (this.startAbility(slot, null)) { this.aim.src = slot; this.aim.touch = P ? P.touch : false; this.aim.pt = P && P.touch ? null : this.hover; this.app.toast(t(slot === 'strike' ? 'hud.strikeAim' : 'hud.aimTap')); }
+    if (this.startAbility(slot, null)) { this.aim.src = slot; this.aim.touch = P ? P.touch : false; this.aim.pt = P && P.touch ? null : this.hover; this.app.toast(t(slot === 'strike' ? 'hud.strikeAim' : slot === 'flag' ? 'hud.flagAim' : 'hud.aimTap')); }
     this.app.hud.touch();
   }
   retreat() {
@@ -243,7 +253,7 @@ export class Input {
     if (e.repeat) return;
     if (c === 'KeyZ') return this.undo();
     const n = /^Digit([1-5])$/.exec(c); if (n) { const q = this.app.hud.order[n[1] - 1]; if (q !== undefined) this.tapSquad(q, {}); return; }
-    const map = { KeyQ: 'unit', KeyE: 'f0', KeyR: 'f1', KeyF: 'strike', KeyC: 'scout' };
+    const map = { KeyQ: 'unit', KeyE: 'f0', KeyR: 'f1', KeyF: 'strike', KeyC: 'scout', KeyV: 'flag' };
     if (map[c]) return this.tapAbility(map[c], null);
     if (c === 'KeyX') return this.retreat(); if (c === 'KeyS') return this.app.hud.cycleStance(this.sel); if (c === 'Space') { e.preventDefault(); return this.app.hud.toggleSlow(); }
     if (c === 'KeyB' || c === 'Tab') { e.preventDefault(); return this.app.hud.toggleDrawer(); } if (c === 'KeyT') return this.app.hud.toggleTide();

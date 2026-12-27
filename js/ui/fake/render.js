@@ -1,6 +1,6 @@
 // Plain 2D map. Used while js/render is missing and, for good, on phones where WebGL will not start.
 const C = 256;
-export const COLORS = { ebb: '#5fc4d6', wane: '#e9b04f', chord: '#b9a5ee', none: '#7f939c' };
+export const COLORS = { ebb: '#c99bff', wane: '#ffd24a', chord: '#38c6ff', none: '#7f939c' };
 export function createRenderer(canvas) {
   const g = canvas.getContext('2d'); let map = { w: 96, h: 54 }, W = 0, H = 0, dpr = 1; const TILT = 0.82;
   const cam = { x: 14 * C, y: 27 * C, zoom: 1,
@@ -16,8 +16,8 @@ export function createRenderer(canvas) {
     camera: cam, resize, screenToWorld: s2w, worldToScreen: w2s, setGame(m) { map = m || map; clamp(); }, dispose() {},
     portrait() { return null; },
     frame({ view, prevView, alpha = 1, colors }) {
-      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#16262f'; g.fillRect(0, 0, W, H); if (!view) return;
-      const a = w2s(0, 0), b = w2s(map.w * C, map.h * C); g.fillStyle = view.tide && view.tide.phase === 'flood' ? '#23414d' : '#2a3a41'; g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#0b0a0d'; g.fillRect(0, 0, W, H); if (!view) return;
+      const a = w2s(0, 0), b = w2s(map.w * C, map.h * C); g.fillStyle = view.tide && view.tide.phase === 'flood' ? '#1e1a21' : '#4a2a1c'; g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
       g.strokeStyle = 'rgba(255,255,255,.045)'; g.lineWidth = 1; g.beginPath();
       for (let x = 0; x <= map.w; x += 6) { const p = w2s(x * C, 0), q = w2s(x * C, map.h * C); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); }
       for (let y = 0; y <= map.h; y += 6) { const p = w2s(0, y * C), q = w2s(map.w * C, y * C); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); } g.stroke();

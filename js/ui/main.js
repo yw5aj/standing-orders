@@ -13,6 +13,8 @@ import { icon, h } from './dom.js';
 import { FCOL } from './theme.js';
 import { mapInfo } from './mapinfo.js';
 import { setupWorker } from './offline.js';
+import { Press } from './press.js';
+import { reliableTaps } from './taps.js';
 
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -60,20 +62,35 @@ class App {
   nextMission(m) { const ms = this.missions(); return ms[ms.indexOf(m) + 1] || null; }
   mText(m, f, quiet) { const v = m[f]; const k = [v, `story.${m.id}.${f}`, `mission.${m.id}.${f}`].find(x => typeof x === 'string' && has(x)); return k ? t(k) : quiet ? '' : typeof v === 'string' ? t(v) : ''; }
 
+  who(k) { return has('story.who.' + k) ? t('story.who.' + k) : has(k) ? t(k) : ''; }
+  has(k) { return has(k); }
+  /** Story cards named by the mission, or found by key: story.<id>.open1, open2... */
+  cardsOf(m, kind) { const v = m[kind]; if (Array.isArray(v)) return v; const out = []; for (let i = 1; has(`story.${m.id}.${kind}${i}`); i++) out.push(`story.${m.id}.${kind}${i}`); return out; }
+
+  /** One renderer for the title and every match. */
+  ensureRenderer() { return (this.rp ||= makeRenderer($('gl'), { quality: settings.quality }).then(R => { this.r = R.r; if (R.lite) this.liteNote = true; this.r.resize(this.W, this.H); return this.r; })); }
+  /** The renderer's title shot runs under the menu once it is ready. onUp fires after its first picture. Returns a stop function. */
+  titleShot(onUp) {
+    let on = true, last = 0, up = false; const loop = n => { if (!on || this.session) return; requestAnimationFrame(loop); if (document.hidden) { last = 0; return; } try { this.r.title(last ? Math.min(0.1, (n - last) / 1000) : 0.016, { skip: !!this.titleSeen }); last = n; if (!up && this.lit()) { up = true; onUp(); } } catch (e) { on = false; console.warn('[so] title', e); } };
+    this.ensureRenderer().then(r => { if (on && r.title && r.titleReady !== false) requestAnimationFrame(loop); }).catch(e => console.warn('[so] title', e)); return () => { on = false; this.titleSeen = true; };
+  }
+
+  /** Is there a picture yet? A black title must never replace ours. */
+  lit() { const c = this.litC ||= Object.assign(document.createElement('canvas'), { width: 12, height: 6 }), g = c.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, 12, 6); g.drawImage($('gl'), 0, 0, 12, 6); const d = g.getImageData(0, 0, 12, 6).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 90) n++; return n > 5; }
+
   startSkirmish() { const S = progress.setup; return this.start({ me: S.me, foe: S.foe, level: S.level, map: S.map || this.maps()[0] }); }
-  startMission(m) { return this.start({ mission: m, level: m.level || 1 }); }
+  startMission(m) { const go = () => this.start({ mission: m, level: m.level || 1, carry: progress.carry }), c = Q.has('nocards') ? [] : this.cardsOf(m, 'open'); this.unlock(); this.fullscreen(); if (!c.length) return go(); this.end(); this.ensureRenderer().catch(() => {}); this.screens.show('cards', { cards: c, m, then: go }); }
   restart() { return this.start({ ...this.cfg, seed: undefined }); }
 
   async start(cfg) {
     if (this.starting) return; this.starting = true; this.fullscreen(); this.unlock(); this.end();
     try {
       this.cfg = { ...cfg, seed: cfg.seed ?? (Q.has('seed') ? Number(Q.get('seed')) : (Date.now() ^ (Math.random() * 1e9)) >>> 0) };
-      const s = new Session({ mods: this.m, cfg: this.cfg, settings }); this.map = mapInfo(this.m, s);
-      if (!this.r) { const R = await makeRenderer($('gl'), { quality: settings.quality }); this.r = R.r; if (R.lite) this.liteNote = true; }
-      this.session = s; const me = s.players[s.me].faction; this.stage.style.setProperty('--mine', FCOL[me]); { const M = s.cfg.mission, O = s.game.options || {}; this.simple = !!M && (M.simple ?? (O.tech === false && O.units5 === false)); }
-      this.resize(); this.r.setGame(this.map, { me: s.me, players: s.players, factions: s.players.map(p => p.faction), seed: this.cfg.seed });
+      await this.ensureRenderer(); const s = new Session({ mods: this.m, cfg: this.cfg, settings }); this.map = mapInfo(this.m, s);
+      this.session = s; const me = s.faction; this.stage.style.setProperty('--mine', FCOL[me]); { const M = s.cfg.mission, O = s.game.options || {}; this.simple = !!M && (M.simple ?? (O.tech === false && O.units5 === false)); }
+      this.resize(); this.rev = undefined; this.r.setGame(this.map, this.gameInfo());
       this.overlay = new Overlay($('ov')); this.alerts = new Alerts(s, id => this.hud.no(id)); this.rec = new Recorder(s.me);
-      $('hud').hidden = false; this.hud = new Hud(this, $('hud')); this.input = new Input(this); this.alerts.onChange = a => this.hud.setAlert(a);
+      $('hud').hidden = false; this.hud = new Hud(this, $('hud')); this.input = new Input(this); this.press = new Press(this); this.point = null; this.radioUntil = 0; this.alerts.onChange = a => this.hud.setAlert(a);
       s.onTick = (v, p) => this.onTick(v, p); const c = s.mine()[0] || s.view.structures.find(k => k.owner === s.me); if (c) this.r.camera.jumpTo(c.x + (c.x < this.map.w * 128 ? 6 : -6) * 256, c.y, true);
       this.screens.show(null); progress.started = true; progress.matches++; saveProgress(); this.colors = s.players.map(p => FCOL[p.faction]); this.doneAt = 0;
       if (this.liteNote) { this.liteNote = false; this.toast(t('app.lite')); }
@@ -81,28 +98,37 @@ class App {
     } catch (e) { console.error('[so] start', e); this.end(); this.screens.show('title'); $('fatal').hidden = false; $('fatal').textContent = t('app.fail'); $('fatal').onclick = () => location.reload(); }
     this.starting = false;
   }
-  end() { if (this.input) this.input.dispose(); this.input = null; this.session = null; this.radioQ = []; $('hud').hidden = true; if (this.overlay) this.overlay.clear(); }
+  end() { if (this.input) this.input.dispose(); this.input = null; if (this.press) this.press.cancel(); this.press = null; this.session = null; this.radioQ = []; $('hud').hidden = true; if (this.overlay) this.overlay.clear(); $('hand').hidden = true; }
   toTitle() { this.end(); this.audio && this.audio.scene && this.audio.scene('title'); this.screens.show('title'); }
-  togglePause(on) { const s = this.session; if (!s || s.over()) return; on = on ?? !s.paused; if (on === s.paused && on) return; s.paused = on; this.input.abort(); if (on) { this.audio && this.audio.suspend(); this.screens.show('pause'); } else { this.audio && this.audio.resume(); this.screens.show(null); this.last = 0; this.fullscreen(); } }
+  togglePause(on) { const s = this.session; if (!s || s.over()) return; on = on ?? !s.paused; if (on === s.paused && on) return; s.paused = on; this.input.abort(); this.press && this.press.cancel(); if (on) { this.audio && this.audio.suspend(); this.screens.show('pause'); } else { this.audio && this.audio.resume(); this.screens.show(null); this.last = 0; this.fullscreen(); } }
 
   setMood(x) { const s = this.session; try { this.audio && this.audio.setMood({ intensity: x, tide: s.view.tide.phase, faction: s.faction, slow: s.slow, last: s.view.tick > ((s.data.END || {}).notice || 8400) }); } catch (e) { console.warn('[so] audio', e); } }
   onTick(v) {
-    this.rec.tick(v, this.session.data.fake ? null : () => this.session.m.sim.view(this.session.game, 1 - this.session.me).me.power); // the other side's force, kept for the result screen only this.alerts.feed(v); this.overlay.track(v, this.session.me);
+    this.rec.tick(v, this.session.data.fake ? null : () => this.session.m.sim.view(this.session.game, 1 - this.session.me).me.power); // the other side's force, kept for the result screen only
+    this.alerts.feed(v); this.overlay.track(v, this.session.me);
     try { this.audio && this.audio.onEvents(v.events || [], v, this.r.camera); } catch (e) { if (!this.audioErr) console.warn('[so] audio', e); this.audioErr = true; }
     // first matches only: the clock slows by itself when a raid or a strike begins, for two and a half seconds
     if (this.autoSlow && (performance.now() > this.autoSlow || !this.session.slow)) { if (this.session.slow) this.session.setSlow(false); this.autoSlow = 0; }
     if (settings.hints && progress.matches <= 3 && !this.session.slow && this.session.focusNow > 0.4 && (v.events || []).some(e => (e.type === 'strikeWarning' && e.owner !== this.session.me) || (e.type === 'minersAttacked' && e.owner === this.session.me)) && this.session.setSlow(true).ok) this.autoSlow = performance.now() + 2500;
+    if (v.mission && v.mission.rev !== this.rev) { if (this.rev !== undefined) this.ground(); this.rev = v.mission.rev; }
     if (v.tick % 20 === 0) { const f = this.session.mine().filter(q => q.state === 'fight').length; this.setMood(Math.min(1, f * 0.45)); }
-    for (const e of v.events || []) { if (e.type === 'missionEvent') this.missionEvent(e); if (e.type === 'goalDone') this.sound('cast'); if (e.type === 'rejected' && (e.p === undefined || e.p === this.session.me) && e.reason && !['claim', 'focusFire'].includes(e.command || e.cmd)) this.toast(t('reason.' + e.reason)); if ((e.type === 'dropped' || e.type === 'unloaded') && e.owner === this.session.me && e.squad !== undefined && !this.input.aim) this.input.select(e.squad, false); if (e.type === 'courierSent') this.toast(t('hud.courier')); if (e.type === 'queued') this.toast(t('hud.queued')); }
+    for (const e of v.events || []) { if (e.type === 'missionEvent') this.missionEvent(e); if (e.type === 'control') this.changeSides(); if (e.type === 'goalDone') this.sound('cast'); if (e.type === 'rejected' && (e.p === undefined || e.p === this.session.me) && e.reason && !['claim', 'focusFire'].includes(e.command || e.cmd)) this.toast(t('reason.' + e.reason)); if ((e.type === 'dropped' || e.type === 'unloaded') && e.owner === this.session.me && e.squad !== undefined && !this.input.aim) this.input.select(e.squad, false); if (e.type === 'flagSet' && e.squad) this.learn('flag'); if (e.type === 'courierSent') this.toast(t('hud.courier')); if (e.type === 'queued') this.toast(t('hud.queued')); }
   }
-  missionEvent(e) { const text = e.key || e.line || e.radio; if (text) { this.radioQ ||= []; this.radioQ.push({ who: e.who ? (has('story.who.' + e.who) ? t('story.who.' + e.who) : t(e.who)) : '', text: t(text, e.vars), ms: e.ms }); } if (e.x !== undefined && e.look) this.jump(e); }
-  radio(now) { if (this.radioUntil && now < this.radioUntil) return; const q = this.radioQ && this.radioQ.shift(); if (q) { this.hud.radio(q.who, q.text); this.radioUntil = now + (q.ms || Math.max(3800, q.text.length * (settings.lang === 'zh' ? 240 : 80))); } else if (this.radioUntil) { this.radioUntil = 0; this.hud.radio(null, null); } }
+  /** The mission changed the ground itself (a tower falls, a river parts). */
+  ground() { const s = this.session, r = this.r; this.map = mapInfo(this.m, s); this.hud.miniBase = null; if (r.setTerrain) { r.setTerrain(this.map); return; } const c = { x: r.camera.x, y: r.camera.y, z: r.camera.zoom }; r.setGame(this.map, this.gameInfo()); r.camera.zoom = c.z; r.camera.jumpTo(c.x, c.y, true); }
+  gameInfo() { const s = this.session; return { me: s.me, players: s.players, factions: s.players.map((p, i) => (i === s.me ? s.faction : p.faction)), seed: this.cfg.seed }; }
+  /** Another people takes orders now: new colours, new abilities, same hand. */
+  changeSides() { const f = this.session.faction; this.colors[this.session.me] = FCOL[f]; this.stage.style.setProperty('--mine', FCOL[f]); this.input.abort(); this.input.sel = null; this.hud.order = [null, null, null, null, null]; this.hud.build(); }
+  missionEvent(e) { const text = e.key || e.line || e.radio; if (text) { this.radioQ ||= []; this.radioQ.push({ kind: e.kind, look: e.look && e.x !== undefined ? { x: e.x, y: e.y } : null, who: e.who ? this.who(e.who) : '', text: t(text, e.vars), ms: e.ms, point: e.vars && e.vars.point ? { kind: e.vars.point, x: e.vars.x ?? e.x, y: e.vars.y ?? e.y } : null }); } }
+  radio(now) { if (this.radioUntil && now < this.radioUntil) return; const q = this.radioQ && this.radioQ.shift(); if (q) { this.hud.radio(q.who, q.text, q.kind); this.point = q.point; this.pointUntil = now + 20000; if (q.look && !this.input.main) this.jump(q.look); this.radioUntil = now + (q.ms || Math.max(3800, q.text.length * (settings.lang === 'zh' ? 240 : 80))); } else if (this.radioUntil) { this.radioUntil = 0; this.hud.radio(null, null); } }
+  /** The answer to a press must not wait behind small talk. */
+  radioFlush() { this.radioQ = []; this.radioUntil = 0; this.hud.radio(null, null); }
 
   finish() {
     const s = this.session, r = s.view.result, won = r.winner === undefined || r.winner === null || r.winner < 0 ? null : r.winner === s.me || (r.winner === s.players[s.me].team && s.players[s.me].team !== undefined); const m = s.cfg.mission; this.rec.sample(s.view, s.data.fake ? null : () => s.m.sim.view(s.game, 1 - s.me).me.power);
-    if (m && won) { progress.done[m.id] = 1; saveProgress(); }
-    const R = { won, ticks: s.view.tick, turn: turningPoint({ samples: this.rec.samples, events: r.log ? this.rec.events.filter(e => /^rout/.test(e.key)).concat(fromLog(r.log, s.me)) : this.rec.events }, won, s.view.tick), samples: this.rec.samples, me: s.faction, foe: s.players[1 - s.me] ? s.players[1 - s.me].faction : 'none', mission: m }; this.lastResult = R;
-    this.audio && this.audio.scene && this.audio.scene(won ? 'win' : 'lose'); this.end(); this.screens.show('result', R);
+    if (m && won) { progress.done[m.id] = 1; if (r.carry) (progress.carry ||= {})[m.id] = r.carry; saveProgress(); }
+    const R = { won, ticks: s.view.tick, turn: turningPoint({ samples: this.rec.samples, events: r.log ? this.rec.events.filter(e => /^rout/.test(e.key)).concat(fromLog(r.log, s.me)) : this.rec.events }, won, s.view.tick), samples: this.rec.samples, me: s.faction, foe: s.players[1 - s.me] ? s.players[1 - s.me].faction : 'none', mission: m, reason: r.reason }; this.lastResult = R;
+    this.audio && this.audio.scene && this.audio.scene(won ? 'win' : 'lose'); this.end(); const show = () => this.screens.show('result', R), c = m && won && !Q.has('nocards') ? this.cardsOf(m, 'close') : []; if (c.length) this.screens.show('cards', { cards: c, then: () => (this.nextMission(m) ? show() : this.toTitle()) }); else show();
   }
 
   // ---------------------------------------------------------------- frame loop
@@ -115,8 +141,8 @@ class App {
       if (this.follow) { const f = this.follow, u = Math.min(1, (performance.now() - f.t) / 220), k = 1 - (1 - u) ** 3; this.r.camera.jumpTo(f.fx + (f.x - f.fx) * k, f.fy + (f.y - f.fy) * k, true); if (u >= 1) this.follow = null; }
       const a = this.input.aim && this.input.aim.pt ? this.input.aim : null;
       this.r.frame({ view: s.view, prevView: s.prev, alpha, dt: s.paused ? 0 : dt * (s.slow ? 0.3 : 1), preview: this.preview(a), camera: this.r.camera, colors: this.colors, selected: this.input.sel, me: s.me });
-      this.overlay.frame({ session: s, r: this.r, aim: a, sel: this.input.sel, alpha, now, hand: settings.hints && !s.paused ? this.hints.hand() : null });
-      this.hud.update(now); this.alerts.frame(now); this.radio(now); this.hints.frame(now, settings.hints && !s.paused && !s.over());
+      this.overlay.frame({ session: s, r: this.r, aim: a, sel: this.input.sel, alpha, now, hand: s.paused || this.press.live ? null : this.point && now < this.pointUntil && !this.input.main ? this.hints.point(this.point) : settings.hints ? this.hints.hand() : null });
+      this.hud.update(now); this.press.frame(now); this.alerts.frame(now); this.radio(now); this.hints.frame(now, settings.hints && !s.paused && !s.over() && !this.press.live && !this.radioUntil && !(s.cfg.mission && s.cfg.mission.teach));
       if (s.over()) { this.doneAt ||= now; if (now - this.doneAt > 1800) this.finish(); }
       this.errs = 0;
     } catch (e) { if (!this.errs) console.error('[so] frame', e); this.errs = (this.errs || 0) + 1; }
@@ -127,8 +153,8 @@ class App {
     if (!a && q && q.order) { const o = q.order, path = o.path || (o.x !== undefined ? [o] : null); if (path && path.length) p.lines.push({ pts: [{ x: q.x, y: q.y }, ...path.slice(o.i || 0)], mode: o.type === 'burn' || o.mode === 'burn' ? 'burn' : 'attack', matchup: null, lostAt: null, dim: true }); }
     if (!a) return p;
     if (!linkOff && (a.kind === 'squad' || a.kind === 'node' || a.kind === 'relay')) p.links = true;
-    if (a.kind === 'squad') { if (a.route) p.lines.push({ pts: a.route, mode: a.burn && !a.cancel ? 'burn' : 'attack', matchup: a.match ?? null, lostAt: a.cancel || linkOff ? null : undefined, dim: !!a.cancel }); if (a.target) p.target = { x: a.target.x, y: a.target.y, matchup: a.match }; }
-    else if (a.world && !a.cancel) p.aim = { x: a.world.x, y: a.world.y, r: a.r, from: a.from, range: a.range, ok: !a.bad, kind: a.kind === 'strike' ? 'strike' : a.ab || a.id || a.kind };
+    if (a.kind === 'squad') { if (a.route) p.lines.push({ pts: a.route, mode: a.burn && !a.cancel ? 'burn' : 'attack', matchup: a.match ?? null, lostAt: a.cancel || linkOff ? null : undefined, dim: !!a.cancel }); if (a.target) p.target = { x: a.target.x, y: a.target.y, matchup: a.match }; if (a.eta > 0 && !a.cancel) { const q = s.squad(a.squad); if (q) p.light = { tx: q.x, ty: q.y, secs: a.eta / 20 }; } }
+    else if (a.world && !a.cancel && a.kind !== 'flag') p.aim = { x: a.world.x, y: a.world.y, r: a.r, from: a.from, range: a.range, ok: !a.bad, kind: a.kind === 'strike' ? 'strike' : a.ab || a.id || a.kind };
     return p;
   }
 }
@@ -139,13 +165,11 @@ async function boot() {
   for (const ev of ['resize', 'orientationchange']) addEventListener(ev, () => app.resize()); document.addEventListener('fullscreenchange', () => setTimeout(() => app.resize(), 60));
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (app.session) app.togglePause(true); else app.audio && app.audio.suspend(); } else if (!app.session) app.audio && app.audio.resume(); });
   addEventListener('contextmenu', e => e.preventDefault()); addEventListener('gesturestart', e => e.preventDefault());
-  addEventListener('pointerdown', () => app.unlock(), { capture: true });
+  addEventListener('pointerdown', () => app.unlock(), { capture: true }); reliableTaps($('stage'));
   app.m = await loadModules(); window.__soUp = true; preloadRenderer();
   setupWorker(app);
-  const first = app.missions()[0];
   if (Q.has('mission')) { const m = app.missions().find(x => x.id === Q.get('mission')) || app.missions()[Number(Q.get('mission')) - 1]; if (m) return app.startMission(m); }
   if (Q.has('skirmish')) { const [me, foe, level] = Q.get('skirmish').split(','); Object.assign(progress.setup, { me: me || 'ebb', foe: foe || 'wane', level: Number(level) || 1 }); return app.startSkirmish(); }
-  if (!progress.started && first && !Q.has('title')) return app.startMission(first);
   app.screens.show('title');
 }
 boot();

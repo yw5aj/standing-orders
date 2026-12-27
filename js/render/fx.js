@@ -86,7 +86,7 @@ void main(){
     else { float fr = 1.0 - pr; float stripes = smoothstep(0.40,0.5,abs(fract((vP.x+vP.y)*vR*0.5) - 0.5)); a = rim + line(r - R*fr, 0.05*px)*0.9 + step(r,R)*(0.13 + 0.10*stripes*smoothstep(0.35,1.0,r) + 0.16*step(R*fr, r)); solid = 0.75; } }
   else if(vK == 3){ // vortex
     float tw = an + 5.5/(r + 0.22) - t*5.0; float arms = 0.5 + 0.5*sin(tw*3.0); float n = texture(uDetail, vec2(tw*0.159*2.0, r*0.9 + t*0.55)).b; arms = SAT(arms*0.75 + (n-0.45)*1.5);
-    float hole = 1.0 - smoothstep(0.05,0.34,r); float body = smoothstep(1.0,0.72,r); vec3 deep = vec3(0.01,0.09,0.13); c = mix(deep, mix(vec3(0.08,0.48,0.52), vec3(0.85,1.0,0.98), smoothstep(0.62,0.98,arms)), smoothstep(0.10,0.75,r)); c = mix(c, vec3(0.0,0.015,0.03), hole);
+    float hole = 1.0 - smoothstep(0.05,0.34,r); float body = smoothstep(1.0,0.72,r); vec3 deep = vec3(0.10,0.010,0.02); c = mix(deep, mix(vec3(0.62,0.11,0.03), vec3(1.0,0.84,0.55), smoothstep(0.62,0.98,arms)), smoothstep(0.10,0.75,r)); c = mix(c, vec3(0.01,0.0,0.015), hole);
     a = body*(0.62 + 0.38*arms)*pr; a = max(a, hole*pr); solid = 0.95; c += vC.rgb*line(r - 0.94, 0.06*px)*0.8; }
   else if(vK == 4){ // shock ring, pr = age
     float R = 0.1 + 0.88*pow(pr,0.55), w = 0.16*(1.0-pr) + 0.02; float d = (r - R)/w; a = exp(-d*d*2.2)*(1.0-pr) + step(r,R)*0.20*pow(1.0-pr,3.0)*r; c = mix(c, vec3(1.0), exp(-d*d*9.0)); solid = 0.15; }
@@ -124,10 +124,11 @@ void main(){ vec2 l = vec2(mix(-1.35, 2.9, position.x + 0.5), position.z*2.7); v
   gl_Position = projectionMatrix*viewMatrix*vec4(w.x, min(y, iA.w + 0.3) + 0.04, w.y, 1.0); gl_Position.z -= 0.0018*gl_Position.w; }`;
 const BLOB_FRAG = FCOMMON + /* glsl */`
 in vec2 vP; in vec4 vB; out vec4 o; uniform vec2 uShDir; uniform float uRing;
-void main(){ vec2 q = vec2(vP.x - 0.55, vP.y*1.25); q.x *= q.x > 0.0 ? 0.52 : 1.0; float s = 1.0 - smoothstep(0.35, 1.12, length(q)); float cr = 1.0 - smoothstep(0.2,1.0,length(vP)); float sh = max(s*0.62, cr*0.70)*abs(vB.w);
+void main(){ vec2 q = vec2(vP.x - 0.55, vP.y*1.25); q.x *= q.x > 0.0 ? 0.52 : 1.0; float s = 1.0 - smoothstep(0.35, 1.12, length(q)); float cr = 1.0 - smoothstep(0.2,1.0,length(vP)); float sh = max(s*0.62, cr*0.70)*abs(vB.w); if(uFall.z > 0.5) sh = cr*0.55*abs(vB.w);   // no ground, no shadow: only a quiet pool so the hull stands off the fire
+ 
   float r = length(vP), aa = fwidth(r); float ring = vB.w > 0.0 ? (1.0 - smoothstep(0.055, 0.055+aa*1.3, abs(r - 1.12))) : 0.0; ring *= 0.80; float halo = vB.w > 0.0 ? smoothstep(1.3,0.6,r)*0.16 : 0.0;
-  if(uRing > 1.5){ if(vB.w < 0.0 || r > 1.13 + 0.05) discard; float a = 0.92; o = vec4(vB.rgb*a, a); return; }   // rim: everything the mask left free
-  if(uRing > 0.5){ if(vB.w < 0.0 || r > 1.03) discard; o = vec4(0.0); return; }                                   // mask
+  if(uRing > 1.5){ if(vB.w < 0.0 || r > 1.12) discard; float a = 0.80; o = vec4(vB.rgb*a, a); return; }   // rim: everything the mask left free
+  if(uRing > 0.5){ if(vB.w < 0.0 || r > 1.055) discard; o = vec4(0.0); return; }                                   // mask
   vec3 c = vB.rgb*halo; o = vec4(c, sh); }`;
 
 const CROWN_VERT = HEAD + /* glsl */`
@@ -141,9 +142,9 @@ void main(){ // a: xyz r   b: kind, progress, alpha, seed ; position.x = angle 0
 const CROWN_FRAG = FCOMMON + /* glsl */`
 in vec2 vUv; in vec4 vB; in float vT; out vec4 o; uniform vec3 uCrownCol;
 void main(){ float u = vUv.x, v = vUv.y, a; vec3 c; float w = u*6.28318;
-  if(vB.x < 0.5){ float n = vnoise(vec2(cos(w),sin(w))*9.0 + vec2(0.0, v*2.0 - vT*3.0)), f = vnoise(vec2(u*160.0, v*5.0 - vT*7.0)); float s = smoothstep(0.10 + v*0.50 + vT*0.30, 0.62 + v*0.25, n*0.62 + f*0.50); a = s*(1.0 - v*v)*pow(1.0 - vT, 0.7)*1.5; float ed = smoothstep(0.25,0.9,v + (f - 0.5)*0.5); c = mix(vec3(0.16,0.36,0.58), vec3(0.93,0.98,1.0), clamp(ed + (1.0 - vT)*0.25*n, 0.0, 1.0)); a = clamp(a*1.25,0.0,0.95); o = vec4(c*a, a*0.95); }
-  else if(vB.x < 1.5){ float n = vnoise(vec2(u*46.0 + v*7.0, v*3.0 + uTime*3.0)); a = smoothstep(0.35 + v*0.5, 0.9, n + (1.0-v)*0.35)*vB.z*0.85; c = mix(vec3(0.10,0.55,0.58), vec3(0.88,1.0,0.98), n); o = vec4(c*a, a*0.6); }
-  else { float g = min(abs(fract(u*18.0) - 0.5), abs(fract(v*7.0) - 0.5)); float n = vnoise(vec2(u*30.0 + uTime*2.0, v*8.0 - uTime*3.0)); a = (smoothstep(0.07,0.0,g)*0.28*n + pow(1.0 - v,5.0)*0.45 + smoothstep(0.04,0.0,abs(n - 0.5))*0.6)*vB.z; c = mix(vec3(0.80,0.40,1.0), vec3(1.0,0.92,1.0), n*0.6); o = vec4(c*a, 0.0); } }`;
+  if(vB.x < 0.5){ float n = vnoise(vec2(cos(w),sin(w))*9.0 + vec2(0.0, v*2.0 - vT*3.0)), f = vnoise(vec2(u*160.0, v*5.0 - vT*7.0)); float s = smoothstep(0.10 + v*0.50 + vT*0.30, 0.62 + v*0.25, n*0.62 + f*0.50); a = s*(1.0 - v*v)*pow(1.0 - vT, 0.7)*1.5; float ed = smoothstep(0.25,0.9,v + (f - 0.5)*0.5); c = mix(vec3(0.80,0.13,0.02), vec3(1.0,0.86,0.55), clamp(ed + (1.0 - vT)*0.45*n, 0.0, 1.0)); a = clamp(a*1.25,0.0,0.95); o = vec4(c*a, a*0.95); }
+  else if(vB.x < 1.5){ float n = vnoise(vec2(u*46.0 + v*7.0, v*3.0 + uTime*3.0)); a = smoothstep(0.35 + v*0.5, 0.9, n + (1.0-v)*0.35)*vB.z*0.85; c = mix(vec3(0.75,0.16,0.05), vec3(1.0,0.86,0.62), n); o = vec4(c*a, a*0.6); }
+  else { float g = min(abs(fract(u*18.0) - 0.5), abs(fract(v*7.0) - 0.5)); float n = vnoise(vec2(u*30.0 + uTime*2.0, v*8.0 - uTime*3.0)); a = (smoothstep(0.07,0.0,g)*0.28*n + pow(1.0 - v,5.0)*0.45 + smoothstep(0.04,0.0,abs(n - 0.5))*0.6)*vB.z; c = mix(vec3(0.20,0.70,1.0), vec3(0.90,0.98,1.0), n*0.6); o = vec4(c*a, 0.0); } }`;
 
 const BEAM_VERT = HEAD + /* glsl */`
 in vec3 position; in vec4 iA, iB; out vec2 vUv; out vec4 vB;
@@ -155,15 +156,36 @@ void main(){ float x = abs(vUv.x), k = vB.x; vec3 c; float a;
   if(k < 0.0){ float q = 1.0 + k; float wd = mix(0.85, 0.06, q*q); a = (1.0 - smoothstep(0.03,0.05 + 0.03*q, abs(x - wd)))*(0.18 + 0.55*q) + pow(1.0-x,3.0)*0.10*q + (1.0-smoothstep(0.0,0.07,x))*q*q*0.75; a *= 0.75 + 0.25*sin(vUv.y*2.2 + uTime*30.0*q); c = mix(vec3(1.0,0.42,0.30), vec3(1.0,0.92,0.85), q*q); }
   else { float f = pow(1.0 - k, 1.5); float cw = 0.24*f + 0.012; float n = vnoise(vec2(vUv.x*5.0, vUv.y*0.55 + uTime*9.0)), n2 = vnoise(vec2(vUv.x*15.0 + 9.0, vUv.y*0.35 + uTime*14.0));
     float core = 1.0 - smoothstep(cw*0.55, cw, x + (n-0.5)*0.05), sheath = pow(max(0.0,1.0 - x/(0.36 + 0.5*k)),2.6); float st = smoothstep(0.60 + k*0.12,0.86,n2)*pow(max(0.0,1.0 - x),1.8);
-    a = core*(1.0 - smoothstep(0.45,0.85,k)) + sheath*0.62*f*(0.65 + 0.5*n) + st*0.55*(1.0-k); c = mix(vec3(0.42,0.66,1.0), vec3(1.0), clamp(core + sheath*0.5,0.0,1.0)); }
+    a = core*(1.0 - smoothstep(0.45,0.85,k)) + sheath*0.62*f*(0.65 + 0.5*n) + st*0.55*(1.0-k); c = mix(vec3(1.0,0.42,0.10), vec3(1.0,0.97,0.90), clamp(core + sheath*0.5,0.0,1.0)); }
   a = clamp(a*vB.y,0.0,1.0)*smoothstep(0.0,0.6,vUv.y + 0.4); o = vec4(c*a, a*0.12); }`;
 
+const GLOW_VERT = HEAD + /* glsl */`
+in vec3 position; in vec4 iA, iB, iC; out vec2 vP; out vec4 vCol; out float vJ;
+void main(){ // a: xyz, size  b: tail xyz (0 = round), alpha  c: rgb, -
+  vec3 rt = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); vec3 w; float L = dot(iB.xyz,iB.xyz); vP = position.xy; vJ = L > 0.0001 ? 1.0 : 0.0;
+  if(vJ > 0.5){ vec3 ax = iB.xyz; vec3 sd = normalize(cross(ax, uCam - iA.xyz)); w = iA.xyz + ax*(position.y*0.5 + 0.5) + sd*position.x*iA.w; } else w = iA.xyz + (rt*position.x + up*position.y)*iA.w;
+  vCol = vec4(iC.rgb, iB.w); gl_Position = projectionMatrix*viewMatrix*vec4(w,1.0); gl_Position.z -= 0.0020*gl_Position.w; }`;
+const GLOW_FRAG = FCOMMON + /* glsl */`
+in vec2 vP; in vec4 vCol; in float vJ; out vec4 o;
+void main(){ float a, k; if(vJ > 0.5){ float v = vP.y*0.5 + 0.5, x = abs(vP.x); a = pow(max(0.0, 1.0 - x/(1.0 - 0.72*v)), 1.6)*pow(1.0 - v, 1.5)*smoothstep(0.0,0.04,v); k = pow(max(0.0, 1.0 - x*2.6), 2.0)*pow(1.0 - v, 3.0); }
+  else { float r = length(vP); a = pow(max(0.0, 1.0 - r), 2.4); k = a*a*0.6; }
+  o = vec4((vCol.rgb*a + vec3(k)*0.8)*vCol.a, 0.0); }`;
+const WAVE_VERT = HEAD + /* glsl */`
+in vec3 position; in vec4 iA, iB, iC; out vec2 vU; out vec4 vCol; out float vF;
+void main(){ // the ring of light an order travels on.  a: x, z, radius, width  b: alpha, aim angle, height, -  c: rgb
+  float an = position.x*6.28318, r = iA.z - iA.w*position.y; r = max(r, 0.0); vU = vec2(position.x*iA.z*6.28318, position.y); vCol = vec4(iC.rgb, iB.x); vF = pow(max(0.0, cos(an - iB.y)), 24.0);
+  gl_Position = projectionMatrix*viewMatrix*vec4(iA.x + cos(an)*r, iB.z, iA.y + sin(an)*r, 1.0); }`;
+const WAVE_FRAG = FCOMMON + /* glsl */`
+in vec2 vU; in vec4 vCol; in float vF; out vec4 o;
+void main(){ float v = vU.y; float aa = fwidth(v); float head = smoothstep(0.0, aa*1.2, v)*(1.0 - smoothstep(0.05, 0.05 + aa*1.5, v)); float tail = pow(1.0 - v, 3.0); vec3 c = vCol.rgb;
+  float a = (head*(0.42 + 0.58*vF) + tail*(0.10 + 0.42*vF))*vCol.a; o = vec4(mix(c, vec3(1.0), head*0.6)*a, a*0.25); }`;
+
 const DEB_VERT = HEAD + /* glsl */`
-in vec3 position, normal; in vec4 iA, iB, iC; uniform vec3 uTeam[8]; out vec3 vP,vN,vC,vM,vTeam; out vec4 vX;
+in vec3 position, normal; in vec4 iA, iB, iC; uniform vec3 uTeam[8]; out vec3 vP,vN,vC,vM,vTeam,vL; out vec4 vX;
 void main(){ float a = uTime - iA.w, k = a/iB.w; if(k < 0.0 || k > 1.0){ gl_Position = vec4(2.0,2.0,2.0,1.0); return; }
-  float seed = fract(iA.w*7.13 + iB.x*3.7 + iB.z*5.1); vec3 p0 = iA.xyz + iB.xyz*a; p0.y -= 0.5*11.0*a*a; float gy = texture(uHeight, bakeUV(p0.xz)).r + iC.w*0.25;
+  float seed = fract(iA.w*7.13 + iB.x*3.7 + iB.z*5.1); vec3 p0 = iA.xyz + iB.xyz*a; p0.y -= 0.5*uFall.y*a*a; float gy = uFall.x > -50.0 ? uFall.x : texture(uHeight, bakeUV(p0.xz)).r + iC.w*0.25;
   float fly = 1.0; if(p0.y < gy){ p0.y = gy; fly = 0.0; } float sp = fly*a*(6.0 + seed*9.0) + seed*20.0; float c = cos(sp), s = sin(sp); mat3 m = mat3(c,s,0.0,-s,c,0.0,0.0,0.0,1.0)*mat3(1.0,0.0,0.0,0.0,cos(seed*9.0+sp*0.6),sin(seed*9.0+sp*0.6),0.0,-sin(seed*9.0+sp*0.6),cos(seed*9.0+sp*0.6));
-  vec3 q = m*position*vec3(1.0,0.6 + seed*0.8,1.0)*iC.w*(1.0 - smoothstep(0.8,1.0,k)); vP = p0 + q; vN = m*normal; vC = iC.rgb; vM = vec3(0.0, step(1.4, iC.r + iC.g)*0.7*(1.0-k), 0.5); vTeam = vec3(0.0); vX = vec4(0.0,0.0,1.0,0.0); gl_Position = projectionMatrix*viewMatrix*vec4(vP,1.0); }`;
+  vec3 q = m*position*vec3(1.0,0.6 + seed*0.8,1.0)*iC.w*(1.0 - smoothstep(0.8,1.0,k)); vP = p0 + q; vL = position; vN = m*normal; vC = iC.rgb; vM = vec3(0.0, step(1.4, iC.r + iC.g)*0.7*(1.0-k), 0.5); vTeam = vec3(0.0); vX = vec4(0.0,0.0,1.0,0.0); gl_Position = projectionMatrix*viewMatrix*vec4(vP,1.0); }`;
 
 /** Ring buffer of instances, `n` vec4 per item, uploaded only where written. */
 class Pool {
@@ -203,7 +225,9 @@ export class Fx {
     const cg = new T.PlaneGeometry(1, 1, 56, 6); cg.translate(.5, .5, 0); this.crowns = new Pool(inst(cg), ['iA', 'iB'], 8, mat(CROWN_VERT, CROWN_FRAG, {}, { side: T.DoubleSide }), 50);
     const mg = new T.PlaneGeometry(2, 1, 1, 12); mg.translate(0, .5, 0); this.beams = new Pool(inst(mg), ['iA', 'iB'], 4, mat(BEAM_VERT, BEAM_FRAG, {}, { side: T.DoubleSide }), 65);
     this.debris = new Pool(inst(buildStruct('chunk')), ['iA', 'iB', 'iC'], [120, 220, 360][tier], mat(DEB_VERT, MODEL_FRAG, { uTeam: teamU }, { transparent: false, depthWrite: true, blending: T.NoBlending }), 5);
-    this.pools = [this.parts, this.streaks, this.decals, this.blobs, this.crowns, this.beams, this.debris]; for (const p of this.pools) this.group.add(p.mesh); this.group.add(over, ...this.rims); this.rand = Math.random;
+    this.glows = new Pool(inst(new T.PlaneGeometry(2, 2)), ['iA', 'iB', 'iC'], 320, mat(GLOW_VERT, GLOW_FRAG, {}, { side: T.DoubleSide }), 40);
+    const wg = new T.PlaneGeometry(1, 1, 120, 1); wg.translate(.5, .5, 0); this.waves = new Pool(inst(wg), ['iA', 'iB', 'iC'], 16, mat(WAVE_VERT, WAVE_FRAG, {}, { side: T.DoubleSide, depthTest: false }), 72);
+    this.pools = [this.glows, this.waves, this.parts, this.streaks, this.decals, this.blobs, this.crowns, this.beams, this.debris]; for (const p of this.pools) this.group.add(p.mesh); this.group.add(over, ...this.rims); this.rand = Math.random;
   }
   dispose() { for (const d of this.disposables) d.dispose(); for (const p of this.pools) p.g.dispose(); }
   clear() { for (const p of this.pools) p.clear(); this.big = []; this.timed = []; this.lights = []; this.queue = []; this.shake = 0; }
@@ -214,6 +238,10 @@ export class Fx {
   decal(kind, x, z, r, hex, pr = 0, al = 1, ex = 0, seed = 0) { const c = srgb(hex); if (this.decals.at < this.decals.cap - 1) this.decals.put([x, z, r, kind, pr, al, 0, ex, c[0], c[1], c[2], seed]); }
   blob(x, y, z, r, hex, al) { const c = srgb(hex); if (this.blobs.at < this.blobs.cap - 1) this.blobs.put([x, z, r, y, c[0], c[1], c[2], al]); }
   crown(kind, x, y, z, r, k, al, seed = .3) { if (this.crowns.at < 7) this.crowns.put([x, y, z, r, kind, k, al, seed]); }
+  /** Soft light on a body: round, or a tail of light along (tx,ty,tz). */
+  glow(x, y, z, r, hex, al, tx = 0, ty = 0, tz = 0) { const c = srgb(hex); if (this.glows.at < this.glows.cap - 1) this.glows.put([x, y, z, r, tx, ty, tz, al, c[0], c[1], c[2], 0]); }
+  /** Ring of light: centre, radius, width of the tail, angle toward the one it is meant for. */
+  wave(x, z, r, w, hex, al, aim = 0) { const c = srgb(hex); if (this.waves.at < 15) this.waves.put([x, z, r, Math.min(w, r), al, aim, .08, 0, c[0], c[1], c[2], 0]); }
   beam(x, y, z, r, k, al) { if (this.beams.at < 3) this.beams.put([x, y, z, r, k, al, 0, 0]); }
   light(x, y, z, r, hex, power, dur, delay = 0) { const c = lin(hex); this.lights.push({ x, y, z, r, c, power, t0: this.time + delay, dur }); }
   timer(dur, fn, delay = 0) { this.timed.push({ t0: this.time + delay, dur, fn }); }
@@ -221,10 +249,10 @@ export class Fx {
   /** At most two large effects at once: the third runs in its small version. Returns 1 (full) or a small scale. */
   claim(prio, dur) { this.big = this.big.filter(b => b.end > this.time); const higher = this.big.filter(b => b.prio >= prio).length; if (higher >= 2) return .3; if (this.big.length >= 2) { this.big.sort((a, b) => a.prio - b.prio); this.big[0].cut = true; this.big.shift(); } const b = { prio, end: this.time + dur, cut: false }; this.big.push(b); return 1; }
   // ---- frame
-  begin(time) { if (time < this.time - .5) this.clear(); this.time = time; for (const p of [this.decals, this.blobs, this.crowns, this.beams]) p.reset(); this.dim = 0; this.flash = 0;
+  begin(time) { if (time < this.time - .5) this.clear(); this.time = time; for (const p of [this.decals, this.blobs, this.crowns, this.beams, this.glows, this.waves]) p.reset(); this.dim = 0; this.flash = 0;
     if (this.queue.length) { const due = this.queue.filter(q => q.t <= time); if (due.length) { this.queue = this.queue.filter(q => q.t > time); for (const q of due) q.fn(); } }
     this.timed = this.timed.filter(t => { const k = (time - t.t0) / t.dur; if (k < 0) return true; if (k >= 1) return false; t.fn(k, time - t.t0); return true; }); }
-  end(dt) { for (const p of [this.parts, this.streaks, this.debris]) p.flush(false); for (const p of [this.decals, this.blobs, this.crowns, this.beams]) p.flush(true); this.over.visible = this.decals.g.instanceCount > 0; for (const m of this.rims) m.visible = this.blobs.g.instanceCount > 0;
+  end(dt) { for (const p of [this.parts, this.streaks, this.debris]) p.flush(false); for (const p of [this.decals, this.blobs, this.crowns, this.beams, this.glows, this.waves]) p.flush(true); this.over.visible = this.decals.g.instanceCount > 0; for (const m of this.rims) m.visible = this.blobs.g.instanceCount > 0;
     const t = this.time; this.lights = this.lights.filter(l => t < l.t0 + l.dur); const L = this.lights.filter(l => t >= l.t0).map(l => { const k = (t - l.t0) / l.dur; return { l, p: l.power * Math.pow(1 - k, 1.7) }; }).sort((a, b) => b.p * b.l.r - a.p * a.l.r);
     for (let i = 0; i < 4; i++) { const v = this.s.uL.value[i], c = this.s.uLC.value[i], e = L[i]; if (e) { v.set(e.l.x, e.l.y, e.l.z, e.l.r); c.set(e.l.c[0] * e.p, e.l.c[1] * e.p, e.l.c[2] * e.p); } else v.w = 0; }
     this.shake *= Math.exp(-dt * 4.2); }

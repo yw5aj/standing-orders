@@ -1,16 +1,18 @@
 // The only door into the simulation: canDo says whether, perform does it, apply routes it (all squads, couriers, queues).
 import { UNITS, ABILITIES, FACTION_ABILITIES, FACTIONS, ROSTER, STANCES, LANES, ECON, TECH, LEVEL, LINK, LINE, STRIKE, SCOUT, MORALE, CARGO, BURN, FOCUS, TIDE, END, S, D } from './data.js';
-import { squadOf, structOf, emit, foe, navKind, newStruct, squadPower, d2, dist, idiv, clamp, isFlood, has } from './core.js';
+import { squadOf, structOf, emit, foe, navKind, newStruct, squadPower, d2, dist, idiv, clamp, isFlood, has, asleep } from './core.js';
+import { keep, letGo, propOf } from './actors.js';
 import { snap, NAV } from './nav.js';
 import { giveOrder, homeOf, busy } from './squads.js';
 import { covered, sendCourier, cutLine, seesCell } from './link.js';
 import { capOf, powerOf, slotsOf, pay } from './economy.js';
-import { doCast, factionCast, callStrike, slingWay } from './powers.js';
+import { doCast, factionCast, callStrike, slingWay, fallOne } from './powers.js';
+import { addressee, sendLight, waiting, moveFlag, gagged } from './light.js';
 
 const no = (reason) => ({ ok: false, reason });
 const YES = { ok: true };
-const SQUAD_CMDS = new Set(['move', 'retreat', 'stance', 'focusFire', 'ability', 'load', 'land', 'pickup', 'tideOrder']);
-const ALL_OK = new Set(['move', 'retreat', 'stance', 'focusFire', 'tideOrder']);
+const SQUAD_CMDS = new Set(['move', 'retreat', 'stance', 'focusFire', 'ability', 'load', 'land', 'pickup', 'tideOrder', 'keep', 'tow', 'untow']);
+const ALL_OK = new Set(['move', 'retreat', 'stance', 'focusFire', 'tideOrder', 'keep']);
 const TIDE_OK = new Set(['move', 'retreat', 'stance', 'ability', 'land', 'load', 'pickup', 'focusFire']);
 const LANE_OF = { buy: 'army', upgrade: 'army', claim: 'expand', buildRelay: 'expand', tech: 'tech' };
 const isInt = (v) => typeof v === 'number' && Number.isInteger(v);
@@ -44,7 +46,7 @@ export function canDo(g, p, c, fromQueue = false) { // c.by is set only by the s
     if (!ALL_OK.has(c.type) && c.type !== 'faction') return no('bad');
     if (c.type !== 'faction') {
       let r = no('noSquad');
-      for (const s of g.squads) if (s.p === p) { const q = canDo(g, p, { ...c, squad: s.id }); if (q.ok) return q; r = q; }
+      for (const s of g.squads) if (s.p === p && !s.ai && !s.mute) { const q = canDo(g, p, { ...c, squad: s.id }); if (q.ok) return q; r = q; }
       return r;
     }
   }
@@ -56,6 +58,7 @@ export function canDo(g, p, c, fromQueue = false) { // c.by is set only by the s
     else if (c.type !== 'stance' && c.type !== 'tideOrder' && sq.order && sq.order.type === 'burn') return no('burning');
   }
   const known = !sq || sq.linked;
+  if (sq && known && asleep(g, sq)) return no('asleep');
   switch (c.type) {
     case 'move': {
       if (!Array.isArray(c.path) || !c.path.length || c.path.length > 12 || !c.path.every((q) => isPt(g, q))) return no('bad');
@@ -83,7 +86,7 @@ export function canDo(g, p, c, fromQueue = false) { // c.by is set only by the s
     case 'ability': {
       const A = ABILITIES[UNITS[sq.unit].ability];
       if (A.aim === 'point' && !isPt(g, c)) return no('bad');
-      if (sq.cdA > t && known) return no('cooldown');
+      if (known && (sq.cdA > t || (!sq.inTr && waiting(g, sq.id, 'ability')))) return no('cooldown');
       if (!known) return YES;
       if (sq.routTo > t) return no('routed');
       if (busy(g, sq)) return no('regroup');
@@ -201,6 +204,21 @@ export function canDo(g, p, c, fromQueue = false) { // c.by is set only by the s
       if (!s.linked) return no('lost');
       return pl.focus < MORALE.steadyFocus ? no('focus') : YES;
     }
+    case 'flag': {
+      if (!g.opt.light) return no('notOpen');
+      const id = c.squad === undefined || c.squad === null || c.squad === 'core' ? 0 : c.squad, f = pl.flag;
+      if (id) { const s = mine(g, p, id); if (!s || s.dead) return no('noSquad'); if (!s.linked) return no('lost'); }
+      return f.at ? (f.to === (id || -1) ? no('already') : YES) : f.sq === id ? no('already') : YES;
+    }
+    case 'keep': return known && sq.inTr ? no('cargo') : known && sq.sling ? no('inFlight') : YES;
+    case 'tow': {
+      if (!known) return YES;
+      if (sq.inTr) return no('cargo');
+      if (c.prop !== undefined) { const q = propOf(g, c.prop); return !q || q.free === false ? no('noTarget') : q.by ? no('taken') : YES; }
+      const q = squadOf(g, c.target); return !q || q === sq || q.dead || q.sleep <= t ? no('noTarget') : q.pulled ? no('taken') : YES;
+    }
+    case 'untow': return !known || sq.tow ? YES : no('noTarget');
+    case 'answer': return g.mission && typeof c.id === 'string' ? YES : no('bad');
     case 'slowmo': return c.on && pl.focus < FOCUS.min && !pl.slow ? no('focus') : YES;
     case 'cancel': return LANES.includes(c.lane) ? YES : no('bad');
     case 'ceasefire': return YES;
@@ -260,7 +278,7 @@ export function perform(g, p, c) {
       giveOrder(g, sq, { type: c.mode || 'attack', path, i: 0, claim: c.claim || 0 }); break;
     }
     case 'retreat': giveOrder(g, sq, { type: 'retreat', path: [homeOf(g, sq)], i: 0 }); break;
-    case 'stance': sq.stance = c.stance; if (sq.tac === 'break') { sq.tac = 'none'; sq.home = null; } break;
+    case 'stance': sq.stance = c.stance; sq.keep = 0; if (sq.tac === 'break') { sq.tac = 'none'; sq.home = null; } break;
     case 'focusFire': {
       const e = squadOf(g, c.target) || structOf(g, c.target), m = pl.mem[c.target], at = m && !seesCell(g, p, e.x, e.y) ? m : e;
       giveOrder(g, sq, { type: 'attack', path: [snap(g._nav, navKind(g, sq), at.x, at.y, sq.x, sq.y)], i: 0 }); sq.focus = c.target; break;
@@ -298,6 +316,11 @@ export function perform(g, p, c) {
     case 'cutLine': pl.cutting = true; cutLine(g, g.lines.find((q) => q.id === c.line), 'self'); g.relinkNow = true; break;
     case 'scout': { const sc = pl.scout, core = structOf(g, pl.core); if (sc.state === 'home') { sc.x = core.x; sc.y = core.y; sc.hp = SCOUT.hp; sc.dmg = 0; } sc.state = 'out'; sc.tx = c.x; sc.ty = c.y; break; }
     case 'steady': pl.focus -= MORALE.steadyFocus; sq.morale = Math.min(MORALE.max, sq.morale + MORALE.steady); sq.shake = 0; if (sq.routTo > g.tick) { sq.routTo = g.tick; } break;
+    case 'flag': moveFlag(g, p, c.squad === 'core' ? 0 : c.squad || 0); break;
+    case 'keep': keep(g, sq, c.on !== false); break;
+    case 'tow': giveOrder(g, sq, { type: 'hook', prop: c.prop || '', t: c.prop ? 0 : c.target }); break;
+    case 'untow': letGo(g, sq); break;
+    case 'answer': { const M = g.mission; M.flags[c.id] = 1; if (M.ask && M.ask.options.some((q) => q.id === c.id)) { M.flags[M.ask.id] = c.id; M.ask = null; } emit(g, 'answered', { id: c.id }, p); break; }
     case 'slowmo': pl.slow = !!c.on; break;
     case 'cancel': pl.queue[c.lane].length = 0; break;
     case 'ceasefire': pl.ceasefire = !!c.on; emit(g, 'ceasefire', { owner: p, on: !!c.on }); break;
@@ -310,7 +333,7 @@ export function apply(g, p, c, carried = false) {
   if (!c || typeof c.type !== 'string') return;
   if (c.squad === 'all' && ALL_OK.has(c.type)) {
     let any = false;
-    for (const s of g.squads.slice()) if (s.p === p) { const one = { ...c, squad: s.id }; if (canDo(g, p, one).ok) { any = true; apply(g, p, one, carried); } }
+    for (const s of g.squads.slice()) if (s.p === p && !s.ai && !s.mute) { const one = { ...c, squad: s.id }; if (canDo(g, p, one).ok) { any = true; apply(g, p, one, carried); } }
     if (!any) refuse(g, p, c, canDo(g, p, c).reason || 'noSquad');
     return;
   }
@@ -324,7 +347,36 @@ export function apply(g, p, c, carried = false) {
   const r = canDo(g, p, c);
   if (!r.ok) { if (!c.by || (squadOf(g, c.by) || {}).linked) refuse(g, p, c, r.reason); return; }
   if (sq && !sq.linked) { sendCourier(g, sq, freeze(c)); return; }
+  if (!carried && g.opt.light) {
+    const to = addressee(g, p, c), pl = g.players[p];
+    if (c.type === 'faction') { // the tap counts at once, the squads obey when the light arrives
+      const F = FACTION_ABILITIES[pl.faction][c.slot], st = pl.fac[c.slot];
+      if (to) st.at = g.tick + F.cd;
+      else if (F.id === 'fallBack') {
+        st.at = g.tick + F.cd; pl.stats.casts++;
+        for (const s of g.squads) if (s.p === p && !s.ai && !s.dead && !s.inTr && s.linked && (!c.squad || c.squad === 'all' || c.squad === s.id)) sendLight(g, s, { type: 'fallBack' });
+        emit(g, 'fallBack', { owner: p }, p); return;
+      }
+    }
+    if (to) { sendLight(g, to, freeze(c)); return; }
+  }
   if (r.queued) { g.players[p].queue[LANE_OF[c.type]].push(freeze(c)); emit(g, 'queued', { command: c.type }, p); return; }
   perform(g, p, c);
+}
+// what only an outside voice (player or bot) is refused: squads that are somebody else's to command, or out of reach for good
+export function door(g, p, c) {
+  if (!c) return '';
+  if (gagged(g, p, c)) return 'silent';
+  for (const id of [c.squad, c.transport]) { const s = typeof id === 'number' ? squadOf(g, id) : null; if (s && s.p === p) { if (s.ai) return 'ally'; if (s.mute) return 'lost'; } }
+  return '';
+}
+export function deliver(g, sq, c) { // the ring has touched the squad
+  if (c.type === 'fallBack') { fallOne(g, sq); return; }
+  if (c.type === 'faction') { // the cooldown began with the tap; if it cannot be done any more, give it back
+    const st = g.players[sq.p].fac[c.slot], at = st.at; st.at = 0;
+    if (!canDo(g, sq.p, c).ok) { apply(g, sq.p, c, true); return; }
+    apply(g, sq.p, c, true); st.at = at; return;
+  }
+  apply(g, sq.p, c, true);
 }
 export { FACTIONS, ROSTER, LINK, CARGO, END, S, clamp, isFlood };

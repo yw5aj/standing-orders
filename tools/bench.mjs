@@ -1,4 +1,4 @@
-// Real speed of the headless game. node tools/bench.mjs [matches=16] [--map narrows] [--units stance]
+// Real speed of the headless game. node tools/bench.mjs [matches=16] [--map disc] [--units stance]
 // Full matches between scripted players (tools/scriptbot.mjs): sim step + two view() + two think() per tick.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { PerformanceObserver } from 'node:perf_hooks';
@@ -28,7 +28,7 @@ if (!isMainThread) {
   parentPort.postMessage('ready'); parentPort.once('message', () => { let ticks = 0, k = 0; for (let i = me; i < n; i += of) { ticks += play(job(i), map, units).ticks; k++; } parentPort.postMessage({ ticks, k }); });
 } else {
   const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-  const n = parseInt(process.argv[2], 10) || 16, map = arg('map', 'narrows'), units = arg('units', 'stance'), load = () => os.loadavg().map((x) => x.toFixed(2)).join(' '), f = (x, k = 3) => x.toFixed(k);
+  const n = parseInt(process.argv[2], 10) || 16, map = arg('map', 'disc'), units = arg('units', 'stance'), load = () => os.loadavg().map((x) => x.toFixed(2)).join(' '), f = (x, k = 3) => x.toFixed(k);
   let gcs = 0, gcMs = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) { gcs++; gcMs += e.duration; } }).observe({ entryTypes: ['gc'] });
   console.log(`${os.cpus()[0].model}, ${os.cpus().length} cpus, node ${process.version}, map ${map}, units ${units}\nload average before: ${load()}`);
   for (let i = 0; i < 3; i++) play(job(i), map, units); // warm up the compiler

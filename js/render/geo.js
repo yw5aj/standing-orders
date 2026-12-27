@@ -3,7 +3,7 @@
 import * as T from '../../vendor/three.module.js';
 import { lin } from './palette.js';
 
-export const ANIM = { none: 0, leg: 1, spin: 2, wheel: 3, recoil: 4, sway: 5, hinge: 6, pendulum: 7, flame: 8, bob: 9, pump: 10, saw: 11, oar: 12, gyro: 13, door: 14, blink: 15, shed: 16 };
+export const ANIM = { none: 0, leg: 1, spin: 2, wheel: 3, recoil: 4, sway: 5, hinge: 6, pendulum: 7, flame: 8, bob: 9, pump: 10, saw: 11, oar: 12, gyro: 13, door: 14, blink: 15, shed: 16, silk: 17, wing: 18, heart: 19 };
 const _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _s = new T.Vector3();
 
 export class Kit {
@@ -18,6 +18,7 @@ export class Kit {
     const pv = _p.set(...st.pv).applyMatrix4(this.base).toArray();
     const ng = g.index ? g.toNonIndexed() : g.clone();
     ng.applyMatrix4(_m);
+    const part = ((this.parts = (this.parts || 0) + 1) * .61803) % 1;
     const a = ng.attributes.position.array, c = lin(st.c), flip = s[0] * s[1] * s[2] < 0;
     for (let i = 0; i < a.length; i += 9) {
       const o = flip ? [0, 6, 3] : [0, 3, 6];
@@ -30,7 +31,7 @@ export class Kit {
         this.pos.push(a[k], a[k + 1], a[k + 2]); this.nor.push(nx, ny, nz);
         // cheap baked occlusion: low and downward faces are darker
         const ao = (0.62 + 0.38 * Math.min(1, Math.max(0, a[k + 1] * 1.4 + 0.25))) * (0.8 + 0.2 * (ny * 0.5 + 0.5));
-        this.col.push(c[0] * ao, c[1] * ao, c[2] * ao); this.mat.push(st.team, st.em, st.gl);
+        this.col.push(c[0] * ao, c[1] * ao, c[2] * ao); this.mat.push(st.team, st.em, st.gl + (st.win ? 2 : 0), part);
         this.ani.push(pv[0], pv[1], pv[2], st.a + Math.min(0.998, Math.max(0, st.ph)));
       }
     }
@@ -71,7 +72,7 @@ export class Kit {
   build() {
     const g = new T.InstancedBufferGeometry();
     const f = (n, a, k) => g.setAttribute(n, new T.BufferAttribute(new Float32Array(a), k));
-    f('position', this.pos, 3); f('normal', this.nor, 3); f('aCol', this.col, 3); f('aMat', this.mat, 3); f('aAnim', this.ani, 4);
+    f('position', this.pos, 3); f('normal', this.nor, 3); f('aCol', this.col, 3); f('aMat', this.mat, 4); f('aAnim', this.ani, 4);
     g.userData.tris = this.pos.length / 9; return g;
   }
 }

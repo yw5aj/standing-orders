@@ -42,11 +42,11 @@ export function scriptBot({ seed = 1, map = 'narrows', every = 15, style = 'mixe
     // gather at the front relay, push together, go home when somebody is there
     const hurt = own.concat(home).find((w) => foes.some((f) => near(f, w, 10))), front = m.relays[p * (m.relays.length >> 1) + 1] || home;
     if (!pushing && (power >= Math.min(850, 420 + t / 24) || t > 9000)) pushing = true; else if (pushing && power < 260 && t < 9000) pushing = false;
-    if (!pushing && style === 'mixed') goal = { id: -1, x: front.x, y: front.y };
+    if (!pushing && (style === 'mixed' || style === 'careless')) goal = { id: -1, x: front.x, y: front.y };
     if (style === 'turtle') goal = nearest(home, own) || home; if (style === 'rush') goal = core;
     if (t % 600 < every) wave = rnd(3);
     mine.forEach((q, i) => {
-      if (busy(q) || q.aboard) return;
+      if (busy(q) || q.aboard || q.pending || q.ally) return;
       const enemy = nearest(q, foes), U = UNITS[q.unit], A = ABILITIES[U.ability];
       const weak = q.hp * 100 < q.hpMax * 35;
       if (weak && !resting.has(q.id) && q.linked) { resting.add(q.id); say({ type: 'retreat', squad: q.id }); return; }
@@ -67,7 +67,19 @@ export function scriptBot({ seed = 1, map = 'narrows', every = 15, style = 'mixe
       if (q.linked) say({ type: 'move', squad: q.id, path, mode: me.faction === 'wane' && rnd(5) === 0 ? 'burn' : 'attack' });
       else if (!q.courier && rnd(4) === 0) say({ type: 'move', squad: q.id, path: [{ x: goal.x, y: goal.y }], mode: 'attack' });
     });
-    if (me.purse.expand > 110 && t - lastRelay > 600) { const far = mine.filter((q) => q.linked)[0]; if (far) { lastRelay = t; say({ type: 'buildRelay', x: far.x, y: far.y }); } }
+    // beacons: a sane player carries the net along. First the places the map offers on his side, then wherever the army stands.
+    if (style !== 'careless' && me.purse.expand >= ECON.relay + (own.length < 3 ? ECON.claim : 0) && t - lastRelay > 300) {
+      const have = v.structures.filter((q) => q.kind === 'relay' && q.owner === p), half = m.relays.length >> 1, inNet = (x, y) => v.links.some((l) => !l.flag && (l.x - x) ** 2 + (l.y - y) ** 2 < (l.r * 0.75) ** 2);
+      let at = m.relays.slice(p * half, p * half + half).find((x) => !inNet(x.x, x.y) && !have.some((h) => near(h, x, 4)));
+      const lead = mine.filter((q) => q.linked && !q.aboard && !inNet(q.x, q.y) && !foes.some((f) => near(f, q, 6))).sort((a, b) => q2(b, home) - q2(a, home))[0]; if (lead && (t % 2 || !at)) at = lead;
+      if (at && have.length < ECON.relayMax) { lastRelay = t; say({ type: 'buildRelay', x: at.x, y: at.y }); }
+    } else if (style === 'careless' && me.purse.expand > 110 && t - lastRelay > 600) { const far = mine.filter((q) => q.linked)[0]; if (far) { lastRelay = t; say({ type: 'buildRelay', x: far.x, y: far.y }); } }
+    // the flag goes with the main body when it sets out and comes home before that squad is spent
+    const F = me.flag; if (F && F.on && !F.movingUntil && !F.silentUntil && style !== 'careless') {
+      const ship = mine.find((q) => q.id === F.squad), fit = (q) => q.linked && !q.aboard && !busy(q) && q.unit !== 'furnace' && q.hp * 100 > q.hpMax * 60;
+      if (ship ? ship.hp * 100 < ship.hpMax * 40 || (!pushing && style === 'mixed') : false) say({ type: 'flag', squad: null });
+      else if (!ship && pushing) { const q = mine.filter(fit).sort((a, b) => b.hp - a.hp || a.id - b.id)[0]; if (q) say({ type: 'flag', squad: q.id }); }
+    }
     if (me.scout.state === 'home' && rnd(8) === 0) say({ type: 'scout', x: wells[rnd(wells.length)].x, y: wells[rnd(wells.length)].y });
     if (me.strike.ready && foes.length) { const f = foes[rnd(foes.length)]; say({ type: 'strike', x: f.x, y: f.y }); }
     if (foes.length && rnd(6) === 0) {

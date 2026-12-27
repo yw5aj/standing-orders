@@ -1,0 +1,91 @@
+// The light rule. You are somewhere: your flag flies on the core or on one of your squads. An order to a squad is a
+// ring of light that leaves the flag at 1 cell per tick (20 cells/s); the squad obeys when the ring touches it.
+// Orders already given are never overtaken by later ones. Out of link nothing changes here: that is the courier's job (link.js).
+import { LIGHT, FACTION_ABILITIES } from './data.js';
+import { squadOf, structOf, emit, dist, idiv } from './core.js';
+
+export const newFlag = () => ({ sq: 0, to: 0, at: 0, silent: 0 }); // to: 0 = not moving, -1 = to the core, else squad id
+export const flagShip = (g, p) => { const id = g.opt.light ? g.players[p].flag.sq : 0; return id ? squadOf(g, id) : null; };
+export function flagPos(g, p) { return flagShip(g, p) || structOf(g, g.players[p].core); }
+
+const OWN = new Set(['move', 'retreat', 'stance', 'focusFire', 'ability', 'load', 'tideOrder', 'steady', 'keep', 'tow', 'untow']);
+const facId = (g, p, c) => { const F = FACTION_ABILITIES[g.players[p].faction][c.slot]; return F ? F.id : ''; };
+// the squad an order has to travel to, or null when it goes to no single squad
+export function addressee(g, p, c) {
+  if (OWN.has(c.type)) return squadOf(g, c.squad);
+  if (c.type === 'land' || c.type === 'pickup') return squadOf(g, c.transport);
+  if (c.type === 'faction') { const id = facId(g, p, c); if (id === 'sling' || id === 'sacrifice') return squadOf(g, c.squad); }
+  return null;
+}
+const GAG = new Set([...OWN, 'land', 'pickup', 'faction', 'strike', 'scout', 'flag']);
+export const gagged = (g, p, c) => !!g.opt.light && g.players[p].flag.silent > g.tick && GAG.has(c.type);
+export const waiting = (g, id, type) => g.flights.some((f) => f.sq === id && (!type || f.cmd.type === type));
+
+// ticks until an order sent now would arrive (0 for the flag squad)
+export function etaOf(g, p, sq) {
+  if (!g.opt.light || !sq) return 0;
+  const o = flagPos(g, p), at = sq.linked ? sq : sq.known;
+  let e = Math.min(LIGHT.max, idiv(dist(o.x, o.y, at.x, at.y) + LIGHT.speed - 1, LIGHT.speed));
+  for (const f of g.flights) if (f.sq === sq.id) e = Math.max(e, arrival(g, f) - g.tick);
+  return e;
+}
+export function arrival(g, f) { // best guess: moves a little while the squad moves
+  const sq = squadOf(g, f.sq); if (!sq) return g.tick;
+  const at = sq.linked ? sq : sq.known;
+  return Math.max(g.tick, f.t0 + Math.min(LIGHT.max, idiv(dist(f.x, f.y, at.x, at.y) + LIGHT.speed - 1, LIGHT.speed)));
+}
+export function sendLight(g, sq, cmd) {
+  const p = sq.p, o = flagPos(g, p), eta = etaOf(g, p, sq);
+  const f = { id: 60000 * (p + 1) + (++g.players[p].flSeq), p, sq: sq.id, x: o.x, y: o.y, t0: g.tick, cmd };
+  g.flights.push(f);
+  if (eta > 0) emit(g, 'orderSent', { id: f.id, squad: sq.id, kind: cmd.type, x: o.x, y: o.y, eta }, p);
+}
+export function updateFlights(g, deliver) {
+  if (!g.flights.length) return;
+  const held = new Set(), rest = [], now = [];
+  for (const f of g.flights) {
+    const sq = squadOf(g, f.sq);
+    if (!sq || sq.dead) continue;
+    const run = g.tick - f.t0;
+    if (held.has(f.sq) || (run < LIGHT.max && dist(f.x, f.y, sq.x, sq.y) > run * LIGHT.speed)) { held.add(f.sq); rest.push(f); } else now.push(f);
+  }
+  g.flights = rest;
+  for (const f of now) {
+    const sq = squadOf(g, f.sq); if (!sq || sq.dead) continue;
+    if (g.tick > f.t0) emit(g, 'orderHere', { id: f.id, squad: f.sq, kind: f.cmd.type, x: sq.known.x, y: sq.known.y }, f.p);
+    deliver(g, sq, f.cmd);
+  }
+}
+
+// ---------------------------------------------------------------- the flag
+export function moveFlag(g, p, id) { const f = g.players[p].flag; f.to = id || -1; f.at = g.tick + LIGHT.board; emit(g, 'flagMoving', { squad: id || null, at: f.at }, p); }
+export function putFlag(g, p, id) { const f = g.players[p].flag; f.sq = id || 0; f.to = 0; f.at = 0; } // at once, for missions
+export function updateFlag(g) {
+  if (!g.opt.light) return;
+  for (const pl of g.players) {
+    const f = pl.flag, p = pl.i, gone = (id) => { const s = squadOf(g, id); return !s || s.dead; };
+    if (f.sq && gone(f.sq)) {
+      const id = f.sq, c = structOf(g, pl.core); f.sq = 0; f.to = 0; f.at = 0; f.silent = g.tick + LIGHT.silent;
+      emit(g, 'flagLost', { squad: id, silentUntil: f.silent, x: c.x, y: c.y }, p); continue;
+    }
+    if (!f.at) continue;
+    if (f.to > 0 && gone(f.to)) { f.to = 0; f.at = 0; emit(g, 'flagStay', { squad: f.sq || null }, p); continue; }
+    if (g.tick < f.at) continue;
+    f.sq = f.to > 0 ? f.to : 0; f.to = 0; f.at = 0;
+    const o = flagPos(g, p); emit(g, 'flagSet', { squad: f.sq || null, x: o.x, y: o.y }, p);
+  }
+}
+export function flagView(g, p) {
+  const f = g.players[p].flag, o = flagPos(g, p);
+  return { squad: f.sq || null, x: o.x, y: o.y, movingUntil: f.at, silentUntil: f.silent > g.tick ? f.silent : 0, to: f.at ? (f.to > 0 ? f.to : null) : undefined, r: f.sq ? LIGHT.circle : 0, on: !!g.opt.light };
+}
+export function ordersView(g, p) {
+  const last = new Map(), out = [];
+  for (const f of g.flights) {
+    if (f.p !== p) continue;
+    const sq = squadOf(g, f.sq); if (!sq) continue;
+    const at = sq.linked ? sq : sq.known, t1 = Math.max(arrival(g, f), last.get(f.sq) || 0); last.set(f.sq, t1);
+    out.push({ id: f.id, squad: f.sq, x0: f.x, y0: f.y, x1: at.x, y1: at.y, t0: f.t0, t1, r: (g.tick - f.t0) * LIGHT.speed, kind: f.cmd.type === 'faction' ? facId(g, p, f.cmd) : f.cmd.type });
+  }
+  return out;
+}

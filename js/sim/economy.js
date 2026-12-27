@@ -10,13 +10,13 @@ export const capOf = (g, p) => {
 };
 export const powerOf = (g, p) => {
   let v = 0;
-  for (const s of g.squads) if (s.p === p) v += squadPower(s.unit, s.level);
+  for (const s of g.squads) if (s.p === p && !s.ai) v += squadPower(s.unit, s.level);
   for (const t of g.players[p].training) v += squadPower(t.unit, 1);
   return v;
 };
 export const slotsOf = (g, p) => {
   let n = g.players[p].training.length;
-  for (const s of g.squads) if (s.p === p) n++;
+  for (const s of g.squads) if (s.p === p && !s.ai) n++;
   for (const r of g.players[p].rebuild) if (r.unit) n++;
   return n;
 };
@@ -149,14 +149,14 @@ export function destroy(g, st, by, how) {
 function refill(g) {
   for (const sq of g.squads) {
     const pl = g.players[sq.p];
-    if (pl.faction === 'chord' || sq.dead || sq.inTr || !sq.linked || sq.units.length >= sq.max || g.tick < sq.refill) continue;
-    if (g.tick - Math.max(sq.hurt, sq.fired) < S(3) || sq.routTo || !covered(g, sq.p, sq.x, sq.y)) continue;
+    if (sq.ai || pl.faction === 'chord' || sq.dead || sq.inTr || !sq.linked || sq.units.length >= sq.max || g.tick < sq.refill) continue;
+    if (g.tick - Math.max(sq.hurt, sq.fired, sq.scald) < S(3) || sq.routTo || !covered(g, sq.p, sq.x, sq.y)) continue;
     if (powerOf(g, sq.p) > capOf(g, sq.p)) continue;
     const c = memberCost(sq.unit, sq.level); if (pl.lanes.army < c) continue;
     pl.lanes.army -= c; pl.stats.spent += c; sq.refill = g.tick + ECON.refillEvery; addMember(g, sq);
   }
   for (const sq of g.squads) { // patch up the wounded slowly
-    if (sq.dead || sq.inTr || !sq.linked || g.tick - Math.max(sq.hurt, sq.fired) < S(5)) continue;
+    if (sq.dead || sq.inTr || !sq.linked || g.tick - Math.max(sq.hurt, sq.fired, sq.scald) < S(5)) continue;
     const full = unitHp(sq.unit, sq.level);
     for (const u of sq.units) if (u.hp < full) u.hp = Math.min(full, u.hp + idiv(full, 40));
   }
@@ -164,7 +164,7 @@ function refill(g) {
 // Chord: everything lost comes back free, but through one queue
 export function queueRebuild(g, sq) {
   const pl = g.players[sq.p];
-  if (pl.faction === 'chord' && UNITS[sq.unit].faction === 'chord' && !sq.gone) pl.rebuild.push({ unit: sq.unit, level: sq.level, stance: sq.stance, n: 0, need: sq.max, acc: 0 });
+  if (pl.faction === 'chord' && UNITS[sq.unit].faction === 'chord' && !sq.gone && !sq.ally) pl.rebuild.push({ unit: sq.unit, level: sq.level, stance: sq.stance, n: 0, need: sq.max, acc: 0 });
 }
 export function rebuildRate(g, p) {
   const pl = g.players[p], Q = ECON.chordQueue;
@@ -177,8 +177,8 @@ function rebuild(g, pl) {
   const p = pl.i;
   let work = null, whole = null;
   for (const sq of g.squads) { // hurt squads that can be reached come first: they are cheap to mend
-    if (sq.p !== p || sq.dead || sq.inTr || !sq.linked || sq.units.length >= sq.max || sq.routTo) continue;
-    if (g.tick - Math.max(sq.hurt, sq.fired) < S(3) || !covered(g, p, sq.x, sq.y)) continue;
+    if (sq.p !== p || sq.ai || sq.dead || sq.inTr || !sq.linked || sq.units.length >= sq.max || sq.routTo) continue;
+    if (g.tick - Math.max(sq.hurt, sq.fired, sq.scald) < S(3) || !covered(g, p, sq.x, sq.y)) continue;
     work = sq; break;
   }
   if (!work) whole = pl.rebuild[0] || null;

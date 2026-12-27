@@ -1,8 +1,11 @@
 // What one player may legally know. Bots, HUD and renderer see the match only through this.
-import { UNITS, ECON, FACTION_ABILITIES, STRIKE, TIDE, LEVEL, END, SCOUT, C, S } from './data.js';
+import { UNITS, ECON, LIGHT, FACTION_ABILITIES, STRIKE, TIDE, LEVEL, END, SCOUT, C, S } from './data.js';
 import { structOf, squadPower, cellAt, idiv, sumHp, unitHp, foe } from './core.js';
 import { stateOf, moraleWord } from './squads.js';
 import { capOf, powerOf, incomeOf, rebuildRate, wellRate, working, alive } from './economy.js';
+
+import { missionView } from './mission.js';
+import { flagView, ordersView, flagShip } from './light.js';
 
 export const UNIT_FX = { slowed: 1, stunned: 2, shield: 4, rage: 8, burst: 16, fast: 32, rooted: 64 };
 const left = (at, t) => (at > t ? at - t : 0);
@@ -26,6 +29,7 @@ function me(g, pl) {
     strike: { ready: !!g.opt.strike && open <= t, cd: left(open, t), cdMax: STRIKE.cd, open: !!g.opt.strike, pending },
     scout: { state: sc.state, x: sc.x, y: sc.y, tx: sc.tx, ty: sc.ty, hp: sc.state === 'home' ? SCOUT.hp : Math.max(0, sc.hp), hpMax: SCOUT.hp, cd: sc.state === 'dead' ? left(sc.at, t) : 0 },
     tech: pl.tech.map((q) => { if (!q) return null; const s = structOf(g, q.st); return { id: q.id, done: q.done, state: q.done ? 'done' : 'building', ticksLeft: q.done || !s ? 0 : Math.max(0, S(40) - s.prog) }; }),
+    flag: flagView(g, p),
     core: { id: core.id, hp: Math.max(0, core.hp), hpMax: core.hpMax, x: core.x, y: core.y },
   };
 }
@@ -40,6 +44,8 @@ function ownSquad(g, s) {
     order: live ? order(s.order) : null, focus: live ? s.focus : 0, tideOrder: s.tideOrder ? JSON.parse(JSON.stringify(s.tideOrder)) : null,
     cd: left(s.cdA, t), cdMax: s.cdLen, cargo: s.cargo, miners: s.miners, aboard: live ? s.inTr : 0, inTransport: live && s.inTr > 0, landCast: s.landCast ? { ...s.landCast } : null, rooted: live && s.rooted > 0,
     rage: live && (s.rage > t || s.frenzy > t || s.hot > t), courier: s.cour ? { x0: s.cour.x0, y0: s.cour.y0, x: s.cour.x, y: s.cour.y, t0: s.cour.t0, t1: s.cour.t1 } : null, visible: true,
+    flag: g.opt.light && g.players[s.p].flag.sq === s.id, pending: g.flights.reduce((n, f) => n + (f.sq === s.id ? 1 : 0), 0),
+    ally: !!s.ai, frozen: s.mute, keep: s.keep > 0, asleep: live && s.sleep > t, tow: live && s.tow ? { ...s.tow } : null, towedBy: live ? s.pulled : 0, side: UNITS[s.unit].faction,
   };
 }
 function foeSquad(g, id, m, p) {
@@ -118,14 +124,15 @@ export function view(g, p) {
   }
   for (const s of g.structs) if (s.over > t && (s.p === p || seen(s.x, s.y))) { const F = FACTION_ABILITIES.chord[1]; zones.push({ id: 700000 + s.id, kind: 'overload', owner: s.p, mine: s.p === p, x: s.x, y: s.y, r: F.range, t0: s.over - F.time, at: s.over - F.time, t1: s.over }); }
   for (const e of g.events) if (e._mask & (1 << p)) { const { _mask, ...q } = e; events.push(q); }
+  const fs = flagShip(g, p); if (fs) links.push({ x: fs.x, y: fs.y, r: LIGHT.circle, owner: p, id: 0, flag: true, squad: fs.id });
   const sc = pl.scout, T = g.tide;
   const v = {
     tick: t, me: me(g, pl), players: g.players.map((q) => ({ faction: q.faction, team: q.team, ceasefire: q.ceasefire })),
-    tide: { phase: T.phase ? 'ebb' : 'flood', ticksLeft: T.at - t, next: T.phase ? 'flood' : 'ebb', live: T.live, warned: T.at - t <= TIDE.warn },
-    squads, units, structures, lines, links, zones, heat: pl.heat.map((b) => ({ ...b })), fog, events, scout: sc.state === 'out' ? { x: sc.x, y: sc.y, tx: sc.tx, ty: sc.ty } : null,
+    tide: { phase: T.phase ? 'ebb' : 'flood', ticksLeft: T.at - t, next: T.phase ? 'flood' : 'ebb', live: T.live || !!g.map.ford, warned: T.at - t <= TIDE.warn },
+    squads, units, structures, lines, links, zones, orders: ordersView(g, p), heat: pl.heat.map((b) => ({ ...b })), fog, events, scout: sc.state === 'out' ? { x: sc.x, y: sc.y, tx: sc.tx, ty: sc.ty } : null,
     end: g.opt.endgame ? { at: END.start, hurry: END.hurry, on: t >= END.start, drain: t >= END.start ? [g.drain[0], g.drain[1]] : [0, 0] } : null,
-    mission: g.mission ? { id: g.mission.id, goals: g.mission.goals.map((q) => ({ ...q })), flags: { ...g.mission.flags } } : null,
-    result: g.result ? { ...g.result, alive: [alive(g, 0), alive(g, 1)], stats: g.players.map((q) => ({ ...q.stats })), log: g.log.map((q) => ({ ...q })) } : null,
+    mission: g.mission ? missionView(g, p) : null,
+    result: g.result ? { ...g.result, alive: [alive(g, 0), alive(g, 1)], stats: g.players.map((q) => ({ ...q.stats })), log: g.log.map((q) => ({ ...q })), carry: g.mission && g.mission.carry ? JSON.parse(JSON.stringify(g.mission.carry)) : undefined } : null,
   };
   if (P) P.stop('view');
   return v;

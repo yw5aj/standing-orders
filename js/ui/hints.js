@@ -8,7 +8,9 @@ export class Hints {
     const a = this.app, s = a.session, v = s.view, T = v.tick, mine = s.mine(), foe = v.squads.filter(q => q.owner !== s.me), hud = a.hud, ok = k => !this.done(k);
     const simple = a.simple, sel = a.input.sel !== null && s.squad(a.input.sel);
     if (!mine.length || hud.drawerOpen || hud.card) return null;
-    if (ok('drag')) return 'drag';
+    // the first three, in this order: give an order, watch the light carry it, go there yourself
+    if (ok('drag')) return 'drag'; const lit = v.me.flag && v.me.flag.on !== false; if (lit && ok('ring') && (v.orders || []).some(o => o.t1 - T > 16)) return 'ring';
+    if (lit && ok('flag') && !ok('ring') && hud.e.flag && !hud.off.has('flag') && !v.me.flag.squad && mine.some(q => q.linked && s.eta(q.id) > 30)) return 'flag';
     const losing = mine.find(q => q.state === 'fight' && q.hp < q.hpMax * 0.45); if (ok('retreat') && losing) return 'retreat';
     if (ok('ability') && sel && foe.length && hud.ready('unit') && Math.min(...foe.map(f => Math.hypot(f.x - sel.x, f.y - sel.y))) < 8 * 256) return 'ability';
     if (simple) return ok('look') && T > 500 ? 'look' : null;
@@ -26,9 +28,16 @@ export class Hints {
     if (!on) { if (this.cur) { this.cur = null; this.app.hud.hint(null); } return; }
     if (this.app.hud.drawerOpen && this.cur) { this.cur = null; this.app.hud.hint(null); } if (this.app.input.main) return;
     if (this.cur && now - this.since > 14000 && this.cur !== 'drag') { this.p.learned[this.cur] = 1; this.save(); this.cur = null; this.next = now + 6000; this.app.hud.hint(null); }
-    const urgent = this.cur !== 'retreat' && !this.done('retreat'); if (this.cur && !urgent) return;
+    if (this.cur === 'ring' && now - this.since > 3200 && !(this.app.session.view.orders || []).length) this.learn('ring');
+    const quick = !this.cur && this.done('drag') && !this.done('ring') && (this.app.session.view.orders || []).some(o => o.t1 - this.app.session.view.tick > 16), urgent = quick || this.cur !== 'retreat' && !this.done('retreat'); if (this.cur && !urgent) return;
     if (now < this.next && !urgent) return;
-    const k = this.pick(); if (k && k !== this.cur && !(this.cur && k !== 'retreat')) { this.cur = k; this.since = now; this.app.hud.hint(t('hint.' + k)); }
+    const k = this.pick(); if (k && k !== this.cur && !(this.cur && k !== 'retreat')) { this.cur = k; this.since = now; { const n = ['drag', 'ring', 'flag'].indexOf(k); this.app.hud.hint(t('hint.' + k), n >= 0 && this.app.session.view.me.flag && !this.app.simple ? n + 1 : 0); } }
+  }
+  /** Where a story line asks to look: squad:<tag>, unit, retreat, pt. */
+  point(p) {
+    const a = this.app, s = a.session, hud = a.hud, c = el => { const r = el && a.rectOf(el); return r && r.w ? { x: r.x + r.w / 2, y: r.y + r.h / 2 } : null; }; let A = null; const k = String(p.kind);
+    if (k === 'pt' && p.x !== undefined) { const { w, h } = a.size(), e = a.r.worldToScreen(p.x, p.y); A = { x: Math.max(165, Math.min(w - 215, e.x)), y: Math.max(80, Math.min(h - 95, e.y)) }; } else if (k.startsWith('squad:')) { const M = s.view.mission, G = s.game.mission, id = (M && M.tags && M.tags[k.slice(6)]) || (G && G.tags && G.tags[k.slice(6)]), i = hud.order.indexOf(id); if (i >= 0) A = c(hud.rows[i].sq); const q = i >= 0 && s.squad(id); if (A && q) { let T = p.x !== undefined ? p : null; if (!T) { let bd = 1e12; for (const f of s.view.squads) if (f.owner !== s.me) { const d = Math.hypot(f.x - q.x, f.y - q.y); if (d < bd) { bd = d; T = f; } } } if (T) { const { w, h } = a.size(), e = a.r.worldToScreen(T.x, T.y); return { a: A, b: { x: Math.max(150, Math.min(w - 190, e.x)), y: Math.max(96, Math.min(h - 90, e.y)) } }; } } } else A = c(hud.ctl[k]);
+    return A && { a: A, b: A, tap: true };
   }
   /** Screen-space start and end for the teaching hand, or null. */
   hand() {
@@ -37,7 +46,7 @@ export class Hints {
     const { w, h } = a.size(), clamp = p => ({ x: Math.max(190, Math.min(w - 210, p.x)), y: Math.max(110, Math.min(h - 90, p.y)) });
     if (k === 'drag' || k === 'well' || k === 'flank') { const i = hud.order.findIndex(x => x !== null); if (i < 0) return null; const q = s.squad(hud.order[i]); if (!q) return null; let T; if (k === 'well') { let bd = 1e12; for (const W of s.view.structures) if (W.kind === 'well' && !(W.owner >= 0)) { const d = Math.hypot(W.x - q.x, W.y - q.y); if (d < bd) { bd = d; T = W; } } } else T = near(q); const p = T ? a.r.worldToScreen(T.x, T.y) : { x: w * 0.6, y: h * 0.5 }; const A = c(hud.rows[i].sq); return A && { a: A, b: clamp(p) }; }
     if (k === 'ability') { const q = a.input.sel !== null && s.squad(a.input.sel), f = q && near(q), A = c(hud.e.unit); return f && A ? { a: A, b: clamp(a.r.worldToScreen(f.x, f.y)) } : null; }
-    const el = { retreat: hud.e.retreat, slow: hud.e.slow, lane: hud.laneB.expand, build: hud.e.build, strike: hud.e.strike }[k]; if (el) { const A = c(el); return A && { a: A, b: A, tap: true }; }
+    const el = { retreat: hud.e.retreat, slow: hud.e.slow, lane: hud.laneB.expand, build: hud.e.build, strike: hud.e.strike, flag: hud.e.flag }[k]; if (el) { const A = c(el); return A && { a: A, b: A, tap: true }; }
     if (k === 'stance') { const i = hud.order.findIndex(id => id !== null && s.squad(id) && !s.squad(id).linked); const A = i >= 0 && c(hud.rows[i].st); return A ? { a: A, b: A, tap: true } : null; }
     if (k === 'look') return { a: { x: w * 0.62, y: h * 0.5 }, b: { x: w * 0.42, y: h * 0.5 } };
     return null;

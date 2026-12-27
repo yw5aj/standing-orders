@@ -2,10 +2,13 @@
 // Fields are pure functions of (map, table, cell), so the cache never touches determinism.
 import { C } from './data.js';
 
-export const NAV = { ground: 0, wade: 1, tideborn: 2, hover: 3, hoverDry: 4 };
+export const NAV = { ground: 0, wade: 1, tideborn: 2, hover: 3, hoverDry: 4, flood: 5 };
+export const flies = (kind) => kind === 3 || kind === 4;
 // step cost per terrain [low, high, deep]; 0 = closed. 'wade' is the flood map of Ebb's enemies,
-// 'tideborn' the flood map of Ebb, 'hoverDry' transports while the deep lanes are drained.
-const COST = [[20, 20, 0], [29, 20, 0], [18, 21, 0], [18, 20, 16], [20, 20, 48]];
+// 'tideborn' the flood map of Ebb, 'hoverDry' light craft while the deep lanes are drained, 'flood' = 'ground' at
+// flood with no Ebb about. Fourth column: a ford while it is that tide (75 = through the fire, only if there is no other way).
+const COST = [[20, 20, 0, 20], [29, 20, 0, 75], [18, 21, 0, 75], [18, 20, 16, 16], [20, 20, 48, 20], [20, 20, 0, 75]];
+const PACE = 31;                                          // units per tick of an average squad, for the price of a current
 const DX = [1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1];
 const FAR = 65535;
 
@@ -14,7 +17,7 @@ export function makeNav(map) {
   const { w, h, terrain } = map, n = w * h;
   const cost = COST.map((row) => {
     const c = new Uint8Array(n);
-    for (let i = 0; i < n; i++) { const t = terrain[i]; c[i] = t === 2 ? 0 : row[t === 3 ? 2 : t]; }
+    for (let i = 0; i < n; i++) { const t = terrain[i]; c[i] = t === 2 ? 0 : row[map.ford && map.ford[i] ? 3 : t === 3 ? 2 : t]; }
     const out = c.slice();
     for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { // keep off the walls
       const i = y * w + x;
@@ -27,6 +30,16 @@ export function makeNav(map) {
     const i = y * w + x;
     if (terrain[i] < 2 && (terrain[i - 1] === 2 || terrain[i + 1] === 2 || terrain[i - w] === 2 || terrain[i + w] === 2)) cover[i] = 1;
   }
+  // with a current every cell has eight prices: cheaper downstream, dearer upstream
+  const drift = !map.flow ? null : cost.map((c) => {
+    const o = new Uint8Array(n * 8);
+    for (let i = 0; i < n; i++) if (c[i]) for (let k = 0; k < 8; k++) { // k as in the search below, which runs backwards
+      let along = -(map.flow.x[i] * DX[k] + map.flow.y[i] * DY[k]); if (k > 3) along = Math.trunc(along * 5 / 7);
+      const s = Math.trunc(c[i] * PACE / (PACE + Math.max(-15, Math.min(45, along)))), z = k > 3 ? Math.trunc(s * 7 / 5) : s;
+      o[i * 8 + k] = Math.max(4, Math.min(120, z));
+    }
+    return o;
+  });
   // connected areas, for ground and for hover
   const area = [0, 3].map((k) => {
     const a = new Int16Array(n), st = []; let id = 0;
@@ -40,7 +53,7 @@ export function makeNav(map) {
     }
     return a;
   });
-  const nav = { w, h, n, cost, cover, area, cache: new Map(), free: [], prof: null, buckets: Array.from({ length: 128 }, () => []), built: 0 };
+  const nav = { w, h, n, cost, drift, cover, area, cache: new Map(), free: [], prof: null, buckets: Array.from({ length: 128 }, () => []), built: 0 };
   Object.defineProperty(map, '_nav', { value: nav });
   return nav;
 }
@@ -58,7 +71,7 @@ export function field(nav, kind, cell) {
   const P = nav.prof; if (P) P.start('path');
   f = nav.free.pop() || new Uint16Array(nav.n);
   f.fill(FAR); nav.built++;
-  const { w, cost: all, buckets } = nav, cost = all[kind];
+  const { w, cost: all, buckets } = nav, cost = all[kind], dir = nav.drift && nav.drift[kind];
   let live = 1; f[cell] = 0; buckets[0].push(cell);
   for (let d = 0; live > 0; d++) {
     const b = buckets[d & 127];
@@ -69,7 +82,7 @@ export function field(nav, kind, cell) {
         const q = c + DX[k] + DY[k] * w, s = cost[q];
         if (!s) continue;                                 // the frame of cliffs keeps q on the map
         if (k > 3 && (!cost[c + DX[k]] || !cost[c + DY[k] * w])) continue;
-        const nd = d + (k > 3 ? (s * 7 / 5) | 0 : s);
+        const nd = d + (dir ? dir[q * 8 + k] : k > 3 ? (s * 7 / 5) | 0 : s);
         if (nd < f[q]) { f[q] = nd; buckets[nd & 127].push(q); live++; }
       }
     }
@@ -122,7 +135,7 @@ export function steer(nav, kind, f, x, y) {
 }
 // nearest open cell to a point that can be reached from (fx,fy); returns a point
 export function snap(nav, kind, x, y, fx, fy) {
-  const { w, h } = nav, a = nav.area[kind >= 3 ? 1 : 0], cost = nav.cost[kind];
+  const { w, h } = nav, a = nav.area[flies(kind) ? 1 : 0], cost = nav.cost[kind];
   const cx = Math.min(w - 2, Math.max(1, x >> 8)), cy = Math.min(h - 2, Math.max(1, y >> 8));
   const from = fx === undefined ? 0 : a[(fy >> 8) * w + (fx >> 8)];
   const ok = (i) => cost[i] > 0 && (from === 0 || a[i] === from);

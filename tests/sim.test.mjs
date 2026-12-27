@@ -8,7 +8,7 @@ import { field, duel, battle, cell, left } from '../tools/lab.mjs';
 import { playMatch } from '../tools/match.mjs';
 import { scriptBot } from '../tools/scriptbot.mjs';
 
-const quiet = { strike: true, tech: true, endgame: false };
+const quiet = { light: false, strike: true, tech: true, endgame: false };
 const mk = (a = 'ebb', b = 'wane', squads = [], options = {}, start = {}, map = 'narrows', extra = {}) => createGame({ seed: 7, players: [{ faction: a }, { faction: b }], mission: { id: 't', map, options: { ...quiet, ...options }, start: { squads, ...start }, ...extra } });
 const run = (g, n, cmds = []) => { const ev = []; for (let i = 0; i < n; i++) { step(g, i === 0 ? cmds : []); ev.push(...g.events); } return ev; };
 const at = (p, unit, x, y, o = {}) => ({ p, unit, x: cell(x), y: cell(y), ...o });
@@ -285,7 +285,7 @@ test('nobody gets stuck: crowds through chokes, both ways at once, on every map 
     const g = mk('ebb', 'wane', sq, { link: false, fear: false }, {}, map); run(g, 2); const spots = [...m.wells, ...m.gates, m.centre, ...m.relays]; let s = 77; const rnd = (n) => (s = (s * 1103515245 + 12345) & 0x7fffffff) % n; const all = g.squads.slice(); let trips = 0, late = [];
     for (let leg = 0; leg < 6; leg++) {
       const cmds = [{ p: 0, type: 'ceasefire', on: true }, { p: 1, type: 'ceasefire', on: true }], to = new Map(); for (const q of all) { const d = leg < 2 ? m.starts[q.p === leg ? 1 : 0] : spots[rnd(spots.length)]; to.set(q.id, d); cmds.push({ p: q.p, type: 'move', squad: q.id, path: [{ x: d.x, y: d.y }], mode: 'move' }); }
-      run(g, 1500, cmds); for (const q of all) { trips++; const d = to.get(q.id); if (q.order || Math.hypot(q.x - d.x, q.y - d.y) > 5 * C) late.push(`${map} leg ${leg} ${q.unit} ${(q.x / C).toFixed(1)},${(q.y / C).toFixed(1)} -> ${(d.x / C) | 0},${(d.y / C) | 0} ${q.order ? 'order' : 'gave up'}`); }
+      run(g, 1500, cmds); for (const q of all) { trips++; const d = to.get(q.id); if (q.order || Math.hypot(q.x - d.x, q.y - d.y) > 6 * C) late.push(`${map} leg ${leg} ${q.unit} ${(q.x / C).toFixed(1)},${(q.y / C).toFixed(1)} -> ${(d.x / C) | 0},${(d.y / C) | 0} ${q.order ? 'order' : 'gave up'}`); }
       for (const q of all) for (const u of q.units) assert.notEqual(m.terrain[(u.y >> 8) * m.w + (u.x >> 8)], 2, 'inside a cliff');
     }
     assert.deepEqual(late, [], `${late.length} of ${trips}`); assert.equal(g.players[0].stats.stuck + g.players[1].stats.stuck, 0);

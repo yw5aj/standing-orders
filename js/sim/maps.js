@@ -1,6 +1,11 @@
 // Maps: {id, w, h, terrain, wells, gates, centre, starts, relays, techSites, sym}
 // terrain cells: 0 low, 1 high, 2 cliff, 3 deep. All points in units (256 = 1 cell).
+// Optional, one entry per cell:
+//   ford  Uint8Array  1 = dry at ebb, under fire at flood (slow, burns whoever is not a light craft)
+//   flow  {x, y} Int8Array  current in units per tick; carries whoever stands or fights on it
+//   bank  Uint8Array  side of the river; at flood no link circle reaches from one bank (1, 2, 3 = isle) to another (0 = open)
 import { C } from './data.js';
+import { isqrt } from './fx.js';
 
 const LOW = 0, HIGH = 1, CLIFF = 2, DEEP = 3;
 const U = (v) => Math.round(v * C);
@@ -143,9 +148,92 @@ function ridges() {
   };
 }
 
-const BUILD = { narrows, shelf, basin, crevice, ridges };
+// ============================================================ the three battlefields over the river of fire
+const W = 96, H = 54;
+const flowOf = (fn) => { // fn(X, Y, x, y) -> [vx, vy]; X, Y = doubled distance from the middle, odd under a half turn
+  const f = { x: new Int8Array(W * H), y: new Int8Array(W * H) };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = fn(2 * x + 1 - W, 2 * y + 1 - H, x, y); if (v) { f.x[y * W + x] = v[0]; f.y[y * W + x] = v[1]; } }
+  return f;
+};
+const neutral = (list) => { const w = both(W, H, list); w.push(pt(48, 27)); return w; };
+
+// 火尖 The Crest: the river runs between the bases and cuts the field in two; everything falls away from the line in the middle.
+function crest() {
+  const k = canvas(W, H, true);
+  k.rect(38, 1, 57, 52, HIGH);                                // the crest itself, a broad back
+  k.rect(17, 25, 47, 28, DEEP);                               // the river, one arm down each side
+  k.rect(29, 25, 32, 28, LOW);                                // a wreck across it: the only ground way between the banks at home
+  k.oval(48, 27, 5, 5, HIGH);                                 // the dam's stump, the only one in the middle
+  k.rect(46, 12, 49, 15, CLIFF); k.rect(47, 1, 48, 3, CLIFF); // dam towers: three passes on each bank
+  k.oval(24, 14, 3, 2, CLIFF); k.oval(35, 9, 1.5, 3, CLIFF); k.oval(22, 40, 2, 3, CLIFF); k.oval(35, 43, 3, 1.5, CLIFF);
+  k.rect(17, 20, 18, 23, CLIFF); k.rect(17, 30, 18, 33, CLIFF);
+  k.frame();
+  return {
+    w: W, h: H, terrain: k.t, sym: 'turn',
+    wells: neutral([pt(8, 16, { main: 0 }), pt(17, 46), pt(29, 9), pt(41.5, 35)]),
+    gates: [pt(48, 8), pt(48, 46)], centre: pt(48, 27), starts: [pt(8, 27), pt(88, 27)],
+    relays: both(W, H, [pt(23, 21), pt(33, 21), pt(25, 34), pt(37, 32)]),
+    techSites: [[pt(4, 23), pt(4, 31)], [pt(92, 31), pt(92, 23)]],
+    flow: flowOf((X, Y, x, y) => { const a = Math.abs(X), s = X < 0 ? -1 : 1, t = k.t[y * W + x]; return t === DEEP ? [s * 20, 0] : t === HIGH && a > 1 ? [s * (a < 12 ? 12 : 8), 0] : null; }),
+  };
+}
+
+// 渡口 The Ford: a river between the players. At ebb three fords; at flood a wall of fire that also swallows the signals.
+const BEND = [0, 1, 2, 3, 4, 4, 5, 5, 6, 6, 6, 6, 6, 6, 6, 5, 5, 4, 4, 3, 2, 2, 1, 1, 0, 0, 0];
+const midX = (y) => (y < 27 ? 96 + 2 * BEND[y] : 96 - 2 * BEND[53 - y]); // doubled
+function ford() {
+  const k = canvas(W, H, true), wet = new Uint8Array(W * H), bank = new Uint8Array(W * H);
+  k.oval(32, 27, 5, 4, HIGH);                                 // bluffs that look down on the middle ford
+  k.oval(38, 11, 3, 3, HIGH);
+  k.rect(20, 12, 21, 19, CLIFF); k.rect(20, 34, 21, 40, CLIFF); k.oval(30, 17, 3, 1.5, CLIFF); k.oval(29, 38, 2, 2.5, CLIFF);
+  k.rect(36, 19, 37, 22, CLIFF); k.rect(35, 33, 36, 35, CLIFF);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const d = 2 * x + 1 - midX(y), a = Math.abs(d), i = y * W + x, cross = (y >= 8 && y <= 12) || (y >= 41 && y <= 45) || (y >= 24 && y <= 29);
+    bank[i] = a <= (y >= 21 && y <= 32 ? 17 : 13) ? 0 : d < 0 ? 1 : 2;
+    if (a > (y >= 21 && y <= 32 ? 17 : 13)) continue;
+    k.t[i] = a <= 5 && !cross ? DEEP : LOW; wet[i] = k.t[i] === LOW ? 1 : 0;
+  }
+  const X = (x) => 2 * x + 1 - W, Y = (y) => 2 * y + 1 - H;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (X(x) * X(x) * 9 + Y(y) * Y(y) * 16 <= 576) { const i = y * W + x; k.t[i] = HIGH; wet[i] = 0; bank[i] = 3; }
+  k.frame();
+  return {
+    w: W, h: H, terrain: k.t, ford: wet, bank, sym: 'turn',
+    wells: neutral([pt(8, 16, { main: 0 }), pt(17, 45), pt(30, 8), pt(31.5, 27)]),
+    gates: [pt(44, 10), pt(52, 44)], centre: pt(48, 27), starts: [pt(8, 27), pt(88, 27)],
+    relays: both(W, H, [pt(20, 26), pt(30, 21), pt(24, 43), pt(34, 40)]),
+    techSites: [[pt(4, 23), pt(4, 31)], [pt(92, 31), pt(92, 23)]],
+  };
+}
+
+// 火盘 The Disc: rings around the dwarf, all turning one way, the inner ones faster. The innermost carries only light craft.
+function disc() {
+  const k = canvas(W, H, true), R = (X, Y) => isqrt(4 * X * X + 9 * Y * Y); // 4 x the radius in cells, heights stretched by 1.5
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const X = 2 * x + 1 - W, Y = 2 * y + 1 - H, r = R(X, Y), ax = Math.abs(X), ay = Math.abs(Y), i = y * W + x;
+    if (r < 24) k.t[i] = HIGH;
+    else if (r < 46) k.t[i] = ax <= 5 ? LOW : DEEP;             // two spokes lead in, from the north and the south
+    else if (r >= 80 && r < 88 && !(ay <= 7 || ax <= 9 || Math.abs(ax - 31) <= 5)) k.t[i] = CLIFF; // a broken wall of wrecks with eight gaps
+  }
+  k.oval(33.5, 30.5, 2.5, 2.5, HIGH); k.oval(12, 46, 4, 3, HIGH); k.oval(17, 11, 2, 2, CLIFF); k.oval(16, 35, 1.5, 2, CLIFF);
+  k.frame();
+  return {
+    w: W, h: H, terrain: k.t, sym: 'turn',
+    wells: neutral([pt(8, 16, { main: 0 }), pt(20.5, 41.5), pt(26, 8), pt(33.5, 30.5)]),
+    gates: [pt(48, 9), pt(48, 45)], centre: pt(48, 27), starts: [pt(8, 27), pt(88, 27)],
+    relays: both(W, H, [pt(18, 25), pt(28, 26), pt(26, 36), pt(27, 17)]),
+    techSites: [[pt(4, 23), pt(4, 31)], [pt(92, 31), pt(92, 23)]],
+    flow: flowOf((X, Y, x, y) => {
+      const r = R(X, Y), t = k.t[y * W + x], v = t === CLIFF || r < 24 || r >= 126 ? 0 : r < 46 ? 30 : r < 80 ? 15 : 6;
+      if (!v) return null;
+      const tx = -9 * Y, ty = 4 * X, l = isqrt(tx * tx + ty * ty) || 1; // clockwise on the screen
+      return [Math.trunc(tx * v / l), Math.trunc(ty * v / l)];
+    }),
+  };
+}
+
+const BUILD = { crest, ford, disc, narrows, shelf, basin, crevice, ridges };
 export const MAPS = Object.keys(BUILD);
-export const SKIRMISH_MAPS = ['narrows', 'shelf'];
+export const SKIRMISH_MAPS = ['crest', 'ford', 'disc'];     // the others stay for tests
 const cache = {};
 export function getMap(id) {
   if (typeof id === 'object' && id) return finish(id);
@@ -162,14 +250,22 @@ function finish(m) {
       if (x < 1 || y < 1 || x >= m.w - 1 || y >= m.h - 1) continue;
       const t = m.terrain[y * m.w + x];
       if (t === CLIFF || t === DEEP) m.terrain[y * m.w + x] = v;
+      if (m.ford) m.ford[y * m.w + x] = 0;
     }
   };
+  const calm = (p) => { if (m.flow) for (let y = (p.y >> 8) - 2; y <= (p.y >> 8) + 2; y++) for (let x = (p.x >> 8) - 2; x <= (p.x >> 8) + 2; x++) if (x >= 0 && y >= 0 && x < m.w && y < m.h) m.flow.x[y * m.w + x] = m.flow.y[y * m.w + x] = 0; };
   m.gates = m.gates || []; m.relays = m.relays || []; m.techSites = m.techSites || [[], []];
   for (const p of m.wells) { pad(p, 1); p.high = hi(p); }
   for (const p of m.gates) pad(p, 1);
   if (m.centre) pad(m.centre, 1);
   for (const p of m.starts) pad(p, 2);
   for (const l of m.techSites) for (const p of l) pad(p, 1);
+  for (const p of [...m.wells, ...m.gates, ...m.starts, ...m.relays, ...m.techSites.flat(), ...(m.centre ? [m.centre] : [])]) calm(p); // still water at every place that matters
+  if (m.sym === 'turn') for (let i = 0, j = m.terrain.length - 1; i < j; i++, j--) { // the clearings may sit one cell off: make both halves equal again
+    m.terrain[i] = m.terrain[j] = Math.min(m.terrain[i], m.terrain[j]);
+    if (m.ford && !(m.ford[i] && m.ford[j])) m.ford[i] = m.ford[j] = 0;
+    if (m.flow && !((m.flow.x[i] || m.flow.y[i]) && (m.flow.x[j] || m.flow.y[j]))) m.flow.x[i] = m.flow.y[i] = m.flow.x[j] = m.flow.y[j] = 0;
+  }
   Object.defineProperty(m, '_done', { value: true });
   return m;
 }

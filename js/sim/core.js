@@ -20,13 +20,29 @@ export const techFx = (id) => TECH.fx[id];
 export function navKind(g, sq) {
   const flood = !tidal(g) || isFlood(g);
   if (UNITS[sq.unit].hover) return flood ? NAV.hover : NAV.hoverDry;
-  if (!tidal(g) || !isFlood(g)) return NAV.ground;
-  return g.players[sq.p].faction === 'ebb' ? NAV.tideborn : NAV.wade;
+  if (!isFlood(g)) return NAV.ground;
+  if (!tidal(g)) return g.map.ford ? NAV.flood : NAV.ground;
+  return UNITS[sq.unit].faction === 'ebb' ? NAV.tideborn : NAV.wade;
+}
+export const inFire = (g, x, y) => !!g.map.ford && isFlood(g) && g.map.ford[cellAt(g, x, y)] === 1;
+export function dryCell(g, kind, x, y) { // nearest open cell that the flood does not reach
+  const { w, h } = g._nav, cx = x >> 8, cy = y >> 8, cost = g._nav.cost[kind];
+  for (let r = 1; r < 16; r++) {
+    let best = null, bd = 1e12;
+    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i += (Math.abs(j) === r ? 1 : 2 * r)) {
+      const qx = cx + i, qy = cy + j; if (qx < 1 || qy < 1 || qx >= w - 1 || qy >= h - 1) continue;
+      const q = qy * w + qx; if (!cost[q] || g.map.ford[q]) continue;
+      const e = d2(qx * 256 + 128, qy * 256 + 128, x, y); if (e < bd) { bd = e; best = { x: qx * 256 + 128, y: qy * 256 + 128 }; }
+    }
+    if (best) return best;
+  }
+  return { x, y };
 }
 export const squadPower = (unit, level) => idiv(UNITS[unit].power * LEVEL.power[level - 1], 100);
 export const memberCost = (unit, level) => idiv(squadPower(unit, level) * 100, UNITS[unit].n[level - 1]); // 1/100
 export const unitHp = (unit, level) => idiv(UNITS[unit].hp * LEVEL.hp[level - 1], 100);
 export const sumHp = (sq) => { let h = 0; for (const u of sq.units) h += u.hp; return h; };
+export const asleep = (g, sq) => sq.sleep > g.tick || sq.pulled > 0;
 export const ownSquads = (g, p) => g.squads.filter((s) => s.p === p);
 
 // ---- events. mask: bit p = player p may read it
@@ -89,9 +105,10 @@ export function spawnSquad(g, p, unit, level, x, y) {
     cdA: 0, cdLen: 1, brace: 0, rage: 0, surge: 0, frenzy: 0, burst: 0, fall: 0, hot: 0, regroup: 0, stunT: 0, dash: 0, dx: 0, dy: 0,
     cargo: 0, miners: 0, inTr: 0, wait: 0, landCast: null, rooted: 0, sling: null,
     eng: false, tac: 'none', near: [], tgtS: 0, engX: x, engY: y, engT: 0, rest: 0, backT: 0, home: null, conT: 0,
-    fired: -9999, hurt: -9999, flank: 0, hits: [], md: 0, bestD: 0, bestT: 0, stall: 0,
+    fired: -9999, hurt: -9999, scald: -9999, flank: 0, hits: [], md: 0, bestD: 0, bestT: 0, stall: 0,
     refill: 0, tideOrder: null, cour: null, dead: false, notify: 0, gone: false, ratio: 0, wire: 0,
     known: { x, y, tick: g.tick, n, hp: 0, state: 'idle', morale: 'ok', unc: 0 },
+    sleep: 0, keep: 0, mute: false, ai: null, aiOff: null, ally: false, tow: null, pulled: 0, // stories, see actors.js
   };
   const hp = unitHp(unit, level);
   for (let i = 0; i < n; i++) { const o = slot(unit, i); spawnUnit(g, sq, x + o[0], y + o[1], hp); }

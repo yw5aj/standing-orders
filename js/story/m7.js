@@ -1,0 +1,55 @@
+// m7 Tying the Rope. Carry sleepers home across three lanes of fire; decide when to stop going back for more.
+import { MAPS } from './maps.js';
+import { book, at, near, anyNear, go, dead, flag, done, not, P, sec, ground, timer } from './kit.js';
+const { triggers, say, T, talk, nag, after, cards } = book('m7');
+const S = ['s1', 's2', 's3'], home = (t) => near(t, 9, 23, 9), pair = [[0, 1], [0, 2], [1, 2]];
+
+talk('start', { at: 20 }, [[0.1, 'ting', 'other'], [3.5, 'ting', 'cross'], [3.5, '', 'tPick', { vars: { point: 'pt' }, ...P(32, 34) }]]);
+triggers.push({ id: 'mend', if: { at: 40 }, repeat: 40, do: { heal: { tag: 'ting', pct: 3 } } });
+T('up', { event: { type: 'boarded' } }, [say('ting', 'light'), say('', 'tLand', { vars: { point: 'pt' }, ...P(9, 23) })]);
+S.forEach((t, i) => T('h' + (i + 1), { all: [{ at: 40 }, home(t)] }, [{ wake: { tag: t } }]));
+T('knot1', { any: S.map((_, i) => done('h' + (i + 1))) }, [say('ting', 'knot1')]);
+after('harrow1', done('knot1'), 6, [say('harrow', 'boats'), { spawn: [at(1, 'tinder', 45, 30, { tag: 'x1', n: 6 })] }, go('x1', [[22, 27], [11, 24]])]);
+T('knot2', { any: pair.map(([a, b]) => ({ all: [done('h' + (a + 1)), done('h' + (b + 1))] })) }, [say('ting', 'knot2'), { goal: 'two' }]);
+talk('choose', { all: [done('knot2'), not(done('all'))] }, [[4, 'ting', 'third'], [3.5, flag('askTie'), say('', 'tTie')], [8, { spawn: [at(1, 'tinder', 45, 12, { tag: 'x2', n: 8 })] }, go('x2', [[22, 15], [11, 22]])]]);
+T('all', { all: [done('h1'), done('h2'), done('h3')] }, [say('ting', 'all'), { goal: 'three' }]);
+triggers.push({ id: 'ebbSay', if: { all: [{ event: { type: 'tideTurn', phase: 'ebb' } }, not({ flag: 'tie' }), not(done('all'))] }, repeat: 3000, do: [say('ting', 'shifts')] });
+after('t1', { at: 1 }, 420, [say('ting', 'big')]);
+after('t2', { at: 1 }, 520, []);
+T('late', { all: [done('t2'), not(done('knot2'))] }, [{ win: 1, reason: 'late' }]);
+after('t3', { at: 1 }, 700, []);
+T('late2', { all: [done('t3'), not(done('down'))] }, [{ win: 1, reason: 'late' }]);
+T('tied2', { all: [{ any: [{ flag: 'tie' }, done('t2')] }, done('knot2'), not(done('all'))] }, [say('ting', 'leave')]);
+// the rope is whole; one job is left, and the choice about the third is closed
+talk('tower', { any: [done('tied2'), done('all')] }, [
+  [4, 'ting', 'pull'], [4, 'other', 'pulled'],
+  [4.5, { spawn: [at(0, 'piler', 14, 30, { n: 4, stance: 'hold', tag: 'plug' })] }, { spawn: at(1, 'thrower', 58, 25, { n: 6, stance: 'hold', tag: 'x3' }) }, say('reef', 'use')],
+  [4, '', 'tPlug', { vars: { point: 'pt' }, ...P(57, 23) }],
+]);
+nag('nagPlug', { all: [done('tower'), not(done('down'))] }, 30, '', 'tPlug');
+T('down', { all: [done('tower'), near('plug', 57, 23, 4)] }, [{ keep: 'plug' }, say('reef', 'roots'), timer('root', 45, 'story.m7.timer')]);
+talk('come', done('down'), [
+  [5, say('harrow', 'dont'), { spawn: [at(1, 'tinder', 70, 12, { tag: 'x4', n: 6 })] }, go('x4', [[57, 22]])],
+  [14, { spawn: [at(1, 'tinder', 70, 36, { tag: 'x5', n: 6 }), at(1, 'thrower', 56, 40, { tag: 'x6', n: 3 })] }, go('x5', [[57, 24]]), go('x6', [[57, 26]])],
+]);
+T('shut', { timer: 'root' }, [{ goal: 'plug' }, say('reef', 'takes')]);
+talk('end', done('shut'), [[4, ground(0, [62, 1, 68, 44]), say('ting', 'narrow', { ...P(65, 23), look: true })], [4, 'ting', 'oneLeft'], [4.5, (q) => ({ win: 0, reason: q.flags._all ? 'three' : 'two' })]]);
+
+export default {
+  id: 'm7', map: MAPS.lanes, teach: true, hud: ['unit', 'retreat', 'slow', 'stance', 'flag', 'tide', 'f0', 'f1'], six: 'grey',
+  players: [{ faction: 'ebb', controller: 'human', team: 0 }, { faction: 'wane', controller: 'bot', team: 1, passive: true }],
+  options: { tech: false, strike: false, endgame: false, units5: false },
+  start: {
+    tide: { phase: 'flood', ticksLeft: 900 }, players: [{ money: { army: 300, expand: 100, tech: 0 }, charges: 2 }, { money: 0 }], relays: [{ p: 0, ...P(17, 12) }, { p: 0, ...P(17, 34) }],
+    squads: [
+      at(0, 'ferry', 12, 23, { level: 3, tag: 'ting' }),
+      at(0, 'slinger', 32, 34, { n: 5, stance: 'hold', linked: false, sleep: true, tag: 's1' }), at(0, 'warden', 53, 11, { n: 5, stance: 'hold', linked: false, sleep: true, tag: 's2' }), at(0, 'caller', 75, 34, { n: 4, stance: 'hold', linked: false, sleep: true, tag: 's3' }),
+      at(1, 'thrower', 32, 23, { n: 3, stance: 'hold', tag: 'k1' }), at(1, 'thrower', 55, 24, { n: 3, stance: 'hold', tag: 'k2' }), at(1, 'thrower', 50, 36, { n: 4, stance: 'hold', tag: 'k3' }),
+      at(1, 'thrower', 74, 20, { n: 4, stance: 'hold', tag: 'k4' }), at(1, 'hulk', 73, 23, { n: 2, stance: 'hold', tag: 'k5' }),
+    ],
+  },
+  goals: [{ id: 'two', key: 'story.m7.gTwo' }, { id: 'three', key: 'story.m7.gThree' }, { id: 'plug', key: 'story.m7.gPlug' }],
+  triggers, lose: { any: [{ all: [dead('ting'), not(done('down'))] }, { all: [done('tower'), dead('plug')] }, { all: [{ any: pair.map(([a, b]) => dead(S[a], S[b])) }, not(done('knot2'))] }] },
+  press: [{ id: 'tie', on: 'askTie', mode: 'hold', text: 'story.pressTie', ms: 1200 }],
+  open: cards('open', [['rope'], ['dam'], ['rope']]), close: cards('close', [['rope'], ['dam'], ['river']]),
+};

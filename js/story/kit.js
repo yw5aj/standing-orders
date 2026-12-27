@@ -1,0 +1,53 @@
+// Small words the missions are written in. Nothing here runs outside the sim's own mission step.
+import { P, U } from './maps.js';
+import zh from './text.zh.js';
+import en from './text.en.js';
+// Seconds a radio line stays up in the slower of the two languages (same rule as the UI). Scenes are paced by it, so nobody is talked over.
+const secsOf = (key) => { const f = (d) => key.split('.').reduce((o, k) => o && o[k], d) || ''; return Math.max(3.8, f(zh).length * 0.24, f(en).length * 0.08); };
+export const sec = (s) => Math.round(s * 20);
+// an enemy that is not told to hold goes looking for you once its marching order is done, so no mission can wait for a squad lost in a corner
+export const at = (p, unit, x, y, o = {}) => ({ p, unit, ...P(x, y), ...(p === 1 && !o.stance && !('ai' in o) ? { ai: { mode: 'hunt' } } : {}), ...o });
+// a mission left alone ends by itself after a long while
+export const longDay = (min) => ({ at: min * 1200 });
+export const calm = (...tags) => tags.map((tag) => ({ ai: { tag, mode: null } }));
+export const hunt = (...tags) => tags.map((tag) => ({ ai: { tag, mode: 'hunt' } }));
+export const near = (tag, x, y, r) => ({ area: { tag, ...P(x, y), r: U(r) } });
+export const anyNear = (p, x, y, r) => ({ area: { p, ...P(x, y), r: U(r) } });
+export const go = (tag, path, mode = 'attack') => ({ order: { tag, type: 'move', path: path.map(([x, y]) => P(x, y)), mode } });
+export const cast = (tag, x, y) => ({ order: { tag, type: 'ability', ...P(x, y) } });
+export const stance = (tag, s) => ({ order: { tag, type: 'stance', stance: s } });
+export const dead = (...tags) => (tags.length === 1 ? { dead: tags[0] } : { all: tags.map((t) => ({ dead: t })) });
+export const flag = (name, value) => ({ flag: name, ...(value === undefined ? {} : { value }) });
+export const done = (id) => ({ flag: '_' + id });
+export const not = (c) => ({ not: c });
+export const truce = (p, on = true) => ({ command: { p, type: 'ceasefire', on } });
+export const beacon = (x, y, p = 0) => ({ command: { p, type: 'buildRelay', ...P(x, y) } }); // tugs plant one: it costs the usual 50 and takes the usual six seconds
+export const wave = (x0, y0, x1, y1, dx, dy, s, o = {}) => ({ wave: { x0: U(x0), y0: U(y0), x1: U(x1), y1: U(y1), dx: U(dx), dy: U(dy), ticks: sec(s), ...o } });
+export const ground = (to, ...rects) => ({ terrain: { rects, to } }); // 0 open, 2 wall, 3 fire
+export const timer = (id, s, key) => ({ timer: { id, ticks: sec(s), key } });
+export const STILL = { phase: 'flood', ticksLeft: 100000, live: false }; // no swell in this battle
+// one mission's vocabulary
+export function book(id) {
+  const triggers = []; let n = 0;
+  const say = (who, key, o = {}) => ({ say: `story.${id}.${key}`, who: who || undefined, ...o });
+  // T(name, condition, [actions]): fires once and then sets the flag _name, so later triggers can wait for done(name)
+  const T = (name, cond, acts, o = {}) => { triggers.push({ id: name, if: cond, do: [...acts, flag('_' + name)], ...o }); return done(name); };
+  // talk(name, condition, [[seconds, who, key, opts] | [seconds, action...]], ...): a scene; the pauses add up. done(name) is true after the last line
+  const talk = (name, cond, lines) => {
+    let t = 0, busy = 0; const start = `${name}~`;
+    T(start, cond, []);
+    lines.forEach(([wait, ...what], i) => {
+      const acts = typeof what[0] === 'string' ? [say(what[0], what[1], what[2])] : what, line = acts.find((a) => a && a.say);
+      t = line ? Math.max(t + wait, busy) : t + wait; if (line) busy = t + (line.ms ? line.ms / 1000 : secsOf(line.say));
+      const last = i === lines.length - 1;
+      triggers.push({ id: `${name}~${++n}`, if: done(start), delay: Math.max(1, sec(t)), do: last ? [...acts, flag('_' + name)] : acts });
+    });
+    return done(name);
+  };
+  // nag(name, while, every seconds, who, key): says it again and again as long as the player has not done it
+  const nag = (name, cond, every, who, key, o) => { triggers.push({ id: name + '~', if: cond, delay: sec(every), do: [flag('_' + name + '~')] }, { id: name, if: { all: [done(name + '~'), cond] }, do: [say(who, key, o)], repeat: sec(every) }); };
+  const after = (name, cond, s, acts) => T(name, cond, acts, { delay: Math.max(1, sec(s)) });
+  const cards = (kind, list) => list.map(([scene, who], i) => ({ text: `story.${id}.${kind}${i + 1}`, scene, ...(who ? { who } : {}) }));
+  return { triggers, say, T, talk, nag, after, cards };
+}
+export { P, U };

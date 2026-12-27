@@ -7,7 +7,7 @@
 import { createRenderer } from '../js/render/index.js';
 import { makeScene, makeView, previewOf, mapOf, NAMES } from '../js/render/demo.js';
 const q = new URLSearchParams(location.search), $ = i => document.getElementById(i), still = q.has('still');
-const r = createRenderer($('c'), { quality: q.get('q') || 'high', world: q.get('w') || 'ice' }); window.r = r; let S, tick, prev, cur;
+const r = createRenderer($('c'), { quality: q.get('q') || 'high', world: q.get('w') || 'river' }); window.r = r; const rf = r.frame; r.frame = a => rf(window.__args = a); let S, tick, prev, cur;
 function load(name) { S = makeScene(name); r.setGame(mapOf(S)); r.camera.x = S.cam[0] * 256; r.camera.y = S.cam[1] * 256; r.camera.zoom = S.cam[2]; tick = 1; prev = cur = makeView(S, 1); }
 function step(n, last) { for (let i = 0; i < n; i++) { tick++; prev = cur; cur = makeView(S, tick); if (i === n - 1 || !last) r.frame({ view: cur, prevView: prev, alpha: 1, dt: .05, preview: previewOf(S) }); } }
 /** Stills: play the scene up to its moment with drawing disabled, then draw one frame. */

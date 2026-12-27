@@ -14,6 +14,8 @@ uniform sampler2D uHeight;
 uniform sampler2D uFog; // r visibility, g link distance field, b unused
 uniform float uWaterY;
 uniform float uTide;    // 0 ebb .. 1 flood (animated)
+uniform vec3 uKeyC, uGi, uGiC, uUnder, uAmb; // key light colour; second star: direction, colour; glow from below; fill
+uniform vec3 uFall;     // x: where debris stops (-99 = ground texture), y: gravity, z: 1 = bodies break up and fall
 
 vec2 bakeUV(vec2 p){ return (p + uMap.z) / (uMap.xy + 2.0*uMap.z); }
 float hash21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
@@ -43,7 +45,7 @@ export const FCOMMON = '#define FRAG\n' + COMMON;
 // ---- instanced models (units, structures, props, miners) ------------------------------------
 export const MODEL_VERT = COMMON + /* glsl */`
 in vec3 position; in vec3 normal;
-in vec3 aCol; in vec3 aMat;    // team mask, emissive, gloss
+in vec3 aCol; in vec4 aMat;    // team mask, emissive, gloss (+2 = lit windows), part id
 in vec4 aAnim;                 // pivot xyz, type + phase
 in vec4 iPos;                  // x y z yaw
 in vec4 iState;                // gait distance, speed 0..1, attack 0..1, dead 0..1
@@ -53,7 +55,7 @@ uniform mat4 viewMatrix, projectionMatrix;
 uniform vec4 uMotion;          // bob amplitude, bob frequency, stomp, hover
 uniform vec3 uTeam[8];
 uniform float uStruct, uPulse;
-out vec3 vP; out vec3 vN; out vec3 vC; out vec3 vM; out vec3 vTeam; out vec4 vX;
+out vec3 vP; out vec3 vN; out vec3 vC; out vec3 vM; out vec3 vTeam; out vec4 vX; out vec3 vL;
 
 mat2 R(float a){ float c=cos(a), s=sin(a); return mat2(c,s,-s,c); }
 
@@ -104,6 +106,15 @@ void main(){
     em *= 0.35 + 0.65*step(0.5, fract(t*0.7 + ph/6.2832));
   } else if(ty == 16.0){    // plate that falls off as the body is hurt
     if(iMisc.w > ph/6.2832) p = pv;
+  } else if(ty == 17.0){    // silk: spreads and fills at flood, furls to its spar at ebb. pivot = foot of the spar
+    float f = uTide, d = length(p.zy - pv.zy), b = mix(0.34, 1.0, f);
+    p.z = pv.z + (p.z - pv.z)*b; p.y = pv.y + (p.y - pv.y)*mix(0.72, 1.0, f);
+    p.x = pv.x + (p.x - pv.x)*mix(0.55, 1.12, f) + sin(t*2.3 + ph + p.z*3.0 + p.y*2.0)*0.05*d*(0.4 + f);
+  } else if(ty == 18.0){    // silk wing lying flat: folds back along the keel at ebb
+    float f = uTide, d = abs(p.z - pv.z), b = mix(0.40, 1.0, f); float s = sign(p.z - pv.z);
+    p.z = pv.z + s*d*b; p.x -= d*(1.0 - b)*0.9; p.y += sin(t*(2.0 + spd*3.0) - d*2.2)*0.13*d*(0.35 + f) + d*d*0.16*f;
+  } else if(ty == 19.0){    // heart: a drop of sea that beats
+    float b = 1.0 + 0.09*sin(t*3.1 + ph) + atk*0.35; p = pv + (p - pv)*b; em *= 0.85 + 0.25*sin(t*3.1 + ph) + atk;
   }
   if(uStruct < 0.5){
     float isLeg = ty == 1.0 || ty == 3.0 ? 0.0 : 1.0;
@@ -116,7 +127,11 @@ void main(){
     float roll = sin(gait*5.2)*uMotion.z*0.55*spd*isLeg;         // stomp roll
     p.zy = R(roll)*p.zy; n.zy = R(roll)*n.zy;
     p.xy = R(iMore.z)*p.xy; n.xy = R(iMore.z)*n.xy;
-    if(dead > 0.0){ float k = smoothstep(0.0, 0.45, dead);
+    if(dead > 0.0 && uFall.z > 0.5){ // comes apart, piece by piece, and the river takes it
+      float h = aMat.w, h2 = fract(h*7.31), h3 = fract(h*13.7); float k = dead*(2.0 - dead);
+      mat2 m = R((h - 0.5)*5.0*dead); p.xy = m*p.xy; n.xy = m*n.xy; m = R((h2 - 0.5)*4.0*dead); p.zy = m*p.zy; n.zy = m*n.zy;
+      p += (vec3(h, h3*0.7, h2) - vec3(0.5, 0.25, 0.5))*k*1.7; p *= 1.0 - 0.35*dead; p.y -= dead*dead*(6.0 + 3.0*h3); }
+    else if(dead > 0.0){ float k = smoothstep(0.0, 0.45, dead);
       mat2 m = R(k*1.35*(seed > 0.5 ? 1.0 : -1.0)); p.zy = m*p.zy; n.zy = m*n.zy;
       p.y -= smoothstep(0.5, 1.0, dead)*1.1; }
   } else {
@@ -126,33 +141,36 @@ void main(){
   p *= iMisc.z;
   mat2 y = R(iPos.w); p.xz = y*p.xz; n.xz = y*n.xz;
   vec3 w = p + iPos.xyz;
-  vP = w; vN = n; vC = aCol; vM = vec3(aMat.x, em, aMat.z);
+  vP = w; vL = position; vN = n; vC = aCol; vM = vec3(aMat.x, em, aMat.z);
   vTeam = uTeam[int(iMisc.x + 0.5)];
   vX = vec4(iMisc.y, max(iMore.x, smoothstep(0.1,0.5,dead)*0.8), iMore.w, position.y);
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
 }`;
 
 export const MODEL_FRAG = FCOMMON + /* glsl */`
-uniform vec3 uCam;
-in vec3 vP; in vec3 vN; in vec3 vC; in vec3 vM; in vec3 vTeam; in vec4 vX;
+uniform vec3 uCam; uniform float uWin, uStruct01;
+in vec3 vP; in vec3 vN; in vec3 vC; in vec3 vM; in vec3 vTeam; in vec4 vX; in vec3 vL;
 out vec4 o;
 void main(){
   vec3 n = normalize(vN), v = normalize(uCam - vP);
   vec3 alb = mix(vC, vTeam*(0.25 + 0.75*vC), vM.x);
-  float burn = vX.y;
+  float burn = vX.y, win = step(1.5, vM.z), gl = vM.z - 2.0*win;
+  vec2 pl = abs(n.y) > 0.7 ? vL.xz : vec2(vL.x + vL.z*1.7, vL.y);                       // plate and window grid, in the body's own space
+  alb *= 0.80 + 0.40*hash21(floor(pl*vec2(5.0,7.0) + 31.0));
   alb = mix(alb, vec3(0.012,0.011,0.012), burn*0.8);
-  float key = max(0.0, dot(n, uSun));
-  float hemi = n.y*0.5 + 0.5;
-  vec3 c = alb*(vec3(1.0,1.05,1.16)*2.5*key + mix(vec3(0.05,0.09,0.13), vec3(0.17,0.25,0.42), hemi));
+  float key = max(0.0, dot(n, uSun)), gi = max(0.0, (dot(n, uGi) + 0.30)/1.30);
+  vec3 c = alb*(uKeyC*key + uGiC*gi + uUnder*(0.55 - 0.45*n.y) + uAmb*(0.6 + 0.4*n.y));
   c += alb*dynLight(vP, n);
   vec3 h = normalize(uSun + v);
-  c += vM.z*pow(max(0.0,dot(n,h)), 42.0)*2.6;
-  float rim = pow(1.0 - max(0.0,dot(n,v)), 3.0);
-  c += rim*mix(vec3(0.30,0.46,0.75), vTeam, 0.35)*(0.35 + 0.65*max(0.0,n.y + 0.3))*0.75*(1.0 - burn);
+  c += uKeyC*gl*pow(max(0.0,dot(n,h)), 30.0)*0.9;
+  float fr = pow(1.0 - max(0.0,dot(n,v)), 3.0), sd = smoothstep(-0.45, 0.45, dot(n, uSun - uGi));
+  c += fr*mix(uGiC*vec3(1.0,0.8,0.8), uKeyC*0.55, sd)*(0.30 + 0.70*max(0.0, n.y + 0.35))*0.95*(1.0 - burn);   // each star rims its own side
   vec3 ec = mix(vC, vTeam, vM.x);
   c += ec*vM.y*2.7*(1.0 - 0.9*burn)*vX.z;
-  if(burn > 0.02){ float f = vnoise(vP.xz*3.0 + vec2(vP.y*2.0, -uTime*1.6)); c += vec3(1.9,0.42,0.05)*smoothstep(0.62,0.9,f)*burn*0.8; }
-  c = mix(c, vec3(1.7,1.75,1.8), vX.x*0.55);
+  if(win > 0.5){ vec2 q = pl*uWin, f = fract(q); float hh = hash21(floor(q) + 7.0); c += step(mix(0.62, 0.80, uStruct01), hh)*step(0.45, hash21(vec2(floor(q.y), 3.0)))*step(0.35, f.x)*step(0.40, f.y)*mix(vec3(1.9,1.15,0.42), vec3(1.2,1.5,1.9), step(0.93, hh))*(1.0 - burn)*vX.z*(0.5 + 0.7*hash21(floor(q))); }
+  if(burn > 0.02){ float f = vnoise(vP.xz*3.0 + vec2(vP.y*2.0, -uTime*1.6)); c += vec3(1.9,0.42,0.05)*smoothstep(0.55,0.9,f)*burn; }
+  c = mix(c, vec3(1.9,1.6,1.3), vX.x*0.55);
   c *= 0.35 + 0.65*vX.z;
+  c = mix(c, vec3(1.6,0.36,0.05), smoothstep(-0.8, -6.0, vP.y)*0.85*uFall.z);                      // sinking into the fire
   o = vec4(grade(c), 1.0);
 }`;

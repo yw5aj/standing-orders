@@ -12,16 +12,17 @@ import { MODEL_VERT, MODEL_FRAG } from './glsl.js';
 import { FACTIONS, NEUTRAL, UI, lin, factionLook } from './palette.js';
 import { MODELS, LOOK, buildModel, modelOf, modelHeight, registerUnits, ROLES } from './units.js';
 import { buildStruct, structModel, STRUCT_LOOK } from './structs.js';
-import { createWorld, detailTexture, SUN } from './world.js';
+import { createWorld, detailTexture } from './world.js';
 import { Fx, DK } from './fx.js';
 import { Cast, abilityFlavour } from './cast.js';
 import { Overlay, F, GLYPHS } from './overlay.js';
+import { Title } from './title.js';
 import { UNITS, ABILITIES } from '../sim/data.js';
 
 registerUnits(UNITS);
 const C = 256, PITCH = 52 * Math.PI / 180, FOV = 26, BASE_CELLS = 16.5, TAU = Math.PI * 2;
 const TIERS = { low: 0, med: 1, mid: 1, medium: 1, high: 2, auto: 1 };
-const MAXR = [1.25, 1.75, 2.25];
+const MAXR = [1.15, 1.75, 2.25];
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k);
 const angTo = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 
@@ -32,13 +33,13 @@ class Batch {
   flush() { this.g.instanceCount = this.n; this.mesh.visible = this.n > 0; if (this.n) { this.buf.clearUpdateRanges(); this.buf.addUpdateRange(0, this.n * 16); this.buf.needsUpdate = true; } }
 }
 
-export function createRenderer(canvas, { quality = 'auto', world: worldId = 'ice' } = {}) {
+export function createRenderer(canvas, { quality = 'auto', world: worldId = 'river' } = {}) {
   let tier = TIERS[quality] ?? 1; const auto = quality === 'auto';
   const gl = new T.WebGLRenderer({ canvas, antialias: tier > 0, alpha: false, powerPreference: 'high-performance', stencil: true });
   gl.autoClear = true; gl.setClearColor(0x03060c, 1); gl.outputColorSpace = T.LinearSRGBColorSpace; gl.toneMapping = T.NoToneMapping; gl.info.autoReset = true;
   const scene = new T.Scene(), cam3 = new T.PerspectiveCamera(FOV, 2, 4, 140); scene.matrixWorldAutoUpdate = false;
   const V4 = () => [0, 1, 2, 3].map(() => new T.Vector4());
-  const shared = { uTime: { value: 0 }, uSun: { value: SUN }, uL: { value: V4() }, uLC: { value: [0, 1, 2, 3].map(() => new T.Vector3()) }, uMap: { value: new T.Vector4(96, 54, 18, 4) }, uRes: { value: new T.Vector2(1, 1) }, uExpo: { value: 1 }, uHeight: { value: null }, uFog: { value: null }, uWaterY: { value: -.5 }, uTide: { value: 0 }, uCam: { value: new T.Vector3() } };
+  const shared = { uTime: { value: 0 }, uSun: { value: new T.Vector3(.66, .52, -.54).normalize() }, uKeyC: { value: new T.Vector3(1.35, 1.65, 2.1) }, uGi: { value: new T.Vector3(-.72, .38, -.58).normalize() }, uGiC: { value: new T.Vector3(2.0, .46, .19) }, uUnder: { value: new T.Vector3(.4, .11, .03) }, uAmb: { value: new T.Vector3(.06, .072, .105) }, uFall: { value: new T.Vector3(-13, 3.2, 1) }, uWin: { value: 13 }, uL: { value: V4() }, uLC: { value: [0, 1, 2, 3].map(() => new T.Vector3()) }, uMap: { value: new T.Vector4(96, 54, 18, 4) }, uRes: { value: new T.Vector2(1, 1) }, uExpo: { value: 1 }, uHeight: { value: null }, uFog: { value: null }, uWaterY: { value: -.5 }, uTide: { value: 0 }, uCam: { value: new T.Vector3() } };
   const teamU = { value: Array.from({ length: 8 }, () => new T.Vector3(.5, .55, .62)) };
   const detail = detailTexture(); const fx = new Fx(shared, detail, teamU, tier), ov = new Overlay(shared); scene.add(fx.group, ov.group);
   let map = null, world = null, ratio = 1, W = 1, H = 1, lost = false, disposed = false, lastArgs = null;
@@ -47,13 +48,13 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'ice
   let lastTick = -1, lastTime = 0, frames = 0, ema = 16, slow = 0, fast = 0, ownerF = {}, prevMap = null, prevRef = null, me = 0, linkOn = 0, structPrev = new Map(), strikeSeen = new Set(), vortexSeen = new Map();
   const cast = new Cast(fx, { h: (x, z) => surface(x, z), water: () => shared.uTide.value > .25 ? shared.uWaterY.value : -9 });
 
-  const modelMat = (motion, struct, pulse = 0) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: MODEL_VERT, fragmentShader: MODEL_FRAG, side: T.FrontSide, uniforms: { ...shared, uMotion: { value: new T.Vector4(...motion) }, uTeam: teamU, uStruct: { value: struct }, uPulse: { value: pulse } } });
+  const modelMat = (motion, struct, pulse = 0) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: MODEL_VERT, fragmentShader: MODEL_FRAG, side: T.FrontSide, uniforms: { ...shared, uMotion: { value: new T.Vector4(...motion) }, uTeam: teamU, uStruct: { value: struct }, uStruct01: { value: struct ? 1 : 0 }, uPulse: { value: pulse } } });
   function batch(id, struct) { let b = batches.get(id); if (!b) { const L = LOOK[id]; b = new Batch(struct ? buildStruct(id) : buildModel(id), modelMat(L ? L.m : [0, 0, 0, 0], struct, (!struct && L && L.pulse) || 0), struct ? 24 : id === 'miner' ? 48 : 90); b.mesh.renderOrder = struct ? 2 : 0; batches.set(id, b); scene.add(b.mesh); } return b; }
 
   // ---------------------------------------------------------------- map
   function setGame(mapInfo) {
-    const same = map === mapInfo; map = mapInfo; reset(); if (same && world) return; dropWorld();
-    world = createWorld(worldId, map, { shared, detail, place }); scene.add(...world.objects); for (const b of scenery) b.flush();
+    if (light0) endTitle(); const same = map === mapInfo; map = mapInfo; reset(); if (same && world) return; dropWorld();
+    world = createWorld(worldId, map, { shared, detail, place, tier }); scene.add(...world.objects); for (const b of scenery) b.flush();
     fogA = new Uint8Array(map.w * map.h * 4).fill(255); fogCur = new Float32Array(map.w * map.h).fill(1); fogTarget = new Float32Array(map.w * map.h).fill(1); if (fogTex) fogTex.dispose(); fogTex = new T.DataTexture(fogA, map.w, map.h); fogTex.magFilter = fogTex.minFilter = T.LinearFilter; fogTex.needsUpdate = true; shared.uFog.value = fogTex; linkSig = '';
     camKey = ''; clampCam();
   }
@@ -90,13 +91,13 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'ice
   // ---------------------------------------------------------------- frame
   function frame(args = {}) {
     if (disposed || lost || !world) return; const { view, prevView, alpha = 1, dt = 1 / 60, preview = null, badges = true } = args; lastArgs = args; if (args.camera && args.camera !== camera) { camera.x = args.camera.x; camera.y = args.camera.y; camera.zoom = args.camera.zoom ?? camera.zoom; }
-    if (!view) return; frames++; if (auto) autoQuality(dt); owners(view); labels = [];
+    if (!view) return; if (light0) endTitle(); frames++; if (auto) autoQuality(dt); owners(view); labels = [];
     const time = Math.max(0, (view.tick - 1 + alpha) / 20), sdt = clamp(time - lastTime, 0, .25); if (time < lastTime - 1) reset(); lastTime = time; shared.uTime.value = time % 3600;
     fx.begin(time); ov.begin(); world.update({ view, dt: sdt, time, cam: { x: camera.x / C, z: camera.y / C }, cast, linkOn }); fog(view, sdt || dt); clampCam(); placeCam(); placedShake(dt);
     if (view.tick !== lastTick) { const isNew = lastTick >= 0; lastTick = view.tick; for (const e of view.events || []) event(e, view, isNew); }
     if (prevView !== prevRef) { prevRef = prevView; prevMap = new Map(); for (const u of (prevView && prevView.units) || []) prevMap.set(u.id, u); prevMap.sq = new Map(((prevView && prevView.squads) || []).map(s => [s.id, s])); }
     for (const b of batches.values()) b.n = 0;
-    zones(view, time); structures(view, sdt, time); units(view, alpha, sdt, time); linesOf(view); previews(view, preview, time); if (badges) emblems(view, alpha, preview, time);
+    zones(view, time); structures(view, sdt, time); units(view, alpha, sdt, time); linesOf(view); previews(view, preview, time); lightRings(view, preview, time); if (badges) emblems(view, alpha, preview, time);
     for (const b of batches.values()) b.flush();
     fx.end(dt); ov.end(ratio, dt); shared.uExpo.value = (1 - fx.dim) * (1 + fx.flash * 2.2) * 1.12;
     gl.render(scene, cam3);
@@ -121,30 +122,27 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'ice
       let r = recs.get(u.id); const model = modelOf(u.type || u.kind || (sqs.get(u.squad) || {}).unit, ownerF[u.owner]); if (!r) { r = { x, z, yaw: faceOf(u), gait: (u.id % 97) * .13, spd: 0, fire: -9, hit: -9, hp: u.hp, seed: ((u.id * 2654435761) >>> 0) % 997 / 997, open: 0, model, owner: u.owner, ex: 0, ez: 0 }; recs.set(u.id, r); }
       const dx = x + r.ex - r.x, dz = z + r.ez - r.z, d = Math.hypot(dx, dz); if (sdt > 0) { const v = Math.min(1, d / sdt / 2.4); r.spd += (v - r.spd) * Math.min(1, sdt * 10); r.gait += Math.min(d, .6); } r.x = x + r.ex; r.z = z + r.ez; r.model = model; r.owner = u.owner; if (u.hp < r.hp) r.hit = time; r.hp = u.hp;
       let want = faceOf(u); if (u.face === undefined && d > .004) want = Math.atan2(dz, dx); r.yaw += angTo(r.yaw, want) * (sdt > 0 ? Math.min(1, sdt * 11) : 0);
-      if (!inSight(x, z)) continue; const L = LOOK[model]; const sq = sqs.get(u.squad), cen = sq && cents.get(u.squad); let ex = 0, ez = 0; if (cen && !sq.inTransport) { ex = clamp((x - cen[0]) * .26, -.55, .55); ez = clamp((z - cen[1]) * .30, -.6, .6); if (world.blocked(x + ex, z + ez) || Math.abs(world.at(x + ex, z + ez) - world.at(x, z)) > .6) ex = ez = 0; for (const v of vort) if (Math.hypot(x - v.x, z - v.z) < v.r) ex = ez = 0; } const ek = sdt > 0 ? Math.min(1, sdt * 6) : 0; r.ex += (ex - r.ex) * ek; r.ez += (ez - r.ez) * ek; x += r.ex; z += r.ez; r.x = x; r.z = z; let y = surface(x, z), tilt = 0, yaw = r.yaw; const s = L.s;
+      if (!inSight(x, z)) continue; const L = LOOK[model]; const sq = sqs.get(u.squad), cen = sq && cents.get(u.squad); let ex = 0, ez = 0; if (cen && !sq.inTransport) { ex = clamp((x - cen[0]) * .34, -.75, .75); ez = clamp((z - cen[1]) * .52, -.9, .9); if (world.blocked(x + ex, z + ez) || Math.abs(world.at(x + ex, z + ez) - world.at(x, z)) > .6) ex = ez = 0; for (const v of vort) if (Math.hypot(x - v.x, z - v.z) < v.r) ex = ez = 0; } const ek = sdt > 0 ? Math.min(1, sdt * 6) : 0; r.ex += (ex - r.ex) * ek; r.ez += (ez - r.ez) * ek; x += r.ex; z += r.ez; r.x = x; r.z = z; let y = surface(x, z), tilt = 0, yaw = r.yaw; const s = L.s;
       const nx = surface(x + Math.cos(yaw) * .4, z + Math.sin(yaw) * .4) - surface(x - Math.cos(yaw) * .4, z - Math.sin(yaw) * .4); tilt = Math.atan2(nx, .8) * .7;
       const flung = u.state === 'sling'; if (flung) { y += 2.2; cast.sling(u.id, [x, y + .4, z], r.fly); r.fly = [x, y + .4, z]; } else r.fly = null;
       for (const v of vort) { const q = Math.hypot(x - v.x, z - v.z); if (q < v.r) { const k = (1 - q / v.r); y -= k * .28; tilt -= .28 + .45 * k; yaw += time * 5 * k; } }
       const fire = clamp(1 - (time - r.fire) / .32, 0, 1), fl = clamp(1 - (time - r.hit) / .16, 0, 1); r.open += (((sq && (sq.landing || sq.state === 'load' || sq.state === 'land')) ? 1 : (u.cargo || (sq && sq.cargo)) ? .22 : .04) - r.open) * Math.min(1, sdt * 6);
       const hot = sq && (sq.rage || sq.frenzy || sq.mode === 'burn' || (sq.order && sq.order.mode === 'burn')) ? .5 : 0;
-      batch(model, 0).put(x, y, z, yaw, r.gait, r.spd, fire * fire, 0, teamIdx(u.owner), fl, s, r.open, 0, r.seed, tilt, 1); fx.blob(x, y, z, L.b * s, teamHex(u.owner), .9);
+      batch(model, 0).put(x, y, z, yaw, r.gait, r.spd, fire * fire, 0, teamIdx(u.owner), fl, s, r.open, 0, r.seed, tilt, 1); fx.blob(x, y, z, L.b, teamHex(u.owner), .9); lightsOf(L, x, y, z, yaw, s, r, teamHex(u.owner));
       if (hot && cast.often('hot' + u.id, .06)) { fx.part(0, x - Math.cos(yaw) * .5, y + .5, z - Math.sin(yaw) * .5, -Math.cos(yaw) * 2, .5, -Math.sin(yaw) * 2, .4, .45, .1, 0xff6a18, .8); }
       emitTrail(model, u.id, x, y, z, yaw, r, s, time);
-      if (L.string && u.squad) { const q = strung.get(u.squad), p1 = [x, y + L.string * s, z]; if (q && Math.hypot(q.p[0] - x, q.p[2] - z) < 4) ov.cable(q.p, p1, .035, teamHex(u.owner), 7, .85, .14, cam3.position); strung.set(u.squad, { p: p1 }); }
+      if (L.string && u.squad) { const q = strung.get(u.squad), p1 = [x, y + L.string * s, z]; if (q && Math.hypot(q.p[0] - x, q.p[2] - z) < 4) model[0] === 'c' ? ov.cable(q.p, p1, .075, teamHex(u.owner), 4, .8, -.16, cam3.position) : ov.cable(q.p, p1, .020, 0xf2e2c4, 7, 1.6, .10, cam3.position); strung.set(u.squad, { p: p1 }); }
     }
     for (const [id, r] of recs) if (!seen.has(id)) { r.gone = (r.gone || 0) + 1; if (r.gone > 30) recs.delete(id); }
-    for (let i = corpses.length - 1; i >= 0; i--) { const c = corpses[i], k = (time - c.t0) / 1.5; if (k >= 1 || k < 0) { corpses.splice(i, 1); continue; } batch(c.model, 0).put(c.x, c.y, c.z, c.yaw, 0, 0, 0, Math.max(.001, k), teamIdx(c.owner), clamp(1 - k * 8, 0, 1), LOOK[c.model].s, .4, k * .7, c.seed, 0, 1 - k * .8); }
+    for (let i = corpses.length - 1; i >= 0; i--) { const c = corpses[i], k = (time - c.t0) / (c.big ? 3.4 : 2.2); if (k >= 1 || k < 0) { corpses.splice(i, 1); continue; } batch(c.model, 0).put(c.x, c.y, c.z, c.yaw, 0, 0, 0, Math.max(.001, k), teamIdx(c.owner), clamp(1 - k * 10, 0, 1), LOOK[c.model].s, .4, .25 + k * .75, c.seed, 0, 1 - k * .3); }
     if (view.scout && view.scout.x !== undefined && !(view.units || []).some(u => u.type === 'scout' && u.owner === me)) { const s = view.scout, x = s.x / C, z = s.y / C; batch('scout', 0).put(x, surface(x, z) + .4, z, faceOf(s), 0, 1, 0, 0, teamIdx(me), 0, 1, 0, 0, .3, 0, 1); fx.blob(x, surface(x, z), z, .3, teamHex(me), .7); }
   }
   const faceOf = u => (u.face || 0) * TAU / 32;
-  function emitTrail(m, id, x, y, z, yaw, r, s, time) { // motion signature: Ebb leaves wet, Wane leaves soot, Chord leaves a thread of light
-    const bx = x - Math.cos(yaw) * .6 * s, bz = z - Math.sin(yaw) * .6 * s, mv = r.spd > .25;
-    const T = LOOK[m].trail; if (!T) return;
-    if (T === 'sparks' && mv) { if (cast.often('t' + id, .06)) fx.part(2, bx, y + .5, bz, -Math.cos(yaw) * 2, .6 + fx.rand(), -Math.sin(yaw) * 2, .35, .07, .02, 0xffa03c, 1, 0, 0, .08); }
-    else if (T === 'stack') { cast.chimney(id, x + Math.cos(yaw) * .3, y + 2.5, z + Math.sin(yaw) * .3, 1.7); } else if (T === 'smoke') { if (cast.often('h' + id, .3)) cast.chimney(id, x - Math.cos(yaw) * .3, y + 1.9, z - Math.sin(yaw) * .3, 1); }
-    else if (mv && (T === 'wake' || T === 'wet')) { if (cast.often('t' + id, T === 'wake' ? .07 : .16)) fx.part(4, bx, y + .1, bz, cast.r(.3), .35, cast.r(.3), .8, .16, .62, 0xc4dcea, .30, 0, 1); }
-    else if (T === 'light' && mv && cast.often('t' + id, .05)) fx.part(0, bx, y + .55, bz, 0, 0, 0, .35, .20, .04, FACTIONS.chord.team, .55);
-  }
+  /** Engines in the owner's colour, hearts in sea blue. One additive pool, one draw call. */
+  function lightsOf(L, x, y, z, yaw, s, r, hex) { const cx = Math.cos(yaw), cz = Math.sin(yaw), bob = L.m[3];
+    if (L.jet) { const [bx, by, w, len] = L.jet, k = .45 + .75 * r.spd, X = x + cx * bx * s, Z = z + cz * bx * s; fx.glow(X, y + (by + bob) * s, Z, w * s * 1.3, hex, .60, -cx * len * k * s, 0, -cz * len * k * s); }
+    if (L.halo) fx.glow(x, y + (L.halo[0] + bob) * s, z, L.halo[1] * s, 0x49cfff, .62 + .2 * Math.sin(lastTime * 3.1 + r.seed * 17)); }
+  function emitTrail(m, id, x, y, z, yaw, r, s, time) { if (LOOK[m].trail === 'light' && r.spd > .25 && cast.often('t' + id, .06)) fx.part(0, x, y + .3, z, 0, 0, 0, .4, .20, .04, FACTIONS.chord.team, .5); }
 
   // ---------------------------------------------------------------- buildings, miners, cables
   function structures(view, sdt, time) {
@@ -154,10 +152,10 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'ice
       let r = structPrev.get(s.id); if (!r) { r = { hp: s.hp, hit: -9, open: 0, owner: s.owner, x, z, kind: s.kind, f, seed: (s.id * .618) % 1 }; structPrev.set(s.id, r); } if (s.hp < r.hp) r.hit = time; r.hp = s.hp; if (r.owner !== s.owner) { if (s.owner >= 0) { fx.timer(.9, q => fx.decal(DK.shock, x, z, 4.2, teamHex(s.owner), q, .8)); fx.light(x, y + 1.6, z, 6, teamHex(s.owner), 2, .8); } r.owner = s.owner; } r.f = f;
       if (!inSight(x, z, 6)) continue; const stopped = s.state === 'stopped' || s.state === 'burnt' || (s.timers && (s.timers.stop > 0 || s.timers.burn > 0)) || s.stopped > 0, burning = s.state === 'burning' || s.state === 'burnt' || !!s.burning; const build = s.build !== undefined ? s.build : s.done === false || s.state === 'building' ? (s.prog && s.progMax ? s.prog / s.progMax : s.prog > 1 ? s.prog / 800 : s.prog || .4) : 1;
       const open = s.kind === 'gate' ? (s.state === 'open' || s.owner === me ? 1 : 0) : 1; r.open += (open - r.open) * Math.min(1, sdt * 2); const pulse = clamp(1 - (time - r.hit) / .18, 0, 1), hurt = clamp((.62 - k) * 1.7, 0, 1);
-      batch(id, s.kind === 'tech' || s.kind === 'building' ? 2 : 1).put(x, y - .04, z, s.kind === 'gate' ? 0 : s.kind === 'core' ? .5 : r.seed * .8, 0, 0, pulse, 0, teamIdx(s.owner), pulse * .5, s.kind === 'core' ? 1.0 : 1, s.kind === 'gate' ? r.open : build, burning ? .85 : hurt * .7, r.seed, 0, stopped ? .22 : 1);
+      batch(id, s.kind === 'tech' || s.kind === 'building' ? 2 : 1).put(x, y - .04, z, s.kind === 'gate' ? 0 : s.kind === 'core' ? (f === 'ebb' ? .35 : .5) : r.seed * .8, 0, 0, pulse, 0, teamIdx(s.owner), pulse * .5, s.kind === 'core' ? 1.0 : 1, s.kind === 'gate' ? r.open : build, burning ? .85 : hurt * .7, r.seed, 0, stopped ? .22 : 1);
       fx.blob(x, y + 60 * 0, z, L.b * .8, 0, -.8);
-      const lampHex = f ? teamHex(s.owner) : 0xffc87a; if (!stopped) { fx.decal(DK.light, x, z, L.b * (s.kind === 'core' ? 2.4 : 1.9), 0xffc27a, 0, .20); fx.decal(DK.light, x, z, L.b * (s.kind === 'core' ? 3 : 2.3), lampHex, 0, s.kind === 'core' ? .30 : .20); }
-      if (burning || hurt > .25) cast.fire(s.id, x, y + .4, z, burning ? 1.2 : hurt); if (!stopped && s.kind === 'well') cast.steam(s.id, x, y + 2.7, z, .34, 1, .34); if (!stopped && s.kind === 'core' && f === 'wane') { cast.chimney('a' + s.id, x, y + 3.8, z, 3); } if (!stopped && s.kind === 'core' && f === 'ebb') cast.steam(s.id, x, y + 2.6, z, .5, 1.5, .22);
+      const lampHex = f ? teamHex(s.owner) : 0xffc87a; if (!stopped) { fx.decal(DK.light, x, z, L.b * (s.kind === 'core' ? 2.4 : 1.9), 0xffc27a, 0, .10); fx.decal(DK.light, x, z, L.b * (s.kind === 'core' ? 3 : 2.3), lampHex, 0, s.kind === 'core' ? .24 : .18); }
+      if (burning || hurt > .25) cast.fire(s.id, x, y + .4, z, burning ? 1.2 : hurt); if (!stopped && s.kind === 'well') { fx.glow(x, y + .3, z, 1.15, 0xff9a3c, .55); fx.glow(x, y + 1.2, z, .5, 0xffd9a0, .5); if (cast.often('tp' + s.id, .22)) fx.part(2, x + cast.r(.2), y + .3, z + cast.r(.2), cast.r(.3), 2.2, cast.r(.3), .7, .05, .02, 0xffc070, .9, 0, 0, .06); } if (s.kind === 'core') { if (f === 'wane') fx.glow(x, y + .7, z, 2.5, 0xffc04a, .38); else if (f === 'chord') fx.glow(x, y + 2.95, z, 1.9, 0x49cfff, .75); else fx.glow(x + .8, y + .7, z + .9, .8, 0xffd9a0, .4); } else if (f === 'chord' && s.kind !== 'well' && s.kind !== 'gate') fx.glow(x, y + (s.kind === 'tech' ? 1.15 : 1.95), z, .8, 0x49cfff, .6);
       if (s.kind === 'well') miners(s, x, y, z, stopped, time);
       const cl = s.claim || (s.timers && s.timers.claim) || 0, cp = typeof cl === 'object' ? cl.k ?? cl.prog / cl.max : cl; if (cp > 0) fx.decal(DK.claim, x, z, L.b * 1.35, teamHex((typeof cl === 'object' ? cl.owner : undefined) ?? me), clamp(cp > 1 ? cp / 160 : cp, 0, 1), 1);
       if (s.hpMax && k < .995 && s.owner >= 0) ov.emblem(x, y + L.h, z, 0, 8, 0, 1, s.owner === me ? F.own : 0, teamHex(s.owner), 0, k, -1, k, 1);
@@ -168,10 +166,10 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'ice
   function miners(s, x, y, z, stopped, time) { // little shifts between the ice face and the collar
     const list = Array.isArray(s.miners) ? s.miners : null, n = list ? list.length : s.miners || 0; const b = batch('miner', 0), ti = teamIdx(s.owner);
     for (let i = 0; i < Math.min(n, 6); i++) { let px, pz, yaw, sp = 0, atk = 0; const o = list && list[i];
-      const a = i / Math.max(4, n) * TAU + .5, k = (time / 9 + i * .27 + s.id * .11) % 1, R0 = 1.55, R1 = 2.35; if (k < .5) { px = x + Math.cos(a) * R1; pz = z + Math.sin(a) * R1; yaw = a; atk = Math.max(0, Math.sin(time * 7 + i)); } else { const q = k < .72 ? (k - .5) / .22 : k < .78 ? 1 : 1 - (k - .78) / .22; const R = lerp(R1, R0, q), aa = a + q * .35; px = x + Math.cos(aa) * R; pz = z + Math.sin(aa) * R; yaw = k < .75 ? a + Math.PI : a; sp = k < .72 || k > .78 ? .8 : 0; }
-      if (o && o.x !== undefined) { px = o.x / C; pz = o.y / C; yaw = o.face !== undefined ? o.face * TAU / 32 : a; } const h = surface(px, pz); b.put(px, h, pz, yaw, time * 1.6 + i, sp, atk, 0, ti, 0, LOOK.miner.s, 0, 0, i / 6, 0, 1); fx.blob(px, h, pz, .26, teamHex(s.owner), -.8); if (atk > .97 && cast.often('m' + s.id + i, .4)) fx.part(2, px + Math.cos(yaw) * .3, h + .3, pz + Math.sin(yaw) * .3, cast.r(1), 1.4, cast.r(1), .3, .05, .02, 0xffe2a0, 1, -8, 0, .06); } }
-  function nodeTop(s) { const x = s.x / C, z = s.y / C, f = ownerF[s.owner]; return [x, world.at(x, z) + (s.kind === 'core' ? 4.8 : s.kind === 'well' ? 2.6 : s.kind === 'tech' ? 2.6 : 2.35), z]; }
-  function linesOf(view) { if (!view.lines || !view.lines.length) return; const by = new Map((view.structures || []).map(s => [s.id, s])); for (const l of view.lines) { const A = typeof l.a === 'object' ? l.a : by.get(l.a), B = typeof l.b === 'object' ? l.b : by.get(l.b); const pa = A ? nodeTop(A) : l.x0 !== undefined ? [l.x0 / C, surface(l.x0 / C, l.y0 / C) + 2.3, l.y0 / C] : null, pb = B ? nodeTop(B) : l.x1 !== undefined ? [l.x1 / C, surface(l.x1 / C, l.y1 / C) + 2.3, l.y1 / C] : null; if (!pa || !pb) continue; const down = l.cut || l.down === true || l.up === false || (typeof l.down === 'number' && l.down > view.tick) || l.state === 'cut'; const hex = teamHex(l.owner ?? l.p ?? (A && A.owner)); ov.cable(pa, pb, down ? .10 : .17, down ? 0x6a7080 : hex, down ? 5 : 4, down ? .7 : 1, down ? 1.4 : .45, cam3.position); if (!down) ov.ground([[pa[0], pa[2]], [pb[0], pb[2]]], .55, hex, 6, .16, surface); } }
+      const a = i / Math.max(4, n) * TAU + .5, k = (time / 9 + i * .27 + s.id * .11) % 1, R0 = 1.45, R1 = 3.0; { const q = .5 + .5 * Math.cos(k * TAU), R = lerp(R1, R0, q), w = a + Math.sin(k * TAU) * .42; px = x + Math.cos(w) * R; pz = z + Math.sin(w) * R * .92; const dq = Math.sin(k * TAU) * .5 * (R1 - R0), dw = Math.cos(k * TAU) * .42 * R; yaw = Math.atan2(Math.sin(w) * dq + Math.cos(w) * dw, Math.cos(w) * dq - Math.sin(w) * dw); sp = .8; }
+      if (o && o.x !== undefined) { px = o.x / C; pz = o.y / C; yaw = o.face !== undefined ? o.face * TAU / 32 : a; } const h = surface(px, pz); b.put(px, h, pz, yaw, time * 1.6 + i, sp, atk, 0, ti, 0, LOOK.miner.s, 0, 0, i / 6, 0, 1); fx.glow(px - Math.cos(yaw) * .28, h + .3, pz - Math.sin(yaw) * .28, .10, teamHex(s.owner), .8, -Math.cos(yaw) * .5, 0, -Math.sin(yaw) * .5); fx.glow(px + Math.cos(yaw) * .3, h + .3, pz + Math.sin(yaw) * .3, .22, 0xffb060, .6); } }
+  function nodeTop(s) { const x = s.x / C, z = s.y / C, f = ownerF[s.owner]; return [x, world.at(x, z) + (s.kind === 'core' ? 3.0 : s.kind === 'well' ? 2.1 : s.kind === 'tech' ? 1.4 : 1.95), z]; }
+  function linesOf(view) { if (!view.lines || !view.lines.length) return; const by = new Map((view.structures || []).map(s => [s.id, s])); for (const l of view.lines) { const A = typeof l.a === 'object' ? l.a : by.get(l.a), B = typeof l.b === 'object' ? l.b : by.get(l.b); const pa = A ? nodeTop(A) : l.x0 !== undefined ? [l.x0 / C, surface(l.x0 / C, l.y0 / C) + 2.3, l.y0 / C] : null, pb = B ? nodeTop(B) : l.x1 !== undefined ? [l.x1 / C, surface(l.x1 / C, l.y1 / C) + 2.3, l.y1 / C] : null; if (!pa || !pb) continue; const down = l.cut || l.down === true || l.up === false || (typeof l.down === 'number' && l.down > view.tick) || l.state === 'cut'; const hex = teamHex(l.owner ?? l.p ?? (A && A.owner)); ov.cable(pa, pb, down ? .10 : .17, down ? 0x6a7080 : hex, down ? 5 : 4, down ? .7 : 1, down ? 1.4 : -.30, cam3.position); if (!down) ov.ground([[pa[0], pa[2]], [pb[0], pb[2]]], .55, hex, 6, .16, surface); } }
 
   // ---------------------------------------------------------------- zones: anything that will or does happen on a piece of ground
   function zones(view, time) {
@@ -204,7 +202,7 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'ice
     switch (e.type) {
       case 'shot': { const r = recs.get(e.unit), t = recs.get(e.target), model = r ? r.model : modelOf(e.kind, ownerF[e.owner]); if (r) { r.fire = lastTime; if (e.tx !== undefined) r.yaw += angTo(r.yaw, Math.atan2(e.ty - e.y, e.tx - e.x)) * .7; } const tx = t ? t.x : e.tx / C, tz = t ? t.z : e.ty / C; if (!inSight(x, z) && !inSight(tx, tz)) break; const L = LOOK[model] || { s: 1 }, mh = (modelHeight(model) || 1.2) * L.s, st = e.kind === 'core' || e.kind === 'node'; const a = Math.atan2(tz - z, tx - x), m = model.endsWith('siege') ? 1.5 : .6; cast.shot(st ? 'chord_ranged' : model, [x + Math.cos(a) * m, surface(x, z) + (st ? 2.6 : Math.min(1.25, mh * .62)), z + Math.sin(a) * m], [tx, surface(tx, tz) + .5, tz]); break; }
       case 'hit': if (inSight(x, z)) cast.sparks([x, surface(x, z) + .5, z], 0, 0, 2, 0xcfe0ff); break;
-      case 'death': { const id = e.unit ?? e.id, r = recs.get(id), model = r ? r.model : modelOf(e.kind || e.utype, ownerF[e.owner]), X = r ? r.x : x, Z = r ? r.z : z; if (!inSight(X, Z)) break; const y = surface(X, Z); if (MODELS[model]) { cast.death(model, X, y, Z); corpses.push({ model, x: X, y, z: Z, yaw: r ? r.yaw : 0, seed: fx.rand(), t0: lastTime, owner: r ? r.owner : e.owner }); } recs.delete(id); break; }
+      case 'death': { const id = e.unit ?? e.id, r = recs.get(id), model = r ? r.model : modelOf(e.kind || e.utype, ownerF[e.owner]), X = r ? r.x : x, Z = r ? r.z : z; if (!inSight(X, Z)) break; const y = surface(X, Z); if (MODELS[model]) { cast.death(model, X, y, Z); corpses.push({ big: model.endsWith('siege'), model, x: X, y, z: Z, yaw: r ? r.yaw : 0, seed: fx.rand(), t0: lastTime, owner: r ? r.owner : e.owner }); } recs.delete(id); break; }
       case 'minersKilled': for (let i = 0; i < 5; i++) { const a = i * 1.3; cast.spray([x + Math.cos(a) * 2, surface(x, z) + .3, z + Math.sin(a) * 2], 0xffd9a0, 4, 3); } cast.blast(x, z, 3.4, 0xff8a5a, .7); break;
       case 'strikeLand': land({ x, z, r: (e.r || 3.5 * C) / C, at: e.tick / 20 }); break;
       case 'abilityCast': case 'ability': { const id = e.ability || e.id || e.kind, k = abilityFlavour(id), A = ABILITIES[id]; if (id === 'vortex' || id === 'overload' || id === 'scorch') break; const go = () => { const r = (e.r || (A && A.r) || 3 * C) / C; if (e.x !== undefined && inSight(x, z, r)) cast.splash(x, z, r, teamHex(e.owner ?? e.p ?? me), k); }; const w = A && A.warn && !e.landed ? A.warn / 20 : 0; w ? fx.later(w, go) : go(); break; }
@@ -218,6 +216,17 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'ice
       case 'coreHit': fx.shake = Math.max(fx.shake, .12); break;
       case 'gameOver': break;
     }
+  }
+
+  // ---------------------------------------------------------------- orders travel as rings of light from the flag
+  const flagAt = view => { const f = view.me && view.me.flag; if (!f || f.on === false) return null; const sid = typeof f.squad === 'number' ? f.squad : f.on !== undefined && typeof f.on !== 'string' ? f.on : null; const q = sid !== null && sid >= 0 && (view.squads || []).find(s => s.id === sid); if (q) { const o = (prevMap && prevMap.sq && prevMap.sq.get(q.id)) || q, k = lastArgs.alpha ?? 1; return { x: lerp(o.x, q.x, k) / C, z: lerp(o.y, q.y, k) / C, squad: q.id }; } if (f.x !== undefined) return { x: f.x / C, z: f.y / C }; const c = (view.structures || []).find(s => s.kind === 'core' && s.owner === me); return c ? { x: c.x / C, z: c.y / C } : null; };
+  let flagPos = null;
+  function lightRings(view, p, time) {
+    const f = flagPos = flagAt(view), sq = new Map((view.squads || []).map(s => [s.id, s])), now = time * 20 + 1;
+    for (const o of view.orders || []) { const x = o.x0 / C, z = o.y0 / C, T1 = Math.max(o.t0 + 1, o.t1), k = (now - o.t0) / (T1 - o.t0); if (!(k >= 0)) continue; const q = sq.get(o.squad), tx = q ? q.x / C : x + (T1 - o.t0), tz = q ? q.y / C : z, D = Math.max(1, Math.hypot(tx - x, tz - z)), aim = Math.atan2(tz - z, tx - x);
+      if (k < 1) { fx.wave(x, z, D * k, Math.min(5, 1 + D * .22), 0xffe9b8, 1, aim); if (D * k > .5) { const hx = x + Math.cos(aim) * D * k, hz = z + Math.sin(aim) * D * k; if (inSight(hx, hz)) fx.glow(hx, .25, hz, .9, 0xfff0cc, .8); } } else if (k < 1 + 12 / (T1 - o.t0)) { const e = (now - T1) / 12; fx.decal(DK.ping, tx, tz, 1.9, 0xfff0cc, clamp(e, 0, 1), 1); } }
+    const l = p && p.light; if (l && l.tx !== undefined) { const x = l.x !== undefined ? l.x / C : f && f.x, z = l.y !== undefined ? l.y / C : f && f.z; if (x !== undefined && x !== null) { const tx = l.tx / C, tz = l.ty / C, D = Math.hypot(tx - x, tz - z); fx.wave(x, z, D, Math.min(1.2, D), 0xffe9b8, .38, Math.atan2(tz - z, tx - x)); labels.push({ key: 'lightIn', value: l.secs ?? D / 20, ...anchor(tx, tz) }); } }
+    if (f && inSight(f.x, f.z, 4)) { const core = f.squad === undefined, y = core ? (ownerF[me] === 'chord' ? 4.3 : 1.7) : .5; batch('flag', 1).put(f.x + (core && ownerF[me] !== 'chord' ? .9 : 0), y, f.z, .25, 0, 0, 0, 0, teamIdx(me), 0, core ? 1.7 : 1.05, 1, 0, .4, 0, 1); fx.glow(f.x + (core && ownerF[me] !== 'chord' ? .9 : 0), y + (core ? 2.58 : 1.6), f.z, .55, 0xffffff, .8); fx.decal(DK.ring, f.x, f.z, core ? 3.3 : 1.7, 0xfff0cc, 0, .55, 1); }
   }
 
   // ---------------------------------------------------------------- order previews
@@ -249,16 +258,26 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'ice
   function portrait(unitType, faction, size = 256) {
     const f = faction || (UNITS[unitType] && UNITS[unitType].faction) || 'ebb', id = modelOf(unitType, f), key = id + size; if (portraits.has(key)) return portraits.get(key); const out = document.createElement('canvas'); out.width = out.height = size; if (lost || disposed) return out;
     const b = new Batch(buildModel(id), modelMat(LOOK[id].m, 0), 1); const team = teamU.value[6].clone(); teamU.value[6].set(...lin(factionLook(f).team)); b.put(0, 0, 0, .62, 0, 0, 0, 0, 6, 0, 1, .15, 0, .3, 0, 1); b.flush();
-    const sc = new T.Scene(); sc.add(b.mesh); const h = modelHeight(id), big = id.endsWith('siege') ? 1.75 : id === 'ebb_fast' ? 1.35 : id === 'chord_fast' ? 1.25 : 1; const c = new T.PerspectiveCamera(24, 1, .1, 50); const D = 4.1 * Math.max(big, h * .85), a = .42; c.position.set(0, h * .5 + Math.sin(a) * D, Math.cos(a) * D); c.lookAt(0, h * .47, 0); c.updateMatrixWorld(true);
-    const sv = { t: shared.uTime.value, e: shared.uExpo.value, r: shared.uRes.value.clone(), c: shared.uCam.value.clone(), f: shared.uFog.value }; if (!shared.uFog.value) shared.uFog.value = detail; if (!shared.uHeight.value) shared.uHeight.value = detail; shared.uTime.value = 1.2; shared.uExpo.value = 1.25; shared.uCam.value.copy(c.position); shared.uL.value.forEach(v => (v.w = 0));
-    const pr = gl.getPixelRatio(), ow = canvas.width, oh = canvas.height; gl.setPixelRatio(1); gl.setSize(size, size, false); shared.uRes.value.set(size, size); gl.setClearColor(0x101a28, 1); gl.render(sc, c); out.getContext('2d').drawImage(canvas, 0, 0, size, size); gl.setClearColor(0x03060c, 1); gl.setPixelRatio(pr); gl.setSize(W, H, false);
+    const sc = new T.Scene(); sc.add(b.mesh); const h = modelHeight(id), big = id.endsWith('siege') ? 2.05 : id === 'ebb_fast' ? 1.35 : id === 'chord_fast' ? 1.25 : 1; const c = new T.PerspectiveCamera(24, 1, .1, 50); const D = 4.1 * Math.max(big, h * .85), a = .42; c.position.set(0, h * .5 + Math.sin(a) * D, Math.cos(a) * D); c.lookAt(0, h * .47, 0); c.updateMatrixWorld(true);
+    const sv = { t: shared.uTime.value, e: shared.uExpo.value, r: shared.uRes.value.clone(), c: shared.uCam.value.clone(), f: shared.uFog.value }; if (!shared.uFog.value) shared.uFog.value = detail; if (!shared.uHeight.value) shared.uHeight.value = detail; shared.uTime.value = 1.2; const td = shared.uTide.value; shared.uTide.value = 1; shared.uExpo.value = 1.35; shared.uCam.value.copy(c.position); shared.uL.value.forEach(v => (v.w = 0));
+    const pr = gl.getPixelRatio(), ow = canvas.width, oh = canvas.height; gl.setPixelRatio(1); gl.setSize(size, size, false); shared.uRes.value.set(size, size); gl.setClearColor(0x2c3852, 1); gl.render(sc, c); shared.uTide.value = td; out.getContext('2d').drawImage(canvas, 0, 0, size, size); gl.setClearColor(0x03060c, 1); gl.setPixelRatio(pr); gl.setSize(W, H, false);
     shared.uTime.value = sv.t; shared.uExpo.value = sv.e; shared.uRes.value.set(canvas.width, canvas.height); shared.uCam.value.copy(sv.c); shared.uFog.value = sv.f; teamU.value[6].copy(team); b.g.dispose(); b.mesh.material.dispose(); portraits.set(key, out); if (lastArgs) frame({ ...lastArgs, dt: 0 }); return out;
   }
 
+  // ---------------------------------------------------------------- the opening shot
+let intro = null, light0 = null; const LK = ['uSun', 'uGi', 'uKeyC', 'uGiC', 'uUnder', 'uAmb', 'uFall', 'uTide', 'uExpo', 'uFog', 'uHeight', 'uWaterY'];
+  const keepLight = () => LK.map(k => { const v = shared[k].value; return v && v.clone && !v.isTexture ? v.clone() : v; }), giveLight = o => LK.forEach((k, i) => { const v = shared[k].value; if (v && v.copy && !v.isTexture && o[i]) v.copy(o[i]); else shared[k].value = o[i]; });
+  function titleReset() { if (intro) intro.t = 0; fx.clear(); }
+  function title(dt = 1 / 60, { skip = false } = {}) {
+    if (disposed || lost) return; if (!intro) intro = new Title(shared, detail, fx, (id, struct, cap) => new Batch(MODELS[id] ? buildModel(id) : buildStruct(id), modelMat(LOOK[id] ? LOOK[id].m : [0, 0, 0, 0], struct), cap), tier); if (!light0) { light0 = keepLight(); fx.clear(); lastTime = 0; } if (!shared.uFog.value) shared.uFog.value = detail; if (!shared.uHeight.value) shared.uHeight.value = detail;
+    if (canvas.clientWidth && (canvas.clientWidth !== W || canvas.clientHeight !== H)) resize(); if (skip && intro.t < 14) intro.t = 14; frames++; if (auto) autoQuality(dt); teamU.value[7].set(...lin(NEUTRAL.team)); shared.uL.value.forEach(v => (v.w = 0)); intro.draw(gl, W, H, Math.min(dt, .1), teamU);
+  }
+  function endTitle() { giveLight(light0); light0 = null; if (intro) { intro.dispose(); intro = null; } fx.clear(); lastTick = -1; prevRef = null; }
+
   const onLost = e => { e.preventDefault(); lost = true; }, onBack = () => { lost = false; frames = 0; camKey = ''; resize(); if (lastArgs) frame({ ...lastArgs, dt: 0 }); };
   canvas.addEventListener('webglcontextlost', onLost, false); canvas.addEventListener('webglcontextrestored', onBack, false);
-  function setQuality(q) { const t = TIERS[q] ?? 1; tier = t; fx.tier = t; ratio = 9; frames = 0; resize(); }
+  function setQuality(q) { const t = TIERS[q] ?? 1; tier = t; fx.tier = t; if (world && world.setTier) world.setTier(t); ratio = 9; frames = 0; resize(); }
   resize();
-  return { setGame, frame, screenToWorld, worldToScreen, camera, resize, portrait, setQuality, labels: () => labels, badgeAt: id => badgePos.get(id), stats: () => ({ calls: gl.info.render.calls, tris: gl.info.render.triangles, ratio, ms: ema, tier }), get lost() { return lost; }, native: { badges: true, lines: true, circles: true, strikes: true }, debug: { gl, scene, fx, cast, world: () => world, batches },
-    dispose() { disposed = true; canvas.removeEventListener('webglcontextlost', onLost); canvas.removeEventListener('webglcontextrestored', onBack); fx.dispose(); ov.dispose(); dropWorld(); detail.dispose(); if (fogTex) fogTex.dispose(); for (const b of batches.values()) { b.g.dispose(); b.mesh.material.dispose(); } gl.dispose(); } };
+  return { setGame, frame, title, titleReset, screenToWorld, worldToScreen, camera, resize, portrait, setQuality, labels: () => labels, badgeAt: id => badgePos.get(id), stats: () => ({ calls: gl.info.render.calls, tris: gl.info.render.triangles, ratio, ms: ema, tier }), get lost() { return lost; }, native: { badges: true, lines: true, circles: true, strikes: true }, debug: { gl, scene, fx, cast, world: () => world, batches },
+    dispose() { disposed = true; if (intro) intro.dispose(); canvas.removeEventListener('webglcontextlost', onLost); canvas.removeEventListener('webglcontextrestored', onBack); fx.dispose(); ov.dispose(); dropWorld(); detail.dispose(); if (fogTex) fogTex.dispose(); for (const b of batches.values()) { b.g.dispose(); b.mesh.material.dispose(); } gl.dispose(); } };
 }

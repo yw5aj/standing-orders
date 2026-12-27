@@ -1,10 +1,10 @@
 // Colours and faction look. All hex values are sRGB; three.Color converts to linear.
 import { Color } from '../../vendor/three.module.js';
 
-export const FACTIONS = {
-  ebb:   { team: 0x2ff5bd, glow: 0x9dffe6, hull: 0xc6d8d1, mid: 0x3f8480, dark: 0x0d2f35, alt: 0x4aa8ff },
-  wane:  { team: 0xff5a14, glow: 0xff9a34, hull: 0x6f7377, mid: 0x84492f, dark: 0x1d1b1e, alt: 0xffd21f },
-  chord: { team: 0xe06bff, glow: 0xf3c4ff, hull: 0xdcd6ec, mid: 0x6d6299, dark: 0x211c38, alt: 0xff5f8f },
+export const FACTIONS = { // team colours keep clear of the river's reds and oranges
+  ebb:   { team: 0xc58fff, glow: 0xe9d2ff, hull: 0xe9e2f2, mid: 0x8d7fae, dark: 0x2a2340, alt: 0xff7fc4 },   // The Swell: silk
+  wane:  { team: 0xffd24a, glow: 0xffe9a0, hull: 0x50545d, mid: 0x5e3626, dark: 0x15161b, alt: 0xa6e34a },   // Wheatport: old iron, wheat
+  chord: { team: 0x38c6ff, glow: 0xa8f0ff, hull: 0x3d485c, mid: 0x28323f, dark: 0x10151f, alt: 0x4dffc3 },   // The Reef: filament and a palmful of sea
 };
 export const FACTION_IDS = ['ebb', 'wane', 'chord'];
 export const NEUTRAL = { team: 0xb9c8dc, glow: 0xffd9a0, hull: 0x9aa7b8, mid: 0x5c6b80, dark: 0x222b3a, alt: 0xb9c8dc };

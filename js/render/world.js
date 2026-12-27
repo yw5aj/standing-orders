@@ -13,7 +13,9 @@
 import * as T from '../../vendor/three.module.js';
 import { COMMON, FCOMMON } from './glsl.js';
 import { bakeTerrain, createTerrain, rng } from './terrain.js';
-export { detailTexture, SUN } from './terrain.js';
+import { SUN } from './terrain.js';
+import { createRiver } from './river.js';
+export { detailTexture } from './terrain.js';
 
 const C = 256, TAU = Math.PI * 2;
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k);
@@ -73,5 +75,7 @@ function createVoid(map, { shared, detail }) {
   return { objects: [mesh], at: zero, surface: zero, lineH, blocked: () => false, reset() {}, update({ linkOn: l }) { linkOn.value = l; }, dispose() { g.dispose(); m.dispose(); h.dispose(); } };
 }
 
-export const WORLDS = { ice: createIce, void: createVoid };
-export const createWorld = (id, map, ctx) => (WORLDS[id] || createIce)(map, ctx);
+/** Light for the older settings: one white key, cold fill, nothing from below. */
+const oldLight = s => { s.uSun.value.copy(SUN); s.uGi.value.set(0, 1, 0); s.uKeyC.value.set(2.5, 2.6, 2.9); s.uGiC.value.set(.10, .14, .24); s.uUnder.value.set(.05, .07, .10); s.uAmb.value.set(.11, .17, .28); s.uFall.value.set(-99, 11, 0); };
+export const WORLDS = { river: createRiver, ice: createIce, void: createVoid };
+export const createWorld = (id, map, ctx) => { oldLight(ctx.shared); return (WORLDS[id] || createRiver)(map, ctx); };
