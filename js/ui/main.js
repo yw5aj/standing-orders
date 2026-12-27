@@ -107,8 +107,16 @@ class App {
     this.ensureRenderer().then(r => { if (on && r.title && r.titleReady !== false) requestAnimationFrame(loop); }).catch(e => console.warn('[so] title', e)); return () => { on = false; this.titleSeen = true; };
   }
 
+  /** Behind the last cards: the 3D view's own picture of what is left. show(true) once it is really there; anything wrong and our drawing stays. */
+  afterglow(run, mood, show) {
+    const ok = ['disc', 'wheat', 'dark'].includes(mood); if (run) { run.mood = ok ? mood : ''; if (!ok) { run.up = false; show(false); } return run; }
+    const X = { mood: ok ? mood : '', up: false, on: true, stop: () => { X.on = false; } }; let t0 = 0; const loop = n => {
+      if (!X.on || this.session) return; requestAnimationFrame(loop); if (!X.mood || document.hidden) return; t0 ||= n;
+      try { if (!this.r.cinema || !this.r.cinema('m9_after', (n - t0) / 1000, { mood: X.mood })) throw new Error('no picture'); if (!X.up && this.lit(1)) { X.up = true; show(true); } } catch (e) { X.on = false; show(false); console.warn('[so] after', e && e.message); }
+    }; this.ensureRenderer().then(r => { if (r.cinema) requestAnimationFrame(loop); }).catch(() => {}); return X;
+  }
   /** Is there a picture yet? A black title must never replace ours. */
-  lit() { const c = this.litC ||= Object.assign(document.createElement('canvas'), { width: 12, height: 6 }), g = c.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, 12, 6); g.drawImage($('gl'), 0, 0, 12, 6); const d = g.getImageData(0, 0, 12, 6).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 90) n++; return n > 5; }
+  lit(min = 5) { const c = this.litC ||= Object.assign(document.createElement('canvas'), { width: 12, height: 6 }), g = c.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, 12, 6); g.drawImage($('gl'), 0, 0, 12, 6); const d = g.getImageData(0, 0, 12, 6).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 90) n++; return n > min; }
 
   startSkirmish() { const S = progress.setup; return this.start({ me: S.me, foe: S.foe, level: S.level, map: S.map || this.maps()[0] }); }
   startMission(m) { const go = () => this.start({ mission: m, level: m.level || 1, carry: progress.carry }), c = Q.has('nocards') ? [] : this.cardsOf(m, 'open'); this.unlock(); this.fullscreen(); if (!c.length) return go(); this.end(); this.ensureRenderer().catch(() => {}); this.screens.show('cards', { cards: c, m, then: go }); }

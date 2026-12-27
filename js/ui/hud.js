@@ -261,7 +261,7 @@ export class Hud {
   lineCard(l, pt) { this.openCard(pt, t('hud.cut'), t('hud.cutNote'), [{ text: t('hud.cut'), icon: 'cut', main: true, go: () => this.inp.send({ type: 'cutLine', line: l.id }, null, 'cast') }]); }
 
   // ---------------------------------------------------------------- drawer
-  toggleDrawer(on = !this.drawerOpen, tab) { this.drawerOpen = on; if (tab) this.tab = tab; this.e.drawer.hidden = !on; cls(this.e.build, 'on', on); this.dk = null; this.closeCard(); if (on) { this.showUndo(null); this.drawDrawer(); } this.app.sound('tap'); }
+  toggleDrawer(on = !this.drawerOpen, tab) { this.drawerOpen = on; if (tab) this.tab = tab; this.e.drawer.hidden = !on; cls(this.root, 'drawered', on); cls(this.e.build, 'on', on); this.dk = null; this.closeCard(); if (on) { this.showUndo(null); this.drawDrawer(); } this.app.sound('tap'); }
   roster() { const s = this.s, D = s.data; return (D.ROSTER && D.ROSTER[s.faction]) || Object.keys(D.UNITS || {}); }
   drawDrawer() {
     const s = this.s, v = s.view, m = v.me, D = s.data, tab = this.tab || 'squads', L = document.documentElement.lang, mine = this.order.map(id => (id === null ? null : s.squad(id)));
