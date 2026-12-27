@@ -9,6 +9,7 @@ import { Screens } from './screens.js';
 import { Teach, LESSONS } from './teach.js';
 import { icon, h } from './dom.js';
 import * as Camp from './campaign.js';
+import { isEnding } from './ending.js';
 import { FCOL } from './theme.js';
 import { setupWorker } from './offline.js';
 import { reliableTaps } from './taps.js';
@@ -101,7 +102,8 @@ export class App {
   }
   end() { if (this.input) this.input.dispose(); this.input = null; this.session = null; this.teach = null; this.radioQ = []; const H = $('hud'); H.hidden = true; H.replaceChildren(); if (this.overlay) this.overlay.clear(); }
   toTitle() { this.end(); this.scene('title'); this.screens.show('title'); }
-  togglePause(on) { const s = this.session; if (!s || s.over()) return; on = on ?? !s.paused; if (on === s.paused) return; this.sound(on ? 'close' : 'open'); s.paused = on; this.input.abort(); if (on) { this.audio && this.audio.suspend(); this.screens.show('pause'); } else { this.audio && this.audio.resume(); this.screens.show(null); this.last = 0; this.perf.grace(4000); this.fullscreen(); } }
+  togglePause(on) { const s = this.session; if (!s || s.over()) return; on = on ?? !s.paused; if (on === s.paused) return; this.sound(on ? 'close' : 'open'); s.paused = on; this.input.abort(); if (on) this.pausedAt = performance.now(); else { const d = performance.now() - (this.pausedAt || performance.now()); if (this.radioUp) this.radioUp += d; if (this.teach) { this.teach.at += d; if (this.teach.cap) { this.teach.cap.at += d; this.teach.cap.until += d; } } } // what was being said goes on where it stopped
+    if (on) { this.audio && this.audio.suspend(); this.screens.show('pause'); } else { this.audio && this.audio.resume(); this.screens.show(null); this.last = 0; this.perf.grace(4000); this.fullscreen(); } }
   mood(x) { const s = this.session; try { this.audio && this.audio.setMood && this.audio.setMood({ intensity: x, faction: s.faction }); } catch (e) { console.warn('[so] audio', e); } }
 
   onTick(v) {
@@ -114,6 +116,8 @@ export class App {
       case 'starIn': if (e.owner === me) this.know('in'); if (e.owner !== me && s.cfg.mission) this.toast(t('hud.hauled')); if (e.owner === me) O.word(e.x, e.y, '+' + Math.round(e.mass * 20), '#ffd9b0'); break;
       case 'hookOn': if (e.owner === me) this.toast(t('hud.hookOn')); break;
       case 'gripLow': case 'cutOff': case 'tookBack': this.toast(t('hud.' + e.type)); break;
+      case 'recalled': if (s.mine().some(q => q.id === e.squad)) { O.word(e.x, e.y, t(e.late ? 'hud.tooLate' : 'hud.recalled'), e.late ? '#ffb27a' : col); if (e.late) this.toast(t('hud.tooLateLong')); } break;
+      case 'stand': this.toast(e.owner === me ? t('hud.stood') : t('hud.stoodFoe', { f: fs(e.owner) })); break;
       case 'starTorn': if (e.owner === me) this.toast(t('hud.torn', { m: e.mass })); break;
       case 'reward': if (e.amount) O.word(e.x, e.y, '+' + Math.round(e.amount), '#ffd9b0'); break;
       case 'coreOut': this.toast(e.owner === me ? t('hud.outYou') : t(e.how === 'left' ? 'hud.outLeft' : 'hud.outFoe', { f: fs(e.owner) })); break;
@@ -121,14 +125,14 @@ export class App {
       case 'missionEvent': this.line(e); break; case 'goalDone': this.sound('confirm'); break;
     }
   }
-  line(e) { const k = e.key || e.line || e.text; if (k && e.kind === 'caption') return void this.radioQ.push({ cap: e.vars || {}, text: t(k, e.vars), ms: e.ms }); if (k) this.radioQ.push({ who: e.who ? this.who(e.who) : '', text: t(k, e.vars), ms: e.ms, letter: e.kind === 'letter', look: e.look && e.x !== undefined ? { x: e.x, y: e.y } : null }); }
+  line(e) { const k = e.key || e.line || e.text; if (k && e.kind === 'caption') return void this.radioQ.push({ cap: { ...(e.vars || {}), ...(e.vars && e.vars.then && !e.vars.to && e.x !== undefined ? { to: `at:${e.x},${e.y}` } : {}) }, text: t(k, e.vars), ms: e.ms }); if (k) this.radioQ.push({ who: e.who ? this.who(e.who) : '', text: t(k, e.vars), ms: e.ms, letter: e.kind === 'letter', look: e.look && e.x !== undefined ? { x: e.x, y: e.y } : null }); }
   radio(now) { if (this.radioUp && now < this.radioUp) return; const q = this.radioQ.shift(); if (q && q.cap) { this.hud.radio(null, null); this.teach.caption(q.text, q.cap, q.ms); this.radioUp = now + Math.min(q.ms || 5500, 5500); return; } if (q) { this.hud.radio(q.who, q.text, q.letter); this.radioUp = now + (q.ms ? Math.max(2400, q.ms) : Math.max(3200, q.text.length * (settings.lang === 'zh' ? 230 : 75))); if (q.look && !this.input.ptrs.size && now - (this.movedAt || 0) > 4000) this.jump(q.look); } else if (this.radioUp) { this.radioUp = 0; this.hud.radio(null, null); } }
 
   finish() {
-    const s = this.session, r = s.view.result, M = s.cfg.mission, team = s.players[s.me].team, won = r.winner === s.me || (r.winner >= 0 && team !== undefined && (s.players[r.winner] || {}).team === team); for (const k of (M && M.keepFlags) || []) if (s.flags[k] !== undefined) progress.flags[k] = s.flags[k];
+    const s = this.session, r = s.view.result, M = s.cfg.mission, last = isEnding(M, M && this.missionNo(M), r), team = s.players[s.me].team, won = r.winner === s.me || (r.winner >= 0 && team !== undefined && (s.players[r.winner] || {}).team === team); for (const k of (M && M.keepFlags) || []) if (s.flags[k] !== undefined) progress.flags[k] = s.flags[k];
     if (M && won) { progress.done[M.id] = 1; if (r.carry) (progress.carry ||= {})[M.id] = r.carry; } if (s.cfg.lesson !== undefined && (won || r.reason === 'noRecord' || s.cfg.lesson > 0)) progress.lesson = Math.max(progress.lesson, s.cfg.lesson + 1); saveProgress();
-    const R = { result: r, me: s.me, players: s.players, colours: s.colours, ticks: s.view.tick, lesson: s.cfg.lesson, left: s.view.players[s.me] && s.view.players[s.me].left, mission: M, won, reason: r.why || r.reason }; this.lastResult = R; if (r.why !== 'cut') this.scene(won ? 'win' : 'lose'); this.end();
-    if (!M) return this.screens.show('result', R); const c = (won || r.why === 'cut') && !Q.has('nocards') ? this.cardsOf(M, 'close') : [], after = () => this.screens.show('epilogue', R); if (r.why === 'cut') { progress.done[M.id] = 1; saveProgress(); return Camp.cut(this.screens, () => this.toTitle()); } if (c.length) this.screens.show('cards', { cards: c, m: M, then: after }); else after();
+    const R = { result: r, me: s.me, players: s.players, colours: s.colours, ticks: s.view.tick, lesson: s.cfg.lesson, left: s.view.players[s.me] && s.view.players[s.me].left, mission: M, won, reason: r.why || r.reason }; this.lastResult = R; if (!last) this.scene(won ? 'win' : 'lose'); this.end();
+    if (!M) return this.screens.show('result', R); const c = won && !Q.has('nocards') ? this.cardsOf(M, 'close') : [], after = () => this.screens.show('epilogue', R); if (last) { progress.done[M.id] = 1; saveProgress(); return Camp.cut(this.screens, () => this.toTitle()); } if (c.length) this.screens.show('cards', { cards: c, m: M, then: after }); else after();
   }
 
   // ---------------------------------------------------------------- frame loop
@@ -138,7 +142,7 @@ export class App {
     try {
       const alpha = s.advance(dt); if (this.follow) { const f = this.follow, u = Math.min(1, (performance.now() - f.t) / 240), k = 1 - (1 - u) ** 3; this.r.camera.jumpTo(f.fx + (f.x - f.fx) * k, f.fy + (f.y - f.fy) * k, true); if (u >= 1) this.follow = null; }
       this.input.frame(dt); this.r.frame({ view: s.view, prevView: s.prev, alpha, dt: s.paused ? 0 : dt * s.speed / 1000, real: dt / 1000, preview: { select: this.input.sel }, camera: this.r.camera, colors: this.colors, selected: this.input.sel, me: s.me, badges: false }); this.overlay.frame({ alpha, now }); this.hud.update(now); if (!s.paused) { this.radio(now); this.teach.frame(now); }
-      if (s.over()) { this.doneAt ||= now; if (now - this.doneAt > (s.view.result.why === 'cut' ? 0 : 1600)) this.finish(); } this.errs = 0;
+      if (s.over()) { this.doneAt ||= now; if (now - this.doneAt > (isEnding(s.cfg.mission, s.cfg.mission && this.missionNo(s.cfg.mission), s.view.result) ? 0 : 1600)) this.finish(); } this.errs = 0;
     } catch (e) { if (!this.errs) console.error('[so] frame', e); this.errs = (this.errs || 0) + 1; if (this.errs > 40) { this.errs = 0; this.end(); this.screens.show('title'); $('fatal').hidden = false; $('fatal').textContent = t('app.broke'); $('fatal').onclick = () => { $('fatal').hidden = true; }; } }
   }
 }
@@ -146,7 +150,7 @@ export class App {
 async function boot() {
   const app = new App(); window.__so = { app, status, settings, progress }; setLang(settings.lang); document.title = t('app.name'); app.resize();
   for (const ev of ['resize', 'orientationchange']) addEventListener(ev, () => app.resize()); document.addEventListener('fullscreenchange', () => setTimeout(() => app.resize(), 60));
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (app.session) app.togglePause(true); else app.audio && app.audio.suspend(); } else { app.perf.grace(5000); if (!app.session) app.audio && app.audio.resume(); } }); // coming back from a dark screen, slow frames mean nothing
+  addEventListener('pagehide', () => app.input && app.input.abort()); document.addEventListener('visibilitychange', () => { if (app.input) app.input.abort(); if (document.hidden) { if (app.session) app.togglePause(true); else app.audio && app.audio.suspend(); } else { app.perf.grace(5000); if (!app.session) app.audio && app.audio.resume(); } }); // coming back from a dark screen, slow frames mean nothing
   addEventListener('contextmenu', e => e.preventDefault()); addEventListener('gesturestart', e => e.preventDefault()); addEventListener('pointerdown', () => app.unlock(), { capture: true }); reliableTaps($('stage'), id => app.tips.used.has(id));
   addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b) { const at = performance.now(); setTimeout(() => { if (!(app.sndAt >= at - 90)) app.sound('tap'); }, 0); } }, true); // no button is ever mute
   app.m = await loadModules(); window.__soUp = true; preloadRenderer(); setupWorker(app);

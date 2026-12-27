@@ -2,7 +2,7 @@
 import { t, has } from './i18n.js';
 import { dist, clamp } from './geom.js';
 export const LESSONS = [
-  { me: 'man', foes: ['man'], level: 1, dull: true, options: { door: false }, steps: ['order', 'winch', 'buy', 'away', 'far', 'then', 'hook', 'hooked'] },
+  { me: 'man', foes: ['man'], level: 1, dull: true, options: { door: false }, steps: ['order', 'winch', 'buy', 'away', 'far', 'then', 'army', 'hook', 'hooked'] },
   { me: 'man', foes: ['slow'], level: 1, steps: ['sum', 'winch', 'in', 'wait'] },
   { me: 'man', foes: ['fall'], level: 1, steps: ['winch', 'fling'] },
   { me: 'slow', foes: ['man'], level: 1, steps: ['circle', 'will', 'small'] },
@@ -17,22 +17,25 @@ export class Teach {
   constructor(app, known) { const s = app.session, L = app.cfg.lesson; this.app = app; this.done = new Set(); this.steps = L !== undefined ? LESSONS[L].steps.slice() : app.settings.hints && !s.cfg.mission && !s.cfg.watch ? OWN[s.faction].filter(k => !known[k]) : []; this.at = performance.now(); this.wait = 1600; this.cur = null; }
   know(k) { this.done.add(k); if (this.cap && k === 'order') { this.cap = null; this.app.hud.teach(null); } if (this.cur && (this.cur === k || (this.cur === 'far' && k === 'order'))) { this.app.sound('confirm'); this.next(900); } }
   /** A mission shows something itself: one line and the ghost finger from one place to another. */
-  caption(text, v, ms) { this.cap = { text, from: v.point, to: v.to, at: performance.now(), until: performance.now() + (ms || 9000) }; this.app.hud.teach(text); }
-  place(k) { const s = this.app.session, M = s.view.mission || {}, [a, b] = String(k || '').split(':'), id = a === 'squad' ? (M.tags || {})[b] : a === 'star' ? ((M.stars || {})[b] ?? Number(b)) : null, o = a === 'squad' ? s.squad(id) : a === 'star' ? ((M.stars || {})[b] !== undefined ? s.star(id) : s.view.stars[Number(b)]) : null; if (!o) return null; const p = this.app.r.worldToScreen(o.x, o.y); return a === 'squad' ? { x: p.x, y: p.y - 32 } : p; }
+  caption(text, v, ms) { this.cap = { text, from: v.point, to: v.to, wheel: !!v.then, hold: String(v.point || '').startsWith('star:') && !v.to, at: performance.now(), until: performance.now() + (ms || 9000) }; this.app.hud.teach(text); }
+  place(k) { const s = this.app.session, M = s.view.mission || {}, [a, b] = String(k || '').split(':'); if (a === 'at') { const [x, y] = b.split(',').map(Number); if (!Number.isFinite(x) || !Number.isFinite(y)) return null; const q = this.app.r.worldToScreen(x, y), st = this.app.size(); if (q.x > 20 && q.x < st.w - 20 && q.y > 20 && q.y < st.h - 20) return q; const r = this.app.rectOf(this.app.hud.e.mini), R = s.view.field.r * 1.04; return { x: r.x + r.w / 2 * (1 + x / R), y: r.y + r.h / 2 * (1 + y / R) }; /* off the screen: the same place on the small map */ }
+    const id = a === 'squad' ? (M.tags || {})[b] : a === 'star' ? ((M.stars || {})[b] ?? Number(b)) : null, o = a === 'squad' ? s.squad(id) : a === 'star' ? ((M.stars || {})[b] !== undefined ? s.star(id) : s.view.stars[Number(b)]) : null; if (!o) return null; const p = this.app.r.worldToScreen(o.x, o.y); return a === 'squad' ? { x: p.x, y: p.y - 32 } : p; }
   next(ms) { this.steps.shift(); this.cur = null; this.at = performance.now(); this.wait = ms; this.app.hud.teach(null); }
   far(q) { return q.unit !== 'flagship' && (q.eta || 0) >= 30; }
   /** Is there anything on the field yet to do this step with? */
   can(k) {
-    const s = this.app.session, v = s.view, L = s.mine().filter(q => q.unit !== 'flagship'); if (k === 'fling') return v.me.pulled.some(p => !p.fling); if (k === 'far') return L.some(q => this.far(q)); if (k === 'hook' || k === 'together') return L.length > 1; if (k === 'wait') return v.stars.some(o => o.state === 'falling' && o.land - v.tick > 160);
+    const s = this.app.session, v = s.view, L = s.mine().filter(q => q.unit !== 'flagship'); if (k === 'fling') return v.me.pulled.some(p => !p.fling); if (k === 'far') return L.some(q => this.far(q)); if (k === 'hook') return L.length > 3; if (k === 'together') return L.length > 1; if (k === 'army') return true; if (k === 'wait') return v.stars.some(o => o.state === 'falling' && o.land - v.tick > 160);
     if (k === 'buy') return this.app.hud.cells.some(c => s.can({ type: 'buy', unit: c.u }).ok); if (k === 'winch') return v.stars.some(o => o.state === 'free' && s.can({ type: 'winch', star: o.id }).ok); return L.length > 0;
   }
   /** Steps that are seen, not touched. */
-  seen(k) { const s = this.app.session, v = s.view; return k === 'away' ? s.mine().some(q => this.far(q)) : k === 'in' ? v.me.pulled.length > 0 : k === 'hooked' ? v.cores.some(c => c.owner !== s.me && (c.out || (c.hooks || []).some(h => h.owner === s.me && h.on))) : false; }
+  seen(k) { const s = this.app.session, v = s.view; return k === 'army' ? s.mine().filter(q => q.unit !== 'flagship').length > 3 : k === 'away' ? s.mine().some(q => this.far(q)) : k === 'in' ? v.me.pulled.length > 0 : k === 'hooked' ? v.cores.some(c => c.owner !== s.me && (c.out || (c.hooks || []).some(h => h.owner === s.me && h.on))) : false; }
   frame(now) {
     if (this.cap) { const n = now - this.cap.at; if (now > this.cap.until) { this.cap = null; this.app.hud.teach(null); } else if (n > 5500) this.app.hud.teach(null); return; }
     const s = this.app.session, k = this.steps[0]; if (!k || !s.live || this.app.radioUp) { if (this.cur) { this.app.hud.teach(null); this.cur = null; } return; }
     if (!this.cur) { if (now - this.at < this.wait) return; if (this.done.has(k) && k !== 'far') return this.next(300); if (!this.can(k)) return; this.cur = k; this.at = now; }
     if (this.seen(k)) { this.app.sound('confirm'); return this.next(900); }
+    if (k === 'hooked' && now - this.at > 4000) { const f = s.view.cores.find(o => o.owner !== s.me && !o.out), near = f && s.mine().some(q => q.unit !== 'flagship' && (q.pending || (q.order && dist(q.order, f) < 2000) || dist(q, f) < 2000)); if (!near) { this.steps.unshift(...(s.mine().length > 4 ? ['hook'] : ['army', 'hook'])); this.done.delete('hook'); this.done.delete('army'); this.cur = null; this.at = now; this.wait = 0; return; } } // beaten back: once more
+    if (this.app.input.ptrs.size) return; // nobody talks while the finger is busy
     const n = now - this.at, r = n < AGAIN ? 0 : (n - AGAIN) % ROUND, two = has('teach2.' + k) ? 'teach2.' + k : 'teach.' + k; this.app.hud.teach(n < 5500 ? t('teach.' + k) : n >= AGAIN && r < 5500 ? t(two) : null);
     // nothing in the picture to show it with: go where there is
     if (n > 4000 && !WATCH.has(k) && !this.app.input.main && !this.app.follow && now - (this.app.movedAt || 0) > 2500 && now - (this.back || 0) > 4000 && !this.path(k)) {
@@ -44,7 +47,7 @@ export class Teach {
     const s = this.app.session, w = o => this.app.r.worldToScreen(o.x, o.y), st = this.app.size(), on = p => p.x > 120 && p.x < st.w - 190 && p.y > 70 && p.y < st.h - 40, mid = p => ({ x: clamp(p.x, 130, st.w - 200), y: clamp(p.y, 90, st.h - 60) }), c = s.core();
     if (k === 'winch') { const o = s.view.stars.filter(o => o.state === 'free').map(o => ({ p: w(o), d: c ? dist(o, c) : 0 })).filter(x => on(x.p)).sort((a, b) => a.d - b.d)[0]; return o && { a: o.p, hold: true }; }
     if (k === 'fling') { const p = c && w(c); return p && on(p) ? { a: p, b: mid({ x: p.x + 130, y: p.y }), hold: true } : null; }
-    if (k === 'buy') { const e = this.app.hud.cells[0], r = e && this.app.rectOf(e.el); return r && { a: { x: r.x + r.w / 2, y: r.y + r.h / 2 }, tap: true }; }
+    if (k === 'buy' || k === 'army') { const e = this.app.hud.cells.find(c => s.can({ type: 'buy', unit: c.u }).ok), r = e && this.app.rectOf(e.el); return r && { a: { x: r.x + r.w / 2, y: r.y + r.h / 2 }, tap: true }; }
     if (k === 'sum') { const r = this.app.rectOf(this.app.hud.e.bd); return { a: { x: r.x + r.w / 2, y: r.y + r.h / 2 }, tap: true }; } if (WATCH.has(k)) return null;
     const mini = o => { const r = this.app.rectOf(this.app.hud.e.mini), R = s.view.field.r * 1.04; return { x: r.x + r.w / 2 * (1 + o.x / R), y: r.y + r.h / 2 * (1 + o.y / R) }; };
     if (k === 'hook') { const f = s.view.cores.find(o => o.owner !== s.me && !o.out), r = this.app.rectOf(this.app.hud.e.all); return f ? { a: { x: r.x + r.w / 2, y: r.y + r.h / 2 }, b: mini(f) } : null; }
@@ -56,7 +59,7 @@ export class Teach {
     const L = w({ x: 0, y: 0 }), d = dist(b, L) || 1, to = mid({ x: b.x + (L.x - b.x) / d * 190, y: b.y + (L.y - b.y) / d * 130 }); return { a: b, b: to, wheel: k === 'then' };
   }
   draw(ov, now) {
-    const C = this.cap; if (this.app.input.aim || this.app.hud.card || (C ? !C.from : !this.cur || (now - this.at < SHOW && !(this.cur === 'together' && this.app.input.marks().length)))) return; const at = C ? C.at : this.at, a0 = C && this.place(C.from), b0 = C && C.to && this.place(C.to), P = C ? a0 && { a: a0, b: b0 || undefined, tap: !b0 } : this.path(this.cur); if (!P) return; const g = ov.g, u = ((now - at) % 2600) / 2600, k = clamp(P.hold ? (u - 0.45) / 0.3 : (u - 0.15) / 0.45, 0, 1), e = k * k * (3 - 2 * k), a = P.b ? { x: P.a.x + (P.b.x - P.a.x) * e, y: P.a.y + (P.b.y - P.a.y) * e } : P.a;
+    const C = this.cap; if (this.app.input.aim || this.app.hud.card || (C ? !C.from : !this.cur || (now - this.at < SHOW && !(this.cur === 'together' && this.app.input.marks().length)))) return; const at = C ? C.at : this.at, a0 = C && this.place(C.from), b0 = C && C.to && this.place(C.to), P = C ? a0 && { a: a0, b: b0 || undefined, tap: !b0 && !C.hold, hold: C.hold, wheel: C.wheel && !!b0 } : this.path(this.cur); if (!P) return; const g = ov.g, u = ((now - at) % 2600) / 2600, k = clamp(P.hold ? (u - 0.45) / 0.3 : (u - 0.15) / 0.45, 0, 1), e = k * k * (3 - 2 * k), a = P.b ? { x: P.a.x + (P.b.x - P.a.x) * e, y: P.a.y + (P.b.y - P.a.y) * e } : P.a;
     g.globalAlpha = Math.min(1, u * 8, (1 - u) * 6); g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.6; const r = dist(P.a, a);
     if (P.ring) { g.beginPath(); g.ellipse(P.a.x, P.a.y, Math.max(4, r), Math.max(3, r * 0.8), 0, 0, 7); g.stroke(); } else if (P.b) { g.setLineDash([4, 6]); g.beginPath(); g.moveTo(P.a.x, P.a.y); g.lineTo(a.x, a.y); g.stroke(); if (P.sling) { g.setLineDash([2, 7]); g.beginPath(); g.moveTo(P.a.x, P.a.y); g.lineTo(P.a.x + P.sling.x * r * 3.2, P.a.y + P.sling.y * r * 3.2); g.stroke(); } g.setLineDash([]); }
     if (P.hold) { g.lineWidth = 3; g.beginPath(); g.arc(P.a.x, P.a.y, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(u / 0.42, 0, 1)); g.stroke(); } if (P.wheel && u > 0.62) for (let i = 0; i < 4; i++) { const x = Math.PI / 2 * i; g.beginPath(); g.arc(P.b.x, P.b.y, 46, x - 0.6, x + 0.6); g.stroke(); }

@@ -6,6 +6,7 @@ import { mmss } from './geom.js';
 import { backdrop } from './backdrop.js';
 import { LESSONS } from './teach.js';
 import * as Camp from './campaign.js';
+import { isEnding } from './ending.js';
 const FACTIONS = ['man', 'slow', 'fall'];
 /** The mark of a people: a window, a closed ring, a curve that falls. */
 export function mark(f, size = 30) {
@@ -75,7 +76,7 @@ export class Screens {
   // ---------------------------------------------------------------- the campaign's screens live in campaign.js
   cards(x) { return Camp.cards(this, x); }
   epilogue(R) { return Camp.epilogue(this, R); }
-  ending(x) { return Camp.ending(this, x); }
+  ending(x) { const R = this.app.lastResult; if (!(R && isEnding(R.mission, R.mission && this.app.missionNo(R.mission), R.result)) && !this.app.finishedCampaign()) { console.warn('[so] the ending was asked for by something that is not mission 9'); return this.title(); } return Camp.ending(this, x); }
   recordScreen(x) { return Camp.recordScreen(this, x); }
   call(n, x) { const A = this.app.audio; try { return A && A[n] ? A[n](x) : null; } catch (e) { console.warn('[so] audio', e); return null; } }
 
@@ -94,5 +95,5 @@ export function chart(c, R) {
   const end = Math.max(rec.endTick || 0, M[M.length - 1][0]), n = R.players.length, top = Math.max(12, ...M.map(m => Math.max(...m.slice(1, 1 + n)))) * 1.15, x0 = 30, X = k => x0 + k / end * (W - x0 - 12), Y = v => H - 24 - v / top * (H - 46);
   g.font = `12px ${FONT}`; g.textBaseline = 'middle'; const st = top > 60 ? 20 : top > 28 ? 10 : 5; for (let v = 0; v <= top; v += st) { g.fillStyle = 'rgba(176,204,255,.13)'; g.fillRect(x0, Y(v), W - x0 - 12, 1); g.fillStyle = COL.dim; g.textAlign = 'right'; g.fillText(v, x0 - 7, Y(v)); } g.textAlign = 'center'; const step = end > 9600 ? 2400 : 1200; for (let k = step; k < end - step * 0.25; k += step) { g.fillStyle = COL.dim; g.fillText(mmss(k / 20), X(k), H - 9); }
   if (rec.doorTick) { const x = X(rec.doorTick), r = x > W * 0.6; g.fillStyle = 'rgba(238,243,251,.06)'; g.fillRect(x, 16, W - 12 - x, H - 40); g.fillStyle = 'rgba(238,243,251,.9)'; g.fillRect(x - 0.5, 16, 1, H - 40); g.textAlign = r ? 'right' : 'left'; g.fillStyle = COL.paper; g.fillText(t('result.door', { t: mmss(rec.doorTick / 20) }), x, 8); }
-  for (let k = n - 1; k >= 0; k--) { const q = (k + R.me) % n, col = R.colours[q], mine = q === R.me; g.beginPath(); let last = 0; M.forEach((m, i) => { const v = m[1 + q]; if (i) { g.lineTo(X(m[0]), Y(last)); g.lineTo(X(m[0]), Y(v)); } else g.moveTo(X(m[0]), Y(v)); last = v; }); g.strokeStyle = col; g.lineWidth = mine ? 3 : 1.8; g.lineJoin = 'round'; if (!mine) g.setLineDash(k === 1 ? [7, 4] : [2, 4]); g.stroke(); g.setLineDash([]); if (mine) { g.lineTo(X(end), Y(0)); g.lineTo(X(0), Y(0)); g.closePath(); g.fillStyle = rgba(col, 0.1); g.fill(); } }
+  for (let k = n - 1; k >= 0; k--) { const q = (k + R.me) % n, col = R.colours[q], mine = q === R.me; g.beginPath(); let last = 0; M.forEach((m, i) => { const v = m[1 + q]; if (i) { g.lineTo(X(m[0]), Y(last)); g.lineTo(X(m[0]), Y(v)); } else g.moveTo(X(m[0]), Y(v)); last = v; }); g.strokeStyle = col; g.lineWidth = mine ? 2 : 1.25; g.lineJoin = 'round'; if (!mine) g.setLineDash(k === 1 ? [7, 4] : [2, 4]); g.stroke(); g.setLineDash([]); if (mine) { g.lineTo(X(end), Y(0)); g.lineTo(X(0), Y(0)); g.closePath(); g.fillStyle = rgba(col, 0.1); g.fill(); } }
 }
