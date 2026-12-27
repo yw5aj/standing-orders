@@ -19,7 +19,7 @@ export class Input {
   // ---------------------------------------------------------------- what is under the finger
   /** Nearest thing on the ground within reach; f filters. */
   near(list, p, f, rad) { let b = null, bd = rad; for (const o of list) if (f(o)) { const q = this.app.r.worldToScreen(o.x, o.y), d = dist(p, q); if (d < bd) { bd = d; b = o; } } return b && { o: b, d: bd }; }
-  squadAt(p, f, rad = GRAB) { let b = null, bd = rad; for (const k of this.app.overlay.badges) if (f(k.q)) { const d = Math.min(dist(p, k), dist(p, { x: k.bx, y: k.by })); if (d < bd) { bd = d; b = k.q; } } return b && { o: b, d: bd }; }
+  squadAt(p, f, rad = GRAB) { let b = null, bd = rad; for (const k of this.app.overlay.badges) if (f(k.q)) { const d = Math.min(dist(p, k), dist(p, { x: k.bx, y: k.by })) - (this.sel.includes(k.q.id) ? 9 : 0); if (d < bd) { bd = d; b = k.q; } } return b && { o: b, d: bd }; }
   starAt(p, rad = GRAB) { return this.near(this.s.view.stars, p, o => o.state === 'free' || o.state === 'winched', rad); }
 
   // ---------------------------------------------------------------- pointers

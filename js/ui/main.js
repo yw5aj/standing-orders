@@ -138,7 +138,7 @@ export class App {
       const alpha = s.advance(dt); if (this.follow) { const f = this.follow, u = Math.min(1, (performance.now() - f.t) / 240), k = 1 - (1 - u) ** 3; this.r.camera.jumpTo(f.fx + (f.x - f.fx) * k, f.fy + (f.y - f.fy) * k, true); if (u >= 1) this.follow = null; }
       this.input.frame(dt); this.r.frame({ view: s.view, prevView: s.prev, alpha, dt: s.paused ? 0 : dt * s.speed / 1000, real: dt / 1000, preview: { select: this.input.sel }, camera: this.r.camera, colors: this.colors, selected: this.input.sel, me: s.me, badges: false }); this.overlay.frame({ alpha, now }); this.hud.update(now); if (!s.paused) { this.radio(now); this.teach.frame(now); }
       if (s.over()) { this.doneAt ||= now; if (now - this.doneAt > (s.view.result.why === 'cut' ? 0 : 1600)) this.finish(); } this.errs = 0;
-    } catch (e) { if (!this.errs) console.error('[so] frame', e); this.errs = (this.errs || 0) + 1; }
+    } catch (e) { if (!this.errs) console.error('[so] frame', e); this.errs = (this.errs || 0) + 1; if (this.errs > 40) { this.errs = 0; this.end(); this.screens.show('title'); $('fatal').hidden = false; $('fatal').textContent = t('app.broke'); $('fatal').onclick = () => { $('fatal').hidden = true; }; } }
   }
 }
 

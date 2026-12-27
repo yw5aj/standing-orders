@@ -5,7 +5,7 @@ const { triggers, say, T, talk, story, key } = book('m9');
 const DAY0 = 28865, tickOf = (day) => Math.round((day * 10 - DAY0) / 0.3); // 0.03 days a tick
 export const SEND = tickOf(3221.605), RIM = tickOf(3239.626), BACK = tickOf(3246.336), END = tickOf(3247.299);
 const T_ = (day, id, acts) => triggers.push({ id, if: { at: tickOf(day) }, do: acts });
-const letter = (day, id, k, k12) => { triggers.push({ id, if: all({ at: tickOf(day) }, not({ flag: 'ship' })), do: say('', k, { kind: 'letter', ms: 8000 }) }, { id: id + '12', if: all({ at: tickOf(day) }, { flag: 'ship' }), do: say('', k12, { kind: 'letter', ms: 8000 }) }); };
+const letter = (day, id, k, k12) => { triggers.push({ id, if: all({ at: tickOf(day) }, not({ flag: 'ship' })), do: say('luo', k, { kind: 'letter', ms: 8000 }) }, { id: id + '12', if: all({ at: tickOf(day) }, { flag: 'ship' }), do: say('luo', k12, { kind: 'letter', ms: 8000 }) }); };
 
 T_(2887, 'level', say('ding', 'level'));
 letter(2922, 'let1', 'letter', 'letter12'); T_(2928, 'calm', say('ding', 'calm'));

@@ -16,7 +16,7 @@ STONES.forEach(([s]) => triggers.push({ id: 'walk' + s, if: { at: sec(s + 3) }, 
 T('drift', { at: sec(97) }, [say('ding', 'drift', { ...P(12, -10) })]);
 
 triggers.push({ id: 'peace', do: [truce(0), truce(1), truce(2), { lend: [...A, ...F].map((tag) => ({ tag, to: 0 })) }, { reveal: { p: 0, x: 0, y: 0, r: U(70) } }] }); // for once all three look at the same map
-talk('start', { at: sec(1) }, [[0, 'largo', 'me', { ...P(14, 0), look: true }], [0.6, 'feng', 'years'], [0.8, 'largo', 'scatter'], [0.6, 'ruta', 'sum'], [0.6, 'feng', 'two', { ...P(30, 16), look: true }], [1.2, '', 'letter', { kind: 'letter', ms: 8000 }]]);
+talk('start', { at: sec(1) }, [[0, 'largo', 'me', { ...P(14, 0), look: true }], [0.6, 'feng', 'years'], [0.8, 'largo', 'scatter'], [0.6, 'ruta', 'sum'], [0.6, 'feng', 'two', { ...P(30, 16), look: true }], [1.2, 'luo', 'letter', { kind: 'letter', ms: 8000 }]]);
 T('sent', { at: sec(SENT) }, [{ ring: { id: 'truce', ticks: sec(THERE - SENT), x: 0, y: 0, max: U(44) } }, say('ding', 'sent')]);
 talk('list', { at: sec(64) }, [[0, 'plumb', 'list'], [0.3, 'ding', 'read', { ...P(12, -10), look: true }], [0.3, 'plumb', 'help'], [0.3, '', 'tHelp', { vars: { point: 'squad:la' } }]]);
 talk('tow', { at: sec(130) }, [[0, 'marit', 'tow']]);
@@ -26,7 +26,7 @@ if (SEEN < 340) throw new Error('m7: the news comes too early');
 talk('ours', { at: sec(SEEN - 12) }, [[0, 'ding', 'ours'], [2, { kill: 'lwinch' }, say('ding', 'seven', { ...P(30, 16), look: true })], [1, 'ding', 'asTold'], [1.4, 'feng', 'build'], [6, 'largo', 'obedient', { ...P(14, 0), look: true }], [1.2, 'plumb', 'cannot'],
   [1, truce(0, false), truce(1, false), truce(2, false), { lend: [...A, ...F].map((tag) => ({ tag, off: true })) }, { ring: [0, 1, 2].map((i) => ({ id: 'war' + i, ticks: sec(5 + i), x: 0, y: 0 })) }, flag('war'), timer('war', 50, key('gAfter')), { ai: A.map((tag) => ({ tag, mode: 'hunt' })) }]]);
 triggers.push({ id: 'warWave', if: done('ours.'), delay: sec(10), do: { spawn: [at(2, 'mote', 34, 6, { tag: 'wa', ai: { mode: 'core', p: 0 } }), at(2, 'bulk', 34, 9, { tag: 'wb', ai: { mode: 'core', p: 0 } }), at(1, 'shard', -2, 14, { tag: 'wc' })] } });
-talk('twelve', all({ flag: 'ship' }, { at: sec((2433 - 2165) / 0.6) }), [[0, '', 'left12', { kind: 'letter', ms: 8000 }], [1, 'ding', 'twelve']]);
+talk('twelve', all({ flag: 'ship' }, { at: sec((2433 - 2165) / 0.6) }), [[0, 'luo', 'left12', { kind: 'letter', ms: 8000 }], [1, 'ding', 'twelve']]);
 T('over', all({ flag: 'war' }, { timer: 'war' }), [{ goal: 'after' }, { timerOff: 'war' }]);
 triggers.push({ id: 'win', if: any(all(done('over'), not({ flag: 'ship' })), all(done('over'), done('twelve.'))), delay: sec(2), do: { win: 0, why: 'list' } }, mend(1));
 // who was hit by a stone that stood on the list

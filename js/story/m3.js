@@ -14,6 +14,15 @@ talk('plumb', all({ flag: 'in' }, done('sill.')), [
 ]);
 talk('fell', { since: ['plumb~', sec(42.5)] }, [[0, 'marit', 'oath'], [0.6, 'plumb', 'right'], [0.6, 'feng', 'name'],
   [2, { rain: [drop(EAST, 100, 'stone', { shown: 20 }), drop(EAST, 100, 'stone', { shown: 20, dx: 3, dy: 2 }), drop(EAST, 101, 'needle', { shown: 20, dx: -3 })] }, say('plumb', 'east', { ...P(22, -2), look: true })], [0.5, 'ruta', 'why'], [0.5, 'plumb', 'fall']]);
+// they land on a star and pull as well. Three near stars are left for us, and we need four: drive them off a rope, or go east after all
+const thieves = (n, i, units) => units.map((unit, k) => at(1, unit, STARS[i][1] + (k ? 1.6 : -1.2), STARS[i][2] + (k ? -1 : 1.2), { tag: `t${n}${k}`, hpPct: 80 }));
+[[1, 3, 4, ['needle', 'shard']], [2, 4, 40, ['stone', 'shard']]].forEach(([n, i, s, units]) => {
+  T('steal' + n, all({ since: ['plumb~', sec(s)] }, not({ star: { i, state: 'core' } })), [{ spawn: thieves(n, i, units) }, { order: { tag: `t${n}0`, type: 'winch', star: star(i) } }]);
+  triggers.push({ id: 'pull' + n, if: all(done('steal' + n), { alive: `t${n}0` }, not({ star: { i, state: 'core' } })), repeat: sec(3), do: { order: { tag: `t${n}0`, type: 'winch', star: star(i) } }, until: { star: { i, by: 1 } } });
+  T('theirs' + n, { star: { i, state: 'core', by: 1 } }, [flag('gone' + n)]);
+});
+talk('rope', { since: ['steal1', sec(10)] }, [[0, 'ruta', 'rope', { ...P(3, -13), look: true }], [0.4, 'feng', 'take']]);
+T('short', all({ flag: 'gone1' }, { flag: 'gone2' }, (q) => q.flags.in < 4), [say('ruta', 'short')], { delay: sec(2) });
 talk('cook', { since: ['fell~', sec(45)] }, [[0, 'ding', 'cook'], [0.4, 'ruta', 'tell']]);
 // it keeps throwing: at the ropes, always told in time on the glass
 [[62, 3, 'shard', 1], [84, 4, 'needle', 0], [104, 2, 'stone', 1], [128, 4, 'shard', 1], [150, 3, 'needle', 1], [176, 4, 'stone', 0], [200, 4, 'shard', 1], [230, 3, 'stone', 1], [262, 4, 'needle', 1]].forEach(([s, i, unit, leave], k) =>
@@ -31,7 +40,7 @@ export default {
     still: true, day: 7215, fall: true, deny: ['fling', 'ignite', 'leave', 'ceasefire'], flags: { in: 0 }, flag: 'flag', players: [{ money: 160, cap: 300 }, { money: 0 }],
     squads: [at(0, 'flagship', -16, 0, { tag: 'flag', then: 'hold' }), at(0, 'picket', -12, -3, { tag: 'marit' }), at(0, 'frigate', -12, 3, { tag: 'first' }), at(0, 'tug', -16, 5, { tag: 'tug' })],
   },
-  names: { flag: 'flagship', marit: 'marit', first: 'first', tug: 'feng' },
+  names: { flag: 'flagship', marit: 'marit', first: 'first', tug: 'feng', t10: 'plumb', t11: 'plumb', t20: 'plumb', t21: 'plumb' },
   goals: [{ id: 'pull', key: key('gPull'), count: { flag: 'in', of: 4 } }],
   triggers, lose: any({ out: 0 }, all(dead('flag', 'marit', 'first', 'tug'), { fewer: [0, 1] }), { at: sec(900) }),
   wonKey: [{ if: 'east', key: key('wonEast') }],

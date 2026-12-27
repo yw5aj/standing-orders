@@ -63,13 +63,13 @@ const LONE = { title: 1 }; // sets that are one piece going round
 const FORM = { man: ['theme', '', 'theme2', 'none', 'theme', ''], slow: ['theme', '', 'theme', 'none'], fall: ['theme', 'none', 'theme', ''] };
 
 /** Layer levels in dB (absent = silent) for one moment of a match. Exported for the test tool. */
-export function mix({ faction, state, pass = 0, last = false }) {
+export function mix({ faction, state, pass = 0, fight = 0, last = false }) {
   const S = { calm: 0, tension: 1, battle: 2, fury: 3 }[state], song = FORM[faction][pass % FORM[faction].length], m = {};
   if (S || song !== 'none') m.bed = [0, -2, -7, -9][S];
   if (S < 2 && song && song !== 'none') m[song] = [0, -1][S];
   if (faction === 'man' && S === 0 && !song) m.kettle = 0;
   if (S === 1) m.tension = 0;
-  if (S >= 2) { m.battle = 0; if (S === 3) m.fury = 0; if (faction === 'man') { if (pass % 3 !== 2) m.lead = S === 3 ? 1 : 0; } else if (song === 'theme') m.theme = -2; }
+  if (S >= 2) { m.battle = 0; if (S === 3) m.fury = 0; if (faction === 'man') { if (fight % 3 !== 2) m.lead = S === 3 ? 1 : 0; } else if (song === 'theme') m.theme = -2; }
   if (last) for (const n of LAST) m[n] = [-2, -2, -5, -5][S]; // the last mission: all three are here
   return m;
 }
@@ -231,7 +231,7 @@ export function createAudio(opts = {}) {
   /** the first tick tells which mission this is, so the music waits for it (or 0.4 s) */
   function ensure() { const set = mood.faction; if (want_ !== 'match' || !set || ended || !G || (cur && cur.set === set)) return; startSet(set); }
   function startSet(set) {
-    if (!G || (cur && cur.set === set)) return; stopMusic(1.2); stopPieces(0.6); wake(0.05);
+    if (!G || !SETS[set] || (cur && cur.set === set)) return; stopMusic(1.2); stopPieces(0.6); wake(0.05);
     const d = SETS[set]; cur = { set, d, bar: d.bar * 60 / d.bpm, t0: 0, stems: {} };
     prepare(set); if (LONE[set]) { toneStep = -1; toneTo({ step: 0, level: -3 }); } else toneNow(); if (mission && !LONE[set]) open(mission); update();
   }
@@ -265,7 +265,7 @@ export function createAudio(opts = {}) {
     const rising = up[s] > up[mood.state]; if (s !== mood.state) { mood.state = s; mood.since = t; cur.fast = rising; }
     const bar = cur.bar, next = k => cur.t0 + Math.max(0, Math.ceil((t + 0.05 - cur.t0) / (bar * k)) * bar * k);
     const themeLen = (cur.d.stems.theme?.beats ?? 32) * 60 / cur.d.bpm, pass = Math.floor((next(1) - cur.t0 + 0.6) / themeLen);
-    const m = mix({ faction: cur.set, state: mood.state, pass: Math.max(0, pass), last: mission === 'm9' }); for (const n of Object.keys(cur.stems)) m[n] ??= null;
+    const m = mix({ faction: cur.set, state: mood.state, pass: Math.max(0, pass), fight: Math.floor(Math.max(0, t - mood.since) / themeLen), /* a fight opens with the tune, and after two rounds it holds its breath for one */ last: mission === 'm9' }); for (const n of Object.keys(cur.stems)) m[n] ??= null;
     for (const [n, lv] of Object.entries(m)) {
       const st = cur.stems[n], want = lv === null ? null : lv; if (st ? st.level === want : want === null) continue;
       const leaving = want === null, sung = n === 'theme' || n === 'theme2' || n === 'lead', k = leaving && !cur.fast && !sung ? 2 : 1;
@@ -275,7 +275,7 @@ export function createAudio(opts = {}) {
   }
   function playPiece(n) { stopMusic(0.8); stopPieces(0.5); wake(0.05); want_ = n; want('p/' + n, 0).then(b => { if (b && G && want_ === n) playOnce(n, { at: now() + 0.4, loop: PIECES[n].loop !== false }); }); }
   function scene(n, o = {}) {
-    view_++;     if (n === 'match') { newMatch(); if (o.faction) mood.faction = o.faction; mission = o.mission ?? null; want_ = 'match'; ended = false; if (mood.faction) { if (cur) stopMusic(0.6); startSet(mood.faction); } }
+    view_++; if (n === 'match') { newMatch(); if (o.faction) mood.faction = o.faction; mission = o.mission ?? null; want_ = 'match'; ended = false; if (mood.faction) { if (cur) stopMusic(0.6); startSet(mood.faction); } }
     else if (n === 'title') { want_ = 'title'; ended = false; mission = null; mood.faction = null; startSet('title'); }
     else if (n === 'outside' || n === 'noRecord') outside(n === 'outside' ? OUTSIDE : BRIEF);
     else if (n === 'win' || n === 'lose') { if (ended && (want_ === n || want_ === 'after' || want_ === 'outside')) return; ended = true; if (mission === 'm9') outside(); else playPiece(n === 'win' && mission ? 'after' : n); }

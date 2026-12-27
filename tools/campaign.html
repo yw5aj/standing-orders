@@ -1,0 +1,10 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../css/fonts.css"><link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../css/campaign.css"></head>
+<body><div id="stage" style="width:100%;height:100%"><canvas id="gl"></canvas><div id="hud" hidden></div><div id="screen"></div></div>
+<script type="module">
+// The campaign's screens alone: no renderer, no sim. ?lang=en
+import * as C from '../js/ui/campaign.js'; import * as H from '../js/ui/campaign_hud.js'; import { register, setLang, t, has } from '../js/ui/i18n.js'; import { progress, settings } from '../js/ui/settings.js'; import { h } from '../js/ui/dom.js'; import * as story from '../js/story/index.js';
+register(story.i18n); const Q = new URLSearchParams(location.search), lang = Q.get('lang') || 'zh'; setLang(lang); settings.lang = lang; progress.flags = {}; delete progress.sign; const st = document.getElementById('stage'); st.style.setProperty('--vh', innerHeight + 'px'); st.classList.toggle('short', innerHeight < 385 || innerWidth < 800);
+const log = [], root = document.getElementById('screen'), app = { m: { story, missions: story.missions }, audio: new Proxy({}, { get: (o, n) => x => { log.push([n, x]); } }), sound: n => log.push(['ui', n]), scene: n => log.push(['scene', n]), missions: () => story.missions, missionNo: m => story.missions.indexOf(m) + 1, nextMission: m => story.missions[story.missions.indexOf(m) + 1], who: k => t('story.who.' + k), mText: (m, f, q) => { const k = `story.${m.id}.${f}`; return has(k) ? t(k) : q ? '' : f; }, startMission() {}, restart() {}, toTitle() { log.push(['title']); } };
+const S = { app, root, stop: null, show(n, arg) { this.stop && this.stop(); this.stop = null; root.replaceChildren(); if (n) root.append(C[n](this, arg)); }, b: (c, k, go) => h('button.' + c, { type: 'button', on: { click: go } }, k) };
+window.T = { C, H, S, app, log, progress, story, root, M: story.missions, h }; window.ready = true;
+</script></body></html>
