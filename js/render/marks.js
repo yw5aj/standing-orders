@@ -49,7 +49,7 @@ void main(){ float r = length(vP), k = floor(fC.x + 0.5), a = 0.0; vec3 c = fB.r
   else if(k < 3.5){ float p = fC.y, an = atan(vP.y, vP.x); float ray = pow(texture(uTile, vec2(an*0.3183 + fC.z, r*0.25 - p*0.2)).g, 3.0)*1.6; float d = r - p*0.9; a = exp(-r*r*mix(60.0, 9.0, p))*(1.0 - p)*2.2 + exp(-d*d*1500.0)*(1.0 - p)*(1.0 - p)*0.45 + ray*exp(-r*5.0)*(1.0 - p)*(1.0 - p)*smoothstep(p + 0.25, p, r)*0.8; a *= edge; }
   else if(k < 4.5){ a = exp(-r*r*26.0)*1.4 + exp(-abs(vP.y)*46.0)*exp(-vP.x*vP.x*6.0)*0.8; a *= edge; }
   else if(k < 5.5){ float px = 1.5/fS; a = 1.0 - smoothstep(0.50 - px, 0.50 + px, r); float g = (r - 0.525)/(0.012 + px); o = vec4(outc(c*exp(-g*g)*fB.a), max(a, 0.0)); return; }
-  else if(k > 6.5){ float an = atan(vP.y, vP.x) - fC.y, ca = cos(an), t = r/0.86 - 1.0, to = pow(0.5 + 0.5*ca, 5.0), ag = pow(0.5 - 0.5*ca, 9.0), px = 1.2/fS, g = (t - 0.03*to + 0.04*ag)/(0.008 + 0.02*to + px); a = exp(-g*g)*(0.16 + 1.9*to + 0.75*ag) + exp(-abs(t)*18.0)*to*0.25; a *= smoothstep(0.995, 0.93, r); }
+  else if(k > 6.5){ float an = atan(vP.y, vP.x) - fC.y, ca = cos(an), t = r/0.86 - 1.0, to = pow(0.5 + 0.5*ca, 5.0), ag = pow(0.5 - 0.5*ca, 9.0), px = 1.2/fS, g = (t - 0.03*to + 0.04*ag)/((0.008 + 0.02*to)*(1.0 - fC.z) + px*(1.0 - 0.35*fC.z)); a = exp(-g*g)*(0.16 + 1.9*to + 0.75*ag) + exp(-abs(t)*18.0)*to*0.25; a *= smoothstep(0.995, 0.93, r); }
   else { a = exp(-abs(vP.x)*34.0)*exp(-vP.y*vP.y*2.6)*edge; }
   a *= fB.a; o = vec4(outc(c*a), 0.0); }`;
 
@@ -57,7 +57,7 @@ export class Marks {
   constructor(sh) { const O = { ...OVER, depthTest: false }; this.beam = new Inst(quad(), raw(sh, BV, BF, { ...OVER, side: 2 }), 1400, 4, 8); this.mark = new Inst(quad(), raw(sh, DV, DF, { ...O, side: 2 }), 260, 3, -3); this.glow = new Inst(quad(), raw(sh, SV, SF, OVER), 1600, 3, 10); this.glowB = new Inst(quad(), raw(sh, SV, SF, O), 300, 3, 2); this.line = new Inst(quad(), raw(sh, BV, BF, { ...O, side: 2 }), 700, 4, 30); this.main = [this.beam, this.mark, this.glow, this.line]; this.back = [this.glowB]; }
   begin() { for (const b of [...this.main, ...this.back]) b.n = 0; }
   b(k, a, b, w, hex, al = 1, { p = 0, q = 1, taper = 1, min = .8, over = false } = {}) { const c = typeof hex === 'number' ? lin(hex) : hex; (over ? this.line : this.beam).put(a[0], a[1], a[2], w, b[0], b[1], b[2], k, c[0], c[1], c[2], al, p, q, taper, min); }
-  d(k, x, z, r, hex, al = 1, p = 0, q = -9, y = 0) { const c = typeof hex === 'number' ? lin(hex) : hex; this.mark.put(x, y, z, r, c[0], c[1], c[2], al, k, p, q, 0); }
+  d(k, x, z, r, hex, al = 1, p = 0, q = -9, y = 0) { const c = typeof hex === 'number' ? lin(hex) : hex; this.mark.put(x, y, z, r, c[0], c[1], c[2], al * (this.mute ?? 1), k, p, q, 0); }
   g(k, x, y, z, s, hex, al = 1, { p = 0, q = 0, back = false, near = 0 } = {}) { const c = typeof hex === 'number' ? lin(hex) : hex; (back ? this.glowB : this.glow).put(x, y, z, s, c[0], c[1], c[2], al, k, p, q, near); }
   flush() { for (const b of [...this.main, ...this.back]) b.flush(); }
   dispose() { for (const b of [...this.main, ...this.back]) b.dispose(); }

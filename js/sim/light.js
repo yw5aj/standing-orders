@@ -66,14 +66,15 @@ export function deliverEvents(g) {
   g.pend = rest;
 }
 function learn(g, p, e) { // what a player now knows for good, and what is paid when the news comes
-  const pl = g.players[p], k = pl.know, off = (id) => { for (const L of k.stars) { const i = L.indexOf(id); if (i >= 0) L.splice(i, 1); } delete k.fling[id]; };
+  const pl = g.players[p], k = pl.know, off = (id) => { for (const L of k.stars) { const i = L.indexOf(id); if (i >= 0) L.splice(i, 1); } delete k.fling[id]; delete pl.flings[id]; };
   if (e.type === 'starIn') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); k.stars[e.owner].push(e.star); k.in[e.star] = 1; pl.fresh = true; if (e.owner === p) { pl.money += e.pay || 0; soon(g, pl, e.dm); } }
   if (e.type === 'flingStart') k.fling[e.star] = 1; if (e.type === 'flingStop') delete k.fling[e.star];
   if (e.type === 'starFell') { k.log.push({ t: e.tick, dm: e.dm }); k.fell[e.star] = 1; pl.fresh = true; }
   if (e.type === 'starOut') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); k.in[e.star] = 1; pl.fresh = true; if (e.owner === p) soon(g, pl, e.dm); }
   if (e.type === 'starTorn') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); delete k.in[e.star]; k.seen[e.star] = { t: e.tick, x: e.x, y: e.y, st: 'free', by: -1, on: false, prog: 0 }; pl.fresh = true; if (e.owner === p) soon(g, pl, e.dm); }
   if (e.type === 'stand') { k.stood[e.owner] = 1; pl.fresh = true; }
-  if (e.type === 'coreOut') { k.log.push({ t: e.tick, dm: -e.mass }); k.out[e.owner] = 1; k.stars[e.owner] = []; pl.fresh = true; }
+  if (e.type === 'coreOut') { k.log.push({ t: e.tick, dm: -e.mass }); k.out[e.owner] = 1; k.stars[e.owner] = []; if (e.owner === p) pl.flings = {}; pl.fresh = true; }
+  if (e.type === 'truce') k.truce[e.owner] = e.on ? 1 : 0;
   if (e.type === 'reward' && e.to === p) pl.money += e.pay;
 }
 function soon(g, pl, dm) { const G = pl.guess; if (!G) return; const rest = Math.max(0, G.at - g.tick), m = Math.max(1, G.mass); pl.sooner = Math.max(0, pl.sooner + Math.round(rest * (dm > 0 ? 1 - Math.sqrt(m / (m + dm)) : Math.sqrt(m / Math.max(1, m + dm)) * -1 + 1))); } // out of his own guess, never out of the true door

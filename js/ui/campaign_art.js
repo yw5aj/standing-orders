@@ -1,5 +1,6 @@
 // The drawn things of the campaign: pencil figures, one voice, one glass of water, a light meter, the outpost's two last films. No text in here.
 import { makeFall, inward } from '../sim/fall.js';
+import { seen } from './awake.js'; // every film stands still while nobody can see it
 const NS = 'http://www.w3.org/2000/svg';
 export function s(tag, at, ...kids) { const e = document.createElementNS(NS, tag); for (const k in at) if (at[k] !== undefined) e.setAttribute(k, at[k]); for (const c of kids.flat(3)) if (c) e.append(c); return e; }
 /** Always the same numbers for the same seed: a page looks the same every time it is opened. */
@@ -34,8 +35,8 @@ const SYL = [[0.1, 0.055, 0.62, 41], [0.32, 0.05, 1, 58], [0.57, 0.065, 0.86, 47
 export function voice(u) { if (u <= 0 || u >= 1) return 0; let y = 0; for (const [c, w, a, f] of SYL) { const d = (u - c) / w; if (d > -2.6 && d < 3) y += a * Math.exp(-d * d * (d < 0 ? 2.2 : 1)) * (Math.sin(u * f * 6.283) * 0.72 + Math.sin(u * f * 13.7 + 1) * 0.28); } return y; }
 /** A canvas that knows its size. draw(g, W, H, t) runs until the element leaves the page. */
 export function live(cv, draw) {
-  let W = 0, H = 0, on = true; const t0 = performance.now(), g = cv.getContext('2d');
-  const loop = () => { if (!on) return; if (!cv.isConnected && W) { on = false; return; } requestAnimationFrame(loop); if (document.hidden) return; const d = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w) return; if (w !== W || h !== H) { W = w; H = h; cv.width = w * d; cv.height = h * d; } g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); draw(g, W, H, (performance.now() - t0) / 1000); };
+  let W = 0, H = 0, on = true; const t0 = seen(), g = cv.getContext('2d');
+  const loop = () => { if (!on) return; if (!cv.isConnected && W) { on = false; return; } requestAnimationFrame(loop); if (document.hidden) return; const d = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w) return; if (w !== W || h !== H) { W = w; H = h; cv.width = w * d; cv.height = h * d; } g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); draw(g, W, H, seen() - t0); };
   requestAnimationFrame(loop); return { stop() { on = false; } };
 }
 /** The desk of the reporter: a line, a glass standing on it, and the voice written on the same line once the water is level. */
@@ -52,7 +53,7 @@ export function desk(cv, { quiet = false, x0 = 0, still = 1.0 } = {}) {
 /** The outpost's pen. st: {k: how many times slower, from: when it began, ink}. One screen is ten seconds of paper. */
 export function pen(cv, st) {
   return live(cv, (g, W, H) => {
-    const y = H / 2, now = performance.now() / 1000, el = now - st.from, SEC = 10, px = Math.min(1, el / SEC) * W * 0.86; g.strokeStyle = 'rgba(176,196,226,.1)'; g.lineWidth = 1; g.beginPath(); for (let i = 1; i < 10; i++) { const x = Math.round(W * 0.086 * i) + 0.5; g.moveTo(x, 4); g.lineTo(x, H - 4); } g.stroke();
+    const y = H / 2, now = seen(), el = now - st.from, SEC = 10, px = Math.min(1, el / SEC) * W * 0.86; g.strokeStyle = 'rgba(176,196,226,.1)'; g.lineWidth = 1; g.beginPath(); for (let i = 1; i < 10; i++) { const x = Math.round(W * 0.086 * i) + 0.5; g.moveTo(x, 4); g.lineTo(x, H - 4); } g.stroke();
     if (st.k === null) { g.strokeStyle = 'rgba(176,196,226,.3)'; g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(W, y + 0.5); g.stroke(); return; }
     const right = Math.max(0, el - SEC), T = x => right + x / (W * 0.86) * SEC, len = 3.2 * st.k; g.strokeStyle = st.ink; g.lineWidth = 1.5; g.lineJoin = 'round'; g.beginPath(); let Y = y; const full = st.lift !== undefined, L = full ? ease((now - st.lift) / 2.2) : 0, k = full ? Math.exp(Math.log(st.k) * (1 - L)) : 0;
     if (full) { for (let x = 0; x <= W; x += 0.8) g.lineTo(x, y - voice(x / W / k) * H * 0.4 * (0.35 + 0.65 * L)); g.stroke(); return; }
@@ -95,7 +96,7 @@ const body = (g, x, y, r, a = 1) => { if (r < 0.3) return; const q = g.createRad
 /** Big and Little, waiting. go: null | {at, how: 'lamp' | 'dark'} */
 export function dwarfs(cv, S) {
   return live(cv, (g, W, H) => {
-    const now = performance.now() / 1000, t = S.at ? now - S.at : -1, m = Math.min(W, H), cx = W * 0.5, cy = H * 0.4;
+    const now = seen(), t = S.at ? now - S.at : -1, m = Math.min(W, H), cx = W * 0.5, cy = H * 0.4;
     if (t < 0 || S.how === 'dark') { const w = Math.max(0, now - S.born), near = t < 0 ? 0.17 * m + 0.26 * m * Math.exp(-w / 14) : 0, u = t < 0 ? 0 : t / 7; if (t < 0) { S.gap = near; body(g, cx - near, cy - m * 0.012, m * 0.082); if (!S.one) body(g, cx + near, cy + m * 0.03, m * 0.056); return; }
       const f = Math.max(0, 1 - Math.max(0, t - 7) / 2.5), q = u * u * 0.6 + u * 0.5, d = S.gap * (1 - 2.7 * q), off = m * 0.074 * ease(u * 1.6); body(g, cx - d, cy - m * 0.012 - off, m * 0.082, f); body(g, cx + d, cy + m * 0.03 + off, m * 0.056, f); return; }
     const back = ease((t - 9.5) / 6.5), Z = Math.exp(-back * 4.2), x = cx + (S.x = 0), y = cy, meet = clamp01(t / 2.6), lit = ease((t - 2.6) / 4) * (0.94 + 0.06 * Math.sin(t * 2.1)); // what is lit stays lit

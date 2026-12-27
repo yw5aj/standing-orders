@@ -1,11 +1,15 @@
-// How it runs on this very phone: frames per second, one step down by itself when it is too slow, and a report the owner can paste.
+// How it runs on this very phone: frames per second, the one judge of the picture's quality (the renderer is only told), and a report the owner can paste.
+// It steps down one step at a time and never up while playing. The next visit begins one step higher than the last one ended: one hot minute is not for ever.
+// A step that has failed on two visits running is left alone for a week, or until the next version.
 import { VERSION } from './version.js';
 import { settings, progress } from './settings.js';
-const KEY = 'an.diag', SLOW = 40, HOLD = 3000, NAMES = ['low', 'med', 'high'];
+const KEY = 'an.diag', SLOW = 40, HOLD = 4000, WEEK = 7 * 864e5, NAMES = ['low', 'med', 'high'];
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+/** Where a visit begins: old = {auto, bad: {tier: {n, at, v}}} from the last one. Nothing known: the best. */
+export function firstTier(old, now, version) { const i = NAMES.indexOf(old && old.auto); if (i < 0) return 'high'; const up = NAMES[Math.min(2, i + 1)], b = (old.bad || {})[up]; return up !== NAMES[i] && b && b.n > 1 && b.v === version && now - b.at < WEEK ? NAMES[i] : up; }
 export class Perf {
   constructor(app) {
-    this.app = app; const old = read(); this.prev = old.now || null; this.auto = NAMES.includes(old.auto) ? old.auto : 'med'; this.fps = 0; this.last = 0; this.win = []; this.graceTo = 0; this.hist = []; this.steps = []; this.errors = []; this.lost = 0; this.bucket = { t: 0, n: 0, worst: 0 }; this.savedAt = 0;
+    this.app = app; const old = read(); this.prev = old.now || null; this.auto = firstTier(old, Date.now(), VERSION); this.bad = old.bad || {}; this.held = {}; this.fps = 0; this.last = 0; this.win = []; this.graceTo = 0; this.hist = []; this.steps = []; this.errors = []; this.lost = 0; this.bucket = { t: 0, n: 0, worst: 0 }; this.savedAt = 0;
     const err = s => { s = String(s).slice(0, 300); const e = this.errors.find(x => x.s === s); if (e) e.n++; else if (this.errors.length < 20) this.errors.push({ at: Math.round(performance.now() / 1000), s, n: 1 }); };
     addEventListener('error', e => err(`${e.message || 'load'} ${(e.filename || (e.target && (e.target.src || e.target.href)) || '').split('/').pop()}:${e.lineno || ''}`), true); addEventListener('unhandledrejection', e => err('promise ' + ((e.reason && (e.reason.stack || e.reason.message)) || e.reason)));
     for (const k of ['error', 'warn']) { const o = console[k].bind(console); console[k] = (...a) => { o(...a); if (String(a[0]).startsWith('[so]')) err(a.map(x => (x && x.stack ? x.stack.split('\n').slice(0, 2).join(' ') : x)).join(' ')); }; }
@@ -21,9 +25,10 @@ export class Perf {
     this.win.push([now, dt]); while (this.win.length && now - this.win[0][0] > HOLD) this.win.shift(); const span = this.win.reduce((a, x) => a + x[1], 0), one = this.win.filter(x => now - x[0] < 1000), s1 = one.reduce((a, x) => a + x[1], 0); this.fps = Math.round(one.length * 1000 / Math.max(1, s1));
     const b = this.bucket; b.t += dt; b.n++; b.worst = Math.max(b.worst, dt); if (b.t >= 10000) { this.hist.push([Math.round(b.n * 1000 / b.t), Math.round(b.worst), this.tier[0]]); if (this.hist.length > 90) this.hist.shift(); this.bucket = { t: 0, n: 0, worst: 0 }; this.save(); }
     if (settings.quality !== 'auto' || performance.now() < this.graceTo || span < HOLD * 0.95) return; const avg = this.win.length * 1000 / span, i = NAMES.indexOf(this.auto);
-    if (avg < SLOW && i > 0) { this.auto = NAMES[i - 1]; this.steps.push([Math.round(performance.now() / 1000), Math.round(avg), this.auto]); this.apply(); this.save(); }
+    if (avg >= 50) { this.held[this.auto] = (this.held[this.auto] || 0) + dt; if (this.held[this.auto] > 60000) delete this.bad[this.auto]; } // a good minute clears its name
+    if (avg < SLOW && i > 0) { const b = this.bad[this.auto] || { n: 0 }; this.bad[this.auto] = { n: b.v === VERSION ? b.n + 1 : 1, at: Date.now(), v: VERSION }; this.auto = NAMES[i - 1]; this.steps.push([Math.round(performance.now() / 1000), Math.round(avg), this.auto]); this.apply(); this.save(); }
   }
-  save() { try { localStorage.setItem(KEY, JSON.stringify({ auto: this.auto, now: { version: VERSION, at: new Date().toISOString(), last: this.where(), hist: this.hist.slice(-30), steps: this.steps, errors: this.errors.slice(0, 8), lost: this.lost } })); } catch { /* private mode */ } }
+  save() { try { localStorage.setItem(KEY, JSON.stringify({ auto: this.auto, bad: this.bad, now: { version: VERSION, at: new Date().toISOString(), last: this.where(), hist: this.hist.slice(-30), steps: this.steps, errors: this.errors.slice(0, 8), lost: this.lost } })); } catch { /* private mode */ } }
   where() { const a = this.app, s = a.session, c = a.cfg; if (!c) return 'title'; const n = c.mission ? c.mission.id : `skirmish ${c.me}-${(c.foes || []).join('-')} L${c.level} ${c.map}`; return `${n} seed ${c.seed} tick ${s ? s.view.tick : a.lastResult ? a.lastResult.ticks : '?'}${s ? '' : a.lastResult ? (a.lastResult.won ? ' won' : ' lost') : ''}`; }
   gpu() { try { const c = document.createElement('canvas'), g = c.getContext('webgl'); if (!g) return 'no webgl'; const x = g.getExtension('WEBGL_debug_renderer_info'), n = g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER); const L = g.getExtension('WEBGL_lose_context'); L && L.loseContext(); return n; } catch (e) { return String(e); } }
   report() {
