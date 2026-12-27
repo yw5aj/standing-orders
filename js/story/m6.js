@@ -26,7 +26,7 @@ T('sevenLeft', all(dead('seven'), not(done('hung'))), [{ spawn: SEVEN }, say('di
 triggers.push({ id: 'sevenFoe', if: { since: ['seven~', sec(6)] }, do: { spawn: at(2, 'mote', 45, -26, { n: 3, tag: 'sf', ai: { mode: 'path', path: [P(40, -22)] } }) } });
 // all three come for the middle
 triggers.push(...waves('w', {}, [[26, [sp(2, 'mote', 20, 30), sp(2, 'bulk', 23, 30)]], [64, [sp(1, 'shard', 12, -20), sp(2, 'mote', -8, 34)]], [100, [sp(2, 'spine', 22, 28), sp(2, 'mote', 25, 26), sp(1, 'needle', 11, 10)]], [140, [sp(2, 'bulk', 24, 24), sp(2, 'mote', 20, 30), sp(1, 'stone', 9, -9)]], [180, [sp(2, 'spine', 26, 22), sp(1, 'shard', 8, 9), sp(2, 'mote', 24, 28)]]]));
-T('way', all({ flag: 'rest_free' }, { at: sec(108) }), [{ spawn: at(0, 'mote', -14, 20, { tag: 'restx', ai: { mode: 'hunt' } }) }], {});
+T('way', all({ flag: 'rest_free' }, { at: sec(108) }), [{ spawn: at(0, 'mote', -14, 20, { tag: 'restx', ai: { mode: 'path', path: [P(-6, 8)] } }) }], {});
 triggers.push({ id: 'waySay', if: all(done('way'), { since: ['way', sec(12)] }), do: say('rest', 'way', { ...P(-6, 8) }) });
 // their home stars, close by the lamp
 T('eastdoor', all({ flag: 'deal_yes' }, not({ flag: 'deal_broke' }), { since: ['meal~', sec(12)] }), [say('plumb', 'eastdoor')]);
@@ -60,7 +60,7 @@ export default {
     ],
   },
   names: { flag: 'flagship', marit: 'marit', first: 'first', second: 'second', third: 'second', seven: 'seven', c1: 'plumb', c2: 'plumb', c3: 'plumb', restx: 'rest', gain1: 'first', gain2: 'second' },
-  ships: { marit: { tags: ['marit'], saved: ['marit', 'story.saved.leave'] }, rest: { tags: ['restx'] } },
+  ships: { marit: { tags: ['marit'], saved: ['marit', 'story.saved.leave'] }, rest: { tags: ['restx'], there: ['way'], saved: ['rest', 'piece'], from: 'way' } },
   goals: [{ id: 'lamp', key: key('gLamp') }, { id: 'hang', key: key('gHang'), from: 'hang' }, { id: 'hold', key: key('gHold'), from: 'holding' }],
   triggers, lose: any(dead('flag'), { out: 0 }, { at: sec(1000) }),
   open: [{ kind: 'report', day: 1804, oneWay: 278 }, story('open1', { scene: 'lamp' }), story('letter', { kind: 'letter', by: key('letterBy'), day: 1450 }), { kind: 'ledger', page: 'm6', edge: true }],

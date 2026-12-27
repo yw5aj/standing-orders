@@ -20,6 +20,8 @@ export function fall(m) {
     m.opened = true; const d = (DATA.START_AT[v.players[m.rival.owner].faction] || 800) / C, pl = plan(idle.slice(), toward(m.rival, home, d), 1, 400); if (pl.length) { send(99, pl, 'core'); return; } }
   // --- out of a losing fight: up and away
   for (const s of idle.slice()) { if (s.state !== 'fight' || P.rush || near(s, home, 6) || m.miss()) continue; const f = m.foeAt(s, 6, 140), o = m.ourAt(s, 6); if (f > 60 && (o < f * 0.5 || s.hp < s.hpMax * 0.3)) { const q = shot(s, toward(home, { x: 0, y: 0 }, 3), 1); if (q) send(90, [q], 'away'); } }
+  // --- the worn ones fall home, where they mend
+  if (!P.rush && L.lead) { const s = idle.filter((q) => q.state !== 'fight' && q.hp < q.hpMax * 0.45 && !near(q, home, 7)).sort((a, b) => a.hp - b.hp)[0]; if (s && !(m.rival && near(s, m.rival, 6) && m.rival.grip < m.rival.gripMax * 0.3)) { const q = shot(s, toward(home, { x: 0, y: 0 }, 3), 0.8); if (q) send(62, [q], 'mend'); } }
   // --- they hang on our core or stand at our rope: land on their heads
   const posts = [home, ...m.stars.filter((q) => q.by === m.p && q.state === 'winched')].map((h) => ({ h, f: m.foeAt(h, h === home ? 9 : 6, 180) })).filter((q) => q.f > 25).sort((a, b) => b.f - a.f);
   for (const { h, f } of posts) { const x = foes.filter((q) => near(q, h, 9)).sort((a, b) => worth(b) - worth(a))[0], l = idle.filter((s) => !(s.state === 'fight') && (!x || !near(s, x, 3))); if (!x || !l.length) continue; const pl = plan(l, m.where(x, 50), 1, 120).slice(0, f > 180 ? 3 : 2); if (pl.length) { send(87, pl, 'defend'); break; } }
@@ -45,5 +47,5 @@ export function fall(m) {
     if (m.rival && m.ready() && ready.length >= (end ? 1 : 2)) { const g = m.foeAt(m.rival, 9), there = ready.filter((s) => near(s, m.rival, 4.6)), l = ready.filter((s) => !there.includes(s)), at = toward(m.rival, l.length ? mid(l) : home, 2.5); if (l.length && (end || g < my)) { const pl = plan(l, at, 0.9, 200); if (pl.length) { send(68, pl.slice(0, 4), 'core'); return; } } }
   }
   // --- otherwise wait where a throw can reach everything: near the middle, never far apart
-  const post = toward(home, m.rival || { x: 0, y: 0 }, P.home ? 3 : 11); for (const s of idle) { if (s.state === 'fight' || near(s, post, 7) || t - (m.job(s).at || 0) < 400 || m.rnd() > 0.2 || near(s, m.rival || post, 5)) continue; const p = shot(s, { x: post.x + (m.rnd() - 0.5) * 6 * C, y: post.y + (m.rnd() - 0.5) * 6 * C }, 0.6); if (p) { send(35, [p], 'wait'); break; } }
+  const post = toward(home, m.rival || { x: 0, y: 0 }, P.home ? 3 : 11); for (const s of idle) { if (s.state === 'fight' || (near(s, home, 8) && s.hp < s.hpMax * 0.85) || near(s, post, 7) || t - (m.job(s).at || 0) < 400 || m.rnd() > 0.2 || near(s, m.rival || post, 5)) continue; const p = shot(s, { x: post.x + (m.rnd() - 0.5) * 6 * C, y: post.y + (m.rnd() - 0.5) * 6 * C }, 0.6); if (p) { send(35, [p], 'wait'); break; } }
 }

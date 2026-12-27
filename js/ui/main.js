@@ -16,7 +16,7 @@ import { reliableTaps } from './taps.js';
 import { Tips } from './tips.js';
 import { Perf } from './perf.js';
 import { stayAwake } from './awake.js';
-import { kept, fresh, keep, forget, replay, trying } from './keep.js';
+import { kept, fresh, keep, forget, replay, trying, redoFrom } from './keep.js';
 import { setupBack } from './back.js';
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), DAY = 0.03 /* days per tick */, OWN_ONLY = new Set(['gripLow', 'tookBack', 'cutOff']);
 
@@ -26,6 +26,7 @@ export class App {
     this.screens = new Screens(this, $('screen')); this.tips = new Tips(this); this.radioQ = [];
   }
   get lefty() { return settings.lefty; }
+  get buzz() { return settings.buzz; }
   size() { return { w: this.W, h: this.H }; }
 
   // ---------------------------------------------------------------- geometry: the stage turns itself when the phone is upright
@@ -40,7 +41,8 @@ export class App {
 
   // ---------------------------------------------------------------- camera
   camTo(p) { this.follow = null; this.r.camera.jumpTo(p.x, p.y, true); }
-  jump(p) { const c = this.r.camera; this.follow = { x: p.x, y: p.y, fx: c.x, fy: c.y, t: performance.now() }; }
+  /** Bring a place into view: into the free window between the plates, not under one. exact: a view remembered. */
+  jump(p, exact) { const c = this.r.camera; if (!exact && this.input) { const k = this.input.scale(c); p = { x: p.x + (this.W / 2 - (150 + this.W - (this.session.faction === 'man' ? 262 : 215)) / 2) / k.x * (this.lefty ? -1 : 1), y: p.y - 16 / k.y }; } this.follow = { x: p.x, y: p.y, fx: c.x, fy: c.y, t: performance.now() }; }
   moved() { this.follow = null; this.movedAt = performance.now(); }
   pan(dx, dy) { this.follow = null; this.r.camera.panBy(dx, dy); }
   zoomTo(z, at) { this.follow = null; const c = this.r.camera, a = this.r.screenToWorld(at.x, at.y); c.zoom = Math.max(c.minZoom ?? 0.4, Math.min(c.maxZoom ?? 2.2, z)); if (c.update) c.update(); const b = this.r.screenToWorld(at.x, at.y); c.jumpTo(c.x + a.x - b.x, c.y + a.y - b.y, true); }
@@ -52,8 +54,8 @@ export class App {
   /** A thing the hand has now done once. */
   know(k) { if (!progress.known[k]) { progress.known[k] = 1; saveProgress(); } if (this.teach) this.teach.know(k); }
   setLang(l) { setSetting('lang', l); setLang(l); document.title = t('app.name'); this.resize(); this.screens.redraw(); if (this.session && this.hud) this.hud.build(); }
-  setOption(k, v) { setSetting(k, v); if (k === 'lefty') this.resize(); if (k === 'music' || k === 'sfx') this.audio && this.audio.setVolume({ music: settings.music, sfx: settings.sfx }); if (k === 'quality') this.perf.apply(); }
-  unlock() { if (this.hush || (this.session && this.session.paused)) return; /* a thumb still fighting must not wake the music in a pause, or break the silence */ try { if (!this.audio && this.m && this.m.audio) { this.audio = this.m.audio.createAudio(); this.audio.setVolume({ music: settings.music, sfx: settings.sfx }); } this.audio && this.audio.unlock(); } catch (e) { console.warn('[so] audio', e); } }
+  setOption(k, v) { setSetting(k, v); if (k === 'lefty') this.resize(); if (k === 'music' || k === 'sfx') this.audio && this.audio.setVolume({ music: settings.music, sfx: settings.sfx }); if (k === 'buzz') this.audio && this.audio.setHaptics && this.audio.setHaptics(v); if (k === 'quality') this.perf.apply(); }
+  unlock() { if (this.hush || (this.session && this.session.paused)) return; /* a thumb still fighting must not wake the music in a pause, or break the silence */ try { if (!this.audio && this.m && this.m.audio) { this.audio = this.m.audio.createAudio(); this.audio.setVolume({ music: settings.music, sfx: settings.sfx }); this.audio.setHaptics && this.audio.setHaptics(settings.buzz); } this.audio && this.audio.unlock(); } catch (e) { console.warn('[so] audio', e); } }
   fullscreen() { if (!matchMedia('(pointer:coarse)').matches || document.fullscreenElement || matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches) return; const d = document.documentElement; try { const p = d.requestFullscreen && d.requestFullscreen({ navigationUI: 'hide' }); p && p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch { /* not allowed here */ } }
 
   // ---------------------------------------------------------------- campaign bookkeeping
@@ -107,7 +109,7 @@ export class App {
       const s = new Session({ mods: this.m, cfg: this.cfg }); if (K) { this.screens.show('joining'); if (!(await replay(s, K, k => this.screens.joined(k)))) { console.warn('[so] the kept match came out different, tick', s.view.tick, 'of', K.tick); this.starting = false; return this.lostMatch(); } }
       this.session = s; this.colors = s.colours; this.stage.style.setProperty('--mine', FCOL[s.faction]);
       if (this.r.setGame) this.r.setGame((this.m.maps.getMap && typeof this.cfg.map === 'string' && this.m.maps.getMap(this.cfg.map)) || s.game.map || null, { me: s.me, players: s.players, factions: s.players.map(p => p.faction), seed: this.cfg.seed, mission: this.cfg.mission || null }); this.perf.grace(4000);
-      this.screens.show(null); this.radioQ = []; this.radioUp = 0; this.doneAt = 0; this.fired = false; this.input = new Input(this); this.hud = new Hud(this, $('hud')); this.overlay = new Overlay(this, $('ov')); this.teach = new Teach(this, progress.known); if (K && K.teach) { this.teach.steps = K.teach[0]; this.teach.done = new Set(K.teach[1]); } if (K && K.waits) this.input.waits = new Map(K.waits); this.resize(); s.onTick = v => this.onTick(v);
+      this.screens.show(null); this.radioQ = []; this.radioUp = 0; this.doneAt = 0; this.fired = false; this.lookBack = null; this.input = new Input(this); this.hud = new Hud(this, $('hud')); this.overlay = new Overlay(this, $('ov')); this.teach = new Teach(this, progress.known); if (K && K.teach) { this.teach.steps = K.teach[0]; this.teach.done = new Set(K.teach[1]); } if (K && K.waits) this.input.waits = new Map(K.waits); this.resize(); s.onTick = v => this.onTick(v);
       this.homeView(s); if (K && K.cam) { const c = this.r.camera; c.zoom = K.cam[2]; c.jumpTo(K.cam[0], K.cam[1], true); } if (!K) { progress.matches++; saveProgress(); } if (this.liteNote) { this.liteNote = false; this.toast(t('app.lite')); } this.mood(0); this.wake(); this.keptAt = performance.now(); if (K || document.hidden) this.togglePause(true); this.light();
     } catch (e) { console.error('[so] start', e); this.end(); this.screens.show('title'); $('fatal').hidden = false; $('fatal').textContent = t('app.fail'); $('fatal').onclick = () => location.reload(); }
     this.starting = false;
@@ -151,13 +153,16 @@ export class App {
       case 'missionEvent': this.line(e); break; case 'goalDone': this.sound('confirm'); break;
     }
   }
-  line(e) { const k = e.key || e.line || e.text, V = e.vars && Object.fromEntries(Object.entries(e.vars).map(([n, x]) => [n, typeof x === 'string' && x.includes('.') && has(x) ? t(x) : x])); /* a value may be a word of the dictionary */ if (k && e.kind === 'caption') return void this.radioQ.push({ cap: { ...(e.vars || {}), ...(e.vars && e.vars.then && !e.vars.to && e.x !== undefined ? { to: `at:${e.x},${e.y}` } : {}) }, text: t(k, V), ms: e.ms }); if (k) this.radioQ.push({ who: e.who ? this.who(e.who) : '', text: t(k, V), ms: e.ms, letter: e.kind === 'letter', look: e.look && e.x !== undefined ? { x: e.x, y: e.y } : null }); }
-  radio(now) { if (this.radioUp && now < this.radioUp) return; if (this.radioQ[0] && this.radioQ[0].cap && this.input.ptrs.size) return; /* a hint waits until no finger is down */ const q = this.radioQ.shift(); if (q && q.cap) { this.hud.radio(null, null); this.teach.caption(q.text, q.cap, q.ms); this.radioUp = now + Math.min(q.ms || 5500, 5500); return; } if (q) { this.hud.radio(q.who, q.text, q.letter); this.radioUp = now + (q.ms ? Math.max(2400, q.ms) : Math.max(3200, q.text.length * (settings.lang === 'zh' ? 230 : 75))); if (q.look && !this.input.ptrs.size && now - (this.movedAt || 0) > 4000) this.jump(q.look); } else if (this.radioUp) { this.radioUp = 0; this.hud.radio(null, null); } }
+  /** Masses in the mission of the big sum are counted as the sum is: in English in tenths. */
+  mass(m) { const s = this.session, M = s && s.cfg.mission; return M && (M.hud || []).includes('bigsum') && has('story.m8.n994') && t('story.m8.n994').startsWith('99.4') ? (m / 10).toFixed(1) : m; }
+  line(e) { if (e.key === 'story.m9.gone') { this.radioQ = []; this.radioUp = 0; e = { ...e, ms: 30000 }; } /* the last answer waits for nobody, and stays to the end */ const k = e.key || e.line || e.text, V = e.vars && Object.fromEntries(Object.entries(e.vars).map(([n, x]) => [n, typeof x === 'string' && x.includes('.') && has(x) ? t(x) : x])); /* a value may be a word of the dictionary */ if (k && e.kind === 'caption') return void this.radioQ.push({ cap: { ...(e.vars || {}), ...(e.vars && e.vars.then && !e.vars.to && e.x !== undefined ? { to: `at:${e.x},${e.y}` } : {}) }, text: t(k, V), ms: e.ms }); if (k) this.radioQ.push({ who: e.who ? this.who(e.who) : '', text: t(k, V), ms: e.ms, letter: e.kind === 'letter', look: e.look && e.x !== undefined ? { x: e.x, y: e.y } : null }); }
+  radio(now) { if (this.radioUp && now < this.radioUp) return; if (this.radioQ[0] && this.radioQ[0].cap && this.input.ptrs.size) return; /* a hint waits until no finger is down */ const q = this.radioQ.shift(); if (q && q.cap) { this.hud.radio(null, null); this.teach.caption(q.text, q.cap, q.ms); this.radioUp = now + Math.min(q.ms || 5500, 5500); return; } if (q) { this.hud.radio(q.who, q.text, q.letter); this.radioUp = now + (q.ms ? Math.max(2400, q.ms) : Math.max(3200, q.text.length * (settings.lang === 'zh' ? 230 : 75))); if (q.look && !this.input.ptrs.size && now - (this.movedAt || 0) > 4000) { const c = this.r.camera; this.lookBack ||= { x: c.x, y: c.y }; this.lookAt = now; this.jump(q.look); } } else if (this.radioUp) { this.radioUp = 0; this.hud.radio(null, null); } }
 
   finish() {
     const s = this.session, r = s.view.result, M = s.cfg.mission, last = isEnding(M, M && this.missionNo(M), r), team = s.players[s.me].team, won = r.winner === s.me || (r.winner >= 0 && team !== undefined && (s.players[r.winner] || {}).team === team); 
     forget(); if (M && won) { const card = this.cardFlags(M); for (const k of M.keepFlags || []) if (s.flags[k] !== undefined) progress.flags[k] = s.flags[k]; else if (!card.has(k)) delete progress.flags[k]; progress.done[M.id] = 1; if (last) delete progress.flags.lampOut; if (r.carry) (progress.carry ||= {})[M.id] = r.carry; } if (s.cfg.lesson !== undefined && (won || r.reason === 'noRecord' || s.cfg.lesson > 0)) progress.lesson = Math.max(progress.lesson, s.cfg.lesson + 1); saveProgress();
-    const R = { result: r, me: s.me, players: s.players, colours: s.colours, ticks: s.view.tick, lesson: s.cfg.lesson, flags: { ...progress.flags, ...s.flags }, left: s.view.players[s.me] && s.view.players[s.me].left, mission: M, won, reason: r.why || r.reason }; this.lastResult = R; if (!last) this.scene(won ? 'win' : 'lose'); this.end();
+    let redo = null; if (M && !won) { const T = redoFrom(M.again, s.view.tick, this.redone && this.redone.id === M.id ? this.redone : null); this.redone = { id: M.id, tick: T, loss: s.view.tick }; if (T) redo = { cfg: this.cfg, tick: T, log: s.log.filter(q => q[0] < T) }; }
+    const R = { redo, result: r, me: s.me, players: s.players, colours: s.colours, ticks: s.view.tick, lesson: s.cfg.lesson, flags: { ...progress.flags, ...s.flags }, left: s.view.players[s.me] && s.view.players[s.me].left, mission: M, won, reason: r.why || r.reason }; this.lastResult = R; if (!last) this.scene(won ? 'win' : 'lose'); this.end();
     if (!M) return this.screens.show('result', R); const c = won && !Q.has('nocards') ? this.cardsOf(M, 'close') : [], after = () => this.screens.show('epilogue', R); if (last && this.openEnding()) return; if (c.length) this.screens.show('cards', { cards: c, m: M, then: after }); else after();
   }
 
@@ -173,7 +178,7 @@ export class App {
     try {
       if (s.paused && (this.still = (this.still || 0) + 1) % 10) return this.input.frame(dt); // a paused picture does not change
       const alpha = s.advance(dt); if (this.follow) { const f = this.follow, u = Math.min(1, (performance.now() - f.t) / 240), k = 1 - (1 - u) ** 3; this.r.camera.jumpTo(f.fx + (f.x - f.fx) * k, f.fy + (f.y - f.fy) * k, true); if (u >= 1) this.follow = null; }
-      this.input.frame(dt); this.r.frame({ view: s.view, prevView: s.prev, alpha, dt: s.paused ? 0 : dt * s.speed / 1000, real: dt / 1000, preview: this.asked(), camera: this.r.camera, colors: this.colors, selected: this.input.sel, me: s.me, badges: false }); this.overlay.frame({ alpha, now }); this.hud.update(now); if (!s.paused) { this.radio(now); this.teach.frame(now); }
+      this.input.frame(dt); this.r.frame({ view: s.view, prevView: s.prev, alpha, dt: s.paused ? 0 : dt * s.speed / 1000, real: dt / 1000, preview: this.asked(), camera: this.r.camera, colors: this.colors, selected: this.input.sel, me: s.me, badges: false }); this.overlay.frame({ alpha, now }); this.hud.update(now); if (!s.paused) { if (this.lookBack && (this.movedAt || 0) > this.lookAt) this.lookBack = null; if (this.lookBack && now > this.lookAt + 6000 && !this.radioUp) { this.jump(this.lookBack, true); this.lookBack = null; } /* shown something far away, and touched nothing: back to his own */ this.radio(now); this.teach.frame(now); }
       if (s.over()) { this.doneAt ||= now; if (now - this.doneAt > (isEnding(s.cfg.mission, s.cfg.mission && this.missionNo(s.cfg.mission), s.view.result) ? 0 : s.cfg.mission ? 1600 : 2600)) this.finish(); } this.errs = 0;
     } catch (e) { if (!this.errs) console.error('[so] frame', e); this.errs = (this.errs || 0) + 1; if (this.errs > 40) { this.errs = 0; this.end(); this.screens.show('title'); $('fatal').hidden = false; $('fatal').textContent = t('app.broke'); $('fatal').onclick = () => { $('fatal').hidden = true; }; } }
   }
