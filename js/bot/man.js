@@ -22,7 +22,7 @@ export function man(m) {
     raiders = fast.filter((s) => !m.rope(s) && m.job(s).till < t); const c = raiders.length ? mid(raiders) : home, my = raiders.reduce((a, s) => a + worth(s), 0), hv = m.stars.filter((q) => q.mass >= 8 && !q.land), q = m.prey(c, my * 1.4).b || hv.sort((a, b) => dist(a, m.rival || home) - dist(b, m.rival || home))[0];
     const own = raiders.length && t > sec(9) && L.lines > 0 && m.pickStar(raiders, 9, (x) => x.mass >= 4); // nobody there to be driven off: then it is ours
     if (own) { m.pull(86, own); raiders = raiders.filter((s) => s !== own.s); }
-    if (raiders.length && q) { const g = m.foeAt(q, 7); if (g > my * 1.7 && dist(q, c) < 14) go(84, raiders, toward(q, home, 12), 'back', 'off' + q.id + (t / 160 | 0)); else go(84, raiders, q, raiders.length > 1 ? 'surround' : 'fight', 'raid' + q.id + (g > 0), 500); }
+    if (raiders.length && q) { const g = m.foeAt(q, 7); if (g > my * 1.7 && dist(q, c) < 14) go(84, raiders, toward(q, home, 12), 'back', 'off' + q.id + (t / 160 | 0)); else go(84, raiders, q, raiders.length > 1 ? 'fight' : 'fight', 'raid' + q.id + (g > 0), 500); }
   }
   let team = live.filter((s) => !m.rope(s) && m.job(s).till < t && !(s.unit === 'flagship' && me.escort) && !raiders.includes(s)); const taken = new Set(); // the flagship keeps behind the army by itself
   // --- somebody hangs on our core, or stands at our rope
@@ -30,7 +30,7 @@ export function man(m) {
   for (const { h, f } of posts) {
     let sum = h === home ? 0 : m.ourAt(h, 6); const g = []; for (const s of team.filter((q) => !taken.has(q.id) && q.unit !== 'tug').sort((a, b) => dist(a, h) - dist(b, h))) { if (sum > f * 1.4 || (h !== home && dist(s, h) > 22)) break; sum += worth(s); g.push(s); }
     if (!g.length || (sum < f * 0.7 && h !== home)) continue; for (const s of g) taken.add(s.id);
-    const foe = [...m.foes.values()].filter((q) => t - q.at < 200 && near(q, h, h === home ? far : 12)).sort((a, b) => dist(a, h) - dist(b, h))[0]; go(85, g, foe ? m.where(foe, 40) : h, g.length > 1 && sum > f ? 'surround' : 'fight', 'd' + (h.id || 'home') + (t / 200 | 0));
+    const foe = [...m.foes.values()].filter((q) => t - q.at < 200 && near(q, h, h === home ? far : 12)).sort((a, b) => dist(a, h) - dist(b, h))[0]; go(85, g, foe ? m.where(foe, 40) : h, g.length > 1 && sum > f ? 'fight' : 'fight', 'd' + (h.id || 'home') + (t / 200 | 0));
   }
   team = team.filter((s) => !taken.has(s.id));
   // --- ropes. Tugs first, then whoever is near
@@ -57,7 +57,7 @@ export function man(m) {
       const lone = team.filter((s) => dist(s, c) > 7), d = dist(c, b), g = m.foeAt(b, 9), hot = team.some((s) => s.state === 'fight') || m.foeAt(c, 9, 160) > 0;
       if (!hot && lone.reduce((a, s) => a + worth(s), 0) > my * 0.3 && d > 14 && (u !== 1 || m.left > 100)) { go(60, team, toward(c, b, 1), 'fight', 'join' + b.id + (t / 240 | 0)); }
       else if (b === m.rival && g < my * 0.4 && (d < 16 || !hot)) go(66, team, toward(b, c, 2.5), 'ignore', 'hook' + b.id); // nobody left there: stand still and hang the hooks
-      else go(63, team, b === m.rival ? toward(b, c, 3) : b, team.length > 1 && my > g * 0.9 ? 'surround' : 'fight', 't' + b.id + (g > 0));
+      else go(63, team, b === m.rival ? toward(b, c, 3) : b, team.length > 1 && my > g * 0.9 ? 'fight' : 'fight', 't' + b.id + (g > 0));
     } else go(40, team, toward(home, m.rival || { x: 0, y: 0 }, t < sec(150) ? 9 : 14), 'fight', 'front' + (t / 900 | 0), 600);
   } else if (team.length) go(40, team, toward(home, { x: 0, y: 0 }, 4), 'hold', 'home', 700);
   // --- a lamp where the fight is
