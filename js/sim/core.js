@@ -3,7 +3,7 @@ import { FIELD, UNITS, BEATS, MATCHUP, ORDER, SCREEN, MIND, CORE, WINCH, STRAY }
 import { d2, dist, isqrt, clamp, idiv, face32, rnd } from './fx.js';
 
 export const squadOf = (g, id) => g._sq.get(+id) || null;
-export const starOf = (g, id) => { for (const s of g.stars) if (s.id === id) return s; return null; };
+export const starOf = (g, id) => { const M = g._star; if (M.size !== g.stars.length) { M.clear(); for (const s of g.stars) M.set(s.id, s); } return M.get(+id) || null; }; // _star: a memo, not state
 export const near = (a, b, r) => { const x = a.x - b.x, y = a.y - b.y; return x * x + y * y <= r * r; };
 export const fac = (g, p) => (p === STRAY ? 'slow' : p >= 0 && g.players[p] ? g.players[p].faction : '');
 export function hostile(g, a, b) {

@@ -2,7 +2,7 @@
 import { Stage, BK, DK, SK, ss, mix, teamLin } from './stage.js';
 import { FACTIONS, lin } from './palette.js';
 const TAU = Math.PI * 2, H = (n, k = 1) => { const x = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
-const M = teamLin('man'), S = teamLin('slow'), F = teamLin('fall');
+const FAR0 = 8.25 / Math.tan(13 * Math.PI / 180), M = teamLin('man'), S = teamLin('slow'), F = teamLin('fall');
 
 /** A squad of the Slow: n bodies in a figure, threads between them, one thought crossing. */
 export function figure(st, cx, y, cz, n, R, c, t, k = 1, seed = 1, o = {}) {
@@ -48,7 +48,7 @@ export const LOOKS = {
     st.body('white', 13.6, 4.9, 16, 1.0, { seed: .62, spin: .5, heat: .3, bend: 2.7, ringK: 1.6 }); st.body('black', -13, -5, 6, .8, { seed: .3, spin: 1, heat: .3, bend: 2.2, ringK: 1 }); st.body('brown', 21, -4, -4, 2.2, { seed: .8, heat: .3, back: true }); st.body('black', 2, 8, 6, .4, { seed: .5, heat: .3, bend: 2.4 }); st.body('neutron', -18, 8, -10, .12, { heat: .6 });
     st.ship('man_flagship', 12.2, 2.2, 21.5, .62, 2.6, { team: M, thrust: .6, vis: 1 }); for (let i = 0; i < 7; i++) st.ship('man_frigate', 10.2 + (i % 4) * 1.0, 1.3 + (i % 3) * .3, 20.9 + Math.floor(i / 4) * 1.5, .26, 2.6, { team: M, thrust: .6, seed: i, vis: 1 }); return { vig: .5 }; },
   outside(st, t) { // a ball of embers with a lamp in it, seen from a light year away; k: 0 as it was, 1 nothing there at all but bent light
-    const k = ss(1, 14, t), dim = 1 - ss(.30, .86, k), z = 78 - k * 6; st.lamp(0, 0, 0, 5 * (1 - k * .7) * dim, { R: 14 }); st.sh.uBlue.value = -k * .9; st.field.set({ fill: 1, dust: 0, snow: 0, gain: 1.3 * dim, R: mix(27, 19, k), ball: .62, cold: 0, small: .8, speed: 1 - k }); st.view([0, 5, z], [0, 0, 0], 32); if (dim > .01) st.lampBody(0, 0, 0, .55, dim, dim);
+    const k = ss(1, 14, t), dim = 1 - ss(.30, .86, k), z = 78 - k * 6; st.lamp(0, 0, 0, 5 * (1 - k * .7) * dim, { R: 14 }); st.sh.uBlue.value = -k * .9; st.field.set({ fill: 1, dust: 0, snow: 0, gain: 1.3 * dim, R: mix(27, 19, k), ball: .62, cold: 0, small: .8, speed: 1 - k }); st.view([0, 5, z], [0, 0, 0], 32); st.cam.near = FAR0 - 30; st.cam.far = FAR0 + 160; st.camDone(); /* the lead chose this very picture: some of the farthest embers are cut off by this far plane, leave it */ if (dim > .01) st.lampBody(0, 0, 0, .55, dim, dim);
     // the far embers, thrown out long ago, stay where they are
     for (let i = 0; i < 130; i++) { const a = H(i) * TAU, r = 24 + 60 * H(i, 2), y = (H(i, 3) - .5) * 60, X = Math.cos(a) * r, Z = -Math.abs(Math.sin(a) * r) * 1.6 - 14; st.marks.g(SK.spark, X, y, Z, .16 + .3 * H(i, 4) ** 5, [.9, .22, .06], .5 + .8 * H(i, 5), { back: true }); }
     // never a hole while there is still something to see: only when all of it is dark does one notice that what lies behind is bent
