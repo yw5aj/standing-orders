@@ -14,6 +14,7 @@ export default { story: {
     foot: { m3: 'Threshold: 1.14 per ten billion. The table\'s 11.4 is another. Both checked.', m4: 'The sum assumes nobody holds back.', m5: 'Largo in one piece or two: same sum. Checked twice.', m6: 'What lands on us counts too.', m7: 'One side leaves: a hundred days or so. The later, the less it helps.', m8: 'Ten years of pencils. Over-ordered.', m9: '' },
     edge: 'Timetable, rim in light-days\n3200   37.8\n3210   32.3\n3220   26.3\n3230   19.5\n3239   11.4',
   },
+  saved: { hot: 'Marit\'s boat is gone. We fished her out. She wants something hot.', cup: 'Marit\'s boat is gone. We fished her out, and the thermos. It still leaks.', leave: 'Lost the boat. I\'m on the flagship. This doesn\'t count as leave.', feng: 'Lost the tug. I\'m all right. Still got my weight on a string.' },
   m1: {
     title: 'Let Go', when: 'Day 0', line: 'Over thirty billion dead stars, falling towards one lamp.',
     open1: 'The stars went out long ago. We ran two brown dwarfs together and got one to light. We call it Forty Watts. Nobody has seen a light bulb.',
@@ -53,7 +54,7 @@ export default { story: {
     open1: 'The ones on your glass are last year\'s. So are you, on theirs.',
     letter: 'By the calendar you let go today. We won\'t see it for a year. Good luck in advance. 1.00. Seventeen, all present.', letterBy: 'Luo Ying',
     numbers: 'Two numbers, at the top. How many days an order takes to the rim: I read you that one every morning. How many questions we can still ask and hear answered.', go: 'Could somebody go and look? All I\'ve got is the glass.', tScout: 'Send the fast boats right up to them.',
-    empty: 'I\'m there. Nobody home.', inside: 'Are they still on your glass? I\'m standing in the middle of them.',
+    empty: 'I\'m there. Nobody home.', emptyD: 'They say they\'re there. Nobody home.', twoD: 'Two images now, one north, one south. We can only touch one first.', inside: 'Are they still on your glass? I\'m standing in the middle of them.',
     asleep: 'That lot ahead look asleep. Don\'t you believe it.', all: 'They all moved. Nobody first, nobody last.',
     neighbour: 'Takes all day over one thought, then does the whole of it at once. Had a neighbour like that. Largo.', form: 'Shall I write "Largo" in the register?', write: 'Write it.',
     see: 'I. See. You.', whom: 'Who\'s it talking to?', ago: 'You, forty seconds ago.',

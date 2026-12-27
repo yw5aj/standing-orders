@@ -18,7 +18,7 @@ talk('seven', { since: ['thousand~', sec(16)] }, [[0, 'ding', 'far'], [0.5, 'fen
 nag('nagHang', all(done('seven.'), not(done('hung'))), 12, '', 'tHang', { vars: { point: 'squad:seven', then: 'fight' }, ...P(38, -22) });
 T('hung', all({ flag: 'hang' }, { standing: ['seven', 'fight'] }), [{ goal: 'hang' }, flag('engage'), say('ding', 'hung')]);
 // they have to be there when it is hung, and in m7: nobody loses them out there, and if somebody does, some are left
-const SEVEN = at(0, 'lancer', 38, -22, { tag: 'seven', then: 'back' });
+const SEVEN = at(0, 'lancer', 38, -22, { tag: 'seven', then: 'back', keep: true }); // keep: they stay out there whatever comes, or "they're far" is said of boats beside the flagship
 triggers.push({ id: 'sevenHeld', if: any(not(done('hung')), near('seven', 38, -22, 8)), repeat: 10, do: { heal: { tag: 'seven', pct: 100 } } });
 T('sevenLeft', all(dead('seven'), not(done('hung'))), [{ spawn: SEVEN }, say('ding', 'spare', P(38, -22))], { delay: sec(3) });
 triggers.push({ id: 'sevenFoe', if: { since: ['seven~', sec(6)] }, do: { spawn: at(2, 'mote', 45, -26, { n: 3, tag: 'sf', ai: { mode: 'path', path: [P(40, -22)] } }) } });
@@ -55,6 +55,7 @@ export default {
     ],
   },
   names: { flag: 'flagship', marit: 'marit', first: 'first', second: 'second', third: 'second', seven: 'seven', c1: 'plumb', c2: 'plumb', c3: 'plumb', restx: 'rest', gain1: 'first', gain2: 'second' },
+  ships: { marit: { tags: ['marit'], saved: ['marit', 'story.saved.leave'] }, rest: { tags: ['restx'] } },
   goals: [{ id: 'lamp', key: key('gLamp') }, { id: 'hang', key: key('gHang'), from: 'hang' }, { id: 'hold', key: key('gHold'), from: 'holding' }],
   triggers, lose: any(dead('flag'), { out: 0 }, { at: sec(1000) }),
   open: [{ kind: 'report', day: 1804, oneWay: 278 }, story('open1', { scene: 'lamp' }), story('letter', { kind: 'letter', by: key('letterBy'), day: 1450 }), { kind: 'ledger', page: 'm6', edge: true }],

@@ -160,6 +160,9 @@ export class App {
     if (!M) return this.screens.show('result', R); const c = won && !Q.has('nocards') ? this.cardsOf(M, 'close') : [], after = () => this.screens.show('epilogue', R); if (last && this.openEnding()) return; if (c.length) this.screens.show('cards', { cards: c, m: M, then: after }); else after();
   }
 
+  /** What the finger is doing, for the 3D picture: which rings to draw and which to dim. */
+  asked() { const A = this.input.aim, on = !!(A && A.pt); return { select: this.input.ring ? [] : this.input.sel, drag: on && A.kind === 'order', wheel: !!(A && A.wheel), star: !A || !A.star ? null : A.star.id ?? (A.kind === 'pull' ? A.star : null) }; }
+
   // ---------------------------------------------------------------- frame loop
   wake() { if (!this.raf) { this.last = 0; this.raf = requestAnimationFrame(n => this.frame(n)); } }
   frame(now) {
@@ -169,7 +172,7 @@ export class App {
     try {
       if (s.paused && (this.still = (this.still || 0) + 1) % 10) return this.input.frame(dt); // a paused picture does not change
       const alpha = s.advance(dt); if (this.follow) { const f = this.follow, u = Math.min(1, (performance.now() - f.t) / 240), k = 1 - (1 - u) ** 3; this.r.camera.jumpTo(f.fx + (f.x - f.fx) * k, f.fy + (f.y - f.fy) * k, true); if (u >= 1) this.follow = null; }
-      this.input.frame(dt); this.r.frame({ view: s.view, prevView: s.prev, alpha, dt: s.paused ? 0 : dt * s.speed / 1000, real: dt / 1000, preview: { select: this.input.sel }, camera: this.r.camera, colors: this.colors, selected: this.input.sel, me: s.me, badges: false }); this.overlay.frame({ alpha, now }); this.hud.update(now); if (!s.paused) { this.radio(now); this.teach.frame(now); }
+      this.input.frame(dt); this.r.frame({ view: s.view, prevView: s.prev, alpha, dt: s.paused ? 0 : dt * s.speed / 1000, real: dt / 1000, preview: this.asked(), camera: this.r.camera, colors: this.colors, selected: this.input.sel, me: s.me, badges: false }); this.overlay.frame({ alpha, now }); this.hud.update(now); if (!s.paused) { this.radio(now); this.teach.frame(now); }
       if (s.over()) { this.doneAt ||= now; if (now - this.doneAt > (isEnding(s.cfg.mission, s.cfg.mission && this.missionNo(s.cfg.mission), s.view.result) ? 0 : s.cfg.mission ? 1600 : 2600)) this.finish(); } this.errs = 0;
     } catch (e) { if (!this.errs) console.error('[so] frame', e); this.errs = (this.errs || 0) + 1; if (this.errs > 40) { this.errs = 0; this.end(); this.screens.show('title'); $('fatal').hidden = false; $('fatal').textContent = t('app.broke'); $('fatal').onclick = () => { $('fatal').hidden = true; }; } }
   }

@@ -63,6 +63,7 @@ export default {
     ],
   },
   names: { flag: 'flagship', marit: 'marit', first: 'first', second: 'second', third: 'second', fourth: 'first', c1: 'largo', c2: 'largo', c3: 'largo', d1: 'largo', d2: 'largo', d3: 'largo', ...Object.fromEntries([...G1, ...G2].map((t) => [t, 'largo'])) },
+  ships: { marit: { tags: ['marit'], there: ['empty', 'inside', 'two', 'real', 'south'], or: { empty: ['ding', 'emptyD'], two: ['ding', 'twoD'] }, saved: ['ding', 'story.saved.hot'] } },
   goals: [{ id: 'find', key: key('gFind') }, { id: 'berth', key: key('gBerth'), from: 'berth' }, { id: 'break', key: key('gBreak') }],
   triggers, lose: any(dead('flag'), { out: 0 }, { at: sec(900) }),
   open: [{ kind: 'report', day: 361, oneWay: 361 }, story('open1', { scene: 'glass' }), story('letter', { kind: 'letter', by: key('letterBy'), day: 0 })],

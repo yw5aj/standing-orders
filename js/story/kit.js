@@ -56,3 +56,16 @@ export const choose = (id, k, options) => ({ ask: { id, key: k, options } });
 // waves([[second, [squad, ..]], ..]): bodies that come for something; every squad gets a tag of its own, wave k = w0, w1 ..
 export const waves = (id, from, list) => list.map(([s, squads], k) => ({ id: `${id}${k}`, if: all(from, after0(from, s)), do: { spawn: squads.map((q, i) => ({ ...q, tag: q.tag || `${id}${k}_${i}` })) } }));
 const after0 = (from, s) => (from.fired ? { since: [from.fired, sec(s)] } : { at: sec(s) });
+// Nobody speaks after his ship is lost. m.ships: { who: { tags: [his squads], there: [keys that only somebody on the spot can say], or: { key: [who, key] }, saved: [who, key] } }
+// With all his squads dead his lines fall away, or somebody else has them (or). `saved`: five seconds later one line says he was fished out; from then on he speaks again, but not the `there` lines.
+export function aboard(m) {
+  if (!m.ships) return m; const full = (k) => (k.startsWith('story.') ? k : `story.${m.id}.${k}`);
+  for (const who in m.ships) {
+    const S = m.ships[who], there = (S.there || []).map(full), or = Object.fromEntries(Object.entries(S.or || {}).map(([k, [w, l]]) => [full(k), [w, full(l)]]));
+    const lost = (q) => !S.tags.some((t) => q.alive(t));
+    const wrap = (a) => (!a || a.say === undefined || a.who !== who ? a : Object.assign((q) => (!lost(q) || (q.flags['saved_' + who] && !there.includes(a.say)) ? a : or[a.say] ? { ...a, who: or[a.say][0], say: or[a.say][1] } : []), { line: a }));
+    for (const t of m.triggers) t.do = Array.isArray(t.do) ? t.do.map(wrap) : wrap(t.do);
+    if (S.saved) m.triggers.push({ id: 'saved_' + who, if: { all: S.tags.map((tag) => ({ dead: tag })) }, delay: sec(5), do: [{ flag: 'saved_' + who }, { say: full(S.saved[1]), who: S.saved[0] }] });
+  }
+  return m;
+}
