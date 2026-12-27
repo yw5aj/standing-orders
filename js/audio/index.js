@@ -54,7 +54,7 @@ const SIZE = { heavy: 3 / 4, far: 1, special: 1, fast: 4 / 3 };
 const UI = { retreat: 'back', cancel: 'close', cast: 'tap', strike: 'tap', tide: 'confirm', buy: 'confirm' };
 // What the hand feels: [wait, on, off, on ...] in ms, on the beats of the sound. Own losses, and the blows nobody could miss.
 const BUZZ = { death: [0, 28], 'death.heavy': [60, 55, 95, 45], squadLost: [60, 90, 40, 80], 'sling.land': [0, 45], 'star.hit': [0, 70], 'sling.two': [60, 50, 40, 90], 'sling.many': [80, 45, 25, 50, 30, 260], 'slow.cut': [0, 25, 45, 25, 35, 25, 85, 120], 'star.torn': [70, 110, 80, 220], 'core.stand': [80, 300], 'core.out': [80, 260, 80, 340, 140, 500], 'grip.low': [0, 60, 80, 60] };
-const RARE = ['core.out', 'core.stand', 'star.torn', 'star.fell', 'slow.cut']; // five of each exist, one at a time is in memory: the next is made when one has been used
+const RARE = ['core.out', 'core.stand', 'star.torn', 'star.fell', 'slow.cut', 'sling.many', 'star.fling', 'star.in', 'lamp.on', 'flag.lost', 'grip.low', 'winch.start']; // three to five of each exist, one at a time is in memory: the next is made when one has been used
 const HEAVY = new Set(['frigate', 'bulk', 'stone', 'flagship']);
 /** the effect behind a name the interface uses; null if there is none */
 export const uiEffect = name => { const n = 'ui.' + (UI[name] ?? name); return VARIANTS[n] ? n : null; };
@@ -62,7 +62,7 @@ const rule = n => RULE[n] || RULE[n.split('.')[0]] || { pr: 5, gap: 0.25 };
 const MAX_VOICES = 22;
 // What a scene needs. Interface first; a faction's own sounds only when that faction is on the field; story sounds only in their mission.
 const OWN = { man: ['shot.man', 'ack.man', 'flag', 'standing', 'screen', 'lamp'], slow: ['shot.slow', 'ack.slow', 'slow.'], fall: ['shot.fall', 'ack.fall', 'sling'] };
-const TONE = 'm/tone/tone', ENDS = ['win', 'lose'], LATE = ['core.out', 'grip', 'hook', 'leave', 'star.fling', 'star.out', 'squadLost', 'lamp'], STORY_FX = ['air'], owned = Object.values(OWN).flat();
+const TONE = 'm/tone/tone', ENDS = ['win', 'lose'], LATE = ['core.out', 'grip', 'leave', 'star.fling', 'star.out', 'lamp'], STORY_FX = ['air'], owned = Object.values(OWN).flat();
 const starts = (n, list) => list.some(p => n.startsWith(p));
 const effectsOf = f => Object.keys(EFFECTS).filter(n => (starts(n, RARE) && !n.endsWith('~0') ? false : f === 'ui' ? n.startsWith('ui.') : f === 'base' ? !n.startsWith('ui.') && !starts(n, owned) && !starts(n, STORY_FX) : starts(n, OWN[f] || [])));
 
@@ -100,7 +100,9 @@ export function createAudio(opts = {}) {
   const inWorker = key => new Promise((done, fail) => { const w = hire(); if (!w) return fail(); w.job = { key, done, fail }; w.port.postMessage({ id: ++jobId, key }); });
   async function here(key) { const d = recipe(key), g = key[0] === 's' ? renderEffect(d) : renderPiece(d); let r, t = performance.now(); for (;;) { r = g.next(); if (r.done) return r.value; const q = performance.now(); if (q - t > 5) { stats.worst = Math.max(stats.worst, q - t); await new Promise(z => setTimeout(z, 1)); t = performance.now(); } } }
   const stats = { ms: 0, worst: 0 };
-  async function make(key) { let r = null; if (!noWorker) try { r = await inWorker(key); } catch (e) { /* try here */ } return buffer(r || await here(key)); }
+  /** a recording: fetched (from the offline copy, once installed) and decoded at 24 kHz, which is more than is in it, to keep memory down */
+  let reader = null; async function recorded(file) { const r = await fetch(new URL(`../../assets/sfx/${file}.ogg`, import.meta.url)); if (!r.ok) throw new Error(`${file} ${r.status}`); reader ??= new OfflineAudioContext(1, 1, 24000); return reader.decodeAudioData(await r.arrayBuffer()); }
+  async function make(key) { const file = key[0] === 's' && EFFECTS[key.slice(2)]?.file; if (file) return recorded(file); let r = null; if (!noWorker) try { r = await inWorker(key); } catch (e) { /* try here */ } return buffer(r || await here(key)); }
   function want(key, pr) {
     if (bank.has(key)) return Promise.resolve(bank.get(key));
     let p = pending.get(key); if (p) { if (pr < p.pr) p.pr = pr; return p.promise; }

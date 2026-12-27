@@ -35,7 +35,7 @@ export class Teach {
   /** Is there anything on the field yet to do this step with? */
   can(k) {
     const s = this.app.session, v = s.view, L = s.mine().filter(q => q.unit !== 'flagship'); if (k === 'fling') return v.me.pulled.some(p => !p.fling); if (k === 'far') return L.some(q => this.far(q)); if (k === 'hook') return L.length > 3; if (k === 'together') return L.length > 1; if (k === 'army') return true; if (k === 'wait') return v.stars.some(o => o.state === 'falling' && o.land - v.tick > 160);
-    if (k === 'buy') return this.app.hud.cells.some(c => s.can({ type: 'buy', unit: c.u }).ok); if (k === 'winch') return v.stars.some(o => o.state === 'free' && s.can({ type: 'winch', star: o.id }).ok); return L.length > 0;
+    if (k === 'buy') return this.app.hud.cells.some(c => s.can({ type: 'buy', unit: c.u }).ok); if (k === 'winch' && s.faction === 'fall') return L.length > 0 && v.stars.some(o => o.state === 'free'); if (k === 'winch') return v.stars.some(o => o.state === 'free' && s.can({ type: 'winch', star: o.id }).ok); return L.length > 0;
   }
   /** Steps that are seen, not touched. */
   seen(k) { const s = this.app.session, v = s.view; return k === 'army' ? s.mine().filter(q => q.unit !== 'flagship').length > 3 : k === 'away' ? s.mine().some(q => this.far(q)) : k === 'in' ? v.me.pulled.length > 0 : k === 'hooked' ? v.cores.some(c => c.owner !== s.me && (c.out || (c.hooks || []).some(h => h.owner === s.me && h.on))) : false; }
@@ -49,16 +49,22 @@ export class Teach {
     if (this.seen(k)) { this.app.sound('confirm'); return this.next(900); }
     if (k === 'hooked' && now - this.at > 4000) { const f = s.view.cores.find(o => o.owner !== s.me && !o.out), near = f && s.mine().some(q => q.unit !== 'flagship' && (q.pending || (q.order && dist(q.order, f) < 3600) || dist(q, f) < 3600)); if (!near) { this.steps.unshift(...(s.mine().length > 4 ? ['hook'] : ['army', 'hook'])); this.done.delete('hook'); this.done.delete('army'); this.cur = null; this.at = now; this.wait = 0; return; } } // beaten back: once more
     if (this.app.input.ptrs.size) return; // nobody talks while the finger is busy
-    const n = now - this.at, r = n < AGAIN ? 0 : (n - AGAIN) % ROUND, two = has('teach2.' + k) ? 'teach2.' + k : 'teach.' + k; this.app.hud.teach(n < 5500 ? t('teach.' + k) : n >= AGAIN && r < 5500 ? t(two) : null);
+    const n = now - this.at, r = n < AGAIN ? 0 : (n - AGAIN) % ROUND, fk = s.faction === 'fall' && has('teach.' + k + '_fall') ? k + '_fall' : k, two = has('teach2.' + fk) ? 'teach2.' + fk : 'teach.' + fk; this.app.hud.teach(n < 5500 ? t('teach.' + fk) : n >= AGAIN && r < 5500 ? t(two) : null);
     // nothing in the picture to show it with: go where there is
     if (n > 4000 && !this.app.fired && /* never once shots have been fired: then the eye belongs to the fight */ !WATCH.has(k) && !this.app.input.main && !this.app.follow && now - (this.app.movedAt || 0) > 2500 && now - (this.back || 0) > 4000 && !this.path(k)) {
-      this.back = now; const c = s.core(), v = s.view, f = k === 'wait' && v.stars.find(o => o.state === 'falling'), q = k === 'far' ? s.mine().find(q => this.far(q)) : f ? { x: f.tx * 0.8 + (c ? c.x * 0.2 : 0), y: f.ty * 0.8 + (c ? c.y * 0.2 : 0) } : !HOME.has(k) && s.mine().find(q => q.unit !== 'flagship' && !q.pending), to = q || (c && { x: c.x * 0.86, y: c.y * 0.86 }); if (to) this.app.jump(to);
+      this.back = now; const c = s.core(), v = s.view, f = k === 'wait' && v.stars.find(o => o.state === 'falling'), near = k === 'winch' && v.stars.filter(o => o.state === 'free' && s.can({ type: 'winch', star: o.id }).ok)[0], q = near ? near : k === 'far' ? s.mine().find(q => this.far(q)) : f ? { x: f.tx * 0.8 + (c ? c.x * 0.2 : 0), y: f.ty * 0.8 + (c ? c.y * 0.2 : 0) } : !HOME.has(k) && s.mine().find(q => q.unit !== 'flagship' && !q.pending), to = q || (c && { x: c.x * 0.86, y: c.y * 0.86 }); if (to) this.app.jump(to);
     }
+  }
+  /** The Falling pull only where they have landed: first a throw that comes down beside a star. */
+  toStar(w, on) {
+    const s = this.app.session, B = this.app.overlay.badges.filter(b => b.q.owner === s.me && on(b) && !b.q.pending && s.can({ type: 'launch', squad: b.q.id, vx: 1000, vy: 0, ticks: 60 }).ok), R = (s.data.THROW || {}).reach || 1e9; let best = null;
+    for (const b of B) for (const o of s.view.stars) if (o.state === 'free') { const d = dist(o, b.q); if (d < R * 0.9 && d > 1300 && (!best || d < best.d)) best = { b, o, d }; } if (!best) return null;
+    const { b, o } = best, k = this.app.input.scale(b.q), X = (o.x - b.q.x) * k.x / 4.2, Y = (o.y - b.q.y) * k.y / 4.2, L = Math.hypot(X, Y) || 1, u = (L + 20) / L; return { a: { x: b.bx, y: b.by }, b: { x: b.bx - X * u, y: b.by - Y * u }, sling: { x: X / L, y: Y / L } };
   }
   /** Where the ghost finger goes, on screen: {a, b?, hold?, ring?, wheel?, sling?} */
   path(k) {
     const s = this.app.session, w = o => this.app.r.worldToScreen(o.x, o.y), st = this.app.size(), on = p => p.x > 120 && p.x < st.w - 190 && p.y > 70 && p.y < st.h - 40, mid = p => ({ x: clamp(p.x, 130, st.w - 200), y: clamp(p.y, 90, st.h - 60) }), c = s.core();
-    if (k === 'winch') { const o = s.view.stars.filter(o => o.state === 'free').map(o => ({ p: w(o), d: c ? dist(o, c) : 0 })).filter(x => on(x.p)).sort((a, b) => a.d - b.d)[0]; return o && { a: o.p, hold: true }; }
+    if (k === 'winch') { const ok = s.view.stars.filter(o => o.state === 'free' && s.can({ type: 'winch', star: o.id }).ok); if (s.faction === 'fall' && !ok.length) return this.toStar(w, on); const o = ok.map(o => ({ p: w(o), d: c ? dist(o, c) : 0 })).filter(x => on(x.p)).sort((a, b) => a.d - b.d)[0]; return o && { a: o.p, hold: true }; }
     if (k === 'fling') { const p = c && w(c); return p && on(p) ? { a: p, b: mid({ x: p.x + 130, y: p.y }), hold: true } : null; }
     if (k === 'buy' || k === 'army') { const e = this.app.hud.cells.find(c => s.can({ type: 'buy', unit: c.u }).ok), r = e && this.app.rectOf(e.el); return r && { a: { x: r.x + r.w / 2, y: r.y + r.h / 2 }, tap: true }; }
     if (k === 'sum') { const r = this.app.rectOf(this.app.hud.e.bd); return { a: { x: r.x + r.w / 2, y: r.y + r.h / 2 }, tap: true }; } if (WATCH.has(k)) return null;

@@ -15,7 +15,7 @@ MID = [(E('Dynamite_explosion'), .05), (R('R29_59_Three_Large_Explosions_or_Shel
 LONG = [(R('R09_52_Huge_Explosion_with_Long_Decay'), .40), (R('R11_55_Large_Blasts'), 1.0), (R('R30_07_Big_Explosions_Some_Debris'), 40.12), (R('R11_54_Thunderous_Blasts'), 8.01), (R('R29_33_Large_Explosion_with_Metal_and_Glass_Debris'), 1.83)]
 GUN = [(G('R12_07_Artillery_Single_Shots'), .58), (G('R12_07_Artillery_Single_Shots'), 3.10), (G('R12_07_Artillery_Single_Shots'), 5.89), (G('R12_07_Artillery_Single_Shots'), 8.84), (G('R12_37_75mm_Gun_Firing'), 6.18), (G('R12_36_155mm_Howitzer_Fires'), 4.05)]
 B = 'oga/x/25-CC0-bang-sfx/'; CRACK = [(B + n + '.ogg', None) for n in ('cannon_03', 'shot_02', 'bang_06', 'cannon_05', 'shot_03', 'bang_04', 'cannon_01', 'bang_01', 'bang_02', 'cannon_04')]
-THUD = [(B + n + '.ogg', None) for n in ('bang_07', 'bang_08', 'fw_05', 'bang_10', 'cannon_02', 'fw_01', 'fw_03', 'fw_06')]
+THUD = [(B + n + '.ogg', None) for n in ('bang_07', 'bang_08', 'bang_05', 'fw_01', 'fw_03', 'fw_06')]
 # --- metal, stone, ice, glass
 GIRD = M('METLMvmt_GIRDERS_Steel_girders_wrench_and_tear_creaking_metal'); FOLEY = M('METLImpt_Metal_foley_for_car_crash_much_crunching'); CRUSH = M('METLMisc_CAR_CRUSHER_Car_body_crushed_by_machine_leaks_and_moans')
 HARD = M('METLCrsh_Large_hard_metal_crash_optical'); HEAVY = M('METLCrsh_Heavy_metal_objets_crashing_on_stone_floor'); FALLS = M('METLImpt_Metal_objects_hitting_and_fall'); SWEET = M('METLImpt_Car_crash_metal_sweetener'); MOVE = M('METLMvmt_Moving_large_metal_objects_around_in_building')
@@ -108,9 +108,9 @@ def _(i): return bus([layer(pick(SHEET, i), None, .5, -9, 0), layer(pick(SHEET, 
 @event('slow.act', 3)
 def _(i): return bus([layer(*pick(IC, i), 1.6, -7, 0), layer(*pick(IC, i + 1), 1.4, -12, 0), crack(i + 3, -4, 0, -3), boom(MID, i + 6, 1.4, -9, -1, dec=10), layer(PANE, 5.1, 1.6, -9, -9, 90, a=5)], 2, drive=2.1)
 @event('sling.release', 3)
-def _(i): return bus([boom(THUD, i, .9, -9, 0, dec=8), layer(*pick(GUN, i + 1), 1, -5, -2, dec=10), layer(CRUSH, 9 + 4 * i, 1, 0, -10, 40, a=60, loose=True)], 1.3, drive=1.9)
+def _(i): return bus([boom(THUD, i, .9, -9, 0, dec=8), layer(*pick(GUN, i + 1), 1, -5, -2, dec=10), layer(ROCKS, pick(RO, i + 3), .9, 0, -12, 60, a=30)], 1.3, drive=1.9)
 @event('star.in', 3)
-def _(i): return bus([layer(HEAVY, pick([.02, 2.2, 3.9], i), 1.3, -10, 0), boom(LONG, i + 2, 2, -10, 0, dec=9, lp=700), layer(STONE, pick(ST, i + 1), 1.4, -12, 0), layer(GIRD, pick(GO, i + 4), 1.2, -9, -11, 180, a=30)], 2.4, drive=2)
+def _(i): return bus([layer(HARD, .1, .9, -12 - i, -1), boom(LONG, i + 2, 2, -10, 0, dec=9, lp=700), layer(STONE, pick(ST, i + 1), 1.4, -12, 0), layer(GIRD, pick(GO, i + 4), 1.2, -9, -11, 180, a=30)], 2.4, drive=2)
 @event('star.fling', 3)
 def _(i): return bus([layer(GIRD, pick(GO, i + 2), .8, -5, -3, 0, a=10), crack(i + 1, 1, 60, -6), boom(BIG, i + 9, 2.6, -7, 0, 60, dec=5), layer(HARD, .1, .9, -9, -2, 62), layer(SLIDE, 8 + 5 * i, 2.4, -3, -9, 250, a=80, loose=True)], 3, drive=2.2)
 @event('hook.on', 3)
@@ -122,7 +122,7 @@ def _(i): return bus([layer(GIRD, pick(GO, i + 3), 2.6, -10, 0, 0, a=8), layer(C
 @event('winch.start', 2)
 def _(i): return bus([layer(CLOSE, None, .4, -3, -5), layer(CLOSE, None, .4, -5, -6, 260), layer(CLOSE, None, .4, -6, -7, 600), layer(GIRD, pick(GO, i + 1), 2.6, -7, -1, 180, hp=120, a=60), layer(CRUSH, 7 + 6 * i, 2.6, -2, -6, 150, a=300, loose=True)], 3, drive=1.7)
 @event('winch.stop', 2)
-def _(i): return bus([layer(HEAVY, pick([.02, 3.9], i), .7, -7, 0, dec=20), layer(*pick(THUD, i), .4, -4, -3, dec=20)], 1, drive=1.9)
+def _(i): return bus([layer(SWEET, pick([.5, 2.7], i), .7, -7, 0, dec=20), layer(*pick(THUD, i), .4, -4, -3, dec=20)], 1, drive=1.9)
 @event('flag.lost', 2)
 def _(i): return bus([crack(i, 2, 0, -3), boom(BIG, i + 3, 2.6, -4, 0, dec=5), layer(HARD, .1, .9, -7, 0, 5), tear(i + 3, 1.8, -6, -7, 180), *bits(i + 2, 1.5, -4, -9, 350)], 3, 60, 2.5)
 @event('lamp.on', 2)

@@ -5,8 +5,8 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url)), sha = b => createHash('sha256').update(b).digest('hex');
 const files = ['index.html', 'manifest.webmanifest'];
-const walk = d => { for (const n of readdirSync(root + d).sort()) { const p = d + '/' + n; if (statSync(root + p).isDirectory()) walk(p); else if (/\.(js|css|svg|png|json|glsl|woff2|bin|webp)$/.test(n)) files.push(p); } };
-for (const d of ['css', 'icons', 'js', 'vendor']) walk(d);
+const walk = d => { for (const n of readdirSync(root + d).sort()) { const p = d + '/' + n; if (statSync(root + p).isDirectory()) walk(p); else if (/\.(js|css|svg|png|json|glsl|woff2|bin|webp|ogg)$/.test(n)) files.push(p); } };
+for (const d of ['assets/sfx', 'css', 'icons', 'js', 'vendor']) walk(d);
 const V = 'js/ui/version.js', all = createHash('sha256'); for (const f of files) if (f !== V) all.update(f + sha(readFileSync(root + f)));
 const version = all.digest('hex').slice(0, 10);
 if (process.argv.includes('--check')) { const ok = readFileSync(root + V, 'utf8').includes(`'${version}'`) && readFileSync(root + 'sw.js', 'utf8').includes(`VERSION = '${version}'`); console.log(ok ? 'release list is current: ' + version : 'release list is STALE: run node tools/build-sw.mjs'); process.exit(ok ? 0 : 1); }
