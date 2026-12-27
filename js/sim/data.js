@@ -20,6 +20,10 @@ export const STAR = {
 };
 export const WINCH = { near: D(4), stand: D(2.2), cost: 10, now: 20, income: 25, cap: 15, lines: [0, 0, 12, 28], armour: 75, keep: S(10), back: 2, rate: { man: 100, slow: 115, fall: 130 }, reach: D(20), tug: 160 }; // income: hundredths per s and mass
 // lines: a third rope from 12 pulled mass on, a fourth from 28. armour: percent of damage a squad takes while it pulls, dug in at its star
+// Everything falls: all match long more dead stars come in from the rim. `first` = when the first one lands, `every` = from one to the next, `seen` = how long before
+// its landing it crosses the rim, for everybody to see. mass0 + grow x number; every second time two of half that mass, one on each side. pull: ticks per mass.
+// Half of its mass counts from the landing on, whoever has it; the other half when it is pulled in. crew: energy worth of squads that come with each mass.
+export const ARRIVE = { first: S(70), every: S(40), seen: S(30), mass0: 6, grow: 1, most: 16, pull: S(3), crew: 25, out: 2 };
 export const FLING = { time: S(12), cost: 10, speed: V(6), r: D(1.3), dmg: 55, grip: 12, coreR: D(2) };
 export const ECON = { start: 100, income: 400, cap: 500, queue: 5, reward: 200, yards: [0, 14, 30] }; // yards: a second and a third squad are built at the same time from this mass on
 export const CORE = {

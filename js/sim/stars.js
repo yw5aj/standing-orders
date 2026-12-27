@@ -1,5 +1,5 @@
 // Dead stars, the winch, the sum, the door, the cores and their hooks.
-import { WINCH, FLING, DOOR, CORE, ECON, STRAY, S, D } from './data.js';
+import { ARRIVE, START, WINCH, FLING, DOOR, CORE, ECON, STRAY, S, D } from './data.js';
 import { ownMass } from './light.js';
 import { squadOf, starOf, near, hostile, emit, hurt, kill, massOf, linesOf, thin, radiusAt, idiv, isqrt, dist, fac } from './core.js';
 
@@ -25,10 +25,10 @@ export function updateStars(g) {
     if (g.stars.filter((q) => q.by === s.p && q.sq).length >= linesOf(pl)) { s.ord = null; s.star = 0; giveBack(g, s, paid, s.p); emit(g, 'rejected', { cmd: 'winch', reason: 'lines', squad: s.id, star: w.id, x: s.x, y: s.y }, { p: s.p }); continue; }
     if (w.by !== s.p) {
       if (w.by >= 0 && w.pay) { giveReward(g, s.p, w.pay, w); w.pay = 0; }
-      const need = s.gratis || (w.roped && w.by < 0) ? 0 : WINCH.cost * w.mass * 100; w.pay = Math.min(need, paid); paid -= w.pay; w.by = s.p;
+      const need = s.gratis || w.land || s.ord.out || (w.roped && w.by < 0) ? 0 : WINCH.cost * w.mass * 100; w.pay = Math.min(need, paid); paid -= w.pay; w.by = s.p;
     }
     giveBack(g, s, paid, s.p);
-    w.sq = s.id; w.since = t; w.st = 'winched'; emit(g, 'winchStart', { star: w.id, owner: s.p, squad: s.id, x: w.x, y: w.y });
+    w.out = s.ord.out || null; w.sq = s.id; w.since = t; w.st = 'winched'; emit(g, 'winchStart', { star: w.id, owner: s.p, squad: s.id, x: w.x, y: w.y });
   }
   for (const w of g.stars) {
     if (w.st === 'fling') { fly(g, w); continue; }
@@ -39,28 +39,38 @@ export function updateStars(g) {
         if (s && s.dead && s.killedBy === undefined && hostile(g, w.by, s.hurtBy) && s.hurtBy < g.players.length && w.pay) { giveReward(g, s.hurtBy, w.pay, w); w.pay = 0; }
         letGo(g, w, s && s.dead ? 'dead' : 'left'); continue;
       }
+      if (w.out) w.prog += (ARRIVE.out - 1) * WINCH.rate[fac(g, w.by)];
       w.prog += s.unit === 'tug' ? WINCH.tug : WINCH.rate[fac(g, w.by)];
-      if (w.prog >= w.max) starIn(g, w, s);
+      if (w.prog >= w.max) { if (w.out) heave(g, w, s); else starIn(g, w, s); }
     } else if (t - w.idle > WINCH.keep) { w.prog -= WINCH.back * 100; if (w.prog <= w.roped) { w.prog = w.roped; w.st = 'free'; w.by = -1; w.pay = 0; } }
   }
   for (const pl of g.players) for (const q of pl.pulled.slice()) if (q.at && t >= q.at) throwOut(g, pl, q);
 }
 export function starIn(g, w, s, quiet = false) {
-  const p = w.by, pl = g.players[p], c = g.cores[p], before = sumOf(g);
+  const p = w.by, pl = g.players[p], c = g.cores[p], before = sumOf(g), dm = w.mass - w.half;
+  g.base -= w.half; w.half = 0;
   w.st = 'core'; w.sq = 0; w.prog = w.max; pl.pulled.push({ id: w.id, kind: w.kind, mass: w.mass, at: 0, tx: 0, ty: 0 });
   if (s) { s.ord = null; s.star = 0; s.home = { x: s.x, y: s.y }; }
   if (quiet) return;
   c.grip += CORE.perMass * w.mass * 20;
-  const soon = ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before + w.mass);
+  const soon = ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before + dm);
   g.rec.pulls.push({ tick: g.tick, p, star: w.id, mass: w.mass, kind: 'in', sooner: soon });
-  emit(g, 'starIn', { star: w.id, owner: p, mass: w.mass, pay: WINCH.now * w.mass * 100, x: w.x, y: w.y }, 'all'); g.dirtySum = true;
+  emit(g, 'starIn', { star: w.id, owner: p, mass: w.mass, dm, pay: w.land ? 0 : WINCH.now * w.mass * 100, x: w.x, y: w.y }, 'all'); g.dirtySum = true;
+  if (w.land) { w.crew = Math.max(1, Math.round(w.mass * ARRIVE.crew / 100)); for (let i = 0; i < w.crew; i++) g.raise(pl, pl.liked || START[pl.faction][1], i); } // whoever lived on it comes along, room in the army or not
 }
 function throwOut(g, pl, q) {
   const w = starOf(g, q.id), c = g.cores[pl.i], before = sumOf(g), d = Math.max(1, dist(c.x, c.y, q.tx, q.ty));
   pl.pulled = pl.pulled.filter((z) => z !== q); w.st = 'fling'; w.by = pl.i; w.x = c.x; w.y = c.y; w.vx = idiv((q.tx - c.x) * FLING.speed, d); w.vy = idiv((q.ty - c.y) * FLING.speed, d); w.hitList = []; w.tx = q.tx; w.ty = q.ty;
   const soon = ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before - q.mass); g.rec.flings++;
   g.rec.pulls.push({ tick: g.tick, p: pl.i, star: q.id, mass: q.mass, kind: 'out', sooner: soon });
-  emit(g, 'starOut', { star: q.id, owner: pl.i, mass: q.mass, x: c.x, y: c.y }, 'all'); g.dirtySum = true;
+  emit(g, 'starOut', { star: q.id, owner: pl.i, mass: q.mass, dm: -q.mass, x: c.x, y: c.y }, 'all'); g.dirtySum = true;
+}
+// thrown out from where it lies, without ever having been pulled in
+function heave(g, w, s) {
+  const o = w.out, d = Math.max(1, dist(w.x, w.y, o.x, o.y)), before = sumOf(g); s.ord = null; s.star = 0; s.home = { x: s.x, y: s.y };
+  const dm = -w.half; g.base -= w.half; w.half = 0; w.sq = 0; w.st = 'fling'; w.out = null; w.vx = idiv((o.x - w.x) * FLING.speed, d); w.vy = idiv((o.y - w.y) * FLING.speed, d); w.hitList = []; w.tx = o.x; w.ty = o.y; g.rec.flings++;
+  g.rec.pulls.push({ tick: g.tick, p: w.by, star: w.id, mass: w.mass, kind: 'out', sooner: ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before + dm) });
+  emit(g, 'starOut', { star: w.id, owner: w.by, mass: w.mass, dm, x: w.x, y: w.y }, 'all'); g.dirtySum = true;
 }
 function fly(g, w) {
   w.x += w.vx; w.y += w.vy;
@@ -73,10 +83,10 @@ function fly(g, w) {
 function tear(g, c) {
   const pl = g.players[c.p], q = pl.pulled[pl.pulled.length - 1]; if (!q) return;
   const w = starOf(g, q.id), before = sumOf(g), R = Math.max(1, dist(c.x, c.y, 0, 0)), k = CORE.tearAt;
-  pl.pulled.pop(); w.st = 'free'; w.told = false; w.by = -1; w.prog = 0; w.roped = 0; w.pay = 0; w.x = c.x - idiv(c.x * k, R); w.y = c.y - idiv(c.y * k, R);
-  const soon = ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before - q.mass);
+  pl.pulled.pop(); w.st = 'free'; w.told = false; if (w.land) { w.half = idiv(w.mass, 2); g.base += w.half; } w.by = -1; w.prog = 0; w.roped = 0; w.pay = 0; w.x = c.x - idiv(c.x * k, R); w.y = c.y - idiv(c.y * k, R);
+  const soon = ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before - q.mass + w.half);
   g.rec.pulls.push({ tick: g.tick, p: c.p, star: q.id, mass: q.mass, kind: 'torn', sooner: soon }); g.dirtySum = true;
-  emit(g, 'starTorn', { star: q.id, owner: c.p, mass: q.mass, x: w.x, y: w.y }, 'all');
+  emit(g, 'starTorn', { star: q.id, owner: c.p, mass: q.mass, dm: w.half - q.mass, x: w.x, y: w.y }, 'all');
 }
 function pull(g, c, by, amount) {
   const b = c.grip; c.grip -= amount; c.calm = g.tick; c.last = by; if (by < g.players.length) c.hurtBy.push({ t: g.tick, p: by, a: amount });

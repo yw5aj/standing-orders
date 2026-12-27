@@ -25,7 +25,7 @@ def main(b):
     def menus():
         if not want('boot', 'title', 'title_first', 'title_update', 'title_dark', 'setup', 'setup3', 'campaign', 'options', 'options2', 'appendix', 'win', 'lose', 'left', 'noRecord'): return
         P = Phone(b, base, w, hh, lang='zh-CN' if lang == 'zh' else 'en-US', store=store(done={'m1': 1, 'm2': 1, 'm3': 1}))
-        if want('boot'): P.p.route('**/js/ui/main.js', lambda r: (time.sleep(1.2), r.continue_())); P.p.goto(base + '/?title' + FAKE, wait_until='commit'); P.wait(700); P.shot('boot'); done.append('boot')
+        if want('boot'): P.p.route('**/js/ui/main.js', lambda r: (time.sleep(3), r.continue_())); P.p.goto(base + '/?title' + FAKE, wait_until='commit'); P.wait(1900); P.shot('boot'); done.append('boot')
         P.go('?title&unlock' + FAKE); take(P, 'title', 900)
         P.js(f"()=>{{{SO}.updateReady=true;{SO}.screens.show('title')}}"); take(P, 'title_update'); P.js(f"()=>{{{SO}.updateReady=false;window.__so.progress.lesson=0;window.__so.progress.done={{}};{SO}.screens.show('title')}}"); take(P, 'title_first')
         P.js(f"()=>{{const g=window.__so.progress;g.lesson=9;g.done={{m1:1,m2:1,m3:1}};g.flags.lampOut=1;{SO}.screens.show('title')}}"); take(P, 'title_dark'); P.js("()=>{delete window.__so.progress.flags.lampOut}")

@@ -58,7 +58,7 @@ def hands(b, base):
 
 FREEZE = """()=>{const a=window.__so.app;a.frame=()=>{};window.CLK=1e6;performance.now=()=>window.CLK;Math.random=()=>.5;a.follow=null;const s=a.session;a.homeView(s);a.toast=()=>{};window.STEP=n=>{for(let i=0;i<n&&!s.over();i++){s.tick();window.CLK+=50}a.input.frame(16);a.r.frame({view:s.view,prevView:s.prev,alpha:1,colors:a.colors,me:s.me,dt:.05});a.overlay.frame({alpha:1,now:window.CLK});a.hud.miniT=a.hud.bandT=0;a.hud.touch();a.hud.update(window.CLK)};window.SEE=()=>[document.getElementById('hud').innerHTML,...[...document.querySelectorAll('canvas')].map(c=>c.toDataURL())]}"""
 def door(b, base):
-    for me, foe in (('man', 'slow'), ('fall', 'man')):
+    for me, foe in (('man', 'slow'), ('slow', 'fall,man'), ('fall', 'man')):
         A, B = [Phone(b, base, store=store(), dpr=1) for _ in 'ab']
         for P in (A, B): match(P, f'?skirmish={me},{foe},1&seed=11'); P.js('()=>{const a=window.__so.app;cancelAnimationFrame(a.raf)}')
         # both start again from the same first tick, with the same clock; in B the door never closes. Nobody may win early: the hooks are blunt in both

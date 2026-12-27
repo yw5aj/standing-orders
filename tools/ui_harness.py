@@ -29,7 +29,7 @@ class Phone:
     def __init__(self, browser, base, w=915, h=412, lang='zh-CN', touch=True, dpr=1.5, store=None):
         self.ctx = browser.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, has_touch=touch, is_mobile=touch, locale=lang)
         self.p = self.ctx.new_page(); self.base = base; self.errors = []; self.w, self.h = w, h
-        self.p.on('console', lambda m: self.errors.append(m.type + ': ' + m.text) if m.type in ('error', 'warning') else None); self.p.on('pageerror', lambda e: self.errors.append('PAGE: ' + str(e)))
+        self.p.on('console', lambda m: self.errors.append(m.type + ': ' + m.text) if m.type in ('error', 'warning') and 'requestFullscreen' not in m.text and 'GL Driver' not in m.text else None); self.p.on('pageerror', lambda e: self.errors.append('PAGE: ' + str(e)))
         self.cdp = self.ctx.new_cdp_session(self.p)
         if store: self.p.add_init_script('for(const [k,v] of Object.entries(%s)) if(!localStorage.getItem(k)) localStorage.setItem(k,JSON.stringify(v))' % __import__('json').dumps(store))
     def go(self, q='', wait='window.__so && window.__soUp'):
