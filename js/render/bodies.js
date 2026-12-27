@@ -19,13 +19,13 @@ void hit(){ vec3 rd = normalize(vW - uCam), oc = uCam - fA.xyz; float b = dot(oc
 const WHITE = TOP + /* glsl */`
 void main(){ hit(); float seed = fB.x, heat = fB.z, vis = fB.w; vec3 q = Q; q = seed > 0.5 ? q.yzx : q.zxy; q *= vec3(h11(seed*13.1) > 0.5 ? 1.0 : -1.0, 1.0, h11(seed*7.3) > 0.5 ? 1.0 : -1.0);
   float lod = clamp(fA.w/fPx/26.0, 0.0, 1.0); vec4 A = texture(uCr, q), F = texture(uCf, q), M = texture(uNo, q); vec3 fa = normalize(A.xyz*2.0 - 1.0), ff = normalize(F.xyz*2.0 - 1.0);
-  vec3 no = normalize(q + (fa - q)*0.62 + (ff - q)*0.30*lod); vec3 dq = no - q; dq = seed > 0.5 ? dq.zxy : dq.yzx; dq *= seed > 0.5 ? vec3(1.0) : vec3(1.0); vec3 n = normalize(N + transpose(fR)*dq);
+  vec3 no = normalize(q + (fa - q)*0.10 + (ff - q)*0.17*lod); vec3 dq = no - q; dq = seed > 0.5 ? dq.zxy : dq.yzx; dq *= seed > 0.5 ? vec3(1.0) : vec3(1.0); vec3 n = normalize(N + transpose(fR)*dq);
   vec3 L = uLamp.xyz - P; float dl = length(L); L /= dl; float I = lampAt(P)*vis; float geom = dot(N, L), term = smoothstep(-0.05, 0.22, geom); float d = max(dot(n, L), 0.0)*term;
   float id = fract(dot(A.xyz, vec3(17.3, 31.7, 47.1))), id2 = fract(dot(F.xyz, vec3(27.3, 11.7, 37.1)));
   vec3 ax = normalize(cross(fa, vec3(0.31, 0.77, 0.55))); float ph = dot(q, ax)*150.0; float twin = 0.5 + 0.5*sin(ph + id*30.0); twin = mix(0.5, twin, 0.55*clamp(1.2 - fwidth(ph)*2.2, 0.0, 1.0));   // growth lines of the crystal
-  vec3 alb = mix(vec3(0.050,0.055,0.066), vec3(0.128,0.128,0.134), id)*(0.55 + 0.9*id2)*(0.80 + 0.36*twin)*(0.6 + 0.8*M.r)*0.72;
-  float ec = smoothstep(0.0, 0.05, A.w), ef = smoothstep(0.0, 0.06, F.w); alb *= mix(1.0, 0.72 + 0.28*ef, lod)*(0.55 + 0.45*ec);
-  vec3 H = normalize(L + V); float sp = pow(max(dot(n, H), 0.0), mix(26.0, 130.0, id2))*term*(0.25 + 3.0*id2*id2*ef); float fr = pow(1.0 - mu, 4.0);
+  vec3 alb = mix(vec3(0.078,0.083,0.095), vec3(0.098,0.100,0.106), id)*(0.82 + 0.36*id2)*(0.92 + 0.15*twin)*(0.6 + 0.8*M.r)*0.72;
+  float ec = smoothstep(0.0, 0.05, A.w), ef = smoothstep(0.0, 0.06, F.w); alb *= mix(1.0, 0.80 + 0.20*ef, lod);
+  vec3 H = normalize(L + V); float sp = pow(max(dot(n, H), 0.0), mix(26.0, 130.0, id2))*term*(0.22 + 0.9*id2*id2)*ef; float fr = pow(1.0 - mu, 4.0);
   float graze = pow(1.0 - mu, 2.2)*smoothstep(-0.12, 0.35, geom); vec3 K = coldLight()*I;
   vec3 c = K*(alb*d*1.9 + sp*0.55*(0.35 + fr*3.0)) + uLampC*I*(graze*0.42*(0.35 + 0.65*ef) + fr*term*0.9) + uLampC*I*alb*d*0.22;
   vec3 Ls = normalize(uStar.xyz - P); c += starAt(P)*(alb*max(dot(n, Ls), 0.0)*1.6 + 0.35*pow(max(dot(n, normalize(Ls + V)), 0.0), 60.0) + fr*0.2*max(dot(N, Ls) + 0.2, 0.0));
@@ -47,8 +47,9 @@ void main(){ hit(); float seed = fB.x, heat = fB.z, vis = fB.w; vec4 M = texture
 // The lamp: a red dwarf somebody lit. Granules, two or three dark spots, no more than that.
 const LAMP = TOP + /* glsl */`
 void main(){ hit(); float t = uTime*0.010, k = fB.z; vec3 q1 = vec3(Q.x*cos(t) - Q.z*sin(t), Q.y, Q.x*sin(t) + Q.z*cos(t)); vec4 M = texture(uNo, q1), F = texture(uCf, normalize(Q + (M.xyz - 0.5)*0.12)), G = texture(uNo, normalize(q1.zxy + (M.gbr - 0.5)*0.35));
-  float gran = smoothstep(0.0, 0.45, F.w)*0.55 + 0.45*G.b*1.5; float spot = smoothstep(0.42, 0.30, texture(uNo, Q.yzx*vec3(1.0,1.0,1.0)).r); float fac = smoothstep(0.55, 0.75, G.g)*0.7; float T0 = (0.62 + 0.34*gran + fac*0.4)*(1.0 - 0.66*spot); float limb = 0.24 + 0.76*pow(mu, 0.62);
-  float v0 = T0*limb; vec3 c = uLampC*vec3(3.0,1.75,1.5)*pow(v0, 1.7) + (uLampC*0.6 + vec3(0.22,0.095,0.03))*pow(max(v0, 0.0), 6.0); float e = max(k, 0.0); c = mix(ember(0.55*T0*limb), c*e, smoothstep(0.02, 0.5, e)); c += shiftc(vec3(0.0), 0.0); c = uBlue < 0.0 ? shiftc(c, uBlue) : c; o = vec4(outc(c)*cov, cov); }`;
+  // one ember, a sphere: deep orange, the hottest grains amber, never white; the edge gives less than half of the middle
+  float gran = smoothstep(-0.25, 0.60, F.w)*0.26 + G.b*0.52 + 0.25*smoothstep(0.50, 0.80, G.g); float spot = smoothstep(0.42, 0.30, texture(uNo, Q.yzx).r); float limb = 0.42 + 0.58*pow(mu, 0.85), T0 = (0.80 + 0.28*gran)*(1.0 - 0.45*spot);
+  float hot = smoothstep(0.42, 0.95, gran)*(1.0 - spot)*limb; vec3 c = uLampC*mix(vec3(1.45,0.62,0.55), vec3(2.6,1.75,2.2), hot*0.8)*pow(T0*limb, 1.5); float e = max(k, 0.0); c = mix(ember(0.55*T0*limb), c*e, smoothstep(0.02, 0.5, e)); c += shiftc(vec3(0.0), 0.0); c = uBlue < 0.0 ? shiftc(c, uBlue) : c; o = vec4(outc(c)*cov, cov); }`;
 // A neutron star is drawn after the light has been bent: it is what bends it.
 const NEUTRON = TOP + /* glsl */`
 void main(){ hit(); float heat = fB.z; vec4 M = texture(uNo, Q); float cap = smoothstep(0.72, 0.97, abs(Q.y)), gr = smoothstep(0.35, 0.7, M.g); float limb = 0.55 + 0.45*mu;

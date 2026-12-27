@@ -22,9 +22,12 @@ export function fall(m) {
   // --- ropes: whoever has landed by a star pulls it. No order can walk them there
   const end = m.ready() && m.urge() === 1;
   if (!P.rush && (!end || m.left < 60)) { const b = m.pickStar(idle.filter((s) => s.state !== 'fight'), 3.8); if (b) { m.pull(84, b); idle.splice(idle.indexOf(b.s), 1); } }
+  if (!end || m.left < 60) { const b = m.heave(idle.filter((s) => s.state !== 'fight'), 3.8); if (b) idle.splice(idle.indexOf(b.s), 1); }
+  // --- a star is coming down: be there a second after it, two of us
+  if (!P.rush && !end && L.lead && idle.length) { const l = idle.filter((s) => s.state !== 'fight'), q = l.length ? m.race(mid(l), 5, 6) : null; if (q && !(m.sent && m.sent.has(q.id)) && !live.some((s) => near(s, q, 3))) { const pl = plan(l, q, 0.8, 120).slice(0, 2); if (pl.length && t + L.delay + pl[pl.length - 1].eta >= q.land - 30) { send(83, pl, 'star'); (m.sent = m.sent || new Set()).add(q.id); } } }
   if (!P.rush && !end && idle.length) { // or is thrown to one
     let b = null, bv = -INF; const lines = me.lines || { used: 0, max: 2 }, coming = live.filter((s) => m.job(s).sig === 'star' && t - m.job(s).at < 260).length;
-    if (lines.used + coming < Math.min(lines.max, L.lines)) for (const q of m.stars) { if (q.state === 'winched' && q.by === m.p || q.sent || !m.mayPull(q.mass) || t - (m.asked.get(q.id) || -999) < 300 || live.some((s) => near(s, q, 3.6))) continue; for (const s of idle) { if (s.state === 'fight' || m.foeAt(q, 6) > worth(s) * 0.6) continue; const k = m.starValue(q, s); if (k > bv) { bv = k; b = { q, s }; } } }
+    if (lines.used + coming < Math.min(lines.max, L.lines)) for (const q of m.stars) { if (q.state === 'winched' && q.by === m.p || q.sent || !m.mayPull(q.mass, !!q.land) || t - (m.asked.get(q.id) || -999) < 300 || live.some((s) => near(s, q, 3.6))) continue; for (const s of idle) { if (s.state === 'fight' || m.foeAt(q, 6) > worth(s) * 0.6) continue; const k = m.starValue(q, s); if (k > bv) { bv = k; b = { q, s }; } } }
     if (b) { const p = shot(b.s, b.q, 0.8); if (p) { m.asked.set(b.q.id, t - 300 + Math.min(290, p.eta)); send(80, [p], 'star'); } }
   }
   if (!idle.length) return;

@@ -10,14 +10,16 @@ nag('nagFling', all(done('start.'), not(done('mine'))), 14, '', 'tFling', { vars
 // ours: one star, three hundred million a piece of the sum, one squad gone
 T('mine', { event: { type: 'starOut', owner: 0 } }, []);
 triggers.push({ id: 'out', if: { event: { type: 'starOut', owner: 0 } }, repeat: 1, do: [down(3), (q) => { const n = (q.flags.thrown || 0) + 1, tag = CREW.slice().reverse().find((t) => q.alive(t)); return [flag('thrown', n), ...(tag ? [{ remove: tag }] : [])]; }] });
-T('thin', all((q) => q.flags.thrown >= 2, done('post.')), [say('feng', 'thin')], { delay: sec(3) });
+T('thin', all((q) => q.flags.thrown >= 2, done('post.')), [say('ruta', 'thin')], { delay: sec(3) });
 // theirs, as the light of it comes in
 const theirs = [[30, 'largo', 'i', 3, 34, -14], [52, 'plumb', 'we', 3, 34, 16], [84, '', '', 3, 34, -14], [112, '', '', 3, 34, 16], [138, '', '', 3, 34, -14], [160, '', '', 3, 34, 16]];
 theirs.forEach(([s, who, k, n, x, y], i) => triggers.push({ id: 'th' + i, if: { at: sec(s) }, do: [down(n), ...(who ? [say(who, k, { ...P(x, y), look: true })] : [])] }));
 T('three', all({ flag: 'rest_free' }, { at: sec(100) }), [down(3), say('rest', 'three')]);
+talk('was', { since: ['three', sec(9)] }, [[0, 'largo', 'was', { ...P(34, -14) }], [0.8, 'rest', 'metoo']]);
 [[994, 'n994'], [988, 'n988'], [982, 'n982'], [976, 'n976'], [973, 'n973']].forEach(([n, k]) => T(k, (q) => q.flags.sum <= n, [say('ruta', k)]));
 talk('post', { at: sec(66) }, [[0, 'ding', 'post'], [3, 'marit', 'leave']]);
-triggers.push({ id: 'moreSay', if: { flag: 'sum', is: 973 }, delay: sec(4), do: say('feng', 'more') });
+// the last one that has to go is the one he had put by for himself
+talk('his', (q) => q.flags.sum <= 976, [[3, 'ding', 'his'], [0.6, 'feng', 'throwit']]);
 T('stone', { at: sec(128) }, [say('plumb', 'stone')]);
 talk('ship', all({ flag: 'ship' }, { at: sec(92) }), [[0, { spawn: [at(0, 'tug', -40, 4, { tag: 'out1' }), at(0, 'lancer', -41, 1, { tag: 'out2' })] }, { order: [{ tag: 'out1', type: 'move', ...P(-24, 5), then: 'ignore' }, { tag: 'out2', type: 'move', ...P(-20, 2), then: 'fight' }] }, say('outpost', 'arrive', { ...P(-38, 3), look: true })], [0.5, 'ding', 'left']]);
 // they come and try, more boldly the emptier we get

@@ -32,6 +32,10 @@ export const CORE = {
   home: D(10), homeDmg: 105, homeMass: 4, tear: [75, 50, 25], tearAt: D(7), // at home: 105 % damage, 1 % more for every 4 of mass. tear: at these percents of grip one star is torn off
  
 };
+// Nobody is pulled to pieces slowly: where the besiegers at a core are `odds` times what defends it for `after`, hooks pull `times` as hard and cannot be scratched off.
+export const SLIP = { r: D(10), odds: 3, after: S(6), times: 3 };
+// The last stand, once a match, open below `grip` percent: all one's stars are let go at once. For every `mass` of them a squad stands up, everybody strikes harder for `time`, and all hooks are torn off.
+export const STAND = { grip: 70, mass: 6, most: 8, dmg: 140, time: S(25), free: S(8) };
 export const LEAVE = { from: S(300), time: S(20), again: S(10) };
 export const REPAIR = { calm: S(8), core: D(8), near: D(5), pct: 12, home: 1 }; // home: this many thousandths more for each mass pulled in // thousandths of full health per s
 export const MATCHUP = 125;               // fast > far > heavy > fast
@@ -69,5 +73,5 @@ export const FLAG = { board: S(3), silent: S(3) };
 export const MIND = { link: D(12), root: D(20), cut: S(20), weak: S(8), back: S(5), backR: D(6), sync: 3, syncDmg: 130, strike: 27, strikeReach: D(3), strikeR: D(2.5), strikeCd: S(12), close: S(6), closeArmour: 60, slowR: D(4), slowPct: 65 }; // strike: tenths of a volley
 // feed: the Falling live on what drops: landing beside a dead star (or at home) gives back this many percent of full health, twice that at a heavy one; less after a short fall
 export const THROW = { min: V(4), max: V(8), minTicks: S(1), maxTicks: S(12), rest: S(2), r: D(3), full: S(5), wind: S(1), more: [100, 125, 150], feed: 25, feedR: D(4), holdT: S(8), holdR: D(4), g: 170000, soft: D(2) * D(2) };
-export const UNIT_FX = { screen: 1, armour: 2, slowed: 4, pincer: 8, thinking: 16, lit: 32, sync: 64 };
+export const UNIT_FX = { screen: 1, armour: 2, slowed: 4, pincer: 8, thinking: 16, lit: 32, sync: 64, stand: 128 };
 export const STALE = S(15);

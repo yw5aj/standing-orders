@@ -1,5 +1,5 @@
 // What a squad does by itself, every tick: see, decide by its standing order, march, shoot.
-import { UNITS, C, ORDER, CORE, WINCH, REPAIR, MIND, STRAY, LAMP, D, S, BEATS } from './data.js';
+import { STAND, UNITS, C, ORDER, CORE, WINCH, REPAIR, MIND, STRAY, LAMP, D, S, BEATS } from './data.js';
 import { squadOf, starOf, near, hostile, emit, hurt, hpMaxOf, massOf, dist, d2, idiv, face32, fac } from './core.js';
 import { eyeOf } from './light.js';
 import { giveBack } from './stars.js';
@@ -29,6 +29,7 @@ function fire(g, s, t) {
   let dmg = s.n * U.dmg;
   if (s.pin > g.tick) dmg = idiv(dmg * ORDER.pincerDmg, 100);
   if (s.sync > g.tick) { dmg = idiv(dmg * MIND.syncDmg, 100); s.sync = 0; }
+  if (g.players[s.p] && g.players[s.p].fury > g.tick) dmg = idiv(dmg * STAND.dmg, 100);
   const c = g.cores[s.p]; if (c && !c.out && near(c, s, CORE.home)) dmg = idiv(dmg * (CORE.homeDmg + idiv(massOf(g.players[s.p]), CORE.homeMass)), 100);
   if (!g.firstShot) g.firstShot = g.tick;
   emit(g, 'shot', { squad: s.id, target: t.id, owner: s.p, unit: s.unit, x: s.x, y: s.y, x1: t.x, y1: t.y });

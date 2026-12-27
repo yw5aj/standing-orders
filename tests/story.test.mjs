@@ -17,7 +17,7 @@ for (const m of missions) {
 }
 
 const plans = PLANS;
-for (const [id, pick] of [['m4', 'let'], ['m5', 'noship'], ['m6', 'cr_fling'], ['m9', 'o_leave'], ['m9', 'o_letgo'], ['m9', null]]) test(`${id}: the other choice (${pick}) also reaches its end`, () => { const r = play(missions.find((m) => m.id === id), plans[id](pick)); assert.equal(r.winner, 0, `ended ${r.seconds} s`); });
+for (const [id, pick] of [['m3', 'deal_yes'], ['m4', 'let'], ['m5', 'noship'], ['m6', 'cr_fling'], ['m9', 'o_leave'], ['m9', 'o_letgo'], ['m9', null]]) test(`${id}: the other choice (${pick}) also reaches its end`, () => { const r = play(missions.find((m) => m.id === id), plans[id](pick)); assert.equal(r.winner, 0, `ended ${r.seconds} s`); });
 const with_ = (id, flags) => play(missions.find((m) => m.id === id), plans[id](), { flags });
 test('what was chosen earlier is felt later', () => {
   assert.ok(with_('m7', { ship: 1 }).keys.includes('twelve')); assert.ok(with_('m8', { ship: 1, rest_free: 1 }).keys.includes('arrive'));

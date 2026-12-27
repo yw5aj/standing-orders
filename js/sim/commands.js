@@ -1,8 +1,8 @@
 // Orders of the players: what is legal, what it costs, and what it does when its light arrives.
-import { UNITS, ROSTER, THEN, ACTS, WINCH, FLING, ECON, LEAVE, LAMP, FLAG, SCREEN, THROW, STRAY, D, S } from './data.js';
+import { STAND, UNITS, ROSTER, THEN, ACTS, WINCH, FLING, ECON, LEAVE, LAMP, FLAG, SCREEN, THROW, STRAY, D, S } from './data.js';
 import { squadOf, starOf, emit, idiv, dist } from './core.js';
-import { etaTo, sendOrder, eyeOf, delay, gap } from './light.js';
-import { lineCount, linesKnown, letGo, giveBack } from './stars.js';
+import { etaTo, sendOrder, eyeOf, seenAt, delay, gap } from './light.js';
+import { stand, lineCount, linesKnown, letGo, giveBack } from './stars.js';
 import { think, drop, willDelay, inCircle } from './slow.js';
 import { launch } from './throw.js';
 import { capOf } from './view.js';
@@ -51,6 +51,7 @@ export function canDo(g, p, c) {
     }
     case 'unfling': return pl.pulled.some((z) => z.id === c.star && z.at) ? { ok: true } : no('noTarget');
     case 'leave': return c.on === false ? (pl.leaveAt ? { ok: true } : no('off')) : pl.leaveAt ? no('busy') : pl.leaveWait > t ? no('cooldown') : g.opt.leave === false ? no('off') : g.tick < LEAVE.from ? no('early') : { ok: true };
+    case 'stand': { if (pl.stood) return no('cooldown'); if (g.opt.stand === false) return no('off'); const h = seenAt(g, g.cores[p].id, eyeOf(g, p)); return h && h.grip * 100 <= h.max * STAND.grip ? { ok: true } : no('early'); }
     case 'ceasefire': return M ? { ok: true } : no('off');
     case 'answer': return M ? { ok: true } : no('off');
     case 'move': if (!num(c.x, c.y) || (c.then && !THEN.includes(c.then))) return no('noTarget'); if (c.squads) return c.squads.some((id) => known(g, p, id)) ? { ok: true } : no('noSquad'); return s ? { ok: true, eta: etaTo(g, p, real) } : no('noSquad');
@@ -72,11 +73,12 @@ export function apply(g, p, c, free = false) { // free = by a mission: at once, 
   if (!r.ok) { emit(g, 'rejected', { cmd: c.type, reason: r.reason, squad: c.squad || 0 }, p); return false; }
   const t = g.tick; if (!free) pl.orders++;
   switch (c.type) {
-    case 'buy': pl.liked = c.unit; pl.money -= UNITS[c.unit].cost * 100; pl.queue.push({ unit: c.unit, at: 0, paid: UNITS[c.unit].cost * 100 }); break;
+    case 'buy': if (c.unit !== 'flagship') pl.liked = c.unit; pl.money -= UNITS[c.unit].cost * 100; pl.queue.push({ unit: c.unit, at: 0, paid: UNITS[c.unit].cost * 100 }); break;
     case 'cancel': { const [q] = pl.queue.splice(c.i || 0, 1); if (q) pl.money += q.paid; break; }
     case 'fling': if (pl.pulled.some((z) => z.id === c.star)) { const q = pl.pulled.find((z) => z.id === c.star), h = g.cores[p]; if (!free) pl.money -= FLING.cost * q.mass * 100; q.at = t + FLING.time; q.tx = Math.round(c.x); q.ty = Math.round(c.y); emit(g, 'flingStart', { star: q.id, owner: p, x: h.x, y: h.y, tx: q.tx, ty: q.ty }, 'all'); break; }
     case 'unfling': { const q = pl.pulled.find((z) => z.id === c.star); if (q) { q.at = 0; pl.money += FLING.cost * q.mass * 50; const h = g.cores[p]; emit(g, 'flingStop', { star: q.id, owner: p, x: h.x, y: h.y }, 'all'); } break; }
     case 'leave': { const h = g.cores[p]; pl.leaveAt = c.on === false ? 0 : t + LEAVE.time; pl.leaveWait = t + LEAVE.again; emit(g, pl.leaveAt ? 'leaveStart' : 'leaveStop', { owner: p, x: h.x, y: h.y }, 'all'); break; }
+    case 'stand': stand(g, p); break;
     case 'ceasefire': pl.ceasefire = c.on !== false; break;
     case 'answer': g.mission.flags[c.id] = 1; if (g.mission.ask) { g.mission.flags[g.mission.ask.id] = c.id; g.mission.ask = null; } emit(g, 'answered', { id: c.id }, p); break;
     case 'flag': pl.flag.to = c.squad || -1; pl.flag.at = t + (c.squad ? boarding(g, p, c.squad) : FLAG.board + delay(eyeOf(g, p), g.cores[p])); emit(g, 'flagMoving', { squad: c.squad || null, at: pl.flag.at }, p); break;

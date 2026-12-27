@@ -41,6 +41,8 @@ Everybody
 
 Reasons: money, cap, queue, notYours, noTarget, noSquad, thinking, tooFar, cooldown, busy, lines, early, off, dead, faction, light (lamp needs two small stars).
 
+**Arrivals** (12:30). Dead stars keep falling in all match long (`ARRIVE` in data.js; js/sim/arrive.js): the first lands at 1:10, then every 40 s, heavier each time; one that is equally far from both cores, or a pair of halves. Each crosses the rim 30 s before it lands and is seen by all, by light. Half of its mass counts from the landing on, whoever takes it; the other half when it is pulled in. It costs nothing to pull and brings no money but **squads at once**, room or not (`pullInfo().crew`). `fling {star, x, y}` also works on a star that lies on the field: the squad at it throws it out along that line in less time, and its mass is gone from the sum. The shown day of the door already counts the half masses still to come. Option `arrivals` (off in missions unless set). New event `starFell {star, mass}`; record.pulls has kind 'fell'. The field starts with 16 stars (1 v 1), not 26.
+
 ## 4. view(p)
 What light has brought to p's eye. **Every squad and star, your own too, is shown as it was `age` ticks ago.** Draw it there.
 ```
@@ -50,7 +52,7 @@ me: {id, faction, money, income (per s), power (value of living squads), cap, qu
 players: [{faction, team, out, left, pulled:[ids known], mass}]
 squads: [{id, owner, unit, n, max, hp, hpMax, x, y, face (0..31), state:'idle'|'move'|'fight'|'hold'|'back'|'winch'|'hook'|'fly', age, visible (false = ghost where last seen), fx,
      own only: order:{type, x, y, then, star}|null, then, pending, cd, cdMax, star, flag, tag, cutIn (slow: ticks until it thinks for itself, 0 = safe), eta (ticks for an order from you)}]      fx bits UNIT_FX {screen 1, armour 2, slowed 4, pincer 8, thinking 16, lit 32, sync 64}
-stars: [{id, kind:'iron'|'white'|'neutron', mass, x, y, r, state:'free'|'winched'|'core'|'fling'|'gone', by (whose rope, -1), prog, progMax, age, stale (true = not looked at for 15 s), roped, sent (your order is on its way), slot (state 'core': its place in the ring round the core; x, y move with it: draw it there)}]
+stars: [{id, kind:'iron'|'white'|'neutron', mass, x, y, r, state:'falling'|'free'|'winched'|'core'|'fling'|'gone' (falling: on its way in, with land = tick of landing, tx, ty = place; not to be pulled before), by (whose rope, -1), prog, progMax, age, stale (true = not looked at for 15 s), roped, sent (your order is on its way), slot (state 'core': its place in the ring round the core; x, y move with it: draw it there)}]
 cores: [{id, owner, x, y, grip, gripMax, r, hooks:[{squad, owner, prog, progMax, on}], age, out, leaveAt}]
 flying: [{id (squad), owner, unit, n, x, y, vx, vy, age, own only: ticksLeft, path, tx, ty}]     squads of the Falling in flight, and flung stars (unit:'star')
 links: [{a, b, x0, y0, x1, y1, weak}]     threads of the Slow
@@ -88,6 +90,7 @@ Timed order of mission 9: `if:{day:32216.05}, do:{ring:{id:'last', ticks:600}}`,
 Used for the campaign, the letters and the record; the match uses its square-root law in integers. In missions view.oneWay and view.asks may come from it (start.clock).
 
 ## 9. Where the rules differ from the design review, and why
+- Stars never run out: with 26 at the start 90 % were pulled in by about 3:12 and the door stopped being a question (docs/world/fun.md).
 - Third and fourth rope at 12 and 28 mass, more grip, home repair and home damage per mass, 25 % less damage while pulling: greed never won against a normal player before (0 of 12). A star must be felt in a fight.
 - Hooks tear a star off at 75, 50 and 25 % grip: raids pay before the kill, trophies can be lost, the sum falls again.
 - Two heavy stars beside the lamp, half pulled and free: people meet in the first minute. Everybody within 9 cells of the lamp is seen by all.

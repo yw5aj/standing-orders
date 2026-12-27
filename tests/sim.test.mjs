@@ -49,3 +49,9 @@ test('maps are fair and complete', () => { for (const id of SKIRMISH_MAPS) { con
 test('a pull without a named squad finds one, for every people', () => {
   for (const faction of ['man', 'slow', 'fall']) { const g = createGame({ seed: 7, players: [{ faction }, { faction: 'man' }] }); for (let i = 0; i < 8; i++) step(g, []); const L = view(g, 0).stars.map((w) => canDo(g, 0, { type: 'winch', star: w.id })); assert.ok(faction === 'man' ? L.some((r) => r.ok) : L.every((r) => r.ok || r.reason), faction); if (faction !== 'fall') assert.ok(L.some((r) => r.ok && r.squad), faction); }
 });
+test('stars keep falling in: fair, known in time, and never because of what anybody does', () => {
+  const f = [{ faction: 'man' }, { faction: 'fall' }], a = createGame({ seed: 9, players: f }), b = createGame({ seed: 9, players: f }), B = bots(['man', 'fall'], ['greed', 'normal'], 3), log = (g, L) => { for (const w of g.stars) if (w.st === 'falling' && !L.some((q) => q[0] === w.id)) L.push([w.id, g.tick, w.land, w.mass, w.tx, w.ty]); }, A = [], C = []; let firstSeen = 0;
+  b.prog = -1e13; for (let t = 0; t < 9000 && !a.result && !b.result; t++) { const V = [view(a, 0), view(a, 1)]; if (!firstSeen && V[0].stars.some((s) => s.state === 'falling')) firstSeen = V[0].tick; step(a, B.flatMap((q, p) => q.think(V[p]).map((z) => ({ ...z, p })))); step(b, []); log(a, A); log(b, C); }
+  assert.ok(A.length > 5); const n = Math.min(A.length, C.length); assert.deepEqual(A.slice(0, n), C.slice(0, n)); assert.ok(firstSeen > 0 && A[0][2] - firstSeen > S(20), 'seen in time');
+  for (const [, , land, m, x, y] of A) { const twin = A.find((q) => q[2] === land && q[4] === -x && q[5] === -y), alone = A.filter((q) => q[2] === land).length === 1; assert.ok(alone ? Math.abs(x) < D(3) : twin && twin[3] === m, 'fair'); }
+});

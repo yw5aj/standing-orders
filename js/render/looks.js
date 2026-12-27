@@ -24,7 +24,7 @@ export const LOOKS = {
     st.ship('man_flagship', 8.2, 1.5, 18.2, .50, 2.75, { roll: .12, pitch: -.05, team: M, thrust: .6, seed: .4 }); for (const [x, y, z, s] of [[7.0, 1.25, 16.6, .2], [6.6, 1.02, 17.5, .19], [9.1, .95, 18.3, .2]]) st.ship('man_frigate', x, y, z, s, 2.75, { team: M, thrust: .5, seed: x });
     return { vig: .7 }; },
   battle(st, t) {
-    st.lamp(0, 2.2, 0, 6, { R: 13 }); st.field.set({ fill: .10, dust: 1, snow: 1 }); topdown(st, 9.5, 5, 1); st.lampBody(0, 0, 0, 1.25, 1);
+    st.lamp(0, 2.2, 0, 6, { R: 13 }); st.field.set({ fill: .032, dust: 1, snow: 1 }); topdown(st, 9.5, 5, 1); st.lampBody(0, 0, 0, 1.25, 1);
     const stars = [['white', 6, 5.5, 1.15, .62, .4], ['black', 14.5, 1.0, .9, .2, .25], ['white', 17, 9.3, 1.0, .8, .35], ['brown', -1.5, 9.8, 1.9, .37, .3], ['black', 20, -1.5, .7, .1, .2]]; for (const [k, x, z, r, s, h] of stars) st.body(k, x, 0, z, r, { seed: s, spin: t * .04 + s * 9, heat: h, bend: 1.55, ringK: .8 }); st.body('neutron', 10.6, 0, -1.8, .22, { heat: .8, seed: .4 });
     // the winch: one falls in, one is flung out
     st.marks.d(DK.ring, 6, 5.5, 1.9, M, .5); st.rope([7.0, .3, 6.05], [8.7, .35, 7.0], M, .8, .1); st.rope([4.9, .3, 5.9], [3.2, .3, 6.4], M, .8, .1); st.ship('man_tug', 9.2, .3, 7.3, .62, .5, { team: M, thrust: 1 }); st.ship('man_tug', 2.7, .3, 6.6, .62, 2.8, { team: M, thrust: 1 });
