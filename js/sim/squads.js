@@ -1,5 +1,5 @@
 // What a squad does by itself, every tick: see, decide by its standing order, march, shoot.
-import { AUTO, SCREEN, STAND, UNITS, C, ORDER, CORE, WINCH, REPAIR, MIND, STRAY, LAMP, D, S, BEATS } from './data.js';
+import { AUTO, SCREEN, STAND, UNITS, C, ORDER, CORE, WINCH, REPAIR, MIND, STRAY, THROW, LAMP, D, S, BEATS } from './data.js';
 import { squadOf, starOf, near, hostile, emit, hurt, hpMaxOf, massOf, dist, d2, idiv, face32, fac } from './core.js';
 import { eyeOf } from './light.js';
 import { giveBack } from './stars.js';
@@ -49,7 +49,6 @@ function standing(g, s, t) { // the standing order goes off
   if (s.p < 3 && fac(g, s.p) === 'man' && s.then !== 'fight') emit(g, 'standing', { squad: s.id, then: s.then, target: t.id, x: s.x, y: s.y }, 'at');
   if (s.then === 'back') { const e = eyeOf(g, s.p), dx = e.x - s.x, dy = e.y - s.y, d = Math.max(1, dist(e.x, e.y, s.x, s.y)); const run = Math.min(d, ORDER.back); s.ord = { type: 'back', x: s.x + idiv(dx * run, d), y: s.y + idiv(dy * run, d) }; }
   if (s.then === 'hold') s.ord = { type: 'hold', x: s.x, y: s.y };
-  if (s.then === 'surround') s.pinned = false;
 }
 export function hookCore(g, s) { for (const c of g.cores) if (!c.out && hostile(g, s.p, c.p) && near(c, s, CORE.hookR)) return c; return null; }
 export function updateSquads(g) {
@@ -92,7 +91,7 @@ export function updateSquads(g) {
     if (o && o.type === 'go') {
       if (e && s.then !== 'ignore') {
         if (!s.trig) { standing(g, s, e); if (!s.ord || s.ord.type !== 'go') continue; }
-        if (s.then === 'surround') pincer(g, s, e);
+        if (s.then === 'surround' && pincer(g, s, e)) continue;
         const reach = ORDER.chase; // the leash moves on with the march: from where it saw them
         if (dist(e.x, e.y, s.home.x, s.home.y) <= reach + rangeOf(g, s)) { attack(g, s, e); continue; }
       }
@@ -104,7 +103,7 @@ export function updateSquads(g) {
     const leash = s.keep ? 0 : s.p === STRAY ? ORDER.stray : slow ? ORDER.body : s.then === 'hold' ? ORDER.holdR : ORDER.idle;
     if (e) {
       if (!s.trig && !slow && s.p !== STRAY && U.speed && (s.then === 'back' || s.then === 'surround')) { standing(g, s, e); if (s.ord) continue; }
-      if (s.then === 'surround') pincer(g, s, e);
+      if (s.then === 'surround' && dist(s.home.x, s.home.y, e.x, e.y) <= leash + rangeOf(g, s) && pincer(g, s, e)) continue;
       const d = dist(s.x, s.y, e.x, e.y), r = rangeOf(g, s);
       if (d <= r) attack(g, s, e, false); else if (!s.keep && dist(s.home.x, s.home.y, e.x, e.y) <= leash + r && U.speed) attack(g, s, e); else if (!near(s, s.home, 60) && U.speed) step(g, s, s.home.x, s.home.y);
       if (d > r && s.st === 'idle' && !U.speed) s.st = 'idle';
@@ -112,7 +111,22 @@ export function updateSquads(g) {
   }
   apart(g);
 }
-function pincer(g, s, e) { if (!s.pinned && dist(s.x, s.y, e.x, e.y) <= rangeOf(g, s) + C) { s.pinned = true; if (g.tick >= s.pinAt) { s.pin = g.tick + ORDER.pincer; s.pinAt = g.tick + ORDER.pincerAgain; } } }
+// To surround: two squads that have the same foe in reach from directions 90 degrees apart or more, both strike him harder, for as long as that holds.
+// Whoever was sent in a group goes round to its own side first. True = this tick it is still on its way there.
+function pincer(g, s, e) {
+  const t = g.tick, r = rangeOf(g, s), ux = s.x - e.x, uy = s.y - e.y;
+  if (ux * ux + uy * uy <= (r + 40) ** 2) for (const q of g.squads) {
+    if (q === s || q.p !== s.p || q.dead || q.fly || q.unit === 'flagship') continue; const vx = q.x - e.x, vy = q.y - e.y; if (ux * vx + uy * vy > 0) continue; const R = rangeOf(g, q) + 40; if (vx * vx + vy * vy <= R * R) { s.pin = t + 6; break; }
+  }
+  if (!s.side || s.pin > t || !s.trig || t - s.trig > ORDER.round) return false;
+  const ax = s.ax - e.x, ay = s.ay - e.y, A = Math.max(1, Math.sqrt(ax * ax + ay * ay)), k = Math.max(0, r - D(0.5)), x = Math.round(e.x + (ax * 512 - s.side * ay * 887) / 1024 * k / A), y = Math.round(e.y + (ay * 512 + s.side * ax * 887) / 1024 * k / A); // 60 degrees off the line it came by
+  if (near(s, { x, y }, 200)) return false; if (dist(s.x, s.y, e.x, e.y) <= r) fire(g, s, e); step(g, s, x, y); s.st = 'fight'; return true;
+}
+// who goes round which side: those left of the line of march to the left, the others to the right. at = [{id, x, y}] -> {id: -1 | 1}
+export function sidesOf(at, x, y) {
+  if (at.length < 2) return {}; let mx = 0, my = 0; for (const q of at) { mx += q.x; my += q.y; } mx = idiv(mx, at.length); my = idiv(my, at.length); const dx = x - mx, dy = y - my, off = (q) => (q.x - mx) * dy - (q.y - my) * dx;
+  const L = at.slice().sort((a, b) => off(b) - off(a) || a.id - b.id), out = {}; L.forEach((q, i) => { out[q.id] = i < L.length / 2 ? 1 : -1; }); return out;
+}
 function apart(g) { // nobody stands in one point
   const R = 230, L = g.squads;
   for (let i = 0; i < L.length; i++) { const a = L[i]; if (a.dead || a.fly) continue; for (let j = i + 1; j < L.length; j++) { const b = L[j]; if (b.dead || b.fly) continue; const dx = b.x - a.x, dy = b.y - a.y; if (dx > R || dx < -R || dy > R || dy < -R) continue; const d = dx * dx + dy * dy; if (d >= R * R) continue; const q = Math.sqrt(d) || 1, f = Math.min(12, (R - q) / 6), ux = d ? dx / q : (a.id & 1 ? 1 : -1), uy = d ? dy / q : 0; const mx = Math.round(ux * f), my = Math.round(uy * f); if (!a.star && a.st !== 'winch') { a.x -= mx; a.y -= my; } if (!b.star && b.st !== 'winch') { b.x += mx; b.y += my; } } }
@@ -125,7 +139,7 @@ function care(g, s) { // the hurt go home by themselves and come back when they 
 }
 export function toRally(g, s) { // where new and mended squads gather
   const pl = g.players[s.p], r = pl.rally; if (!r || s.ai || s.unit === 'flagship') return; const ox = (s.id % 5 - 2) * 420, oy = (s.id % 3 - 1) * 520;
-  if (UNITS[s.unit].faction === 'fall') { const v = { tick: g.tick, clock: g.clock, still: g.still, squads: [{ id: s.id, x: s.x, y: s.y, age: 0, eta: 0 }], stars: g.stars.filter((w) => pl.know.seen[w.id] && !pl.know.in[w.id]).map((w) => ({ x: pl.know.seen[w.id].x, y: pl.know.seen[w.id].y, age: Math.max(0, g.tick - pl.know.seen[w.id].t), mass: w.mass, state: pl.know.seen[w.id].st })) }, a = dist(s.x, s.y, r.x, r.y) > D(5) && aim(v, { squad: s.id, x: r.x + ox, y: r.y + oy }); if (a) launch(g, s, a); return; }
+  if (UNITS[s.unit].faction === 'fall') { const v = { tick: g.tick, clock: g.clock, still: g.still, squads: [{ id: s.id, x: s.x, y: s.y, age: 0, eta: 0 }], stars: g.stars.filter((w) => pl.know.seen[w.id] && !pl.know.in[w.id]).map((w) => ({ x: pl.know.seen[w.id].x, y: pl.know.seen[w.id].y, age: Math.max(0, g.tick - pl.know.seen[w.id].t), mass: w.mass, state: pl.know.seen[w.id].st })) }, far = dist(s.x, s.y, r.x + ox, r.y + oy), k = Math.min(1, (THROW.reach - D(2)) / Math.max(1, far)), a = far > D(5) && aim(v, { squad: s.id, x: Math.round(s.x + (r.x + ox - s.x) * k), y: Math.round(s.y + (r.y + oy - s.y) * k) }); if (a) launch(g, s, a); return; }
   s.ord = { type: 'go', x: r.x + ox, y: r.y + oy }; s.home = { x: s.x, y: s.y }; s.trig = 0;
 }
 export function escort(g) { // the flagship stays behind the army, for whoever wants that

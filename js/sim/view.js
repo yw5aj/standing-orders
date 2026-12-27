@@ -109,5 +109,5 @@ export function shipsOf(s) {
 }
 export function pullInfo(v, id) { // the two lines under the finger
   const w = v.stars.find((q) => q.id === id); if (!w) return null; const left = v.sum ? Math.max(0, v.sum.at - v.tick) : 0, dm = w.land ? w.mass / 2 : w.mass, T = Math.round((w.progMax - w.prog) / WINCH.rate[v.me.faction]);
-  return { cost: w.by === v.me.id || w.land || (w.roped && w.by < 0) ? 0 : WINCH.cost * w.mass, now: w.land ? 0 : WINCH.now * w.mass, crew: w.land ? Math.max(1, Math.round(w.mass * ARRIVE.crew / 100)) : 0, perSec: WINCH.income * w.mass / 100, cap: WINCH.cap * w.mass, ticks: T, sooner: v.sum && v.sum.etaLo > 0 ? Math.round(Math.max(0, left - T) * (1 - Math.sqrt(v.sum.mass / (v.sum.mass + dm)))) : 0 };
+  return { cost: w.by === v.me.id || w.land || (w.roped && w.by < 0) ? 0 : WINCH.cost * w.mass, now: w.land ? 0 : WINCH.now * w.mass, crew: w.land ? Math.max(1, Math.round(w.mass * ARRIVE.crew / 100)) : 0, unit: w.land ? (v.squads.find((q) => q.owner === v.me.id && q.star === id) || {}).unit || null : null, perSec: WINCH.income * w.mass / 100, cap: WINCH.cap * w.mass, ticks: T, sooner: v.sum && v.sum.etaLo > 0 ? Math.round(Math.max(0, left - T) * (1 - Math.sqrt(v.sum.mass / (v.sum.mass + dm)))) : 0 };
 }

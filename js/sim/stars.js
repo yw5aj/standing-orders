@@ -57,7 +57,7 @@ export function starIn(g, w, s, quiet = false) {
   const soon = ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before + dm);
   g.rec.pulls.push({ tick: g.tick, p, star: w.id, mass: w.mass, kind: 'in', sooner: soon });
   emit(g, 'starIn', { star: w.id, owner: p, mass: w.mass, dm, pay: w.land ? 0 : WINCH.now * w.mass * 100, x: w.x, y: w.y }, 'all'); g.dirtySum = true;
-  if (w.land) { w.crew = Math.max(1, Math.round(w.mass * ARRIVE.crew / 100)); for (let i = 0; i < w.crew; i++) g.raise(pl, pl.liked || START[pl.faction][1], i); } // whoever lived on it comes along, room in the army or not
+  if (w.land) { w.crew = Math.max(1, Math.round(w.mass * ARRIVE.crew / 100)); for (let i = 0; i < w.crew; i++) g.raise(pl, s ? s.unit : START[pl.faction][1], i); } // whoever lived on it comes along, room in the army or not, and is of the kind that fetched them
 }
 function throwOut(g, pl, q) {
   const w = starOf(g, q.id), c = g.cores[pl.i], before = sumOf(g), d = Math.max(1, dist(c.x, c.y, q.tx, q.ty));

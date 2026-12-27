@@ -1,13 +1,13 @@
 // The hand. One rule: what a finger starts on decides what the gesture is. Empty space pans; a star is held; a squad is dragged,
 // and dragging means something else for each people: an order (man), a circle (slow), a pull of the sling (fall).
 import { t } from './i18n.js';
-import { C, dist, clamp, petal, sling, meet, settled } from './geom.js';
+import { C, dist, clamp, petal, besideMap, sling, meet, settled } from './geom.js';
 export const HOLD = { pull: 600, core: 450, leave: 1200, retreat: 500, wheel: 380 }, DRAG = 10, GRAB = 30, WHEEL = ['fight', 'surround', 'back', 'hold'];
 
 export class Input {
   /** app: {session, r, overlay, hud, stage, toStage(e), size(), pan, zoomTo, jump, camTo, sound(name), toast(text), know(k)} */
   constructor(app) {
-    this.app = app; this.sel = []; this.aim = null; this.ring = null; this.pend = []; this.ends = new Map(); this.ptrs = new Map(); this.main = null; this.pinch = null; this.keys = new Set(); this.off = [];
+    this.app = app; this.sel = []; this.aim = null; this.ring = null; this.pend = []; this.ends = new Map(); this.ptrs = new Map(); this.waits = new Map(); this.main = null; this.pinch = null; this.keys = new Set(); this.off = [];
     const st = app.stage, on = (el, ty, f, o) => { el.addEventListener(ty, f, o); this.off.push(() => el.removeEventListener(ty, f, o)); };
     on(st, 'pointerdown', e => this.down(e)); on(st, 'pointermove', e => this.move(e)); on(st, 'pointerup', e => this.up(e)); on(st, 'pointercancel', e => this.cancel(e)); on(st, 'lostpointercapture', e => this.cancel(e));
     on(st, 'contextmenu', e => e.preventDefault()); on(st, 'wheel', e => this.wheel(e), { passive: false }); on(window, 'keydown', e => this.key(e)); on(window, 'keyup', e => this.keys.delete(e.code)); on(window, 'blur', () => { this.keys.clear(); this.abort(); });
@@ -121,10 +121,10 @@ export class Input {
     const a = this.aim, s = this.s; if (!a || !s || !a.pt) return; const { r, hud } = this.app; a.bad = a.kind === 'pull' ? a.bad : null; const mini = a.kind === 'order' || a.kind === 'will' || a.kind === 'ignite' ? hud.overMini(a.pt) : false, at = () => (mini ? hud.miniWorld(a.pt) : r.screenToWorld(a.pt.x, a.pt.y)); a.mini = mini; if (a.kind === 'order' || a.kind === 'will' || a.kind === 'ignite') a.cancel = !a.armed && (hud.overLeft(a.pt) || !!(a.p0 && dist(a.pt, a.p0) < 24));
     if (a.kind === 'order') {
       const q = s.squad(a.lead); if (!q) return this.abort(); if (!this.sel.length) this.sel = [a.lead];
-      if (a.wheel) { const k = petal(a.pt.x - a.wheel.x, a.pt.y - a.wheel.y); if (k === -1) { a.wheel = null; a.pick = null; a.still = null; } else { a.pick = k === null ? null : WHEEL[k]; a.world = a.wheel.world; a.cancel = false; return; } }
-      a.world = this.clampW(at()); const foe = !mini && this.squadAt(a.pt, k => !s.own(k), 26), W = a.world, fm = mini && s.view.stars.find(o => o.state === 'falling' && dist({ x: o.tx, y: o.ty }, W) < 4 * C), mc = mini && s.view.cores.find(k => k.owner !== s.me && !k.out && dist(k, W) < 5 * C), core = mc ? { o: mc } : !mini && !foe && this.near(s.view.cores, a.pt, k => k.owner !== s.me && !k.out, 40), st = !mini && !foe && !core && this.starAt(a.pt, 26); a.foe = foe && foe.o; a.core = core && core.o; a.star = st && st.o.state === 'free' && q.unit !== 'flagship' && !s.hides('winch') ? st.o : null;
-      const T = a.foe || a.core || a.star || (st && (s.hides('winch') || st.o.state === 'falling') ? st.o : null); a.fall = st && st.o.state === 'falling' ? st.o : fm && !mc ? { ...fm, x: fm.tx, y: fm.ty } : null; if (a.fall && mini) a.world = { x: a.fall.x, y: a.fall.y }; if (T) a.world = { x: T.x, y: T.y }; const c = a.star ? s.can({ type: 'winch', star: a.star.id, squad: q.id }) : s.can({ type: 'move', squads: this.sel, ...a.world }); a.eta = Math.max(c.eta || 0, ...this.sel.map(id => (s.squad(id) || {}).eta || 0)); a.bad = c.ok ? null : c.reason; a.info = a.star ? s.pullInfo(a.star.id) : null;
-      if (!a.still || dist(a.still, a.pt) > 5) a.still = { ...a.pt, t: performance.now() }; else if (!last && !a.star && !a.cancel && !a.mini && !(a.p0 && dist(a.p0, a.pt) < 28) && !(q.unit === 'flagship' && this.sel.length === 1) && performance.now() - a.still.t > HOLD.wheel) { a.wheel = { x: a.pt.x, y: a.pt.y, world: a.world }; a.pick = null; this.app.sound('open'); this.buzz(8); this.app.know('wheel'); }
+      if (a.wheel) { const k = petal(a.pt.x - a.wheel.x, a.pt.y - a.wheel.y); a.mini = !!a.wheel.mini; if (k === -1 && !a.wheel.mini) { a.wheel = null; a.pick = null; a.still = null; } else { a.pick = k === null || k === -1 ? null : WHEEL[k]; a.world = a.wheel.world; a.cancel = false; return; } }
+      a.world = this.clampW(at()); const foe = !mini && this.squadAt(a.pt, k => !s.own(k), 26), W = a.world, fm = mini && s.view.stars.find(o => o.state === 'falling' && dist({ x: o.tx, y: o.ty }, W) < 4 * C), mc = mini && s.view.cores.find(k => k.owner !== s.me && !k.out && dist(k, W) < 5 * C), core = mc ? { o: mc } : !mini && !foe && this.near(s.view.cores, a.pt, k => k.owner !== s.me && !k.out, 40), st = !mini && !foe && !core && this.starAt(a.pt, 26); a.foe = foe && foe.o; a.core = core && core.o; const cs = st && st.o.state !== 'falling' && q.unit !== 'flagship' && !s.hides('winch') ? s.can({ type: 'winch', star: st.o.id, squad: q.id }) : null; a.star = cs && !(cs.reason === 'busy' && st.o.by === s.me) ? st.o : null; /* pulled by another: go there, fight, go on pulling; pulled by a squad of his own: go and stand by it */
+      const T = a.foe || a.core || a.star || (st && st.o); a.fall = st && st.o.state === 'falling' ? st.o : fm && !mc ? { ...fm, x: fm.tx, y: fm.ty } : null; if (a.fall && mini) a.world = { x: a.fall.x, y: a.fall.y }; if (T) a.world = { x: T.x, y: T.y }; const c = a.star ? cs : s.can({ type: 'move', squads: this.sel, ...a.world }); a.eta = Math.max(c.eta || 0, ...this.sel.map(id => (s.squad(id) || {}).eta || 0)); a.bad = c.ok ? null : c.reason; a.info = a.star ? s.pullInfo(a.star.id) : null;
+      if (!a.still || dist(a.still, a.pt) > 5) a.still = { ...a.pt, t: performance.now() }; else if (!last && !a.star && !a.cancel && !(a.p0 && dist(a.p0, a.pt) < 28) && !(q.unit === 'flagship' && this.sel.length === 1) && performance.now() - a.still.t > HOLD.wheel) { a.wheel = mini ? { ...besideMap(this.app.rectOf(hud.e.mini), this.app.size().w), world: a.world, mini: true } : { x: a.pt.x, y: a.pt.y, world: a.world }; a.pick = null; this.app.sound('open'); this.buzz(8); this.app.know('wheel'); }
       return;
     }
     if (a.kind === 'circle') { const q = s.squad(a.squad); if (!q) return this.abort(); const w = r.screenToWorld(a.pt.x, a.pt.y); a.r = Math.round(Math.max(1.2 * C, dist(w, q))); a.c = { x: q.x, y: q.y }; const n = this.inside(q, a.r).length; if (n !== a.n) { if (a.n) this.app.sound('tap'); a.n = n; } a.secs = s.willDelay(a.r, q) / 20; return; }
@@ -155,7 +155,7 @@ export class Input {
     const a = this.aim, s = this.s; this.aim = null; this.app.hud.touch(); if (!a) return; if (a.cancel) { this.app.sound('cancel'); return; } const know = k => this.app.know(k);
     if (a.kind === 'order') {
       if (a.star && !a.wheel) { if (this.send({ type: 'winch', star: a.star.id, squad: a.lead }, 'buy')) { this.lastSent = [a.lead]; know('order'); know('winch'); } return; }
-      if (this.send({ type: 'move', squads: this.sel.slice(), x: a.world.x, y: a.world.y, ...(a.pick ? { then: a.pick } : this.backs(a) ? { then: 'fight' } : {}) })) { this.lastSent = this.sel.slice(); if (this.whole) this.select([]); /* everybody was for this one order: the next drag means the one it touches */ know('order'); if (a.pick) { know('then'); for (const id of this.lastSent) { const q = s.squad(id); if (q) this.app.overlay.word(q.x, q.y, t('then.set', { x: t('then.' + a.pick) }), '#ffffff'); } } if (a.core) know('hook'); if (a.fall) know('wait'); } return;
+      if (this.send({ type: 'move', squads: this.sel.slice(), x: a.world.x, y: a.world.y, ...(a.pick ? { then: a.pick } : this.backs(a) ? { then: 'fight' } : {}) })) { this.lastSent = this.sel.slice(); if (this.whole) this.select([]); /* everybody was for this one order: the next drag means the one it touches */ know('order'); if (a.pick) { know('then'); for (const id of this.lastSent) { const q = s.squad(id); if (q) this.app.overlay.word(q.x, q.y, t('then.set', { x: t('then.' + a.pick) }), '#ffffff'); } } if (a.core) know('hook'); if (a.fall) { this.await(a.fall.id, a.lead); know('wait'); } } return;
     }
     if (a.kind === 'circle') { if (a.n) this.setRing({ squad: a.squad, dx: 0, dy: 0, r: a.r }); return; }
     if (a.kind === 'will') { const R = this.ring, c = this.ringAt(); if (this.send({ type: 'will', x: Math.round(c.x), y: Math.round(c.y), r: R.r, act: R.act, tx: a.world.x, ty: a.world.y })) { if (this.lastR && R.r < this.lastR * 0.8) know('small'); this.lastR = R.r; this.ring = null; know('will'); } return; }
@@ -165,7 +165,16 @@ export class Input {
     if (a.kind === 'fling') { if (a.world && this.send({ type: 'fling', star: a.star.id, ...a.world }, 'strike')) know('fling'); return; }
     if (a.kind === 'ignite' && this.send({ type: 'ignite', ...a.world }, 'cast')) know('ignite');
   }
-  send(cmd, snd = 'order') { const r = this.s.issue(cmd); if (!r.ok) { this.app.toast(t('reason.' + (r.reason || 'off'))); this.app.sound('deny'); return false; } this.app.sound(snd); return true; }
+  /** A star still on its way in: the squad sent to its place pulls it as soon as it lies there, unless it has been told something else since. */
+  await(star, squad) { if (!this.s.hides('winch')) this.waits.set(star, squad); }
+  /** Once a tick. */
+  tick() {
+    for (const [id, sq] of this.waits) {
+      const s = this.s, o = s.star(id), q = s.squad(sq); if (!o || !q || q.star) { this.waits.delete(id); continue; } if (o.state === 'falling' || (q.unit === 'flagship')) continue;
+      const c = { type: 'winch', star: id, squad: sq }, r = s.can(c); if (r.ok) { this.waits.delete(id); if (s.issue(c).ok) { this.app.sound('buy'); this.app.know('winch'); } } else if (!['busy', 'light', 'thinking'].includes(r.reason)) { this.waits.delete(id); this.app.toast(t('reason.' + r.reason)); }
+    }
+  }
+  send(cmd, snd = 'order') { const ids = cmd.squads || (cmd.squad !== undefined ? [cmd.squad] : []); for (const [k, q] of this.waits) if (ids.includes(q)) this.waits.delete(k); const r = this.s.issue(cmd); if (!r.ok) { this.app.toast(t('reason.' + (r.reason || 'off'))); this.app.sound('deny'); return false; } this.app.sound(snd); return true; }
   screen() { const s = this.s, F = s.mine().filter(q => q.unit === 'frigate' && !(q.cd > 0)), P = F.filter(q => this.sel.includes(q.id)), L = P.length ? P : F.filter(q => q.state === 'fight'); if (!L.length) { this.app.toast(t(F.length ? 'hud.pickFrigate' : 'reason.cooldown')); return this.app.sound('deny'); } for (const q of L) this.send({ type: 'ability', squad: q.id }, 'cast'); }
   ignite() { if (this.aim && this.aim.kind === 'ignite') { this.aim = null; return; } const r = this.s.can({ type: 'ignite', x: 0, y: 0 }); if (!r.ok) { this.app.toast(t('reason.' + r.reason)); return this.app.sound('deny'); } this.aim = { kind: 'ignite', armed: true, pt: null }; this.app.toast(t('hud.igniteAim')); }
   /** Squads whose last order is still on its way: those chosen, else those just ordered. Only they can be called back, and the word may come too late. */
@@ -177,7 +186,7 @@ export class Input {
   hold(P, now) {
     const s = this.s, ms = now - P.t0, a = this.main === P ? this.aim : null; if ((P.moved && !(a && a.lever)) || !s.live || P.ring || (this.main && !a)) return;
     if (P.star !== undefined && !s.hides('winch')) {
-      if (!a) { if (ms < 160) return; const st = s.star(P.star); if (!st || st.state !== 'free') return; const c = s.can({ type: 'winch', star: P.star }); this.main = P; this.aim = { kind: 'pull', star: P.star, pt: P.p, p0: P.p0, info: s.pullInfo(P.star), k: 0, bad: c.ok ? null : c.reason, cancel: true }; this.app.hud.closeCard(); return; }
+      if (!a) { if (ms < 160) return; const st = s.star(P.star); if (!st || (st.state !== 'free' && !(st.state === 'winched' && st.by !== s.me))) return; const c = s.can({ type: 'winch', star: P.star }); this.main = P; this.aim = { kind: 'pull', star: P.star, pt: P.p, p0: P.p0, info: s.pullInfo(P.star), k: 0, bad: c.ok ? null : c.reason, cancel: true }; this.app.hud.closeCard(); return; }
       if (a.kind === 'pull') { a.k = clamp((ms - 160) / (HOLD.pull - 160), 0, 1); if (a.k >= 1 && !a.full) { a.full = a.lever = true; if (!a.bad) { this.buzz(20); this.app.sound('select'); } } } return;
     }
     if (P.core !== undefined) {

@@ -4,7 +4,7 @@ import { getMap, MAPS, SKIRMISH_MAPS } from './maps.js';
 import { seedRng, rnd, hashState } from './fx.js';
 import { spawnSquad, driftAll, emit, powerOf, massOf, idiv } from './core.js';
 import { updateEyes, record, deliverEvents, updateFlights, updateFlag, look, ownMass, EVERY } from './light.js';
-import { updateSquads, repair, toRally, escort } from './squads.js';
+import { sidesOf, updateSquads, repair, toRally, escort } from './squads.js';
 import { updateStars, updateCores, updateDoor, sumOf } from './stars.js';
 import { updateSlow, willDelay } from './slow.js';
 import { updateThrows, trace, aim } from './throw.js';
@@ -38,7 +38,7 @@ export function createGame({ seed = 1, map, players, options = {}, mission = nul
   scatter(g, m).forEach(g.addStar);
   if (!mission || !mission.start || mission.start.standard) g.players.forEach((pl) => {
     const c = g.cores[pl.i], L = START[pl.faction], R = Math.sqrt(c.x * c.x + c.y * c.y), ux = -c.x / R, uy = -c.y / R;
-    L.forEach((u, k) => { const a = START_AT[pl.faction], b = D((k - (L.length - 1) / 2) * 2.4), s = spawnSquad(g, pl.i, u, Math.round(c.x + ux * a - uy * b), Math.round(c.y + uy * a + ux * b)); if (u === 'flagship') { pl.flag.sq = s.id; s.then = 'hold'; } });
+    L.forEach((u, k) => { const a = START_AT[pl.faction], b = D((k - (L.length - 1) / 2) * 6.5), s = spawnSquad(g, pl.i, u, Math.round(c.x + ux * a - uy * b), Math.round(c.y + uy * a + ux * b)); if (u === 'flagship') { pl.flag.sq = s.id; s.then = 'hold'; } });
   });
   g.raise = (pl, unit, k) => raise(g, pl, unit);
   g.finish = (w, reason) => finish(g, w, reason);
@@ -58,7 +58,7 @@ function produce(g) {
     const m = ownMass(g, pl.i), yards = ECON.yards.filter((y) => m >= y).length;
     pl.queue.forEach((q, i) => { if (i < yards && !q.at) q.at = g.tick + UNITS[q.unit].time; });
     for (const q of pl.queue.filter((z) => z.at && g.tick >= z.at)) {
-      pl.queue = pl.queue.filter((z) => z !== q); raise(g, pl, q.unit);
+      pl.queue = pl.queue.filter((z) => z !== q); if (q.unit !== 'flagship') pl.liked = q.unit; raise(g, pl, q.unit);
     }
   }
 }
@@ -123,5 +123,5 @@ function sweep(g) { // forget the dead once their last picture has gone everywhe
   g.anyDead = g.squads.some((s) => s.dead);
 }
 export function hash(g) { const { map, opt, now, inbox, ...rest } = g; return hashState(rest); }
-export { view, canDo, getMap, MAPS, SKIRMISH_MAPS, trace, aim, willDelay, shipsOf, pullInfo, FIELD };
+export { view, canDo, getMap, MAPS, SKIRMISH_MAPS, trace, aim, willDelay, sidesOf, shipsOf, pullInfo, FIELD };
 export * from './data.js';
