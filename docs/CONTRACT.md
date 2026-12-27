@@ -79,7 +79,7 @@ shot {squad, target, owner, x1, y1, unit}, death {unit, owner}, squadLost {squad
 | | fast | heavy | far | special |
 |---|---|---|---|---|
 | man | `picket` | `frigate` (screen: 6 s of 60 % less damage, also against landings) | `lancer` | `tug` (pulls 1.6 x, mends, hardly armed) |
-| slow | `mote` | `bulk` (slows what is near) | `spine` | `root` (thread 20 cells instead of 12, mends) |
+| slow | `mote` | `bulk` (slows what is near) | `spine` | `root` (thread 14 cells instead of 8, mends) |
 | fall | `shard` | `stone` | `needle` | `anchor` (after landing it holds what is near in place) |
 
 Man also has one `flagship`. Core: grip 1000 + 10 x mass, home repair and home damage grow with mass; any squad that stands within 5 cells for 10 s hangs a hook, 10 grip per s each, 3 at most; 3 s under fire cuts it. Where the besiegers within 10 cells are three times what defends the core for 6 s, it slips (cores[].slip): hooks pull three times as hard and cannot be cut. From 6:00 to 10:00 every grip shrinks to half.

@@ -3,7 +3,7 @@ import { FACTIONS, UNITS, STAR, CORE, DOOR, ECON, START, START_AT, FIELD, D } fr
 import { getMap, MAPS, SKIRMISH_MAPS } from './maps.js';
 import { seedRng, rnd, hashState } from './fx.js';
 import { spawnSquad, driftAll, emit, powerOf, massOf, idiv } from './core.js';
-import { trail, glide, updateEyes, record, deliverEvents, updateFlights, updateFlag, look, ownMass, EVERY } from './light.js';
+import { trail, wander, glide, updateEyes, record, deliverEvents, updateFlights, updateFlag, look, ownMass, EVERY } from './light.js';
 import { sidesOf, updateSquads, repair, toRally, escort } from './squads.js';
 import { updateStars, updateCores, updateDoor, sumOf } from './stars.js';
 import { updateSlow, willDelay } from './slow.js';
@@ -112,7 +112,7 @@ export function step(g, commands) {
     if (live.size <= 1) { const w = g.players.find((q) => !q.gone); finish(g, w ? w.i : -1, (g.rec.outs[g.rec.outs.length - 1] || {}).how || 'left'); }
     else if (g.shutAt && t >= g.shutAt + DOOR.after) finish(g, -1, 'noRecord');
   }
-  trail(g); if (t % EVERY === 0) { record(g); look(g); for (const q of g.players) if (q.born.length) q.born = q.born.filter((b) => !q.know.squads[b.id] && g._sq.has(b.id)); } glide(g);
+  trail(g); wander(g); if (t % EVERY === 0) { record(g); look(g); for (const q of g.players) if (q.born.length) q.born = q.born.filter((b) => !q.know.squads[b.id] && g._sq.has(b.id)); } glide(g);
   deliverEvents(g); if (g.over) settle(g);
   updateGuess(g, t % 10 === 0);
   if (g.anyDead) sweep(g);
