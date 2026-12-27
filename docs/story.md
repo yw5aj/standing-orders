@@ -1,82 +1,90 @@
-# 《原令有效》 / Standing Orders（原《雾道》，第三轮）
+# 《天还亮着》 / Standing Orders — story bible (chosen 27 Dec, replaces the Sirius version)
+Lead's notes come first and win over the draft below.
 
-## 一、三个舞台
-**甲、天狼星 B（选用）。** 夜空最亮的星旁边有颗死星：白矮星，与主星五十年一绕。绕它的冰卫星被潮汐揉搓，冰缝里的人靠潮活；停船要有人铺雾，铺雾要抛冰，抛冰要缆网；来船没有路，只能拆自己。撞车：双星像《三体》，所以轨道必须准到秒，绝无“乱纪元”；停不下来像《Tau Zero》；减速难题像《Aurora》。
+**Heart of the game.** Your own first order comes back to you. In mission 1 the player long-presses "hold" on Squad Six under Xiaoman 小满. The river closes, contact is lost, the grey emblem stays in the corner of the HUD for the whole campaign, thirty years. In mission 9 the player presses that same order and lifts the finger: "守到什么时候？" "到今天。" Nothing else may compete with this. Never explain it in text.
 
-**乙、红矮星共振链。** 七颗行星互相拉扯，窗口按整数比开合；耀斑一来全网失联。守窗口的、烧库存过冬的、连七星的，各成一族。撞车：太像 TRAPPIST-1 科普片，耀斑避难近《流浪地球》。弱点：灾难是天气，不是人的选择。
+**The discovery (mission 5).** The enemy's cry for three hundred years, "Open the gate and you all die", was not a threat, it was advice, and it ended with "please".
 
-**丙、无日之地。** 流浪行星漂在星际，离哪颗星都有几光年，只剩地热。管热的、耗船的、牵缆的围着一口火。撞车：《Pushing Ice》的孤绝感。弱点：全黑，手机上难看清；“抢火”太常见。
+**Names.** Ids stay ebb / wane / chord.
+- `wane` = 麦埠 / Wheatport: humans like us. Old warships the size of cities, dead shipyards. Guard a wheat field in the middle of the city; when the light dims, the wheat pales. Fear the dark.
+- `chord` = 礁 / The Reef: not human. Towers of living superconducting filament that together make one thought; magnetic fields use the fire river as a whip. Each tower's heart holds a palmful of its home sea. Fear that nobody understands what they say.
+- `ebb` = 汐 / The Swell: altered humans under silk sails that dim the stars; they ride the fire waves when the giant swells, all fall asleep when it shrinks, tied to one long rope with one person awake holding the end. Fear that the other end is empty.
+People: 小满 Xiaoman (19, Squad Six), 郁禾 Yu He → English name Harrow Yu (the child in the wheat, later Wheatport's commander), 一捧 / Palmful (a tower heart scooped up in a lunch box), 汀 / Ting (the rope holder). The player is 你 / you, a commander, never named. Add two English-named characters (gunner Ada Brandt on the old flagship; dockmaster Tom Okafor).
 
-## 二、处境
-一条冷酷的公式：雾打在磁伞上弹开，船就慢。**每慢一半，要的水一样多。** 从 3000 减到 1500，和从 80 减到 40，同价。
+**Light.** No FTL. The battlefield is a red giant and a white dwarf about two astronomical units apart, so light needs a quarter of an hour to cross it; the game compresses that to about five seconds. Orders travel as visible rings of light. This must appear in the story: people live by lights that are already old.
+**Physics to keep straight.** White dwarf just under the limit (1.38 suns), smaller than Earth, shining only because the river falls on it. More fuel → type Ia supernova → every living world within thirty light years dies. The dam stands near the balance point between the stars and turns the river away into deep space. When the river stops, the disc feeds the dwarf for a few more weeks, then dark. One invention only: superconducting filament that lives in fire.
 
-- 长庚号（Evening Star）：41 万人，4000 万吨，每秒 3000 公里，从太阳那边飞了 860 年。
-- 雾道长 3 个天文单位，以约 1g 刹车三天半。须降到每秒 40 公里才留得住（此处逃逸速度 42.5）。
-- 共要 1.73 亿吨水。从 3000 到 160 那段，祖辈十几年间已抛出去，正在路上。最后两个“减半”要 5545 万吨，安全产量只有 3445 万，**差 2100 万吨**。
-- 不补，船会慢到每秒 68 公里，已经减掉百分之九十七，然后照样飞走。
-- 冰不缺，缺的是能散掉的热：每抛一船的路，化掉约 18 立方公里冰。能住人的冰壁共 43 立方公里。
+**Tone.** Cold, few words, people with jobs. No prophecy, no villain, no slogans, no lectures. Radio lines: one breath each. Humour allowed. Chinese and English both written natively, not translated word for word.
+**Change from the draft.** Mission 7–8 betrayals must follow from what people protect. Do not kill anyone just to move the player.
 
-唯一虚构前提仍是冷索（又强又超导的缆）。磁伞效率按理想反弹算，并假设雾已电离；行星与冰卫星为虚构，双星参数取自[哈勃实测](https://arxiv.org/abs/1703.10625v1)。验算：`/home/claude/rts/w_check.py`。
+---
+# Draft
 
-**为什么大。** 八百七十年前，这里的祖先发报：“来吧，路我们铺。”约定每逢双星最近，五十年来一艘。确认“接住了”要等近九百年，于是长庚号身后还有**十七艘**，都已在路上，都停不下来。十八艘共 738 万人，是本地人的十三倍。第一艘怎么收场，后面就照什么办。
+# 《天还亮着》
+**STILL LIGHT**
 
-## 三、三族
-都是人，分开太久。朔与弦同出三千年前的第一条小船，一支下了冰缝，一支留在缆上。
+## 一句话
+第一关，你命令一支小队守住一道闸门，全城从此有了白天；三十年后，你要打穿整条燃烧的星河，亲口叫他们松手。
 
-- **朔 / Ebb**，38 万，住冰缝。玩时间：链路随潮，涨潮时水封天线，时通时断。
-- **望 / Wane**，900 人，长庚号的前队。五十年前加速赶到前头，再把九段船拆六段磨成粉喷掉，才停下来。玩家底：满着来，只会亏。几乎不靠链路，放出去难叫回。
-- **弦 / Chord**，17 万，住缆网。抛一次货，自己就沉一点，要反向找平。玩空间：网内如臂使指，断网最惨。
+## 开场十秒
+红巨星占满半边天，尖端垂下一条比地球宽一千倍的火河，落进远处一粒刺眼的白点。镜头急退：一道长堰横断火河，溅起的火沫能吞下月亮。堰下，一排小小的蓝光正逆流冲锋。那是你的舰队。
 
-望证明了另一条路：自己拆，不求人，只活三分之一。长庚号已来不及拆。
+## 那个发现（第五关）
+敌人三百年来天天喊的“开闸，你们都会死”，不是威胁，是劝告：我们拼命抢水救活的那颗太阳，喝饱了会炸。
 
-**人物**（名字各有来历：朔人以缝为姓，弦人以节点为姓，船上的人沿用旧姓）
-闵沅·丙 / Yuan of Third，朔闸长；马长顺 / Ma Changshun，前队队长；罗敏·万斯 / Romy Vance，质量官；奥孔·九 / Okon Nine，弦配平官；齐桂兰 / Qi Guilan，长庚号夜班；特奥·萨尔加多 / Teo Salgado，第二艘启明号（Morning Star）的值班员。
+## 宇宙与战争
+白点是颗白矮星，个头不如地球，却比太阳还重，全靠火河落上去才发光。再灌进一场大汛，它就会炸成超新星，亮过整个银河，烧光三十光年内所有活着的行星。
 
-## 四、九关
-战役只准改三样：地图、开局、胜利条件。兵、井、潮、链路、态度全同对战。片头只报一个数：船速。
+长堰筑在两颗星引力打平处，把火河拨向深空。下游天黑了，人类便来攻堰。
 
-1. **收潮**（朔对望）。敌强我弱，引进低地，引潮。俘虏身上有张倒数表。
-2. **借水**（朔对望）。胜利条件是存够钱：存下的是水，花掉的是兵。合同附页：“超产缝：丙。”
-3. **丙缝**（朔对望）。多守一轮涨潮，多一份水，矿工多险一分。渡贝每趟二选一：撤矿工，或载唤流者空投。**选择一**：抽到底，补 1200 万吨，一万一千人出不来；早撤，补 600 万，余下的人寄住弦的七号节点。
-4. **减速**（望对弦，倒叙）。船就是地图，九段是九口井，照“烧井”规则拆六留三，换来速度。前几段没有敌人；进了星系，弦人当它是无主残骸，抛缆来捞。**选择二**：留哪三段。罗敏不肯报返程舱那一栏。
-5. **看上去有八队**（望对朔）。船速 820。请长庚号扔掉 300 万吨货，可省 906 万吨水，货单写明“收货人：弦”。去 115 秒，回 115 秒，真等。烧房子的热在敌方侦察里像一队兵，三十秒变凉；对面的兵只信自己看见的，会怕，会退。弦人撤走时留一句：“他们只有两队。”回电：“已抛。”
-6. **下班**（弦对望）。撤完这一班人。主动断线，断掉的队变灰，只按你最后的态度打。值日表上是你各队的名字。炉车烧掉抛投机，省下的 900 万吨赔了回去。
-7. **配平**（弦对朔）。把节点沉进雾道当水用。守着七号不走的，是丙缝来的人。**选择三**：沉三个，补 900 万吨；沉一个，补 300 万。名单上原是奥孔自己的九号，被换成七号。“账是平的，你可以查。”最后一根缆由你断。
-8. **迟一潮**（先朔后望）。闵沅算出：冰壁撑不到第三艘。若第一艘飞过去，后面十七艘会知道没有路，还有五十年以上，可以自己拆，稳活三分之一，232 万人；若接，也许全活，也许都死在半路。她选迟一潮。你布防、设态度，亲手把潮闸让出去。下半场你是马长顺，打自己布的防线。闸已经开了：她反悔了，但守军失联，**原令有效**，还在死守。马长顺删掉日志，替她瞒下。罗敏的生死看你上半场布得多狠。
-9. **雾道**（三族各一队）。船速 160，只剩四个半小时。开场报余额：差 0、600 万或 1200 万吨。两处断口就是两座潮闸，八分钟终局规则就是船的倒计时。先喊话：“先别打。船停不住，堆你们也拿不到。”停火由你按。接通后，齐桂兰先说：“长庚到。欠多少？”
+信号穿不过火，河一改道，部队就失联。**失联的部队，会一直执行你最后那句话。**
 
-## 五、结局
-补不满的由船来付：每差 600 万吨，入最后一程前就得扔下一段，四万六千人，以每秒约 160 公里飞走。事后才通知。全补满，船完整，没人敢问丙缝在哪儿。只滚账单，末行：“冰壁：还够 1.4 艘。”
+唯一的虚构：一种活的超导细丝，能在烈火里生长。
 
-半年后，所有结局都收到启明号的问话：“前船停住了吗？路还铺吗？”不演回答。黑屏上翻开新的一页账：“第二艘。欠：一亿七千三百万吨。”下面开始有人签名，有三族的，也有长庚号的。被接住的人，去接下一艘。
+## 三族
+**麦埠人（人类，家底）** 老战舰长如城市，齐射时河面炸成白昼。船坞早已熄火，沉一艘少一艘。护着城中央一片麦田，天一暗，麦子就白。怕天黑。
 
-有人被扔下时，再加一幕：延迟重新变大，每天多 45 秒。齐桂兰每天给他们打电话。闵沅坐下：“追上去，要多少水？”没人答。玩家算得出：停住那一段要 616 万吨，就是当初差的那 600 万；只是现在得先追上它。
+**礁族（非人，空间）** 万塔连成一个念头，磁场合拢，拿火河当鞭子抽。断链就迟钝，接上又活。每座塔心封着一捧故乡的海水，那片海就在爆炸够得着的地方。怕说出去的话没人懂。
 
-## 六、命名
-| 组 | 中文 | 英文 | 查重与判断 |
-|---|---|---|---|
-| **A 推荐** | 朔、望、弦 | Ebb, Wane, Chord | 未查到同名阵营；但朔、望是[《明日方舟》两名角色](https://www.bilibili.com/opus/894311232976191510)的名字 |
-| B 主创 | 朔、烬、弦 | Ebb, Cinder, Chord | [“烬”是英雄联盟角色](https://wiki.biligame.com/lol/%E7%83%AC)，“余烬”在手游里泛滥 |
-| C 备选 | 水府、积薪、弧矢 | Cistern, Tinder, Bowstring | 天狼附近的[真实星官](https://www.bilibili.com/opus/1027062392868044823)，贴合玩法；偏古风，难记 |
-| D | 洛希、齐奥、拉格朗 | Roche, Tsiol, Lagrange | 硬，但撞《无尽的拉格朗日》（[现名《星际猎人》](https://zh.moegirl.org.cn/%E6%98%9F%E9%99%85%E7%8C%8E%E4%BA%BA)） |
+**汐（改造过的人类，时间）** 丝帆遮天，踏火浪冲锋。红巨星一胀，势不可当；一缩，全体昏睡，系在一根长绳上，只留一人醒着攥住绳头。怕绳那头空了。
 
-选 A：三个都是月相。他们几千年没见过月亮，名字还留着。各有双关：朔日有大潮；望是满月，此后只亏，也是“望着后面的人”；弦是半月，也是绷紧的缆。单字，适合手机图标。英文不硬译月相，另成一组：退、亏、弦。界面写“朔人、望人”，不写“族”（“望族”是另一个意思）。若介意《明日方舟》，换 C。
+## 人物
+- **小满**：第六队队长，十九岁，心软，认死理。
+- **郁禾**：第一关麦田里的孩子，后来的麦埠守将。
+- **一捧**：闸门塔的塔心，被小满用饭盒舀起，捡回一命。
+- **汀**：汐的攥绳人。长堰把她的绳子截成两段，另一半族人睡在下游。
 
-**片名。** Standing Orders 可以当英文片名，而且很好，一语四用：指挥官不在时的命令；祖先的合同；第八关的守军；英式英语里还指银行定期付款，正是五十年一期。弱点是朴素，搜索会混进公文；另有[同名科幻短篇](https://authorwars.com/books/standing-orders-3109052.html)，未查到同名知名游戏。仓库名 standing-orders 可用。中文配《原令有效》，像一句电报，未查到同名作品。备选《停船》，取“停船暂借问，或恐是同乡”。《雾道》音同“误导”，降为地名和末关名。以上只是网页初查，不是商标检索。
+## 九关
+1. **开闸（人）** 你逆着火河强攻长堰，夺下闸门，把小满的船楔进门轴。火河奔涌，家乡天亮。小满递来饭盒：“拿着，它好像是活的。”敌人反扑，你长按“坚守”：别让它合上。小满问：“守到——”火墙落下。第六队的图标灰了，从此一直留在屏幕角上。
+2. **一捧海（礁）** 换你守堰。你接回一座座断塔，合拢磁场，把人类舰队整个掀下河去。大胜之际，礁族停在堰边，一步不追。闸门塔的塔心空着，少了一捧水。
+3. **攥住（汐）** 星面鼓起，你踏着高过行星的火浪，扫平半条防线。潮忽然退了，千军万马一齐睡去，只剩汀攥着绳子，在寂静里等下一次潮。
+4. **决口（人与汐）** 押上全部老舰，趁大潮两面夹击。长堰崩开，火瀑倾天，麦埠迎来最亮的夏天。可火也更宽了，去给小满换防的船，没有一艘穿得过去。
+5. **听懂（人）** 残敌退守白矮星的火盘。你闯进内圈快流，绕到背后，胜局已定。饭盒里的一捧学会了人话，念出那句老威胁，又补上从没人译出的两个字：“求你。”脚下的太阳猛地一闪。你下令停火，敌我同逃。
+6. **天还亮着（人）** 没有仗。你白了头，走过麦田。每天清晨，全城互道一声：“小满还没松手。”你说闸得关。郁禾答：“那是她的灯，谁也别想碰。”老舰一艘艘选边，编队空了一半。
+7. **接绳（汐）** 汀率军横穿一圈快过一圈的火流，抢回沉睡的族人，两截绳子打上结。大军拖着断塔，顶浪去堵她亲手炸开的决口。最后只剩一道闸开着：麦埠的白天，真的全在小满手里了。
+8. **自己人（礁）** 硬拆闸门，整座堰都会垮。一捧学你的声音喊关门。迎面打来的，正是你第一关亲手摆下的炮阵，一门没挪。小满说：“声音能学。叫他本人来，答我那句话：守到什么时候？”礁族溃退，带回了这句问话。
+9. **我回来了（三族）** 大汛压来，浪头遮住红巨星。郁禾倾城而出，挡在河心，他护的也是小满。礁族用塔身劈开火河，汐踏着浪脊撞进敌阵，老舰横过船身，替后面的挡火。三族打穿河心，只为把你送到她面前。灰了三十年的图标，亮了。小满问：“守到什么时候？”
+   你按住当年那道命令，松开手指。
+   “到今天。”
 
-**关键台词**
-| 中 | 英 |
-|---|---|
-| 原令有效。 | Orders stand. |
-| 他们只有两队。 | There's only two squads of them. |
-| 账是平的，你可以查。 | The books balance. Check them. |
-| 长庚到。欠多少？ | Evening Star, arrived. What do we owe? |
-| 追上去，要多少水？ | How much water to catch them? |
+## 结局
+汐甩出长绳，把小满的船从门轴里拽出来。一捧跃回空了三十年的塔心，闸门抢在浪头前合拢。火河断了。
 
-## 七、须同时放进对战的规则
-链路与三档态度；着火建筑冒充热源；渡贝可撤矿工；“三族盟局”模式（第 9 关用）。做不进对战的，战役也不用。
+郁禾的炮停了。昏暗的河床上，他的舰队一艘艘亮起灯，照着第六队出来。
 
-## 八、恶毒读者与修改
-1. “望人能自己拆，大船为什么不拆？”原稿躲着，现在成了第八关的两难。
-2. “闵沅只是怕外人。”动机改成一道谁也驳不倒的算术。
-3. “两颗星加五十年一热，就是乱纪元；结尾喊人类团结。”热浪删掉，双星只当时刻表；结尾不答话，只翻账。
+盘里剩下的火，还够太阳亮几个星期，正好是回家的路程。那天傍晚，麦埠收完最后一季麦子，天一点点暗下去，没有人哭，全城都往码头跑：
+
+天黑了，小满到家了。
+
+后来，全城搬上长堰，麦种撒在背火的一面，塔缝漏下的红光刚好够它发青。
+
+指挥栏里，第六队的命令换成了两个字：休息。
+
+## 三张对战地图
+- **火尖**：引力打平处，部队一停就往两边滑，占住中线，炮火便顺坡而下。
+- **渡口**：火河随潮涨落，涨时切断战场和号令，失联前那句话定胜负。
+- **火盘**：越靠里转得越快，敢贴着太阳跑，就能绕到所有人背后。
+
+## 宣传语
+**天黑那天，他们就到家了。**
+**When the dark comes, they're home.**
