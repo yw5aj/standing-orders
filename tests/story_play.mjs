@@ -1,5 +1,6 @@
 // Plays missions by script, through view() and ordinary commands only.
 import { createGame, step, view, hash, aim, canDo } from '../js/sim/index.js';
+import { kill, squadOf } from '../js/sim/core.js';
 import zh from '../js/story/text.zh.js';
 export const text = (k, d = zh) => k.split('.').reduce((o, q) => o && o[q], d);
 export const order = (v, tag, x, y, then) => (v.mission.tags[tag] ? [{ p: 0, type: 'move', squad: v.mission.tags[tag], x: Math.round(x * 256), y: Math.round(y * 256), ...(then ? { then } : {}) }] : []);
@@ -17,6 +18,8 @@ export function play(m, script, { max = 21000, log = false, seed = 3, flags = {}
   const out = { g, said, bad, winner: g.result ? g.result.winner : null, seconds: g.tick / 20, hash: hash(g), keys: said.map((e) => e[2].split('.').pop()) };
   if (log) console.log('END', out.seconds, 'winner', out.winner, JSON.stringify(g.mission.flags)); return out;
 }
+// the same script, but from second t on the squads with these tags are dead as soon as they are there
+export const without = (script, tags, t = 0) => { const gone = new Set(); return (v, s, g) => { if (s >= t) for (const tag of tags) { const q = !gone.has(tag) && squadOf(g, g.mission.tags[tag]); if (q && !q.dead) { gone.add(tag); kill(g, q); } } return script(v, s, g); }; };
 // a script written as { second: (view) => commands }
 export const timed = (plan) => { const L = Object.entries(plan).map(([s, f]) => [+s, f]).sort((a, b) => a[0] - b[0]); return (v, s) => { const out = []; while (L.length && L[0][0] <= s) out.push(...L.shift()[1](v)); return out; }; };
 // whoever stands under a listed stone steps out of the circle, away from its middle; the Falling cannot walk, they are thrown
@@ -26,9 +29,10 @@ function dodge(v, out, list) {
     if (['shard', 'needle', 'stone', 'anchor'].includes(s.unit)) { const t = aim(v, { squad: s.id, ...best, speed: 80 }); if (t) out.push({ p: 0, type: 'launch', squad: s.id, vx: t.vx, vy: t.vy, ticks: t.ticks }); }
     else out.push({ p: 0, type: 'move', squad: s.id, ...best, then: 'fight' }); }
 }
+const scout = (v) => ['marit', 'first', 'second', 'third'].find((t) => v.mission.tags[t]) || 'marit';
 export const PLANS = {
   m1: () => timed({ 15: (v) => order(v, 'marit', 17, -6), 30: (v) => [...order(v, 'first', 13, 8), ...order(v, 'second', 24, 3)], 102: (v) => order(v, 'seven', 26, -14, 'hold') }),
-  m2: () => timed({ 14: (v) => order(v, 'marit', 22, -9), 26: (v) => order(v, 'marit', -9, 0), 62: (v) => order(v, 'flag', -11, -7), 64: (v) => [...order(v, 'first', -9, -3), ...order(v, 'second', -12, -4), ...order(v, 'third', -11, -4)], 104: (v) => order(v, 'flag', -11, -7), 156: (v) => order(v, 'marit', 19, -14), 164: (v) => order(v, 'marit', -9, -3), 215: (v) => ['first', 'second', 'third', 'fourth', 'marit'].flatMap((t) => order(v, t, 18, -16)) }),
+  m2: () => timed({ 14: (v) => order(v, scout(v), 22, -9), 26: (v) => order(v, scout(v), -9, 0), 62: (v) => order(v, 'flag', -11, -7), 64: (v) => [...order(v, 'first', -9, -3), ...order(v, 'second', -12, -4), ...order(v, 'third', -11, -4)], 104: (v) => order(v, 'flag', -11, -7), 156: (v) => order(v, scout(v), 19, -14), 164: (v) => order(v, scout(v), -9, -3), 215: (v) => ['first', 'second', 'third', 'fourth', 'marit'].flatMap((t) => order(v, t, 18, -16)) }),
   m3: (pick = 'deal_no') => (v, s) => { // two ropes at a time, the near ones first, and buy when there is money
     if (v.mission.ask) return [{ p: 0, type: 'answer', id: pick }]; if (v.tick % 20) return []; const busy = v.stars.filter((w) => w.by === 0 && w.state === 'winched' && !w.stale).length, out = [];
     if (busy + (v.me.lines.used || 0) < 2) { const pool = v.stars.slice(0, 8).filter((q, i) => i !== 5 || v.mission.flags._short), w = pool.filter((q) => q.state === 'free' || (q.state === 'winched' && q.by !== 0)).sort((a, b) => a.x ** 2 + 0 - b.x ** 2)[0]; const near = pool.filter((q) => q.state === 'free' || (q.by === 0 && q.stale)).sort((a, b) => a.x - b.x)[0] || w; const who = near && v.squads.filter((q) => q.owner === 0 && q.unit !== 'flagship' && !q.star && q.state !== 'winch' && !(q.order && q.order.type === 'winch') && !q.pending).sort((a, b) => (a.unit !== 'tug') - (b.unit !== 'tug') || Math.hypot(a.x - near.x, a.y - near.y) - Math.hypot(b.x - near.x, b.y - near.y))[0]; if (near && who && v.me.money >= near.mass * 10) out.push({ p: 0, type: 'winch', star: near.id, squad: who.id }); }
