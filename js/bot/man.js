@@ -43,7 +43,7 @@ export function man(m) {
   // --- the rest together: the squad at one of their ropes, or the core
   if (team.length && !P.home) {
     const c = mid(team), my = team.reduce((a, s) => a + worth(s), 0), u = m.urge(); let b = null, bv = 0;
-    if (t > sec(L.lead ? 30 : L.from * 0.6)) ({ b, bv } = m.prey(c, my));
+    if (m.begun(30)) ({ b, bv } = m.prey(c, my));
     if (u !== 1 && L.lead) { const q = m.race(c, 2.6); if (q) { const k = 34 + q.mass * 2 - dist(q, c) * 0.4; if (k > bv) { bv = k; b = q; } } }
     if (m.rival && m.ready()) { const r = m.rival, g = m.foeAt(r, 12), k = (u === 1 ? 200 : 32) + 40 * (1 - r.grip / r.gripMax) - dist(r, c) * 0.3 - Math.max(0, g - my) * (u === 1 ? 0 : 0.4); if (k > bv) { bv = k; b = r; } }
     if (b) {

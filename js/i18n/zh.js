@@ -1,7 +1,7 @@
 // 界面文字。短、干，像电报。不用感叹号。剧情文字由 js/story 通过 register() 加入。
 export default {
-  app: { name: '一切正常', sub: '一百万亿年后，全星系只剩一盏灯。三家同时往那里落。', rotate: '把手机横过来', update: '新版本已备好', updateGo: '更新', offline: '已可离线游玩', fail: '没能启动。请重新打开页面。', broke: '这一局出错停住了。点一下回标题；设置里可以复制诊断。', lite: '图形加速不可用，已换简图。' },
-  title: { first: '第一局', lesson: '接着学', continue: '继续战役', campaign: '战役', skirmish: '对战', veteran: '老手入口', veterand: '直接对战', options: '设置', appendix: '附录' },
+  app: { name: '一切正常', sub: '一百万亿年后，全星系只剩一盏灯。三家同时往那里落。', rotate: '把手机横过来', update: '新版本已备好', updateGo: '更新', offline: '已可离线游玩', fail: '没能启动。请重新打开页面。', broke: '这一局出错停住了。点一下回标题；设置里可以复制诊断。', lite: '图形加速不可用，已换简图。', join: '接回刚才那一局', lost: '刚才那一局没能接回来。点一下继续。', gl: '画面断了，这一局停在这里。点一下重开，会接着打。' },
+  title: { first: '第一局', lesson: '接着学', continue: '继续战役', rejoin: '接着打', campaign: '战役', skirmish: '对战', veteran: '老手入口', veterand: '直接对战', options: '设置', appendix: '附录' },
   setup: { title: '对战', back: '返回', me: '你', size: '人数', n1: '一对一', n2: '三方', foe: '对手', level: '水平', l1: '生手', l2: '老手', l3: '行家', l1d: '出手慢，常漏看', l2d: '会挑时机', l3d: '手快，算得准', start: '松手' },
   faction: {
     man: { short: '人', line: '命令到得晚，所以先说好：若见敌，怎么办。', hand: '拖一队到目标，停一下，选一条预令。' },
@@ -29,7 +29,7 @@ export default {
     order: '拖一队，去那边。', winch: '按住一颗星，拉进来。', buy: '买一队。', away: '派一队去远处。', far: '再叫它。远的，听见得晚。', then: '拖过去，停住，选一条。', army: '再买两队，凑够四队。', hook: '全队，去对方核心。', hooked: '停住十秒，索就挂上。', sum: '点一下总数。', in: '看亮带，它在往左走。', wait: '有星要落，派一队去等。', fling: '按住核心，往外拖。', circle: '从一队往外拉。', will: '再指一处。', small: '再画一个，小一点。', throw: '往后拉，放手。', together: '两队，扔到同一处。',
   },
   teach2: { order: '手指放在队徽上，拖开。', winch: '按着别放，等圈走满。', buy: '右下角，点一格。', away: '拖到右上角的小地图上。', far: '拖它一下，看那圈光。', then: '停着别放，再滑向一边。', army: '钱不够就多拉一颗星。', hook: '从“全队”拖到小地图那头。', hooked: '别走开，敌人会来打断。', sum: '最上面，中间那一条。', in: '星到家，门就近一点。', wait: '拖一队到虚线圈里。', fling: '先按住不动，再往外拖。', circle: '从队徽上往外拖。', will: '点一个地方就行。', small: '圈越小，动得越快。', throw: '像弹弓，往反方向拉。', together: '扔远些，马上再扔一队。' },
-  reason: { money: '钱不够', cap: '兵力到顶，多拉星才能多养兵', queue: '队列满了', notYours: '不是你的', noTarget: '那里没有目标', noSquad: '附近没有空着的队', thinking: '还在想上一个念头', tooFar: '太远', cooldown: '还没好', busy: '正忙着', lines: '两根绳都在用', early: '五分钟后才能松手', off: '这局不能用', dead: '已经没了', faction: '这一族不会', light: '要两颗已拉进来的小星', out: '你已经不在场上', paused: '暂停中', over: '已经结束', empty: '圈里没有人', ceasefire: '停火中', invalid: '不行', reload: '还没歇过来' },
+  reason: { money: '钱不够', cap: '兵力到顶，多拉星才能多养兵', queue: '队列满了', notYours: '不是你的', noTarget: '那里没有目标', noSquad: '附近没有空着的队', thinking: '还在想上一个念头', tooFar: '太远', cooldown: '还没好', busy: '正忙着', lines: '绳都在用，等一根空出来', early: '五分钟后才能松手', off: '这局不能用', dead: '已经没了', faction: '这一族不会', light: '要两颗已拉进来的小星', out: '你已经不在场上', paused: '暂停中', over: '已经结束', empty: '圈里没有人', ceasefire: '停火中', invalid: '不行', reload: '还没歇过来' },
   pause: { title: '已暂停', resume: '继续', restart: '重打', quit: '退出这局', quitAsk: '退出后这局不保存。', yes: '退出', no: '不退' },
   opt: { lang: '语言', lefty: '左手操作', leftyd: '队徽和买兵左右对调', music: '音乐', sfx: '音效', quality: '画质', qauto: '自动', qlow: '低', qmed: '中', qhigh: '高', hints: '操作提示', hintsd: '第一次用一族时教一遍手势', on: '开', off: '关', perf: '性能', perfNow: '{f} 帧/秒，{q}画质', perfNone: '{q}画质，进游戏后显示帧数', perfDown: '，太慢，自动降过一档', copy: '复制诊断', copied: '已复制，粘贴发出来就行', copyBy: '长按下面的字，手动复制' },
   campaign: { locked: '先打完上一关', empty: '战役还在路上，先打一局对战。', skip: '跳过', next: '下一张' },

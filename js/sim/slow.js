@@ -8,11 +8,11 @@ export const willDelay = (r, far = 0) => Math.ceil(Math.max(2 * r, far + r) / LI
 export const inCircle = (g, p, q) => { const K = g.players[p].know.squads; return Object.keys(K).filter((id) => K[id].p === p && near(K[id], q, q.r)).map(Number); };
 export function think(g, p, c) {
   const ids = inCircle(g, p, c), L = ids.map((id) => squadOf(g, id)).filter((s) => s && s.p === p && !s.dead), t0 = g.tick, t1 = t0 + (g.opt.light ? willDelay(c.r, gap(eyeOf(g, p), c)) : 1);
-  g.players[p].will = { x: c.x, y: c.y, r: c.r, act: c.act, tx: c.tx, ty: c.ty, t0, t1, ids };
+  g.players[p].will = { x: c.x, y: c.y, r: c.r, act: c.act, tx: c.tx, ty: c.ty, t0, t1, ids, n: ++g.players[p].thought };
   for (const s of L) s.think = true;
   emit(g, 'willStart', { x: c.x, y: c.y, r: c.r, act: c.act, t1, owner: p }, 'at');
 }
-export function drop(g, p) { const w = g.players[p].will; if (!w) return; for (const id of w.ids) { const s = squadOf(g, id); if (s) s.think = false; } g.players[p].will = null; }
+export function drop(g, p) { const w = g.players[p].will; if (!w) return; for (const id of w.ids) { const s = squadOf(g, id); if (s) s.think = false; } g.players[p].will = null; g.thoughts.push({ x: w.x, y: w.y, r: w.r, t0: w.t0, t1: w.t1, n: w.n, p, end: g.tick }); } // whoever is far away still sees it: its light is under way
 function act(g, p, w) {
   const L = w.ids.map((id) => squadOf(g, id)).filter((s) => s && !s.dead && s.p === p), sync = L.length >= MIND.sync, t = g.tick;
   let n = 0;

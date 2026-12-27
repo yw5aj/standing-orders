@@ -26,9 +26,10 @@ export function usedBy(g, p) { // room taken in the army, as far as he knows; wh
   for (const q of pl.queue) if (q.unit !== 'flagship') a += UNITS[q.unit].cost;
   return a + pl.born.reduce((x, q) => x + UNITS[q.unit].cost, 0);
 }
-function flingOwn(g, pl, c) { const q = pl.pulled.find((z) => z.id === c.star); if (!num(c.x, c.y)) return no('noTarget'); if (pl.pulled.some((z) => z.at)) return no('busy'); const cost = FLING.cost * q.mass; return pl.money < cost * 100 ? no('money', { cost }) : { ok: true, cost }; }
+const mine = (pl, id) => pl.know.stars[pl.i].includes(id); // as far as he knows
+function flingOwn(g, pl, c) { if (!num(c.x, c.y)) return no('noTarget'); if (Object.keys(pl.flings).length) return no('busy'); const cost = FLING.cost * starOf(g, c.star).mass; return pl.money < cost * 100 ? no('money', { cost }) : { ok: true, cost }; }
 export function canDo(g, p, c) {
-  const pl = g.players[p]; if (!pl || !c || pl.gone) return no('off');
+  const pl = g.players[p]; if (!pl || !c || pl.know.out[p]) return no('off');
   const M = g.mission, t = g.tick; if (M && M.deny[c.type]) return no('off');
   const real = c.squad ? squadOf(g, c.squad) : null, s = c.squad ? known(g, p, c.squad) : null, lent = real && real.lent === p;
   if (ONLY[c.type] && pl.faction !== ONLY[c.type] && !lent && !(M && M.may[c.type])) return no('faction');
@@ -42,7 +43,7 @@ export function canDo(g, p, c) {
     }
     case 'cancel': return pl.queue[c.i || 0] ? { ok: true } : no('noTarget');
     case 'winch': case 'fling': {
-      if (c.type === 'fling' && pl.pulled.some((z) => z.id === c.star)) return flingOwn(g, pl, c);
+      if (c.type === 'fling' && mine(pl, c.star)) return flingOwn(g, pl, c);
       if (c.type === 'fling' && !num(c.x, c.y)) return no('noTarget');
       if (!g.opt.winch) return no('off'); const w = starOf(g, c.star), k = pl.know, m = k.seen[c.star]; if (!w || !m || k.in[w.id]) return no('noTarget'); if (m.st === 'falling') return no('early');
       if ((m.by === p && m.on) || k.sent[w.id]) return no('busy'); if (lineCount(g, p) >= linesKnown(g, p)) return no('lines');
@@ -51,7 +52,7 @@ export function canDo(g, p, c) {
       const id = guardFor(g, p, c), q = id && k.squads[id]; if (!q || q.unit === 'flagship') return no('noSquad'); if (dist(q.x, q.y, m.x, m.y) > reachOf(pl.faction)) return no('tooFar');
       return q.st === 'fly' ? no('busy') : { ok: true, cost, eta: etaTo(g, p, squadOf(g, id)), squad: id };
     }
-    case 'unfling': return pl.pulled.some((z) => z.id === c.star && z.at) ? { ok: true } : no('noTarget');
+    case 'unfling': return pl.flings[c.star] ? { ok: true } : no('noTarget');
     case 'leave': return c.on === false ? (pl.leaveAt ? { ok: true } : no('off')) : pl.leaveAt ? no('busy') : pl.leaveWait > t ? no('cooldown') : g.opt.leave === false ? no('off') : g.tick < LEAVE.from ? no('early') : { ok: true };
     case 'rally': return c.x === null || c.x === undefined || num(c.x, c.y) ? { ok: true } : no('noTarget');
     case 'escort': return { ok: true };
@@ -64,7 +65,7 @@ export function canDo(g, p, c) {
     case 'retreat': return s ? { ok: true, eta: etaTo(g, p, real) } : no('noSquad');
     case 'ability': return !s || s.unit !== 'frigate' ? no('noTarget') : s.abAt > t ? no('cooldown') : { ok: true, eta: etaTo(g, p, real) };
     case 'flag': { const f = pl.flag; if (f.at) return no('busy'); if (!c.squad) return f.sq ? { ok: true } : no('busy'); return f.sq === c.squad ? no('busy') : { ok: true, eta: boarding(g, p, c.squad) }; }
-    case 'ignite': if (!num(c.x, c.y)) return no('noTarget'); if (pl.lampAt > g.tick) return no('cooldown'); return pl.pulled.filter((q) => q.kind === 'iron' && !q.at).length < LAMP.need ? no('light') : { ok: true };
+    case 'ignite': if (!num(c.x, c.y)) return no('noTarget'); if (pl.lampAt > g.tick) return no('cooldown'); return pl.know.stars[p].filter((id) => starOf(g, id).kind === 'iron' && !pl.flings[id]).length < LAMP.need ? no('light') : { ok: true };
     case 'will': if (!num(c.x, c.y, c.r) || !ACTS.includes(c.act) || c.r <= 0) return no('noTarget'); if (pl.will) return no('thinking'); return inCircle(g, p, c).length ? { ok: true, eta: willDelay(c.r, gap(eyeOf(g, p), c)) } : no('noSquad');
     case 'unwill': return pl.will ? { ok: true } : no('off');
     case 'launch': {
@@ -77,26 +78,28 @@ export function canDo(g, p, c) {
 export function apply(g, p, c, free = false) { // free = by a mission: at once, no light, no cost
   const pl = g.players[p], r = free ? { ok: true } : canDo(g, p, c);
   if (!r.ok) { emit(g, 'rejected', { cmd: c.type, reason: r.reason, squad: c.squad || 0 }, p); return false; }
+  if (pl.gone) return false; // his core has fallen, he will hear of it when its light comes
   const t = g.tick; if (!free) pl.orders++;
   switch (c.type) {
     case 'buy': if (c.unit !== 'flagship') pl.liked = c.unit; pl.money -= UNITS[c.unit].cost * 100; pl.queue.push({ unit: c.unit, at: 0, paid: UNITS[c.unit].cost * 100 }); break;
     case 'cancel': { const [q] = pl.queue.splice(c.i || 0, 1); if (q) pl.money += q.paid; break; }
-    case 'unfling': { const q = pl.pulled.find((z) => z.id === c.star); if (q) { q.at = 0; pl.money += FLING.cost * q.mass * 50; const h = g.cores[p]; emit(g, 'flingStop', { star: q.id, owner: p, x: h.x, y: h.y }, 'all'); } break; }
+    case 'unfling': { const q = pl.pulled.find((z) => z.id === c.star); delete pl.flings[c.star]; if (q && q.at) { q.at = 0; const h = g.cores[p]; giveBack(g, h, FLING.cost * q.mass * 50, p); emit(g, 'flingStop', { star: q.id, owner: p, x: h.x, y: h.y }, 'all'); } break; }
     case 'leave': { const h = g.cores[p]; pl.leaveAt = c.on === false ? 0 : t + LEAVE.time; pl.leaveWait = t + LEAVE.again; emit(g, pl.leaveAt ? 'leaveStart' : 'leaveStop', { owner: p, x: h.x, y: h.y }, 'all'); break; }
     case 'rally': pl.rallyNext = { t: t + (free ? 0 : delay(eyeOf(g, p), g.cores[p])), at: num(c.x, c.y) ? { x: Math.round(c.x), y: Math.round(c.y) } : null }; break;
     case 'escort': pl.escort = c.on !== false; break;
     case 'care': if (c.squad === undefined) { pl.care = c.on !== false; for (const id in pl.know.squads) if (known(g, p, id)) sendOrder(g, squadOf(g, id), { type: 'care', on: pl.care }, p); } else sendOrder(g, squadOf(g, c.squad), { type: 'care', on: c.on !== false }, p); break;
     case 'stand': stand(g, p); break;
-    case 'ceasefire': pl.ceasefire = c.on !== false; break;
+    case 'ceasefire': { pl.ceasefire = c.on !== false; const h = g.cores[p]; emit(g, 'truce', { owner: p, on: pl.ceasefire, x: h.x, y: h.y }, 'all'); break; }
     case 'answer': g.mission.flags[c.id] = 1; if (g.mission.ask) { g.mission.flags[g.mission.ask.id] = c.id; g.mission.ask = null; } emit(g, 'answered', { id: c.id }, p); break;
     case 'flag': pl.flag.to = c.squad || -1; pl.flag.at = t + (c.squad ? boarding(g, p, c.squad) : FLAG.board + delay(eyeOf(g, p), g.cores[p])); emit(g, 'flagMoving', { squad: c.squad || null, at: pl.flag.at }, p); break;
     case 'ignite': {
+      if (!free && pl.pulled.filter((z) => z.kind === 'iron' && !z.at).length < LAMP.need) { const h = g.cores[p]; emit(g, 'rejected', { cmd: 'ignite', reason: 'light', squad: 0, x: h.x, y: h.y }, { p }); break; } // one was torn off, and he had not seen it yet
       if (!free) for (const q of pl.pulled.filter((z) => z.kind === 'iron' && !z.at).slice(0, LAMP.need)) { pl.pulled = pl.pulled.filter((z) => z !== q); g.base += q.mass; } // burnt, but the mass is still there
       pl.lampAt = t + LAMP.cd; const at = t + S(3), z = { id: ++pl.seq * 4 + p, kind: 'lamp', x: Math.round(c.x), y: Math.round(c.y), r: LAMP.r, t0: at, t1: at + LAMP.time, owner: p }; g.zones.push(z); emit(g, 'lampOn', { owner: p, x: z.x, y: z.y }, 'all'); break;
     }
     case 'will': think(g, p, { act: c.act, x: Math.round(c.x), y: Math.round(c.y), r: Math.round(c.r), tx: Math.round(c.tx === undefined ? c.x : c.tx), ty: Math.round(c.ty === undefined ? c.y : c.ty) }); break;
     case 'unwill': drop(g, p); break;
-    case 'fling': if (pl.pulled.some((z) => z.id === c.star)) { const q = pl.pulled.find((z) => z.id === c.star), h = g.cores[p]; if (!free) pl.money -= FLING.cost * q.mass * 100; q.at = t + FLING.time; q.tx = Math.round(c.x); q.ty = Math.round(c.y); emit(g, 'flingStart', { star: q.id, owner: p, x: h.x, y: h.y, tx: q.tx, ty: q.ty }, 'all'); break; }
+    case 'fling': if (pl.pulled.some((z) => z.id === c.star) || (!free && mine(pl, c.star))) { const q = pl.pulled.find((z) => z.id === c.star), h = g.cores[p], cost = FLING.cost * starOf(g, c.star).mass * 100; if (!free) pl.money -= cost; pl.flings[c.star] = t + FLING.time; if (!q) { giveBack(g, h, free ? 0 : cost, p); break; } q.at = t + FLING.time; q.tx = Math.round(c.x); q.ty = Math.round(c.y); emit(g, 'flingStart', { star: q.id, owner: p, x: h.x, y: h.y, tx: q.tx, ty: q.ty }, 'all'); break; }
     // falls through: a star that still lies on the field is thrown out by the squad at it
     case 'winch': {
       const out = c.type === 'fling' ? { x: Math.round(c.x), y: Math.round(c.y) } : null, id = free ? (c.squad || guardFor(g, p, c)) : r.squad, s = id && squadOf(g, id); if (!s) break; if (free) { deliver(g, s, { type: 'winch', star: c.star, paid: 0, out }); s.gratis = true; break; }
