@@ -156,6 +156,11 @@ export class Mind {
     }
     return { b, bv };
   }
+  // how far from home somebody has to be met: the further off the army stands, the earlier it turns back. Not when they fall first
+  watch(c) {
+    const { home, rival } = this, d = dist(c, home); if (d < 16 || this.no.has('watch')) return 12; if (rival && dist(c, rival) < 9 && rival.grip < rival.gripMax * 0.45) return 12;
+    const r = clamp(d * 0.9, 12, 27); return this.foeAt(home, r, 160) > Math.max(140, this.ourAt(home, 13) * 1.1) ? r : 12;
+  }
   // when it first goes for somebody
   begun(late) { const { P, L, t } = this; return !P.calm && t > sec(P.begin !== undefined ? P.begin : L.lead ? late : L.from * 0.6); }
   // what the house does by itself once it is told

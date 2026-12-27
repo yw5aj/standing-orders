@@ -5,7 +5,7 @@ import { eyeOf } from './light.js';
 import { giveBack } from './stars.js';
 import { aim, launch, skyOf } from './throw.js';
 
-const enemy = (g, s, q) => !q.dead && !q.fly && hostile(g, s.p, q.p) && !(s.p < 3 && q.p === STRAY && fac(g, s.p) === 'slow') && !(s.p === STRAY && fac(g, q.p) === 'slow');
+const enemy = (g, s, q) => !q.dead && !q.fly && (hostile(g, s.p, q.p) || (s.wild && q.wild && s.p !== q.p)) && !(s.p < 3 && q.p === STRAY && fac(g, s.p) === 'slow') && !(s.p === STRAY && fac(g, q.p) === 'slow');
 const contact = (g, s) => Math.max(UNITS[s.unit].sight, rangeOf(g, s));
 const wary = (s) => s.then === 'hold' || s.then === 'back';
 // An order to march beats the standing order. Whoever is in contact when it arrives has not been "met": with hold or back nothing counts until the squad has got clear of them all;

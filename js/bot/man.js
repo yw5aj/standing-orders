@@ -26,11 +26,11 @@ export function man(m) {
   }
   let team = live.filter((s) => !m.rope(s) && m.job(s).till < t && !(s.unit === 'flagship' && me.escort) && !raiders.includes(s)); const taken = new Set(); // the flagship keeps behind the army by itself
   // --- somebody hangs on our core, or stands at our rope
-  const posts = [{ h: home, f: m.foeAt(home, 12, 220) }].concat(m.stars.filter((q) => q.by === m.p && q.state === 'winched').map((h) => ({ h, f: m.foeAt(h, 8, 200) }))).filter((q) => q.f > 25);
+  const far = m.watch(team.length ? mid(team) : home), posts = [{ h: home, f: m.foeAt(home, far, 220) }].concat(m.stars.filter((q) => q.by === m.p && q.state === 'winched').map((h) => ({ h, f: m.foeAt(h, 8, 200) }))).filter((q) => q.f > 25);
   for (const { h, f } of posts) {
     let sum = h === home ? 0 : m.ourAt(h, 6); const g = []; for (const s of team.filter((q) => !taken.has(q.id) && q.unit !== 'tug').sort((a, b) => dist(a, h) - dist(b, h))) { if (sum > f * 1.4 || (h !== home && dist(s, h) > 22)) break; sum += worth(s); g.push(s); }
     if (!g.length || (sum < f * 0.7 && h !== home)) continue; for (const s of g) taken.add(s.id);
-    const foe = [...m.foes.values()].filter((q) => t - q.at < 200 && near(q, h, 12)).sort((a, b) => dist(a, h) - dist(b, h))[0]; go(85, g, foe ? m.where(foe, 40) : h, g.length > 1 && sum > f ? 'surround' : 'fight', 'd' + (h.id || 'home') + (t / 200 | 0));
+    const foe = [...m.foes.values()].filter((q) => t - q.at < 200 && near(q, h, h === home ? far : 12)).sort((a, b) => dist(a, h) - dist(b, h))[0]; go(85, g, foe ? m.where(foe, 40) : h, g.length > 1 && sum > f ? 'surround' : 'fight', 'd' + (h.id || 'home') + (t / 200 | 0));
   }
   team = team.filter((s) => !taken.has(s.id));
   // --- ropes. Tugs first, then whoever is near
