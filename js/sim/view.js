@@ -1,6 +1,6 @@
 // What one player may legally know. Bots, HUD and renderer see the match only through this.
 import { UNITS, STAR, ECON, WINCH, LEAVE, CORE, DOOR, STALE, LIGHT, FIELD, SCREEN, MIND, THROW, S } from './data.js';
-import { squadOf, near, radiusAt, carry, massOf, powerOf, costOf, idiv, dist } from './core.js';
+import { squadOf, near, radiusAt, carry, massOf, linesOf, powerOf, costOf, idiv, dist } from './core.js';
 import { eyeOf, seenAt, delay, etaTo } from './light.js';
 import { FULL, rate, lineCount } from './stars.js';
 import { linksOf } from './slow.js';
@@ -18,10 +18,10 @@ export function updateGuess(g) {
     const k = pl.know, end = t - DOOR.lag; // everything older than the longest way of light is known for good
     while (k.at < end) { k.at++; for (const q of k.log) if (q.t === k.at) k.sum += q.dm; if (k.log.some((q) => q.t <= k.at)) k.log = k.log.filter((q) => q.t > k.at); k.lo += rate(g, 2 * (k.sum - off)); k.hi += rate(g, 2 * (k.sum + off)); }
     let now = k.sum, a = now, b = now; for (const q of k.log) { now += q.dm; a = Math.min(a, now); b = Math.max(b, now); }
-    let more = 0, stale = 0; // stars a rival could have pulled in since the light that I have: two ropes each
+    let more = 0, stale = 0; // stars a rival could have pulled in since the light that I have: as many ropes as he has
     for (const r of g.players) if (r.i !== pl.i && !k.out[r.i]) {
       const L = []; for (const w of g.stars) { const m = k.seen[w.id]; if (k.in[w.id] || w.by === pl.i) continue; if (m.prog + (t - m.t) * WINCH.tug >= w.max) L.push(w.mass); }
-      L.sort((x, y) => y - x); more += (L[0] || 0) + (L[1] || 0);
+      L.sort((x, y) => y - x); const ropes = k.stars[r.i].reduce((q, id) => q + g.stars.find((w) => w.id === id).mass, 0) >= 12 ? 4 : 3; for (let i = 0; i < ropes; i++) more += L[i] || 0;
     }
     for (const w of g.stars) if (!k.in[w.id] && t - k.seen[w.id].t > STALE) stale++;
     const win = Math.min(t, DOOR.lag), lo = now - off, hi = now + off + more, pLo = k.lo + win * rate(g, 2 * (a - off)), pHi = k.hi + win * rate(g, 2 * (b + off + more)), mid = now + idiv(more, 4);
@@ -48,7 +48,7 @@ export function view(g, p) {
     const base = { id: w.id, kind: w.kind, mass: w.mass, r: STAR[w.kind].r, progMax: w.max };
     if (k.in[w.id]) {
       const o = k.stars.findIndex((L) => L.includes(w.id)), a = seenAt(g, w.id, eye);
-      if (o >= 0) { const c = seenAt(g, g.cores[o].id, eye) || g.cores[o]; stars.push({ ...base, x: c.x, y: c.y, state: 'core', by: o, prog: w.max, age: 0, stale: false, visible: true }); } else if (a && a.st === 'fling') { stars.push({ ...base, x: a.x, y: a.y, state: 'fling', by: a.by, prog: 0, age: t - a.t, stale: false, visible: true }); flying.push({ id: w.id, owner: a.by, unit: 'star', n: 1, x: a.x, y: a.y, vx: a.vx * 16, vy: a.vy * 16, age: t - a.t }); }
+      if (o >= 0) { const c = seenAt(g, g.cores[o].id, eye) || g.cores[o], q = ringPlace(k.stars[o].indexOf(w.id), t); stars.push({ ...base, x: c.x + q.x, y: c.y + q.y, slot: k.stars[o].indexOf(w.id), state: 'core', by: o, prog: w.max, age: 0, stale: false, visible: true }); } else if (a && a.st === 'fling') { stars.push({ ...base, x: a.x, y: a.y, state: 'fling', by: a.by, prog: 0, age: t - a.t, stale: false, visible: true }); flying.push({ id: w.id, owner: a.by, unit: 'star', n: 1, x: a.x, y: a.y, vx: a.vx * 16, vy: a.vy * 16, age: t - a.t }); }
       continue;
     }
     const m = k.seen[w.id], live = t - m.t <= Math.ceil(dist(eye.x, eye.y, m.x, m.y) / LIGHT) + 12, pos = live ? m : ghostOf(g, m, t), won = m.st === 'winched';
@@ -61,7 +61,7 @@ export function view(g, p) {
   const G = pl.guess, one = g.oneWay || Math.ceil(radiusAt(t + g.clock) / LIGHT);
   const me = {
     id: p, faction: pl.faction, money: idiv(pl.money, 100), income: incomeOf(pl) / 100, power: powerOf(g, p), used: costOf(g, p), cap: capOf(pl), queue: pl.queue.map((q) => ({ unit: q.unit, ticksLeft: q.at ? Math.max(0, q.at - t) : UNITS[q.unit].time, on: !!q.at })),
-    pulled: pl.pulled.map((q) => ({ id: q.id, kind: q.kind, mass: q.mass, fling: q.at ? Math.max(1, q.at - t) : 0 })), lines: { used: lineCount(g, p), max: WINCH.lines }, sooner: pl.sooner,
+    pulled: pl.pulled.map((q) => ({ id: q.id, kind: q.kind, mass: q.mass, fling: q.at ? Math.max(1, q.at - t) : 0 })), lines: { used: lineCount(g, p), max: linesOf(pl) }, sooner: pl.sooner,
     flag: pl.faction === 'man' ? { squad: pl.flag.sq || null, x: eye.x, y: eye.y, movingUntil: pl.flag.at, to: pl.flag.at ? (pl.flag.to > 0 ? pl.flag.to : null) : undefined, silentUntil: pl.flag.silent > t ? pl.flag.silent : 0 } : null,
     will: pl.will ? { x: pl.will.x, y: pl.will.y, r: pl.will.r, act: pl.will.act, tx: pl.will.tx, ty: pl.will.ty, t0: pl.will.t0, t1: pl.will.t1, n: pl.will.ids.length } : null, lampAt: pl.lampAt, leaveAt: pl.leaveAt, out: !!pl.gone, ceasefire: pl.ceasefire,
     core: { id: core.id, x: core.x, y: core.y, grip: Math.max(0, idiv(core.grip, 20)), gripMax: idiv(core.max, 20) },
@@ -74,6 +74,9 @@ export function view(g, p) {
     oneWay: one, asks: g.asks >= 0 ? g.asks : G ? Math.max(0, Math.floor((G.at + DOOR.after - t) / (2 * one))) : 0,
     canLeave: g.opt.leave !== false && t >= LEAVE.from && !pl.gone, events: g.inbox[p].slice(), mission: g.mission ? missionView(g, p) : null, result: g.result ? JSON.parse(JSON.stringify(g.result)) : null,
   };
+}
+function ringPlace(i, t) { // the stars one has, going round one's core: eight to a ring
+  const n = i % 8, a = (n / 8 + (i >> 3) / 16) * 2 * Math.PI + t / 1600, r = 590 + (i >> 3) * 230; return { x: Math.round(Math.cos(a) * r), y: Math.round(Math.sin(a) * r) };
 }
 function squadView(g, pl, s, q, own, vis) {
   const t = g.tick, U = UNITS[q.unit], pos = vis ? q : ghostOf(g, q, t);
@@ -98,5 +101,5 @@ export function shipsOf(s) {
 }
 export function pullInfo(v, id) { // the two lines under the finger
   const w = v.stars.find((q) => q.id === id); if (!w) return null; const left = v.sum ? Math.max(0, v.sum.at - v.tick) : 0, T = Math.round((STAR[w.kind].time * 100 - w.prog) / WINCH.rate[v.me.faction]);
-  return { cost: w.by === v.me.id ? 0 : WINCH.cost * w.mass, now: WINCH.now * w.mass, perSec: WINCH.income * w.mass / 100, cap: WINCH.cap * w.mass, ticks: T, sooner: v.sum ? Math.round(Math.max(0, left - T) * (1 - Math.sqrt(v.sum.mass / (v.sum.mass + w.mass)))) : 0 };
+  return { cost: w.by === v.me.id || (w.kind === 'neutron' && w.by < 0 && w.prog > 0) ? 0 : WINCH.cost * w.mass, now: WINCH.now * w.mass, perSec: WINCH.income * w.mass / 100, cap: WINCH.cap * w.mass, ticks: T, sooner: v.sum ? Math.round(Math.max(0, left - T) * (1 - Math.sqrt(v.sum.mass / (v.sum.mass + w.mass)))) : 0 };
 }

@@ -4,7 +4,7 @@ export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const mmss = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 /** Which petal of the wheel the thumb is on: 0 up, 1 right, 2 down, 3 left; null = still in the middle, -1 = pulled right out of the wheel. */
-export function petal(dx, dy, inner = 24, outer = 124) { const d = Math.hypot(dx, dy); if (d < inner) return null; if (d > outer) return -1; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0; }
+export function petal(dx, dy, inner = 34, outer = 124) { const d = Math.hypot(dx, dy); if (d < inner) return null; if (d > outer) return -1; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0; }
 /** Pull of the sling, px from the first touch: which way and how hard. Back inside `dead` = no throw. */
 export function sling(dx, dy, dead = 24, full = 120) { const d = Math.hypot(dx, dy); if (d < dead) return null; const k = clamp((d - dead) / (full - dead), 0, 1); return { ux: -dx / d, uy: -dy / d, k }; }
 /** The mark on the landing ruler a throw can still meet: arrivals in ticks from now, reachable window lo..hi. The one nearest to `want`, or null. */

@@ -1,7 +1,7 @@
 // Dead stars, the winch, the sum, the door, the cores and their hooks.
 import { WINCH, FLING, DOOR, CORE, ECON, STRAY, S, D } from './data.js';
 import { learn } from './light.js';
-import { squadOf, starOf, near, hostile, emit, hurt, kill, massOf, thin, radiusAt, idiv, isqrt, dist, fac } from './core.js';
+import { squadOf, starOf, near, hostile, emit, hurt, kill, massOf, linesOf, thin, radiusAt, idiv, isqrt, dist, fac } from './core.js';
 
 export const sumOf = (g) => { let m = g.base; for (const pl of g.players) if (!pl.gone) m += massOf(pl); return m; };
 export const FULL = DOOR.time * DOOR.unit;
@@ -21,9 +21,9 @@ export function updateStars(g) {
   for (const s of g.squads) { // squads that have arrived at the star they were sent to
     if (s.dead || s.fly || !s.star || !s.ord || s.ord.type !== 'winch') continue;
     const w = starOf(g, s.star), pl = g.players[s.p]; if (!w || !pl || w.sq || !near(w, s, WINCH.near) || (w.st !== 'free' && w.st !== 'winched')) continue;
-    if (g.stars.filter((q) => q.by === s.p && q.sq).length >= WINCH.lines) { s.ord = null; s.star = 0; emit(g, 'rejected', { cmd: 'winch', reason: 'lines', squad: s.id }, s.p); continue; }
+    if (g.stars.filter((q) => q.by === s.p && q.sq).length >= linesOf(pl)) { s.ord = null; s.star = 0; emit(g, 'rejected', { cmd: 'winch', reason: 'lines', squad: s.id }, s.p); continue; }
     if (w.by !== s.p) {
-      const cost = s.gratis ? 0 : WINCH.cost * w.mass * 100;
+      const cost = s.gratis || (w.roped && w.by < 0) ? 0 : WINCH.cost * w.mass * 100;
       if (w.by >= 0 && w.pay) { pl.money += w.pay; emit(g, 'reward', { amount: idiv(w.pay, 100), why: 'winch', x: w.x, y: w.y }, s.p); w.pay = 0; }
       if (pl.money < cost) { s.ord = null; s.star = 0; emit(g, 'rejected', { cmd: 'winch', reason: 'money', squad: s.id }, s.p); continue; }
       pl.money -= cost; w.pay = cost; w.by = s.p;
@@ -41,7 +41,7 @@ export function updateStars(g) {
       }
       w.prog += s.unit === 'tug' ? WINCH.tug : WINCH.rate[fac(g, w.by)];
       if (w.prog >= w.max) starIn(g, w, s);
-    } else if (t - w.idle > WINCH.keep) { w.prog -= WINCH.back * 100; if (w.prog <= 0) { w.prog = 0; w.st = 'free'; w.by = -1; w.pay = 0; } }
+    } else if (t - w.idle > WINCH.keep) { w.prog -= WINCH.back * 100; if (w.prog <= w.roped) { w.prog = w.roped; w.st = 'free'; w.by = -1; w.pay = 0; } }
   }
   for (const pl of g.players) for (const q of pl.pulled.slice()) if (q.at && t >= q.at) throwOut(g, pl, q);
 }
@@ -70,8 +70,18 @@ function fly(g, w) {
   for (const c of g.cores) if (!c.out && hostile(g, w.by, c.p) && near(w, c, FLING.coreR)) { emit(g, 'starHit', { star: w.id, core: c.id, x: c.x, y: c.y }, 'all'); pull(g, c, w.by, FLING.grip * w.mass * 20); w.st = 'gone'; return; }
 }
 // ---- the hold on a core star; grip is kept in twentieths
+// the core loses its last star: it hangs loose in front of the core, and whoever stands there may pull it in again
+function tear(g, c) {
+  const pl = g.players[c.p], q = pl.pulled[pl.pulled.length - 1]; if (!q) return;
+  const w = starOf(g, q.id), before = sumOf(g), R = Math.max(1, dist(c.x, c.y, 0, 0)), k = CORE.tearAt;
+  pl.pulled.pop(); w.st = 'free'; w.told = false; w.by = -1; w.prog = 0; w.roped = 0; w.pay = 0; w.x = c.x - idiv(c.x * k, R); w.y = c.y - idiv(c.y * k, R);
+  const soon = ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before - q.mass); pl.sooner += soon;
+  g.rec.pulls.push({ tick: g.tick, p: c.p, star: q.id, mass: q.mass, kind: 'torn', sooner: soon }); g.dirtySum = true;
+  tell(g, 'starTorn', { star: q.id, owner: c.p, mass: q.mass, x: w.x, y: w.y });
+}
 function pull(g, c, by, amount) {
   const b = c.grip; c.grip -= amount; c.calm = g.tick; c.last = by; if (by < g.players.length) c.hurtBy.push({ t: g.tick, p: by, a: amount });
+  for (const f of CORE.tear) if (b * 100 > c.max * f && c.grip * 100 <= c.max * f) tear(g, c);
   for (const f of [50, 25]) if (b * 100 > c.max * f && c.grip * 100 <= c.max * f) emit(g, 'gripLow', { core: c.id, pct: f, x: c.x, y: c.y, owner: c.p }, 'at');
 }
 export function updateCores(g) {
@@ -102,7 +112,7 @@ export function out(g, p, how, by) {
   let all = 0; const share = {}; for (const h of c.hurtBy) if (g.tick - h.t <= S(20)) { share[h.p] = (share[h.p] || 0) + h.a; all += h.a; }
   if (how === 'flung') for (const k in share) { const a = idiv(ECON.reward * 100 * share[k], all); g.players[k].money += a; emit(g, 'reward', { amount: idiv(a, 100), why: 'out' }, +k); }
   for (const s of g.squads) if (s.p === p) kill(g, s, -1);
-  for (const w of g.stars) if (w.by === p) { if (w.st === 'core') w.st = 'gone'; else if (w.st === 'winched') { w.sq = 0; w.by = -1; w.pay = 0; w.prog = 0; w.st = 'free'; } }
+  for (const w of g.stars) if (w.by === p) { if (w.st === 'core') w.st = 'gone'; else if (w.st === 'winched') { w.sq = 0; w.by = -1; w.pay = 0; w.prog = w.roped; w.st = 'free'; } }
   pl.queue = []; pl.will = null; g.flights = g.flights.filter((f) => f.p !== p);
 }
 export function updateDoor(g) { // nobody is told. Only the record knows

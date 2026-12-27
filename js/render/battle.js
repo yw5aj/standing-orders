@@ -2,6 +2,8 @@
 import { BK, DK, SK, ss, mix } from './stage.js';
 import { FACTIONS, NEUTRAL, UI, lin } from './palette.js';
 import { BF } from './badges.js';
+import { Rim } from './rim.js';
+import { rimScene } from './films.js';
 
 const C = 256, TAU = Math.PI * 2, clamp = (x, a, b) => x < a ? a : x > b ? b : x, turn = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 export const H1 = (n, k = 1) => { const x = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -21,10 +23,13 @@ const sel = p => (p && p.select !== undefined && p.select !== null ? (Array.isAr
 export class Battle {
   /** cam: {camera, sees(x,z,margin), toScreen(X,Y,Z)} */
   constructor(st, badges, cam) { this.st = st; this.badges = badges; this.cam = cam; this.labels = []; this.badgePos = new Map(); this.reset(); }
-  reset() { this.recs = new Map(); this.trails = new Map(); this.stars = new Map(); this.beams = []; this.pSq = new Map(); this.pSt = new Map(); this.pFl = new Map(); this.badgePos.clear(); this.st.parts.length = 0; this.tick = -1; this.ref = null; this.time = 0; this.key = ''; }
+  reset() { this.recs = new Map(); this.trails = new Map(); this.stars = new Map(); this.beams = []; this.pSq = new Map(); this.pSt = new Map(); this.pFl = new Map(); this.badgePos.clear(); this.st.parts.length = 0; this.tick = -1; this.ref = null; this.time = 0; this.key = ''; this.rimT = 0; this.rimF = 0; if (this.rim) this.rim.set(0, 0); }
+  dispose() { if (this.rim) this.rim.dispose(); this.rim = null; }
   hex(o) { const c = this.colours && this.colours[o]; if (c) return typeof c === 'string' ? parseInt(c.slice(1), 16) : c; if (o === 3) return 0xe6ffb0; const f = this.fac[o]; return f ? (o !== this.me && this.fac[this.me] === f ? FACTIONS[f].alt : FACTIONS[f].team) : NEUTRAL.team; }
   col(o) { return o < 0 || o === undefined ? GREY : lin(this.hex(o)); }
   at(map, o) { const p = map.get(o.id), a = this.alpha; return !p || Math.abs(p.x - o.x) + Math.abs(p.y - o.y) > 6 * C ? [o.x / C, o.y / C] : [mix(p.x, o.x, a) / C, mix(p.y, o.y, a) / C]; }
+  /** Mission 1: one line before the light arrives (or, at the latest, with flag rimFalls) the eye draws back until it holds all three rims. 0..1 */
+  wide(v) { const m = v.mission, now = Math.max(0, (v.tick - 1) / 20); if (!m || m.id !== 'm1') return 0; if (!this.rimT && (v.events || []).some(e => e.type === 'missionEvent' && /m1\.still$/.test(e.key || e.text || e.say || ''))) this.rimT = now || .01; if (m.flags && m.flags.rimFalls && !this.rimF) { this.rimF = now; if (!this.rimT) this.rimT = now; } if (!this.rimT) return 0; const t = now - this.rimT; this.rim ||= new Rim(this.st); return ss(0, 2.6, t); }
   /** Everything but the final end(). */
   draw(a, dt) {
     const v = this.v = a.view, st = this.st; this.alpha = a.alpha ?? 1; const now = Math.max(0, (v.tick - 1 + this.alpha) / 20); if (now < this.time - 1) this.reset(); const sdt = this.sdt = clamp(now - this.time, 0, .25); this.time = now; this.ui = (this.ui || 0) + dt; this.labels = []; this.colours = a.colors || null; this.zoom = this.cam.camera.zoom;
@@ -32,7 +37,8 @@ export class Battle {
     if (a.prevView !== this.ref) { this.ref = a.prevView; const p = a.prevView || {}, M = (m, l) => { m.clear(); for (const o of l || []) m.set(o.id, o); }; M(this.pSq, p.squads); M(this.pSt, p.stars); M(this.pFl, p.flying); }
     this.light(v); if (v.tick !== this.tick) { const fresh = this.tick >= 0; this.tick = v.tick; if (fresh) for (const e of v.events || []) this.event(e); }
     if (v.field) st.marks.d(DK.ring, 0, 0, v.field.r / C, [.30, .32, .38], .30);
-    this.drawStars(v); this.homes(v); this.links(v); this.squads(v); this.flying(v); this.shots(); this.zones(v); this.rings(v); this.asked(v, a.preview); this.badges.begin(); if (a.badges !== false && !a.quiet) this.emblems(v, a.preview);
+    this.drawStars(v); this.homes(v); this.links(v); this.squads(v); this.flying(v); this.shots(); this.zones(v); this.rings(v); this.waves(v); this.asked(v, a.preview); if (this.rimT) { const t = now - this.rimT, f = this.rimF ? Math.max(this.rimF - this.rimT + .15, 1.6) : 1e9; rimScene(st, this.rim, t, 0, f); this.labels.push({ key: 'scene', name: 'rim', value: ss(0, 1, t) }); }
+    this.badges.begin(); if (a.badges !== false && !a.quiet && !this.rimT) this.emblems(v, a.preview);
   }
   light(v) {
     const st = this.st, f = blueOf(v.day), b = 1 - Math.exp(-(f - 1) * .94); st.lamp(0, 2.4, 0, 6 + 2 * b, { R: 17, f }); st.sh.uBlue.value = b; if (this.cam.sees(0, 0, 24)) st.lampBody(0, 0, 0, 1.25, 1, 1);
@@ -95,6 +101,8 @@ export class Battle {
       if (s.unit === 'root') for (let j = 0; j < 6; j++) { const c = j * TAU / 6 + time * .08, r = 1.25 + .3 * Math.sin(time * .6 + j * 2); st.thread([p.x, y, p.z], [p.x + Math.cos(c) * r, y - .2, p.z + Math.sin(c) * r], col, .8 * k, (time * .5 + j * .17) % 1.5, .06); } });
     for (let i = 1; i < P.length; i++) { let b = 0, bd = 1e9; for (let j = 0; j < i; j++) { const d = (P[j].x - P[i].x) ** 2 + (P[j].z - P[i].z) ** 2; if (d < bd) { bd = d; b = j; } } st.thread([P[b].x, P[b].y, P[b].z], [P[i].x, P[i].y, P[i].z], col, (.75 + fire) * k, ph * 1.2 - H1(i, 9) * .3, .07); }
   }
+  /** Light with no squad to find: the order to stop, a cease-fire. */
+  waves(v) { for (const r of v.rings || []) { const R = Math.max(.2, r.r / C); this.st.marks.d(DK.wave, r.x / C, r.y / C, R, UI.light, 1.1); } }
   links(v) { const st = this.st, time = this.time; for (const l of v.links || []) { const a = [l.x0 / C, .2, l.y0 / C], b = [l.x1 / C, .2, l.y1 / C], q = v.squads.find(q => q.id === l.a), c = this.col(q ? q.owner : this.me); if (!this.cam.sees((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, 14)) continue; if (l.weak) { if (H1(Math.floor(time * 12), l.a) > .35) st.marks.b(BK.dash, a, b, .05, c, .8, { min: 1, p: time * .4 }); } else { const L = Math.hypot(a[0] - b[0], a[2] - b[2]) || 1; st.thread(a, b, c, .9, ((time * 4.8 / L) + H1(l.a, l.b)) % 1.8, .08); } } }
   dies(p, L, owner) { const st = this.st, c = this.col(owner), y = .2, q = { x: p.x, y, z: p.z }; if (L.f === 'man') { st.part({ ...q, k: SK.glow, s: 1.6, s1: 2.6, c: [1.6, .85, .4], a: 1.8, life: .55 }); st.spray(p.x, y, p.z, 9, [1, .62, .3], 2.6, .9); for (let i = 0; i < 4; i++) st.part({ ...q, vx: (st.rnd() - .5) * 1.2, vz: (st.rnd() - .5) * 1.2, k: SK.spark, s: .16, c: WARM, a: .8, life: 1.6 + st.rnd() }); } else if (L.f === 'slow') { st.part({ ...q, k: SK.glow, s: 1.2, s1: .2, c, a: 2, life: .7 }); st.part({ ...q, mark: DK.shock, s: 1.3, c, a: .8, life: .7 }); } else { st.part({ ...q, k: SK.splash, s: 1.5, c: [.8, .85, 1.2], a: 1.6, life: .6, q: st.rnd() }); st.spray(p.x, y, p.z, 8, c, 2.2, .7); } }
 

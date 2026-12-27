@@ -16,9 +16,9 @@ export function tear(st, id, pts, s, c, seed = 0, k = 1) { const n = pts.length 
 const arc = (a, b, h, n = 24, from = 0, to = 1) => Array.from({ length: n + 1 }, (_, i) => { const k = from + (to - from) * i / n, dx = b[0] - a[0], dz = b[2] - a[2], q = 4 * k * (1 - k) * h; return [a[0] + dx * k - dz * q, a[1] + (b[1] - a[1]) * k, a[2] + dz * k + dx * q]; });
 
 export const LOOKS = {
-  title(st, t) { // one dead star between us and the only light there is
+  title(st, t, { lamp = true } = {}) { // one dead star between us and the only light there is
     st.lamp(0, 0, 0, 5.5, { R: 16 }); st.field.set({ fill: .012, dust: 1.6, snow: .8, R: 70, snowR: 60, y: -5, ball: .75, small: .5, gain: .4, cap: 2.2 });
-    const a = Math.sin(t * .05); st.view([16 + a * .5, 5.0, 26], [-1.4, 1.5, 0], 34); st.lampBody(0, 0, 0, .55, 1, 1);
+    const a = Math.sin(t * .05); st.view([16 + a * .5, 5.0, 26], [-1.4, 1.5, 0], 34); if (lamp) st.lampBody(0, 0, 0, .55, 1, 1); else st.lamp(0, 0, 0, .55, { R: 16 });
     const q = [10.9, 3.05, 14.2]; st.body('white', ...q, .98, { seed: .62, spin: 2.2 + t * .012, heat: .42, shadow: .7, bend: 2.9, ringK: 2.4 });
     st.body('brown', 17, -3.4, -22, 2.4, { seed: .37, spin: t * .02, heat: .22, back: true }); st.body('black', -9, -1.0, -14, .7, { seed: .2, spin: 1, heat: .2, back: true }); st.body('black', 24, 3.2, -14, .5, { seed: .1, spin: 2, heat: .3, back: true });
     st.ship('man_flagship', 8.2, 1.5, 18.2, .50, 2.75, { roll: .12, pitch: -.05, team: M, thrust: .6, seed: .4 }); for (const [x, y, z, s] of [[7.0, 1.25, 16.6, .2], [6.6, 1.02, 17.5, .19], [9.1, .95, 18.3, .2]]) st.ship('man_frigate', x, y, z, s, 2.75, { team: M, thrust: .5, seed: x });

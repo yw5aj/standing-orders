@@ -23,7 +23,7 @@ triggers.push({ id: 'onTime', if: { at: SEND }, do: [(q) => (q.flags.o_fling || 
 triggers.push({ id: 'going', if: all({ flag: 'rest_free' }, { at: SEND + sec(6) }), do: [say('rest', 'going'), flag('restGone')] });
 triggers.push({ id: 'twenty', if: { at: SEND + sec(13) }, do: say('ruta', 'twenty') }, { id: 'landed', if: { at: SEND + sec(24) }, do: [{ rain: { id: 'first', x: 0, y: 0, x0: U(20), y0: U(-20), ticks: sec(1), shown: sec(1), unit: 'needle', p: 1, r: U(0.4), dmg: 1 } }, say('plumb', 'landed')] });
 letter(3240.6, 'let2', 'bright', 'bright12');
-triggers.push({ id: 'cut', if: { at: END }, do: { win: 0, reason: 'cut' } });
+triggers.push({ id: 'cut', if: { at: END }, do: { win: 0, why: 'cut' } });
 
 // the battle. It comes from everywhere, and grows, and does not change at any one moment
 const U1 = ['shard', 'needle', 'stone'], U2 = ['mote', 'bulk', 'spine', 'mote'], DIR = [[30, -8], [24, 20], [-6, 31], [-28, 12], [-26, -16], [4, -30]];

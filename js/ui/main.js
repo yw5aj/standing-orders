@@ -86,12 +86,17 @@ export class App {
     if (this.starting) return; this.starting = true; this.fullscreen(); this.unlock(); this.end();
     try {
       this.cfg = { ...cfg, seed: cfg.seed ?? (Q.has('seed') ? Number(Q.get('seed')) : (Date.now() ^ (Math.random() * 1e9)) >>> 0) }; if (!cfg.mission) this.cfg.map = cfg.map || this.mapFor(1 + cfg.foes.length); await this.ensureRenderer();
-      const s = this.session = new Session({ mods: this.m, cfg: this.cfg }); this.colors = s.players.map(p => FCOL[p.faction]); this.stage.style.setProperty('--mine', FCOL[s.faction]);
+      const s = this.session = new Session({ mods: this.m, cfg: this.cfg }); this.colors = s.colours; this.stage.style.setProperty('--mine', FCOL[s.faction]);
       if (this.r.setGame) this.r.setGame((this.m.maps.getMap && typeof this.cfg.map === 'string' && this.m.maps.getMap(this.cfg.map)) || s.game.map || null, { me: s.me, players: s.players, factions: s.players.map(p => p.faction), seed: this.cfg.seed, mission: this.cfg.mission || null }); this.perf.grace(4000);
       this.screens.show(null); this.radioQ = []; this.radioUp = 0; this.doneAt = 0; this.input = new Input(this); this.hud = new Hud(this, $('hud')); this.overlay = new Overlay(this, $('ov')); this.teach = new Teach(this, progress.known); this.resize(); s.onTick = v => this.onTick(v);
-      { const c = s.core() || s.mine()[0] || { x: 0, y: 0 }, z = this.r.camera; if (z.zoom !== undefined) z.zoom = this.H < 385 ? 0.92 : 1; z.jumpTo(c.x * 0.78, c.y * 0.78, true); } progress.matches++; saveProgress(); if (this.liteNote) { this.liteNote = false; this.toast(t('app.lite')); } this.mood(0); this.wake();
+      this.homeView(s); progress.matches++; saveProgress(); if (this.liteNote) { this.liteNote = false; this.toast(t('app.lite')); } this.mood(0); this.wake();
     } catch (e) { console.error('[so] start', e); this.end(); this.screens.show('title'); $('fatal').hidden = false; $('fatal').textContent = t('app.fail'); $('fatal').onclick = () => location.reload(); }
     this.starting = false;
+  }
+  /** The opening view: home and the first stars lie in the window between the plates, nothing useful under a button. */
+  homeView(s) {
+    const c = s.core() || s.mine()[0] || { x: 0, y: 0 }, z = this.r.camera, d = o => Math.hypot(o.x - c.x, o.y - c.y), L = [c, ...s.mine().slice(0, 6), ...s.view.stars.filter(o => o.state === 'free').sort((a, b) => d(a) - d(b)).slice(0, 3)]; z.zoom = 1; z.jumpTo(c.x * 0.78, c.y * 0.78, true); const win = { x0: 150, x1: this.W - 215, y0: 96, y1: this.H - 44 };
+    for (let i = 0; i < 4; i++) { const P = L.map(o => this.r.worldToScreen(o.x, o.y)), X = P.map(p => p.x), Y = P.map(p => p.y), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), k = Math.min(1, (win.x1 - win.x0) / Math.max(1, x1 - x0), (win.y1 - win.y0) / Math.max(1, y1 - y0)); if (k < 0.98) { z.zoom = Math.max(0.6, z.zoom * k); z.update && z.update(); continue; } this.r.camera.panBy((win.x0 + win.x1) / 2 - (x0 + x1) / 2, (win.y0 + win.y1) / 2 - (y0 + y1) / 2); }
   }
   end() { if (this.input) this.input.dispose(); this.input = null; this.session = null; this.teach = null; this.radioQ = []; const H = $('hud'); H.hidden = true; H.replaceChildren(); if (this.overlay) this.overlay.clear(); }
   toTitle() { this.end(); this.scene('title'); this.screens.show('title'); }
@@ -119,7 +124,7 @@ export class App {
   finish() {
     const s = this.session, r = s.view.result, M = s.cfg.mission, team = s.players[s.me].team, won = r.winner === s.me || (r.winner >= 0 && team !== undefined && (s.players[r.winner] || {}).team === team); for (const k of (M && M.keepFlags) || []) if (s.flags[k] !== undefined) progress.flags[k] = s.flags[k];
     if (M && won) { progress.done[M.id] = 1; if (r.carry) (progress.carry ||= {})[M.id] = r.carry; } if (s.cfg.lesson !== undefined && (won || r.reason === 'noRecord' || s.cfg.lesson > 0)) progress.lesson = Math.max(progress.lesson, s.cfg.lesson + 1); saveProgress();
-    const R = { result: r, me: s.me, players: s.players, ticks: s.view.tick, lesson: s.cfg.lesson, left: s.view.players[s.me] && s.view.players[s.me].left, mission: M, won, reason: r.why || r.reason }; this.lastResult = R; if (r.why !== 'cut') this.scene(won ? 'win' : 'lose'); this.end();
+    const R = { result: r, me: s.me, players: s.players, colours: s.colours, ticks: s.view.tick, lesson: s.cfg.lesson, left: s.view.players[s.me] && s.view.players[s.me].left, mission: M, won, reason: r.why || r.reason }; this.lastResult = R; if (r.why !== 'cut') this.scene(won ? 'win' : 'lose'); this.end();
     if (!M) return this.screens.show('result', R); const c = (won || r.why === 'cut') && !Q.has('nocards') ? this.cardsOf(M, 'close') : [], after = () => this.screens.show('epilogue', R); if (r.why === 'cut') { progress.done[M.id] = 1; saveProgress(); return this.cut(c); } if (c.length) this.screens.show('cards', { cards: c, m: M, then: after }); else after();
   }
   /** The last mission: black and silent in the same frame; then the view from outside, the record, the last choice. */
@@ -131,7 +136,7 @@ export class App {
     this.raf = 0; const s = this.session; if (!s) return; this.raf = requestAnimationFrame(n => this.frame(n)); const dt = this.last ? Math.min(250, now - this.last) : 16; this.last = now; this.perf.frame(now);
     try {
       const alpha = s.advance(dt); if (this.follow) { const f = this.follow, u = Math.min(1, (performance.now() - f.t) / 240), k = 1 - (1 - u) ** 3; this.r.camera.jumpTo(f.fx + (f.x - f.fx) * k, f.fy + (f.y - f.fy) * k, true); if (u >= 1) this.follow = null; }
-      this.input.frame(dt); this.r.frame({ view: s.view, prevView: s.prev, alpha, dt: s.paused ? 0 : dt * s.speed, preview: { select: this.input.sel }, camera: this.r.camera, colors: this.colors, selected: this.input.sel, me: s.me, badges: false }); this.overlay.frame({ alpha, now }); this.hud.update(now); if (!s.paused) { this.radio(now); this.teach.frame(now); }
+      this.input.frame(dt); this.r.frame({ view: s.view, prevView: s.prev, alpha, dt: s.paused ? 0 : dt * s.speed / 1000, real: dt / 1000, preview: { select: this.input.sel }, camera: this.r.camera, colors: this.colors, selected: this.input.sel, me: s.me, badges: false }); this.overlay.frame({ alpha, now }); this.hud.update(now); if (!s.paused) { this.radio(now); this.teach.frame(now); }
       if (s.over()) { this.doneAt ||= now; if (now - this.doneAt > (s.view.result.why === 'cut' ? 0 : 1600)) this.finish(); } this.errs = 0;
     } catch (e) { if (!this.errs) console.error('[so] frame', e); this.errs = (this.errs || 0) + 1; }
   }

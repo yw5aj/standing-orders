@@ -21,7 +21,7 @@ export const go = (tag, x, y, then) => ({ order: { tag, type: 'move', ...P(x, y)
 export const hunt = (...tags) => ({ ai: tags.map((tag) => ({ tag, mode: 'hunt' })) });
 export const truce = (p, on = true) => ({ command: { p, type: 'ceasefire', on } });
 export const timer = (id, s, key) => ({ timer: { id, ticks: sec(s), key } });
-export const ring = (id, s, x = 0, y = 0) => ({ ring: { id, ticks: sec(s), ...P(x, y) } });
+export const ring = (id, s, x = 0, y = 0, max) => ({ ring: { id, ticks: sec(s), ...P(x, y), ...(max ? { max: U(max) } : {}) } });
 export const star = (i) => 11 + i; // the id of the i-th star of the mission's map
 
 // one mission's vocabulary

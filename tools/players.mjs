@@ -4,7 +4,7 @@ const dist = (a, b) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
 const mean = (L) => ({ x: L.reduce((a, s) => a + s.x, 0) / L.length, y: L.reduce((a, s) => a + s.y, 0) / L.length });
 // pull: wanted mass against a common curve; attack: own strength needed against the guessed foe; from: first second away from home
 export const STYLES = {
-  normal: { pull: 1, attack: 1.0, from: 60 }, greed: { pull: 9, attack: 1.6, from: 330 }, none: { pull: 0, attack: 0.9, from: 40 },
+  normal: { pull: 1, attack: 1.0, from: 60 }, greed: { pull: 9, attack: 1.3, from: 240 }, none: { pull: 0, attack: 0.9, from: 40 },
   turtle: { pull: 1, attack: 99, from: 9999, home: true }, rush: { pull: 0.4, attack: 0.5, from: 20 }, spite: { pull: 9, attack: 1.0, from: 60, spite: true }, centre: { pull: 1, attack: 1.0, from: 60, centre: true }, peace: { pull: 1, attack: 99, from: 9999, peace: true },
 };
 export function player({ style = 'normal', seed = 1, every = 12 } = {}) {
@@ -22,12 +22,12 @@ export function player({ style = 'normal', seed = 1, every = 12 } = {}) {
     const rate = (c) => c.grip / c.gripMax * 40 + dist(c, core) / 256, foe = v.cores.filter((c) => c.owner !== me.id).sort((a, b) => rate(a) - rate(b))[0]; if (!foe) return out;
     const guessP = Math.max(seenP, 260 + 10 * v.players[foe.owner].mass + t / 40), power = me.power - (flag ? 150 : 0), left = v.sum ? v.sum.etaLo : 9999;
     // ---- winch
-    const want = st.spite && core.grip < core.gripMax * 0.45 ? 99 : st.pull, mass = me.pulled.reduce((a, q) => a + q.mass, 0), aimMass = want * (8 + t / 220), wantsStar = me.lines.used < 2 && mass < aimMass && (left > S(45) || want > 5);
+    const want = st.spite && core.grip < core.gripMax * 0.45 ? 99 : st.pull, mass = me.pulled.reduce((a, q) => a + q.mass, 0), aimMass = want * (8 + t / 220), wantsStar = me.lines.used < (st.pull > 5 ? me.lines.max : Math.min(me.lines.max, 2)) && mass < aimMass && (left > S(45) || want > 5);
     if (wantsStar && (army.length > (t < S(60) ? 0 : 1) || f !== 'man')) {
       let best = null, bs = 1e9; for (const w of v.stars) {
-        if (w.state !== 'free' && w.state !== 'winched') continue; if (w.by === me.id && all.some((s) => s.star === w.id)) continue; if (me.money < w.mass * 10) continue;
+        if (w.state !== 'free' && w.state !== 'winched') continue; if (w.by === me.id && all.some((s) => s.star === w.id)) continue; if (me.money < w.mass * 10 && !(w.kind === 'neutron' && w.by < 0)) continue;
         const near = army.slice().sort((a, b) => dist(a, w) - dist(b, w))[0]; if (!near) break; if (f !== 'man' && dist(near, w) > (f === 'slow' ? D(11.5) : D(3.6))) continue; if (dist(w, core) > dist(w, foe) * 1.1 && st.pull < 5) continue;
-        const danger = eny.filter((e) => e.visible && dist(e, w) < D(9)).length, sc = dist(near, w) / 256 + dist(w, core) / 256 * 0.9 - w.mass * (1.2 + t / S(200)) + danger * 14 - w.prog / w.progMax * 12; if (sc < bs) { bs = sc; best = { w, near }; }
+        const danger = eny.filter((e) => e.visible && dist(e, w) < D(9)).length, sc = -(w.mass * 55) / (dist(near, w) / 700 + (w.progMax - w.prog) / 2000 + 3) + dist(w, core) / 256 * (t < S(90) ? 0.03 : 0.08) + danger * 3; if (sc < bs) { bs = sc; best = { w, near }; }
       }
       if (best) { const tug = mine.find((s) => s.unit === 'tug' && !s.star && !s.pending), q = tug && dist(tug, best.w) < D(16) ? tug : best.near; out.push({ type: 'winch', star: best.w.id, squad: q.id }); army = army.filter((s) => s !== q); }
     }
@@ -66,7 +66,7 @@ export function player({ style = 'normal', seed = 1, every = 12 } = {}) {
   }
   function fall(v, army, goal, then, out, foe) {
     const t = v.tick, me = v.me, L = army.filter((s) => !s.cd), mass = me.pulled.reduce((a, q) => a + q.mass, 0);
-    if (me.lines.used < 2 && mass < st.pull * (8 + t / 220) && (!v.sum || v.sum.etaLo > S(45) || st.pull > 5) && t - (last.pull || -999) > S(6)) {
+    if (me.lines.used < (st.pull > 5 ? me.lines.max : Math.min(me.lines.max, 2)) && mass < st.pull * (8 + t / 220) && (!v.sum || v.sum.etaLo > S(45) || st.pull > 5) && t - (last.pull || -999) > S(6)) {
       const w = v.stars.filter((q) => q.state === 'free' && dist(q, me.core) < dist(q, foe) && me.money >= q.mass * 10 && !(last['w' + q.id] > t - S(14))).sort((a, b) => dist(a, me.core) - a.mass * 500 - dist(b, me.core) + b.mass * 500)[0], s = w && L.slice().sort((a, b) => dist(a, w) - dist(b, w))[0];
       if (s && dist(s, w) > D(3.6)) { const a = aim(v, { squad: s.id, x: w.x + D(1.5), y: w.y, speed: THROW.max }); if (a) { out.push({ type: 'launch', squad: s.id, ...a }); last.pull = t; last['w' + w.id] = t; L.splice(L.indexOf(s), 1); } }
     }

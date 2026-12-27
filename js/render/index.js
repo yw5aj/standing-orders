@@ -4,7 +4,7 @@ import { Stage, BK, SK } from './stage.js';
 import { FACTIONS, lin } from './palette.js';
 import { Badges } from './badges.js';
 import { Battle, LOOK, H1 } from './battle.js';
-import { Films, LENGTH } from './films.js';
+import { Films, LENGTH, wide } from './films.js';
 
 const C = 256, PITCH = 55 * Math.PI / 180, SP = Math.sin(PITCH), FOV = 26, TAN = Math.tan(FOV * Math.PI / 360), ROWS = 22, TIERS = { low: 0, med: 1, mid: 1, medium: 1, high: 2, auto: 1 }, MAXR = [1.25, 1.75, 2.25], clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
@@ -21,10 +21,10 @@ export function createRenderer(canvas, { quality = 'auto' } = {}) {
   function screenToWorld(sx, sy) { place(); const o = st.cam.position; _r.set(sx / W * 2 - 1, 1 - sy / H * 2, .5).unproject(st.cam).sub(o); const t = o.y / Math.max(1e-4, -_r.y); return { x: Math.round((o.x + _r.x * t) * C), y: Math.round((o.z + _r.z * t) * C) }; }
   /** Points far off or behind the camera come out on the correct side of the picture, never mirrored. */
   function toScreen(X, Y, Z) { _r.set(X, Y, Z).applyMatrix4(st.cam.matrixWorldInverse); const dep = -_r.z, near = dist() * .3, k = H / 2 / TAN / Math.max(dep, near), x = W / 2 + _r.x * k, y = dep < near ? H * 1.5 : H / 2 - _r.y * k; return { x, y, on: dep > 0, inside: dep > near && x >= 0 && y >= 0 && x <= W && y <= H }; }
-  const worldToScreen = (x, y, up = 0) => { place(); return toScreen(x / C, up, y / C); }, sees = (x, z, m = 2) => Math.abs(x - camera.x / C) < W / ppc() * .56 + m && Math.abs(z - camera.y / C) < H / ppc() / SP * .58 + m;
+  const worldToScreen = (x, y, up = 0) => { place(); return toScreen(x / C, up, y / C); }, sees = (x, z, m = 2) => battle.far || Math.abs(x - camera.x / C) < W / ppc() * .56 + m && Math.abs(z - camera.y / C) < H / ppc() / SP * .58 + m;
 
   let st, badges, battle; function build() { st = new Stage(gl, tier); badges = new Badges(st.sh); battle = new Battle(st, badges, { camera, sees, toScreen }); } build();
-  function tear() { if (films) films.dispose(); films = null; st.dispose(); badges.dispose(); }
+  function tear() { if (films) films.dispose(); films = null; battle.dispose(); st.dispose(); badges.dispose(); }
 
   // ---------------------------------------------------------------- size and pace
   function resize(w, h) { W = Math.max(1, w || canvas.clientWidth || canvas.width); H = Math.max(1, h || canvas.clientHeight || canvas.height); ratio = Math.min(ratio, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1, MAXR[tier]); size(); }
@@ -36,7 +36,7 @@ export function createRenderer(canvas, { quality = 'auto' } = {}) {
   function setGame() { battle.reset(); args = null; }
   function frame(a = {}) {
     if (disposed || lost || !a.view) return; args = a; const dt = clamp(a.dt ?? 1 / 60, 0, .25); if (films) { films.dispose(); films = null; battle.reset(); } frames++; if (auto) pace(a.real ?? dt); if (a.camera && a.camera !== camera) { camera.x = a.camera.x; camera.y = a.camera.y; camera.zoom = a.camera.zoom ?? camera.zoom; }
-    limit = Math.max(12, a.view.field ? a.view.field.r / C + 2 : 48); st.begin(Math.max(0, (a.view.tick - 1 + (a.alpha ?? 1)) / 20)); place(); battle.draw(a, dt); st.end({ vig: .55 }); badges.draw(gl, ratio, dt);
+    limit = Math.max(12, a.view.field ? a.view.field.r / C + 2 : 48); st.begin(Math.max(0, (a.view.tick - 1 + (a.alpha ?? 1)) / 20)); place(); const w = battle.wide(a.view); if (w > 0) { const c = st.cam, d = dist(); wide(st, w, { p: c.position.toArray(), l: [camera.x / C, 0, camera.y / C], f: FOV }); battle.far = true; } else battle.far = false; battle.draw(a, dt); st.end({ vig: .55 }); badges.draw(gl, ratio, dt);
   }
 
   // ---------------------------------------------------------------- portraits: the same models in the same light
@@ -49,8 +49,8 @@ export function createRenderer(canvas, { quality = 'auto' } = {}) {
 
   // ---------------------------------------------------------------- films
   function film() { if (!films) { films = new Films(st); st.parts.length = 0; } if (canvas.clientWidth && (canvas.clientWidth !== W || canvas.clientHeight !== H)) resize(); frames++; return films; }
-  function title(dt = 1 / 60, { skip = false } = {}) { if (disposed || lost) return; if (auto) pace(dt); titleT += Math.min(dt, .1); if (skip) titleT = Math.max(titleT, 6); film().draw('title', titleT); }
-  function cinema(name, t = 0, o = {}) { if (disposed || !LENGTH[name]) return false; if (!lost) film().draw(name, Math.min(Math.max(0, t), LENGTH[name]), o); return t < LENGTH[name]; }
+  function title(dt = 1 / 60, { skip = false, lamp = true } = {}) { if (disposed || lost) return; if (auto) pace(dt); titleT += Math.min(dt, .1); if (skip) titleT = Math.max(titleT, 6); film().draw('title', titleT, { lamp }); }
+  function cinema(name, t = 0, o = {}) { if (disposed || !LENGTH[name]) return false; if (!lost) film().draw(name, Math.max(0, t), o); return t < LENGTH[name]; }
 
   const onLost = e => { e.preventDefault(); lost = true; }, onBack = () => { lost = false; frames = 0; st.pipe.bake(); size(); if (args && !films) frame({ ...args, dt: 0 }); };
   canvas.addEventListener('webglcontextlost', onLost, false); canvas.addEventListener('webglcontextrestored', onBack, false); resize();

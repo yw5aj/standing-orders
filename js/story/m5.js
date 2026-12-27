@@ -15,11 +15,11 @@ talk('start', { at: sec(1) }, [[0, 'plumb', 'sorry'], [0.4, 'plumb', 'count'], [
 talk('berth', { at: sec(FIRST + 1) }, [[0, 'ding', 'ourBerth', { ...P(...BERTH), look: true }], [0.5, 'ruta', 'exact'], [0.5, 'ruta', 'leak'], [0.3, 'marit', 'welcome'], [1.5, 'plumb', 'two'], [2, 'plumb', 'never'], [1, 'feng', 'luck']]);
 talk('more', { at: sec(96) }, [[0, 'marit', 'again'], [3, 'ding', 'boiled']]);
 T('half', { at: sec(T5(30)) }, [say('ruta', 'half')]);
-talk('ship', { at: sec(178) }, [[0, 'ding', 'form'], [0.6, 'feng', 'ship'], [0.4, 'ruta', 'days'], [0.4, 'feng', 'kick'], [0.6, choose('call', key('ask'), [{ id: 'ship', key: key('call') }, { id: 'noship', key: key('leave') }])]]);
+talk('ship', { at: sec(197) }, [[0, 'ding', 'form'], [0.6, 'feng', 'ship'], [0.4, 'ruta', 'days'], [0.4, 'feng', 'kick'], [0.6, choose('call', key('ask'), [{ id: 'ship', key: key('call') }, { id: 'noship', key: key('leave') }])]]);
 T('sent', { flag: 'ship' }, [{ ring: { id: 'ship', ticks: sec(40), ...P(-20, 0) } }, say('ding', 'sent')]);
 T('fine', any({ flag: 'noship' }, all({ at: sec(LAST - 8) }, not({ flag: 'ship' }))), [say('feng', 'fine')]);
 T('last', { at: sec(LAST + 2) }, [say('ruta', 'last'), { goal: 'last' }, { goal: 'keep' }]);
-triggers.push({ id: 'win', if: done('last'), delay: sec(4), do: { win: 0, reason: 'over' } }, mend(2));
+triggers.push({ id: 'win', if: done('last'), delay: sec(4), do: { win: 0, why: 'over' } }, mend(2));
 for (let i = 0; i < 4; i++) triggers.push({ id: 'hunt' + i, if: { at: sec(110 + i * 45) }, do: { spawn: [at(1, ['shard', 'needle'][i % 2], [12, 10, 8, 6][i], [-14, 14, -10, 10][i], { tag: 'x' + i })] } });
 
 export default {

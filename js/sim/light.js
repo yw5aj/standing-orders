@@ -59,9 +59,10 @@ export function deliverEvents(g) {
   g.pend = rest;
 }
 export function learn(g, p, e) { // what a player now knows for good
-  const k = g.players[p].know; if (e.type === 'starIn' || e.type === 'starOut' || e.type === 'coreOut') g.fresh = true;
-  if (e.type === 'starIn') { k.log.push({ t: e.tick, dm: e.mass }); if (!k.stars[e.owner].includes(e.star)) k.stars[e.owner].push(e.star); k.in[e.star] = 1; }
+  const k = g.players[p].know; if (e.type === 'starIn' || e.type === 'starOut' || e.type === 'coreOut' || e.type === 'starTorn') g.fresh = true;
+  if (e.type === 'starIn') { for (const L of k.stars) { const i = L.indexOf(e.star); if (i >= 0) L.splice(i, 1); } k.log.push({ t: e.tick, dm: e.mass }); if (!k.stars[e.owner].includes(e.star)) k.stars[e.owner].push(e.star); k.in[e.star] = 1; }
   if (e.type === 'starOut') { k.log.push({ t: e.tick, dm: -e.mass }); for (const L of k.stars) { const i = L.indexOf(e.star); if (i >= 0) L.splice(i, 1); } k.in[e.star] = 1; }
+  if (e.type === 'starTorn') { k.log.push({ t: e.tick, dm: -e.mass }); for (const L of k.stars) { const i = L.indexOf(e.star); if (i >= 0) L.splice(i, 1); } delete k.in[e.star]; k.seen[e.star] = { t: e.tick, x: e.x, y: e.y, st: 'free', by: -1, prog: 0 }; }
   if (e.type === 'coreOut') { k.log.push({ t: e.tick, dm: -e.mass }); k.out[e.owner] = 1; k.stars[e.owner] = []; }
 }
 // ---- orders

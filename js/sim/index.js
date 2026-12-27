@@ -33,7 +33,7 @@ export function createGame({ seed = 1, map, players, options = {}, mission = nul
       flag: { sq: 0, to: 0, at: 0, silent: 0 }, dealt: 0, killed: 0, lost: 0, orders: 0, guess: null, know: { at: 0, sum: g.m0, lo: 0, hi: 0, log: [], in: {}, out: {}, stars: Array.from({ length: N }, () => []), seen: {}, squads: {} } });
     const c = m.cores[i]; g.cores.push({ id: i + 1, p: i, x: c.x, y: c.y, grip: CORE.grip * 20, max: CORE.grip * 20, calm: -1000, last: -1, hooks: [], hurtBy: [], out: false });
   });
-  g.addStar = (q) => { const id = ++g.starSeq, T = STAR[q.kind]; g.stars.push({ id, kind: q.kind, mass: q.mass || T.mass, max: T.time * 100, x: q.x, y: q.y, home: q.home === undefined ? -1 : q.home, st: 'free', by: -1, prog: 0, sq: 0, pay: 0, idle: 0, since: 0 }); for (const pl of g.players) pl.know.seen[id] = { t: g.tick, x: q.x, y: q.y, st: 'free', by: -1, prog: 0 }; return g.stars[g.stars.length - 1]; };
+  g.addStar = (q) => { const id = ++g.starSeq, T = STAR[q.kind]; g.stars.push({ id, kind: q.kind, mass: q.mass || T.mass, max: T.time * 100, x: q.x, y: q.y, home: q.home === undefined ? -1 : q.home, st: 'free', by: -1, prog: q.prog === undefined ? T.time * (T.roped || 0) : q.prog, sq: 0, pay: 0, idle: 0, since: 0 }); g.stars[g.stars.length - 1].roped = g.stars[g.stars.length - 1].prog; for (const pl of g.players) pl.know.seen[id] = { t: g.tick, x: q.x, y: q.y, st: 'free', by: -1, prog: g.stars[g.stars.length - 1].prog }; return g.stars[g.stars.length - 1]; };
   scatter(g, m).forEach(g.addStar);
   if (!mission || !mission.start || mission.start.standard) g.players.forEach((pl) => {
     const c = g.cores[pl.i], L = START[pl.faction], R = Math.sqrt(c.x * c.x + c.y * c.y), ux = -c.x / R, uy = -c.y / R;

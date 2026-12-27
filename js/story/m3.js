@@ -20,7 +20,7 @@ talk('cook', { since: ['fell~', sec(45)] }, [[0, 'ding', 'cook'], [0.4, 'ruta', 
   triggers.push({ id: 'r' + k, if: all({ since: ['plumb~', sec(s - 9)] }, not({ star: { i, state: 'core' } })), do: { rain: drop(i, 9, unit, { leave: !!leave, dx: k % 2 ? 1 : -1 }) } }));
 T('won', all((q) => q.flags.in >= 4, done('cook.')), [{ goal: 'pull' }], { delay: sec(2) });
 triggers.push({ id: 'wonE', if: all(done('won'), { star: { i: EAST, state: 'free' } }), do: flag('east') });
-triggers.push({ id: 'win', if: done('won'), delay: sec(1.5), do: { win: 0, reason: 'pulled' } }, mend(1));
+triggers.push({ id: 'win', if: done('won'), delay: sec(1.5), do: { win: 0, why: 'pulled' } }, mend(1));
 
 export default {
   id: 'm3', teach: true, hud: ['then', 'numbers', 'buy', 'res'], hide: ['sum'],
