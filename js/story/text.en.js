@@ -5,7 +5,7 @@ export default { story: {
   oneWay: 'One way: {n} days', asks: 'Questions left: {n}',
   then: { fight: 'If you see them: engage', back: 'If you see them: fall back', hold: 'If you see them: hold', surround: 'If you see them: surround' },
   report: 'Day {day}. One way, {n}. All nominal.', reportBy: 'Ding Wei',
-  leaving: 'DEPARTING', victory: 'WON', bigWin: 'VICTORY', noRecord: 'NO RECORD', signed: 'Commander: read', sign: 'Hold to sign',
+  standKept: 'All of them let go. The pledged one stays pledged.', leaving: 'DEPARTING', victory: 'WON', bigWin: 'VICTORY', noRecord: 'NO RECORD', signed: 'Commander: read', sign: 'Hold to sign',
   ledger: {
     head: ['Day', 'Total (bn)', 'Threshold (light-days)', 'Rim (light-days)', 'Due'],
     m3: ['735', '100 ± 3', '11.4', '354', '3221 ± 50'], m4: ['1082', '100 ± 2.4', '11.4', '340', '3221 ± 40'],
@@ -20,7 +20,7 @@ export default { story: {
     open1: 'The stars went out long ago. We ran two brown dwarfs together and got one to light. We call it Forty Watts. Nobody has seen a light bulb.',
     open2: 'We let go at eight in the morning. Over thirty billion dead stars, all falling towards the lamp. The timetable runs to 3750 days. In small print underneath: if others stay put. The canteen opened as usual.',
     open3: 'The outpost stays up. Seventeen people, one light year out.',
-    letter: 'We hear you let go next year. Request to light a lamp, first application. We have two brown dwarfs to hand, Big and Little. Run them together and there\'s your lamp. We measure Forty Watts every day; full brightness is 1.00. Today 1.00. Seventeen, all present.',
+    letter: 'We hear you let go next year. Request to light a lamp, first application. We have two brown dwarfs to hand, Big and Little. Run them together and there\'s your lamp. Every day we measure Forty Watts against the day it was lit. 1.00. Seventeen, all present.',
     letterBy: 'Luo Ying, written a year ago',
     level: 'Tow line\'s off. In the ring, the water\'s level. Go ahead.',
     ours: 'Those tugs up front are ours. Two-hundred-year-old orders. Still at it.',

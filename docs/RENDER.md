@@ -50,6 +50,13 @@ Everything comes from the view's `events` (`death squadLost land starHit starTor
 
 At most 3 full flashes in any second; more are drawn at 22 %. `frame({calm: true})` draws flashes at a quarter to a third, with no dark beat, camera kick or shove; left out, it follows the system's reduced-motion setting. `tools/blast.html` plays each one by a tap. Motion is checked by `python3 tools/motion_check.py` (exit 0).
 
+How each people dies: Mankind bursts and leaves hull (nose, stern, wall, rib) that turns for three seconds; the Slow never burst, their threads part, light after light goes out and dark balls drift; the Falling keep going the way they were going. One small ship is half a squad's end or less.
+
+A star with `pledged` stands in a slowly turning triangle and is barred to its home by a double line, for every eye that may see it; event `pledge` welds it shut. `fx & 256` (refit): welding sparks.
+
+## `setInset({left, top, right, bottom})` and `lampDir()`
+CSS px that the interface covers. `camera.x, camera.y` then lies in the middle of what is left; `worldToScreen`, `screenToWorld`, `squadBox`, `badgeAt`, `labels()` follow; zoom and angle stay. Title, films and portraits do not move. `lampDir()` gives `{x, y, k}`: where the lamp is in the picture last drawn (CSS px, also outside it) and how much of its light reaches the middle, 0..1; the same object each time, free to read every frame.
+
 ## Films: `cinema(name, t, opts)`
 | name | length | what |
 |---|---|---|

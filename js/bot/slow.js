@@ -8,8 +8,9 @@ const reachOf = (s) => (s.unit === 'root' ? ROOT * 0.9 : LINK * 0.88); // how fa
 export function slow(m) {
   const { t, me, live, home, L, P } = m; if (!live.length) { m.buy({ bulk: 1, spine: 1 }); return; }
   m.buy({ bulk: 2.6, spine: 3, mote: 2, root: live.some((s) => s.unit === 'root') ? 0.3 : t > sec(60) ? 1.5 : 0.4 }, P.rush ? ['mote', 'bulk'] : m.opening === 'home' ? ['bulk'] : []);
-  const say = (w, list, act, to) => {
-    if (me.will && !(w >= 92 && me.will.act === 'go')) return false; const c = ring(list), cmd = { type: 'will', x: Math.round(c.x), y: Math.round(c.y), r: Math.round(clamp(c.r, 1.5, 48) * C), act, tx: Math.round(to.x), ty: Math.round(to.y) };
+  m.twin = 0; const say = (w, list, act, to) => {
+    const c = ring(list); if (me.will && m.road() === 'twin' && !me.will2 && me.will.r <= 6 * C && c.r <= 6 && !list.some((s) => near(s, me.will, me.will.r / C + 0.5)) && !m.twin) { m.twin = 1; m.want(w, { type: 'will', x: Math.round(c.x), y: Math.round(c.y), r: Math.round(clamp(c.r, 1.5, 6) * C), act, tx: Math.round(to.x), ty: Math.round(to.y) }, () => { for (const s of list) { const j = m.job(s); j.sig = act; j.at = t; j.to = to; } }); return true; }
+    if (me.will && !(w >= 92 && me.will.act === 'go')) return false; const cmd = { type: 'will', x: Math.round(c.x), y: Math.round(c.y), r: Math.round(clamp(c.r, 1.5, 48) * C), act, tx: Math.round(to.x), ty: Math.round(to.y) };
     if (me.will) { m.want(w + 1, { type: 'unwill' }); return false; }
     m.want(w, cmd, () => { for (const s of list) { const j = m.job(s); j.sig = act; j.at = t; j.to = to; } }); return true;
   };
