@@ -18,7 +18,7 @@ T('hail', { all: [done('all3'), near('palm', ...H, 6)] }, [truce(0), truce(1), {
 nag('nagNear', { all: [done('all3'), not(done('hail'))] }, 20, '', 'tNear', { vars: { point: 'squad:palm' }, ...P(...H) });
 talk('ask', done('hail'), [
   [1, 'echo', 'shut', { ...P(...H), look: true }], [4, 'man', 'learn'], [3.5, 'man', 'himself'], [4, 'man', 'when2'],
-  [3.5, 'palm', 'noAnswer'], [3, 'man', 'ten'],
+  [3.5, 'palm', 'noAnswer'], [3, flag('answered'), say('man', 'ten')],
   [3, { spawn: [at(1, 'hulk', 57, 35, { n: 3, stance: 'hold', tag: 'r2' })] }, say('', 'tCarry', { vars: { point: 'pt' }, ...P(66, 28) })],
 ]);
 // she counts to ten and puts her lamp out. What comes then are Harrow's guns, not hers.
@@ -47,7 +47,8 @@ export default {
       at(1, 'thrower', 46, 9, { stance: 'hold', tag: 'bn' }), at(1, 'thrower', 46, 35, { stance: 'hold', tag: 'bs' }), at(1, 'hulk', 47, 33, { n: 3, stance: 'hold', tag: 'es' }), at(1, 'hulk', 47, 12, { n: 3, stance: 'hold', tag: 'en' }),
     ],
   },
-  goals: [{ id: 'door', key: 'story.m8.gDoor' }, { id: 'hail', key: 'story.m8.gHail' }, { id: 'back', key: 'story.m8.gBack' }],
+  goals: [{ id: 'door', key: 'story.m8.gDoor', at: [{ ...P(46, 9), off: '_north' }, { ...P(46, 35), off: '_south' }, { squad: 'ada', ...P(44, 27), off: '_mid' }] }, { id: 'hail', key: 'story.m8.gHail', at: P(...H), from: '_all3' }, { id: 'back', key: 'story.m8.gBack', at: P(66, 28), from: 'answered' }],
+  names: { pillar: 'pillar', lash: 'lash', thread: 'thread', palm: 'palm', bn: 'guns', bs: 'guns', ada: 'guns', six: 'six' }, foe: 'harrow', rename: { well: 'story.tower' }, hide: ['res'],
   triggers,
   open: cards('open', [['disc'], ['dam'], ['fleet']]), close: cards('close', [['dam'], ['dark'], ['city']]),
 };

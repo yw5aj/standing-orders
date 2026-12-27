@@ -8,8 +8,9 @@ import { updateSquads, move, shoot, resolve } from './squads.js';
 import { relink, updateLines, updateLink, updateFog, updateHeat } from './link.js';
 import { updateZones, updateSlings } from './powers.js';
 import { updateEconomy, updateBuild, updateScouts, updateEnd } from './economy.js';
-import { apply, canDo as can, deliver, door } from './commands.js';
-import { newFlag, updateFlag, updateFlights, addressee, etaOf } from './light.js';
+import { apply, canDo as can, deliver, door, intend } from './commands.js';
+import { newFlag, updateFlag, updateFlights, addressee, etaFor } from './light.js';
+import { openGame } from './openings.js';
 import { updateActors } from './actors.js';
 import { setupMission, updateMission } from './mission.js';
 import { view } from './view.js';
@@ -43,9 +44,7 @@ export function createGame({ seed = 1, map = 'narrows', players, options = {}, m
     const half = m.relays.length >> 1;
     if (m.sym !== 'none') for (let p = 0; p < 2; p++) for (let k = 0; k < ECON.startRelays && k < half; k++) { const r = m.relays[p * half + k]; newStruct(g, 'relay', p, r.x, r.y); }
     for (const pl of g.players) {
-      const s = m.starts[pl.i], side = s.x < m.w * 128 ? 1 : -1, R = ROSTER[pl.faction];
-      const kit = players[pl.i].squads || [R.find((u) => UNITS[u].cls === 'heavy'), R.find((u) => UNITS[u].cls === 'ranged')];
-      kit.slice(0, ECON.maxSquads).forEach((u, k) => spawnSquad(g, pl.i, u, 1, s.x + side * D(4), s.y + side * (k * D(4) - D(2))));
+      openGame(g, pl.i, m.starts[pl.i], players[pl.i].squads);
     }
   }
   if (mission) setupMission(g, mission, carry);
@@ -57,7 +56,7 @@ function newPlayer(g, pl, i) {
   for (const l of LANES) lanes[l] = Math.trunc(money * ECON.startSplit[l] / 100);
   return {
     i, faction: pl.faction, controller: pl.controller || 'bot', team: pl.team === undefined ? i : pl.team, core: 0,
-    lanes, priority: 'army', queue: { army: [], expand: [], tech: [] }, training: [], rebuild: [], queueAcc: 0, capPlus: 0,
+    lanes, priority: 'army', queue: { army: [], expand: [], tech: [] }, training: [], rebuild: [], queueAcc: 0, capPlus: 0, capLate: 0, late: 0,
     tech: [null, null], fac: FACTION_ABILITIES[pl.faction].map((F) => ({ at: 0, left: F.charges || 0 })), strikeAt: 0,
     scout: { state: 'home', x: 0, y: 0, tx: 0, ty: 0, hp: 0, dmg: 0, at: 0 }, focus: FOCUS.max, slow: false, ceasefire: false,
     relayAgain: [], decoys: [], heat: [], wellsConn: 0, cutting: false, burnt: 0, sSeq: 0, uSeq: 0, idSeq: 0, znSeq: 0, lnSeq: 0, flSeq: 0, flag: newFlag(),
@@ -90,7 +89,7 @@ export function step(g, commands) {
   if (commands) for (const c of commands) if (c && (c.p === 0 || c.p === 1)) {
     const shut = door(g, c.p, c);
     if (shut) emit(g, 'rejected', { command: c.type, cmd: c.type, reason: shut, squad: c.squad === undefined || c.squad === null ? -1 : c.squad }, c.p);
-    else apply(g, c.p, clean(c));
+    else apply(g, c.p, intend(g, c.p, clean(c)));
   }
   updateFlights(g, deliver);
   if (P) P.start('rules');
@@ -133,7 +132,8 @@ const clean = (c) => { if (!c || c.by === undefined) return c; const { by, ...re
 export function canDo(g, p, c) { // ok answers to a squad order also carry eta: ticks until the light gets there
   const shut = c && g.players[p] && door(g, p, c); if (shut) return { ok: false, reason: shut };
   const r = can(g, p, clean(c));
-  if (!r.ok || !g.opt.light || !c || c.squad === 'all') return r;
-  const sq = addressee(g, p, c); return sq && sq.linked ? { ...r, eta: etaOf(g, p, sq) } : r;
+  if (!r.ok || !c || c.squad === 'all') return r;
+  const sq = addressee(g, p, c); if (!sq || (sq.linked && !g.opt.light)) return r;
+  return sq.linked ? { ...r, eta: etaFor(g, p, sq, c) } : { ...r, eta: etaFor(g, p, sq, c), boat: true };
 }
 export { view, getMap, MAPS, SKIRMISH_MAPS, structOf };

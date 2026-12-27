@@ -188,7 +188,7 @@ export function factionCast(g, p, c) {
     case 'earlyTide': g.tide.at = Math.min(g.tide.at, t + TIDE.warn); emit(g, 'tideWarning', { at: g.tide.at, called: true, owner: p }); break;
     case 'fallBack':
       for (const sq of g.squads) {
-        if (sq.p !== p || sq.ai || sq.dead || sq.inTr || !sq.linked || (c.squad && c.squad !== 'all' && c.squad !== sq.id)) continue;
+        if (sq.p !== p || sq.ai || sq.dead || sq.inTr || sq.mute || (c.squad && c.squad !== 'all' && c.squad !== sq.id)) continue;
         fallOne(g, sq);
       }
       emit(g, 'fallBack', { owner: p }, p); break;

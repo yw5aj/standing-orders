@@ -1,64 +1,82 @@
 // m9 The Same Order. Everything in the game at once, to bring one person within reach of another. It ends when a finger lifts.
 import { MAPS } from './maps.js';
-import { book, at, near, anyNear, go, dead, flag, done, not, P, sec, truce, STILL, ground, timer, calm } from './kit.js';
-const { triggers, say, T, talk, nag, after, cards, beacon } = book('m9');
-const H = [51.5, 27], WAVE = 480;
+import { book, at, near, anyNear, go, dead, flag, done, not, P, sec, truce, STILL, ground, timer, calm, show, wave } from './kit.js';
+const { triggers, say, T, talk, nag, after, cards } = book('m9');
+const H = [100.5, 27], HER = { ...P(...H), look: true }, FOES = ['h1', 'h2', 'h3', 'k1', 'k2', 'c1', 'c2', 'c3', 'k3', 'k4', 'y1', 'y2', 'y3', 'y4', 'y5', 'z1', 'z2', 'z3'];
 
-talk('start', { at: 20 }, [[0.1, timer('wave', WAVE, 'story.m9.timer'), say('harrow', 'warn')], [3.5, 'harrow', 'fire'], [3.5, '', 'tYou', { vars: { point: 'squad:you' } }], [4, 'ting', 'clock']]);
-triggers.push({ id: 'crew', if: { at: 40 }, repeat: 40, do: { heal: { tag: 'you', pct: 6 } } }); // your own ship mends itself while it can
-// nobody can hear her yet, so she is not on the field until somebody is there to hear
-T('first', dead('h1', 'h2', 'h2b'), [say('harrow', 'she'), beacon(22, 31)]);
-after('first2', done('first'), 8, [beacon(30, 28)]);
-// the second line comes over the ford as soon as the first has gone
-talk('second', { any: [done('first'), { at: sec(100) }] }, [
-  [14, { spawn: [at(1, 'thrower', 34, 11, { tag: 'k1' }), at(1, 'tinder', 37, 12, { tag: 'k2' })] }, go('k1', [[31, 19], [30, 28]]), go('k2', [[31, 19], [24, 29]]), say('ada', 'ford', { ...P(31, 19) })],
+// ---- the flood. It comes in from the left edge, four cells at a time, and never lets anybody out of its sight:
+// it hurries when the fleet is far ahead and holds its breath when the fleet is in trouble. At the gate it keeps to the clock on the screen.
+const LEFT = 90, STEP = 4;
+const reach = (q) => { let x = 0; for (let c = 4; c < 104; c += 4) if (q.near('you', c * 256, 32 * 256, 9 * 256)) x = c; return x; };
+triggers.push({ id: 'flood', if: { all: [{ at: sec(38) }, not({ flag: 'reached' })] }, repeat: 10, do: (q) => {
+  const F = q.flags, x = F.front || 0; if (q.tick < (F.next || 0)) return [];
+  const gap = reach(q) - x, last = F.lastAt ? F.lastAt + sec(LEFT) - q.tick : 0;
+  const wait = F.lastAt ? Math.max(40, Math.floor(last * STEP / Math.max(STEP, 96 - x))) : gap > 32 ? 50 : gap > 24 ? 90 : gap > 16 ? 160 : 260;
+  if (x >= 92) return [];
+  return [flag('front', x + STEP), flag('next', q.tick + wait), ground(3, [1, 1, x + STEP, 42]), wave(0, 0, x + STEP + 1.5, 44, 5, 0, 1, { pct: 14 })];
+} });
+T('wave', { all: [{ timer: 'wave' }, not({ flag: 'reached' })] }, [{ win: 1, reason: 'wave' }]);
+
+// ---- one: the picket
+talk('start', { at: 20 }, [[0.1, 'harrow', 'warn', { ...P(26, 31) }], [3.5, 'harrow', 'fire'], [3.5, '', 'tYou', { vars: { point: 'squad:you' } }]]);
+T('seen', { all: [done('start'), { flag: 'front' }] }, [say('ting', 'clock', { ...P(3, 30), look: true })]);
+triggers.push({ id: 'crew', if: { at: 40 }, repeat: 40, do: [{ heal: { tag: 'you', pct: 9 } }, { heal: { p: 0, pct: 2 } }] }); // everybody mends what can be mended under way
+T('first', dead('h1', 'h2', 'h3'), [say('harrow', 'she'), flag('stage', 2)]);
+talk('second', { any: [done('first'), near('you', 34, 31, 5)] }, [
+  [7, show(43, 14, 8, 14), { spawn: [at(1, 'thrower', 43, 9, { level: 2, tag: 'k1' }), at(1, 'tinder', 45, 10, { level: 2, tag: 'k2' })] }, go('k1', [[43, 19], [40, 29]]), go('k2', [[43, 19], [34, 30]]), say('ada', 'ford', { ...P(43, 18) })],
 ]);
-// the Reef opens the tongue of fire once its tower stands before it (or, if the tower is lost, from the far bank)
-const wall = near('tower', 32, 30, 5);
-talk('fire', { all: [done('first'), { any: [near('you', 30, 31, 7), wall] }] }, [[0.5, 'ada', 'fireWall', { ...P(36.5, 32), look: true }], [3, '', 'tTower', { vars: { point: 'squad:tower' }, ...P(33, 30) }]]);
-T('part', { all: [done('fire'), { any: [wall, dead('tower')] }] }, [say('reef', 'part', { ...P(36.5, 32), look: true })]);
-after('parted', { all: [done('part'), done('second'), dead('k1', 'k2')] }, 8, [ground(0, [35, 25, 38, 42]), flag('open')]);
-talk('sails', done('parted'), [[4, { spawn: [at(0, 'ferry', 30, 22, { level: 2, tag: 'al1', ai: { mode: 'hunt' } })] }, say('ting', 'sails', { ...P(30, 21) })]]);
-T('crest', dead('h3', 'h4'), [say('ting', 'crest'), beacon(37, 29)]);
-after('crest2', done('crest'), 8, [beacon(45, 29)]);
+// ---- two: the tongue of fire. The Reef opens it once its tower stands before it (or, if the tower is lost, from the far bank)
+const wall = near('tower', 43, 31, 5);
+talk('fire', { all: [done('first'), { any: [near('you', 41, 31, 7), wall] }] }, [[0.5, 'ada', 'fireWall', { ...P(47, 32), look: true }], [3, (q) => (q.flags._part ? {} : say('', 'tTower', { vars: { point: 'squad:tower' }, ...P(43, 31) }))]]);
+T('part', { all: [done('fire'), { any: [wall, dead('tower')] }] }, [say('reef', 'part', { ...P(47, 32), look: true })]);
+after('parted', { all: [done('part'), done('second'), dead('k1', 'k2')] }, 7, [ground(0, [46, 25, 50, 42]), flag('open'), flag('stage', 3),
+  { spawn: [at(1, 'thrower', 62, 35, { level: 2, stance: 'hold', tag: 'c1' }), at(1, 'hulk', 58, 30, { level: 3, stance: 'hold', tag: 'c2' }), at(1, 'tinder', 63, 28, { level: 2, stance: 'hold', tag: 'c3' })] }]);
+talk('sails', done('parted'), [[4, { spawn: [at(0, 'ferry', 52, 20, { level: 2, tag: 'al1', ai: { mode: 'hunt' } }), at(0, 'ferry', 49, 19, { tag: 'al2', ai: { mode: 'hunt' } })] }, say('ting', 'sails', { ...P(52, 21) })]]);
+T('crest', { all: [done('parted'), dead('c1', 'c2', 'c3')] }, [say('ting', 'crest')]);
+// Ada turns broadside by herself and stays: from here on she is nobody's to command
 talk('rear', done('crest'), [
-  [16, { spawn: [at(1, 'hulk', 16, 11, { n: 4, tag: 'k3' }), at(1, 'thrower', 13, 10, { n: 5, tag: 'k4' })] }, go('k3', [[12, 19], [24, 29], [44, 30]]), go('k4', [[12, 19], [24, 30], [42, 29]]), say('ada', 'behind', { ...P(12, 19) })],
-  [4, 'ada', 'stay'],
+  [9, show(69, 12, 8, 14), { spawn: [at(1, 'hulk', 69, 9, { level: 2, tag: 'k3' }), at(1, 'thrower', 71, 8, { level: 2, tag: 'k4' })] }, go('k3', [[69, 19], [66, 29]]), go('k4', [[69, 19], [68, 30]]), say('ada', 'behind', { ...P(69, 18) })],
+  [4.5, 'ada', 'stay'], [0.1, { ai: { tag: 'ada', mode: 'guard', ...P(70, 29), r: 14 } }],
 ]);
-// the last ones stand right in front of her
-after('last', done('rear'), 16, [say('ada', 'more'), { spawn: [at(1, 'tinder', 45, 25, { tag: 'y3' }), at(1, 'hulk', 47, 28, { level: 2, stance: 'hold', tag: 'y1' }), at(1, 'thrower', 46, 31, { level: 2, stance: 'hold', tag: 'y2' })] }]);
-T('way', { all: [done('last'), dead('y1', 'y2', 'y3')] }, [{ spawn: [at(1, 'hulk', 38, 14, { level: 2, tag: 'z1' }), at(1, 'thrower', 36, 13, { level: 2, tag: 'z2' }), at(1, 'tinder', 40, 14, { level: 2, tag: 'z3' })] }, go('z1', [[31, 19], [40, 28]]), go('z2', [[31, 19], [40, 30]]), go('z3', [[44, 27]]),
-  say('ada', 'way', { vars: { point: 'squad:you' }, ...P(...H), look: true })]);
-after('way2', done('way'), 4.5, [say('harrow', 'daily')]);
-T('voice', near('you', ...H, 14), [say('palm', 'hers')]);
-after('w1', { at: 1 }, WAVE - 180, [say('ting', 'wave3', { ...P(3, 20) })]);
-after('w2', { at: 1 }, WAVE - 60, [say('ting', 'wave1', { ...P(3, 20) })]);
-T('wave', { all: [{ at: sec(WAVE) }, not({ flag: 'reached' })] }, [{ win: 1, reason: 'wave' }]);
-T('reached', { all: [near('you', ...H, 5), done('way')] }, [flag('reached'), flag('six', 'lit'), { spawn: at(0, 'hulk', ...H, { level: 2, keep: true, stance: 'hold', tag: 'six' }) }, { timerOff: 'wave' }, truce(0), truce(1), ...calm('k1', 'k2', 'k3', 'k4', 'y1', 'y2', 'y3', 'z1', 'z2', 'z3'), { goal: 'reach' }]);
+// ---- three: the gate. The clock comes up; the last ones stand right in front of her, and then Harrow comes himself.
+T('last', { all: [done('rear'), { any: [near('you', 80, 31, 9), anyNear(0, 84, 30, 5), dead('k3', 'k4')] }] }, [flag('stage', 4), (q) => flag('lastAt', q.tick), timer('wave', LEFT, 'story.m9.timer'), show(94, 29, 9, 12),
+  { spawn: [at(1, 'tinder', 90, 27, { tag: 'y3' }), at(1, 'thrower', 90, 34, { n: 5, stance: 'hold', tag: 'y4' }), at(1, 'hulk', 94, 28, { level: 2, stance: 'hold', tag: 'y1' }), at(1, 'thrower', 95, 33, { level: 2, stance: 'hold', tag: 'y2' })] }, { spawn: [at(0, 'piler', 74, 31, { level: 2, tag: 'al3', ai: { mode: 'hunt' } }), at(0, 'arbalest', 72, 32, { level: 2, tag: 'al4', ai: { mode: 'hunt' } })] }, say('ada', 'more', { ...P(93, 29) })]);
+after('last2', done('last'), 16, [{ spawn: [at(1, 'hulk', 86, 10, { n: 5, tag: 'y5' })] }, go('y5', [[85, 19], [90, 29]]), show(86, 14, 7, 10)]);
+after('daily', done('last2'), 5, [say('harrow', 'daily')]);
+T('way', { all: [done('last2'), dead('y1', 'y2', 'y4')] }, [{ spawn: [at(1, 'hulk', 85, 11, { level: 2, tag: 'z1' }), at(1, 'thrower', 84, 9, { level: 2, tag: 'z2' }), at(1, 'tinder', 87, 10, { tag: 'z3' })] }, go('z1', [[85, 19], [88, 28]]), go('z2', [[85, 19], [87, 30]]), go('z3', [[85, 19], [92, 28]]),
+  say('ting', 'way', { vars: { point: 'squad:you' }, ...P(...H) })]);
+// nobody can hear her yet, so her ships are not on the field until somebody is there to hear
+T('voice', { all: [done('last'), near('you', ...H, 13)] }, [show(...H, 7, 200), { spawn: at(0, 'hulk', ...H, { level: 2, keep: true, mute: true, linked: false, stance: 'hold', tag: 'six' }) }, say('palm', 'hers', HER)]);
+triggers.push({ id: 'hold30', if: done('voice'), repeat: 10, do: { heal: { tag: 'six', pct: 100 } } });
+T('reached', { all: [near('you', ...H, 5), done('way'), done('voice')] }, [flag('reached'), flag('stage', 5), flag('six', 'lit'), { unmute: 'six' }, { timerOff: 'wave' }, truce(0), truce(1), ...calm(...FOES), { goal: 'reach' }]);
 talk('hail', done('reached'), [
-  [1.2, 'harrow', 'stop'], [3.5, 'man', 'who', { ...P(...H), look: true }], [4.5, 'ada', 'your'], [3, flag('askHold'), say('', 'tSame', { vars: { point: 'squad:six' }, ...P(...H) })],
+  [1.2, 'harrow', 'stop', HER], [3.5, 'man', 'who', HER], [4.5, 'ada', 'your'], [3, flag('askHold'), say('', 'tSame', { vars: { point: 'squad:six' }, ...HER })],
 ]);
 nag('nagSame', { all: [done('hail'), not({ flag: 'hold_down' })] }, 25, 'man', 'still');
 after('silence', done('hail'), 200, []);
-T('keeps', { all: [done('silence'), not({ flag: 'hold_down' })] }, [say('man', 'keep')]);
+T('keeps', { all: [done('silence'), not({ flag: 'hold' })] }, [say('man', 'keep')]);
 after('keeps2', done('keeps'), 5, [{ win: 1, reason: 'silent' }]);
-T('asks', { flag: 'hold_down' }, [say('man', 'until', { ms: 2600 })]);
-talk('today', { flag: 'hold' }, [[0.1, 'you', 'today', { kind: 'player' }], [4, 'man', 'copy'], [4, { release: 'six' }, say('man', 'letGo')], [4.5, { goal: 'today' }, { win: 0, reason: 'home' }]]);
+// every time a finger lands she asks, so that the answer always has its question
+triggers.push({ id: 'asks', if: { all: [{ event: { type: 'answered', id: 'hold_down' } }, not({ flag: 'hold' })] }, repeat: 5, do: [flag('_asks'), say('man', 'until', { ms: 2600, vars: { stay: true } })] });
+T('asks1', { all: [{ flag: 'hold_down' }, not({ flag: '_asks' })] }, [say('man', 'until', { ms: 2600, vars: { stay: true } })]);
+// she lets go: engines, the ships come out of the hinge, the gate begins to fall. Six seconds without a word.
+talk('today', { flag: 'hold' }, [[0.1, 'you', 'today', { kind: 'player' }], [4, 'man', 'copy'],
+  [4, say('man', 'letGo', HER), { goal: 'today' }], [2.2, { release: 'six' }, flag('sixOut'), go('six', [[95, 28], [88, 30]], 'move')], [2, flag('gateFalls'), ground(2, [101, 15, 103, 18])], [1.6, ground(2, [101, 19, 103, 21])], [1.6, ground(2, [101, 22, 103, 24])], [1.6, { win: 0, reason: 'home' }]]);
 
 export default {
-  id: 'm9', map: MAPS.gateWide, teach: true, hud: ['unit', 'retreat', 'slow', 'stance', 'flag'], six: 'grey',
+  id: 'm9', map: MAPS.gateWide, teach: true, hud: ['unit', 'slow', 'flag'], hide: ['res'], six: 'grey',
   players: [{ faction: 'wane', controller: 'human', team: 0 }, { faction: 'wane', controller: 'bot', team: 1, passive: true }],
-  options: { units: 'stance', link: true, tech: false, strike: false, endgame: false, units5: false },
+  options: { units: 'stance', link: false, tech: false, strike: false, endgame: false, units5: false },
   start: {
-    tide: STILL, players: [{ money: { army: 400, expand: 390, tech: 0 }, capPlus: 600 }, { money: 0 }], relays: [{ p: 0, ...P(14, 30) }], flag: 'you',
+    tide: STILL, players: [{ money: { army: 400, expand: 0, tech: 0 }, capPlus: 600 }, { money: 0 }], flag: 'you',
     squads: [
-      at(0, 'hulk', 9, 33, { level: 3, tag: 'you' }), at(0, 'thrower', 11, 29, { level: 3, tag: 'ada' }), at(0, 'ferry', 12, 36, { level: 3, tag: 'sail' }), at(0, 'piler', 13, 32, { level: 3, tag: 'tower' }),
-      at(1, 'hulk', 23, 30, { stance: 'hold', tag: 'h1' }), at(1, 'thrower', 26, 33, { stance: 'hold', tag: 'h2' }), at(1, 'tinder', 24, 27, { n: 7, stance: 'hold', tag: 'h2b' }),
-      at(1, 'thrower', 42, 33, { level: 2, stance: 'hold', tag: 'h3' }), at(1, 'hulk', 41, 28, { level: 2, stance: 'hold', tag: 'h4' }),
+      at(0, 'hulk', 9, 33, { level: 3, tag: 'you' }), at(0, 'thrower', 11, 29, { level: 3, tag: 'ada' }), at(0, 'ferry', 10, 37, { level: 3, tag: 'sail' }), at(0, 'piler', 13, 32, { level: 3, tag: 'tower' }),
+      at(1, 'hulk', 26, 30, { level: 2, stance: 'hold', tag: 'h1' }), at(1, 'thrower', 30, 34, { level: 2, stance: 'hold', tag: 'h2' }), at(1, 'tinder', 28, 27, { stance: 'hold', tag: 'h3' }),
     ],
   },
-  goals: [{ id: 'reach', key: 'story.m9.gReach' }],
+  names: { you: 'you', ada: 'ada', sail: 'ting', tower: 'reefTower', six: 'six', al1: 'swell', al2: 'swell', al3: 'reef', al4: 'reef' }, foe: 'harrow',
+  goals: [{ id: 'reach', key: 'story.m9.gReach', at: P(...H) }],
   triggers, lose: { all: [dead('you'), not({ flag: 'reached' })] },
   press: [{ id: 'hold', on: 'askHold', mode: 'release', text: 'story.press', ms: 1500 }],
-  open: cards('open', [['river'], ['fleet'], ['rope'], ['dam']]), close: cards('close', [['rope'], ['river'], ['disc'], ['wheat'], ['dark']]),
+  open: cards('open', [['river'], ['fleet'], ['dam']]), close: cards('close', [['rope'], ['river'], ['disc'], ['wheat'], ['dark']]),
 };

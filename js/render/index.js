@@ -18,6 +18,7 @@ import { Cast, abilityFlavour } from './cast.js';
 import { Overlay, F, GLYPHS } from './overlay.js';
 import { gasTexture } from './sky.js';
 import { Title } from './title.js';
+import { Cinema, LENGTH } from './cinema.js';
 import { UNITS, ABILITIES } from '../sim/data.js';
 
 registerUnits(UNITS);
@@ -40,7 +41,7 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'riv
   gl.autoClear = true; gl.setClearColor(0x03060c, 1); gl.outputColorSpace = T.LinearSRGBColorSpace; gl.toneMapping = T.NoToneMapping; gl.info.autoReset = false;
   const scene = new T.Scene(), cam3 = new T.PerspectiveCamera(FOV, 2, 4, 140); scene.matrixWorldAutoUpdate = false;
   const V4 = () => [0, 1, 2, 3].map(() => new T.Vector4());
-  const shared = { uTime: { value: 0 }, uSun: { value: new T.Vector3(.66, .52, -.54).normalize() }, uKeyC: { value: new T.Vector3(1.35, 1.65, 2.1) }, uGi: { value: new T.Vector3(-.72, .38, -.58).normalize() }, uGiC: { value: new T.Vector3(2.0, .46, .19) }, uUnder: { value: new T.Vector3(.4, .11, .03) }, uAmb: { value: new T.Vector3(.06, .072, .105) }, uFall: { value: new T.Vector3(-13, 3.2, 1) }, uWin: { value: 13 }, uGas: { value: gasTexture() }, uL: { value: V4() }, uLC: { value: [0, 1, 2, 3].map(() => new T.Vector3()) }, uMap: { value: new T.Vector4(96, 54, 18, 4) }, uRes: { value: new T.Vector2(1, 1) }, uExpo: { value: 1 }, uHeight: { value: null }, uFog: { value: null }, uWaterY: { value: -.5 }, uTide: { value: 0 }, uCam: { value: new T.Vector3() } };
+  const shared = { uTime: { value: 0 }, uSun: { value: new T.Vector3(.66, .52, -.54).normalize() }, uKeyC: { value: new T.Vector3(1.35, 1.65, 2.1) }, uGi: { value: new T.Vector3(-.72, .38, -.58).normalize() }, uGiC: { value: new T.Vector3(2.0, .46, .19) }, uUnder: { value: new T.Vector3(.4, .11, .03) }, uAmb: { value: new T.Vector3(.06, .072, .105) }, uFall: { value: new T.Vector3(-13, 3.2, 1) }, uDawn: { value: new T.Vector4(0, 0, 0, -1e4) }, uWin: { value: 13 }, uGas: { value: gasTexture() }, uL: { value: V4() }, uLC: { value: [0, 1, 2, 3].map(() => new T.Vector3()) }, uMap: { value: new T.Vector4(96, 54, 18, 4) }, uRes: { value: new T.Vector2(1, 1) }, uExpo: { value: 1 }, uHeight: { value: null }, uFog: { value: null }, uWaterY: { value: -.5 }, uTide: { value: 0 }, uCam: { value: new T.Vector3() } };
   const teamU = { value: Array.from({ length: 8 }, () => new T.Vector3(.5, .55, .62)) };
   const detail = detailTexture(); const fx = new Fx(shared, detail, teamU, tier, worldId !== 'ice'), ov = new Overlay(shared); scene.add(fx.group, ov.group);
   let map = null, world = null, ratio = 1, W = 1, H = 1, lost = false, disposed = false, lastArgs = null;
@@ -53,8 +54,9 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'riv
   function batch(id, struct) { let b = batches.get(id); if (!b) { const low = id.endsWith('~'), key = id; if (low) id = id.slice(0, -1); const L = LOOK[id]; b = new Batch(struct ? buildStruct(id, low ? .30 : 0) : buildModel(id, low ? .22 : 0), modelMat(L ? L.m : [0, 0, 0, 0], struct, (!struct && L && L.pulse) || 0), struct ? 24 : id === 'miner' ? 48 : 90); b.mesh.renderOrder = struct ? 2 : 0; batches.set(key, b); scene.add(b.mesh); } return b; }
 
   // ---------------------------------------------------------------- map
-  function makeWorld() {
-    world = createWorld(worldId, map, { shared, detail, place, tier }); scene.add(...world.objects); cullKey = '';
+  function makeWorld(F = 0) {
+    let m = map; if (F > 0) { const t = map.terrain.slice(); for (let y = 1; y < map.h - 1; y++) for (let x = 1; x <= F; x++) t[y * map.w + x] = 0; m = { ...map, terrain: t }; }   // what lies under the flood need not be modelled
+    world = createWorld(worldId, m, { shared, detail, place, tier }); scene.add(...world.objects); cullKey = '';
     if (!fogA || fogA.length !== map.w * map.h * 4) { fogA = new Uint8Array(map.w * map.h * 4).fill(255); fogCur = new Float32Array(map.w * map.h).fill(1); fogTarget = new Float32Array(map.w * map.h).fill(1); } if (fogTex) fogTex.dispose(); fogTex = new T.DataTexture(fogA, map.w, map.h); fogTex.magFilter = fogTex.minFilter = T.LinearFilter; fogTex.needsUpdate = true; shared.uFog.value = fogTex; linkSig = '';
   }
   function setGame(mapInfo) {
@@ -65,9 +67,14 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'riv
   /** Static scenery: one batch per model, filled once by the world. */
   const scenery = new Set(); let cullKey = ''; function place(id, cap = 420) { const b = new Batch(buildStruct(id), modelMat([0, 0, 0, 0], 1), cap); b.mesh.renderOrder = 3; b.all = []; b.thin = id === 'rubble' || id === 'wreck'; scenery.add(b); scene.add(b.mesh); return (x, y, z, yaw, scale, seed) => { b.all.push([x, y, z, yaw, 0, 0, 0, 0, 7, 0, scale, 1, 0, seed, 0, 1]); }; }
   /** Only what the camera can see goes to the GPU; refilled when the view has moved by a cell. Zoomed far out every second splinter is left out. */
-  function cullScenery() { const key = Math.round(cs.x) + ',' + Math.round(cs.z) + ',' + Math.round(camera.zoom * 8) + ',' + W; if (key === cullKey) return; cullKey = key; const thin = camera.zoom < .75; for (const b of scenery) { b.n = 0; b.all.forEach((v, i) => { if ((!thin || !b.thin || i & 1) && inSight(v[0], v[2], 4 + v[10])) b.put(...v); }); b.flush(); } }
+  function cullScenery() { const fx0 = world.front ? Math.floor(world.front()) : -99, key = Math.round(cs.x) + ',' + Math.round(cs.z) + ',' + Math.round(camera.zoom * 8) + ',' + W + ',' + fx0; if (key === cullKey) return; cullKey = key; const thin = camera.zoom < .75; for (const b of scenery) { b.n = 0; b.all.forEach((v, i) => { if ((!thin || !b.thin || i & 1) && v[0] > fx0 && inSight(v[0], v[2], 4 + v[10])) b.put(...v); }); b.flush(); } }
   /** The ground changed under a running game (view.mission.rev): new map object, same troops, same camera, same tide. */
-  function setTerrain(mapInfo) { if (!mapInfo || (mapInfo === map && world)) return; const lv = world && world.level ? world.level() : null; map = mapInfo; dropWorld(); makeWorld(); if (lv !== null && world.setLevel) world.setLevel(lv); }
+  function setTerrain(mapInfo) { if (!mapInfo || (mapInfo === map && world)) return; const lv = world && world.level ? world.level() : null, F = floodFlag(), old = map, a = old && old.terrain, b = mapInfo.terrain, fr = world && world.front ? world.front() : -99;
+    // the flood of m9 redraws the ground every few seconds: that part is painted by its own uniform, so nothing is baked again
+    if (world && world.flooding && a && a.length === b.length && mapInfo.w === old.w) { let only = true; for (let i = 0; i < b.length && only; i++) if (a[i] !== b[i] && !(b[i] === 3 && i % mapInfo.w <= F + 9)) only = false; if (only) { map = mapInfo; return; } }
+    map = mapInfo; const was = world, props = [...scenery]; scenery.clear(); makeWorld(F); scene.remove(...was.objects); was.dispose(); for (const b of props) { scene.remove(b.mesh); b.g.dispose(); b.mesh.material.dispose(); }   // new first, old after: the shaders stay compiled
+     if (lv !== null && world.setLevel) world.setLevel(lv); if (fr > -50 && world.setFront) world.setFront(fr); }
+  const floodFlag = () => { const v = lastArgs && lastArgs.view, f = v && v.mission && v.mission.flags && v.mission.flags.front; return typeof f === 'number' ? f : 0; };
   function dropWorld() { if (!world) return; scene.remove(...world.objects); world.dispose(); world = null; for (const b of scenery) { scene.remove(b.mesh); b.g.dispose(); b.mesh.material.dispose(); } scenery.clear(); }
   function reset() { recs.clear(); corpses.length = 0; squadRec.clear(); fx.clear(); cast.reset(); structPrev.clear(); strikeSeen.clear(); vortexSeen.clear(); lastTick = -1; prevRef = null; if (world) world.reset(); ownerF = {}; }
 
@@ -79,7 +86,10 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'riv
   function clampCam() { camera.zoom = clamp(camera.zoom || 1, .5, 4); if (!map) return; const vx = W / pxPerCell() / 2, vy = H / pxPerCell() / Math.sin(PITCH) / 2; const mx = Math.min(map.w / 2, Math.max(3, vx - 4)), my = Math.min(map.h / 2, Math.max(3, vy - 3)); camera.x = clamp(camera.x, mx * C, (map.w - mx) * C); camera.y = clamp(camera.y, my * C, (map.h - my) * C); }
   const cs = { x: 0, z: 0, d: 30 }, _v = new T.Vector3(), _r = new T.Vector3();
   function placeCam(shx = 0, shy = 0) { const d = (H / pxPerCell()) / 2 / Math.tan(FOV * Math.PI / 360); cs.x = camera.x / C; cs.z = camera.y / C; cs.d = d; cam3.position.set(cs.x + shx, Math.sin(PITCH) * d + shy, cs.z + Math.cos(PITCH) * d); cam3.rotation.set(-PITCH, 0, 0); cam3.near = Math.max(1, d - 26); cam3.far = d + 46; cam3.aspect = W / H; cam3.updateProjectionMatrix(); cam3.updateMatrixWorld(true); cam3.matrixWorldInverse.copy(cam3.matrixWorld).invert(); shared.uCam.value.copy(cam3.position); }
-  function worldToScreen(x, y, up = 0) { placeCamIfNeeded(); _v.set(x / C, surface(x / C, y / C) + up, y / C).project(cam3); return { x: (_v.x * .5 + .5) * W, y: (-_v.y * .5 + .5) * H, on: _v.z < 1 }; }
+  /** Screen place of a sim point. Points far off or behind the camera come out on the correct side of the picture, never mirrored. */
+  function worldToScreen(x, y, up = 0) {
+    placeCamIfNeeded(); const X = x / C, Z = y / C; _v.set(X, surface(X, Z) + up, Z).applyMatrix4(cam3.matrixWorldInverse); const depth = -_v.z, near = cs.d * .30, f = 1 / Math.tan(FOV * Math.PI / 360), k = H / 2 * f / Math.max(depth, near); let sx = W / 2 + _v.x * k, sy = H / 2 - _v.y * k;
+    if (depth < near) sy = Math.max(sy, H / 2 + (Z - cs.z) * pxPerCell() * Math.sin(PITCH), H * 1.5); return { x: sx, y: sy, on: depth > 0, inside: depth > near && sx >= 0 && sy >= 0 && sx <= W && sy <= H }; }
   let camKey = ''; const placeCamIfNeeded = () => { const k = camera.x + ',' + camera.y + ',' + camera.zoom + ',' + W + ',' + H; if (k !== camKey) { camKey = k; clampCam(); placeCam(); } };
   function screenToWorld(sx, sy) { placeCamIfNeeded(); _r.set(sx / W * 2 - 1, -(sy / H * 2 - 1), .5).unproject(cam3).sub(cam3.position).normalize(); const o = cam3.position; let t = (o.y - 4.5) / -_r.y, y = 0; for (let i = 0; i < 60; i++) { const x = o.x + _r.x * t, z = o.z + _r.z * t; y = surface(x, z); const gap = o.y + _r.y * t - y; if (gap < .02) break; t += Math.max(.02, gap * .7); } return { x: Math.round((o.x + _r.x * t) * C), y: Math.round((o.z + _r.z * t) * C) }; }
 
@@ -275,19 +285,26 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'riv
   }
 
   // ---------------------------------------------------------------- the opening shot
-let intro = null, light0 = null; const LK = ['uSun', 'uGi', 'uKeyC', 'uGiC', 'uUnder', 'uAmb', 'uFall', 'uTide', 'uExpo', 'uFog', 'uHeight', 'uWaterY'];
+let intro = null, light0 = null; const LK = ['uDawn', 'uSun', 'uGi', 'uKeyC', 'uGiC', 'uUnder', 'uAmb', 'uFall', 'uTide', 'uExpo', 'uFog', 'uHeight', 'uWaterY'];
   const keepLight = () => LK.map(k => { const v = shared[k].value; return v && v.clone && !v.isTexture ? v.clone() : v; }), giveLight = o => LK.forEach((k, i) => { const v = shared[k].value; if (v && v.copy && !v.isTexture && o[i]) v.copy(o[i]); else shared[k].value = o[i]; });
   function titleReset() { if (intro) intro.t = 0; fx.clear(); }
   function title(dt = 1 / 60, { skip = false } = {}) {
     if (disposed || lost) return; if (!intro) intro = new Title(shared, detail, fx, (id, struct, cap) => new Batch(MODELS[id] ? buildModel(id) : buildStruct(id), modelMat(LOOK[id] ? LOOK[id].m : [0, 0, 0, 0], struct), cap), tier); if (!light0) { light0 = keepLight(); fx.clear(); lastTime = 0; } if (!shared.uFog.value) shared.uFog.value = detail; if (!shared.uHeight.value) shared.uHeight.value = detail;
     if (canvas.clientWidth && (canvas.clientWidth !== W || canvas.clientHeight !== H)) resize(); if (skip && intro.t < 14) intro.t = 14; frames++; if (auto) autoQuality(dt); teamU.value[7].set(...lin(NEUTRAL.team)); shared.uL.value.forEach(v => (v.w = 0)); gl.info.reset(); intro.draw(gl, W, H, Math.min(dt, .1), teamU);
   }
-  function endTitle() { giveLight(light0); light0 = null; if (intro) { intro.dispose(); intro = null; } fx.clear(); lastTick = -1; prevRef = null; }
+  /** The wordless scenes; see docs/INTERFACES.md, Story contract. */
+  let cine = null; const cineBatch = id => new Batch(MODELS[id] ? buildModel(id) : buildStruct(id), modelMat(LOOK[id] ? LOOK[id].m : [0, 0, 0, 0], 0), 60);
+  function cinemaPrepare(name) { if (disposed || lost || !LENGTH[name]) return false; if (cine && cine.name !== name) { cine.dispose(); cine = null; } if (!cine) cine = new Cinema(name, shared, fx, ov, cineBatch, tier); return true; }
+  function cinema(name, t = 0) {
+    if (disposed || !LENGTH[name]) return false; if (lost) return t < LENGTH[name]; cinemaPrepare(name); if (!light0) { light0 = keepLight(); fx.clear(); } if (!shared.uFog.value) shared.uFog.value = detail; if (!shared.uHeight.value) shared.uHeight.value = detail;
+    if (canvas.clientWidth && (canvas.clientWidth !== W || canvas.clientHeight !== H)) resize(); teamU.value[7].set(...lin(NEUTRAL.team)); shared.uL.value.forEach(v => (v.w = 0)); gl.info.reset(); return cine.draw(gl, W, H, Math.max(0, t), teamU);
+  }
+  function endTitle() { if (cine) { cine.dispose(); cine = null; } giveLight(light0); light0 = null; if (intro) { intro.dispose(); intro = null; } fx.clear(); lastTick = -1; prevRef = null; }
 
   const onLost = e => { e.preventDefault(); lost = true; }, onBack = () => { lost = false; frames = 0; camKey = ''; resize(); if (lastArgs) frame({ ...lastArgs, dt: 0 }); };
   canvas.addEventListener('webglcontextlost', onLost, false); canvas.addEventListener('webglcontextrestored', onBack, false);
   function setQuality(q) { const t = TIERS[q] ?? 1; tier = t; fx.tier = t; if (world && world.setTier) world.setTier(t); ratio = 9; frames = 0; resize(); }
   resize();
-  return { setGame, setTerrain, frame, title, titleReset, screenToWorld, worldToScreen, camera, resize, portrait, setQuality, labels: () => labels, badgeAt: id => badgePos.get(id), stats: () => ({ calls: gl.info.render.calls, tris: gl.info.render.triangles, ratio, ms: ema, tier }), get lost() { return lost; }, native: { badges: true, lines: true, circles: true, strikes: true }, debug: { gl, scene, fx, cast, world: () => world, batches },
-    dispose() { disposed = true; if (intro) intro.dispose(); canvas.removeEventListener('webglcontextlost', onLost); canvas.removeEventListener('webglcontextrestored', onBack); fx.dispose(); ov.dispose(); dropWorld(); detail.dispose(); if (fogTex) fogTex.dispose(); for (const b of batches.values()) { b.g.dispose(); b.mesh.material.dispose(); } gl.dispose(); } };
+  return { setGame, setTerrain, frame, title, titleReset, cinema, cinemaPrepare, cinemaLength: LENGTH, screenToWorld, worldToScreen, camera, resize, portrait, setQuality, labels: () => labels, badgeAt: id => badgePos.get(id), stats: () => ({ calls: gl.info.render.calls, tris: gl.info.render.triangles, ratio, ms: ema, tier }), get lost() { return lost; }, native: { badges: true, lines: true, circles: true, strikes: true }, debug: { gl, scene, fx, cast, world: () => world, batches },
+    dispose() { disposed = true; if (intro) intro.dispose(); if (cine) cine.dispose(); canvas.removeEventListener('webglcontextlost', onLost); canvas.removeEventListener('webglcontextrestored', onBack); fx.dispose(); ov.dispose(); dropWorld(); detail.dispose(); if (fogTex) fogTex.dispose(); for (const b of batches.values()) { b.g.dispose(); b.mesh.material.dispose(); } gl.dispose(); } };
 }

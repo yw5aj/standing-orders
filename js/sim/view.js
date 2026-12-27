@@ -2,10 +2,10 @@
 import { UNITS, ECON, LIGHT, FACTION_ABILITIES, STRIKE, TIDE, LEVEL, END, SCOUT, C, S } from './data.js';
 import { structOf, squadPower, cellAt, idiv, sumHp, unitHp, foe } from './core.js';
 import { stateOf, moraleWord } from './squads.js';
-import { capOf, powerOf, incomeOf, rebuildRate, wellRate, working, alive } from './economy.js';
+import { capOf, powerOf, incomeOf, rebuildRate, wellRate, working, alive, reach, isLate, latePct } from './economy.js';
 
 import { missionView } from './mission.js';
-import { flagView, ordersView, flagShip } from './light.js';
+import { courierView, flagView, ordersView, flagShip } from './light.js';
 
 export const UNIT_FX = { slowed: 1, stunned: 2, shield: 4, rage: 8, burst: 16, fast: 32, rooted: 64 };
 const left = (at, t) => (at > t ? at - t : 0);
@@ -20,7 +20,7 @@ function me(g, pl) {
   const open = g.opt.strike ? Math.max(STRIKE.open, pl.strikeAt) : 0;
   return {
     id: p, player: p, faction: pl.faction, money: purse.army + purse.expand + purse.tech, income: incomeOf(g, p) / 100,
-    cap: capOf(g, p), power: powerOf(g, p), priority: pl.priority, lanes: purse, purse, queue,
+    cap: capOf(g, p), power: powerOf(g, p), priority: pl.priority, lanes: purse, purse, queue, troops: idiv(reach(g, p, 'army', 'buy'), 100), late: { on: isLate(g, p), pct: latePct(g, p), level: ECON.upgrade.map((v) => idiv(v * latePct(g, p), 100)) },
     training: pl.training.map((q) => ({ unit: q.unit, ticksLeft: left(q.at, t) })),
     rebuild: pl.faction === 'chord' ? { rate: rebuildRate(g, p) / 100, list: pl.rebuild.map((q) => ({ unit: q.unit, level: q.level, n: q.n, need: q.need })) } : null,
     reserve: pl.faction === 'wane' ? left(ECON.waneReserveTime, t) : 0,
@@ -43,7 +43,7 @@ function ownSquad(g, s) {
     leaving: s.linked ? s.outT : 0, stance: s.stance, state: live ? stateOf(g, s) : k.state, morale: live ? moraleWord(g, s) : k.morale, shaking: live && s.shake > 0, reason: live ? s.reason : '',
     order: live ? order(s.order) : null, focus: live ? s.focus : 0, tideOrder: s.tideOrder ? JSON.parse(JSON.stringify(s.tideOrder)) : null,
     cd: left(s.cdA, t), cdMax: s.cdLen, cargo: s.cargo, miners: s.miners, aboard: live ? s.inTr : 0, inTransport: live && s.inTr > 0, landCast: s.landCast ? { ...s.landCast } : null, rooted: live && s.rooted > 0,
-    rage: live && (s.rage > t || s.frenzy > t || s.hot > t), courier: s.cour ? { x0: s.cour.x0, y0: s.cour.y0, x: s.cour.x, y: s.cour.y, t0: s.cour.t0, t1: s.cour.t1 } : null, visible: true,
+    rage: live && (s.rage > t || s.frenzy > t || s.hot > t), courier: courierView(g, s.id), claiming: live ? s.dig : 0, visible: true,
     flag: g.opt.light && g.players[s.p].flag.sq === s.id, pending: g.flights.reduce((n, f) => n + (f.sq === s.id ? 1 : 0), 0),
     ally: !!s.ai, frozen: s.mute, keep: s.keep > 0, asleep: live && s.sleep > t, tow: live && s.tow ? { ...s.tow } : null, towedBy: live ? s.pulled : 0, side: UNITS[s.unit].faction,
   };
@@ -67,7 +67,7 @@ function structView(g, s, m, own) { // m: the truth or what is remembered of it
   const o = {
     id: s.id, kind: s.kind, owner: m.p, x: s.x, y: s.y, hp: Math.max(0, m.hp), hpMax: m.hpMax, low: !s.high, main: s.main === undefined ? -1 : s.main, no: s.no === undefined ? -1 : s.no,
     state: ruin ? 'burnt' : !done ? 'building' : (m.over || 0) > t ? 'overload' : stop ? 'stopped' : 'ok', done, prog: done ? 0 : m.prog, progMax: s.kind === 'tech' ? S(40) : s.kind === 'relay' ? ECON.relayTime : ECON.claimTime,
-    miners: neutral ? 0 : m.miners || 0, timers: { stop, burn: ruin, over: left(m.over || 0, t), claim: 0, immune: own ? left(s.immune, t) : 0 }, seen: own ? t : m.tick, r: own ? s.lr : 0, linked: own ? s.conn : false,
+    miners: neutral ? 0 : m.miners || 0, timers: { stop, burn: ruin, over: left(m.over || 0, t), claim: 0, immune: own ? left(s.immune, t) : 0 }, seen: own ? t : m.tick, r: own ? s.lr : 0, linked: own ? s.net : false,
   };
   if (own && s.kind === 'well') o.rate = working(g, s) ? wellRate(g, s) / 100 : 0;
   if (own && s.kind === 'tech') o.tech = s.tech;
@@ -98,7 +98,7 @@ export function view(g, p) {
       known.add(s.id); const o = structView(g, s, s, true);
       if (s.kind === 'gate' || s.kind === 'centre') gateView(g, s, o, true);
       structures.push(o);
-      if (s.conn) links.push({ x: s.x, y: s.y, r: s.lr, owner: p, id: s.id });
+      if (s.net) links.push({ x: s.x, y: s.y, r: s.lr, owner: p, id: s.id });
       continue;
     }
     if (s.kind === 'gate' || s.kind === 'centre') { const o = structView(g, s, s, false); o.seen = t; gateView(g, s, o, seen(s.x, s.y)); structures.push(o); continue; }

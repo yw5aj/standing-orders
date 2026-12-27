@@ -59,17 +59,16 @@ export const scripts = {
       const s = a.sq('old') || a.sq('ada') || a.sq('fire'); if (!f('_lane')) return all(38, 35, 2); if (!f('_t2')) return [...ab, ...all(38, 9, 2)];
       return s ? [...ab, ...all(53, 25, 2)] : [];
     }, pace),
-    lose: () => Object.assign(scripts.m5.win(2), { neverPress: true }),
+    lose: () => every(2, (a) => ['ada', 'old', 'fire'].map((t) => to(a, t, 29, 7, 1))),
   },
   m9: {
     win: (pace) => every(1.5, (a) => {
-      const f = a.flag, lead = !a.sq('tower') && !a.sq('sail'), on = (x, y, r = 3) => (lead ? [to(a, 'you', x, y, r), to(a, 'ada', x - 2, y, r)] : [to(a, 'you', x - 6, y, r), to(a, 'ada', x - 4, y, r), to(a, 'tower', x, y - 1, r), to(a, 'sail', x - 2, y + 1, r)]);
-      if (f('reached')) return [];
+      const f = a.flag; if (f('reached')) return [];
+      // the others go first, the flagship keeps a few cells behind them
+      const on = (x, y, r = 2.5) => { const front = ['tower', 'sail', 'ada'].filter((t) => a.sq(t) && !a.sq(t).ally); return [...front.map((t, k) => to(a, t, x - k * 2, y - 1 + k, r)), to(a, 'you', front.length ? x - 7 : x, y, r)]; };
       const use = [hit(a, 'ada'), hit(a, 'you', 3)].filter(Boolean); if (use.length) return use;
-      if (!f('_first')) return on(23, 31); if (!f('open')) return on(33, 31, 2); if (!f('_crest')) return a.foeNear(a.sq('you') || { x: 0, y: 0 }, 9) ? [] : on(36, 32);
-      const rest = ['ada', 'tower', 'sail'].filter((t) => a.sq(t));
-      if (!f('_way')) { const lone = rest.length < 2; return [...rest.map((t, k) => to(a, t, 46 - k, 29 + k, 2)), lone ? to(a, 'you', 46, 28, 2) : to(a, 'you', 39, 30, 2)]; }
-      return [to(a, 'you', 50, 27, 1)];
+      if (!f('_first')) return on(29, 31); if (!f('open')) return on(43, 31); if (!f('_crest')) return on(60, 32); if (!f('_last')) return on(77, 30); if (!f('_way')) return on(94, 30);
+      return [to(a, 'you', 100, 27, 1)];
     }, pace),
     lose: () => every(2, (a) => [to(a, 'you', 47, 29, 2)]),
   },

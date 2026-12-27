@@ -106,7 +106,7 @@ export function spawnSquad(g, p, unit, level, x, y) {
     cargo: 0, miners: 0, inTr: 0, wait: 0, landCast: null, rooted: 0, sling: null,
     eng: false, tac: 'none', near: [], tgtS: 0, engX: x, engY: y, engT: 0, rest: 0, backT: 0, home: null, conT: 0,
     fired: -9999, hurt: -9999, scald: -9999, flank: 0, hits: [], md: 0, bestD: 0, bestT: 0, stall: 0,
-    refill: 0, tideOrder: null, cour: null, dead: false, notify: 0, gone: false, ratio: 0, wire: 0,
+    refill: 0, tideOrder: null, dig: 0, dead: false, notify: 0, gone: false, ratio: 0, wire: 0,
     known: { x, y, tick: g.tick, n, hp: 0, state: 'idle', morale: 'ok', unc: 0 },
     sleep: 0, keep: 0, mute: false, ai: null, aiOff: null, ally: false, tow: null, pulled: 0, // stories, see actors.js
   };
@@ -131,7 +131,7 @@ export function addMember(g, sq) {
 // ---- structures. One row of numbers per side: gaps must not tell what the other one does.
 export function newStruct(g, kind, p, x, y, extra) {
   const hp = STRUCT[kind] ? STRUCT[kind].hp : 0;
-  const s = { id: g.tick === 0 ? ++g.stSeq : 10000 * (p + 1) + (++g.players[p].idSeq), kind, p, x, y, hp, hpMax: hp, dmg: 0, hurt: -9999, conn: false, lr: 0, done: true, prog: 0, cd: 0, high: highAt(g, x, y), miners: 0, mhp: 0, mdmg: 0, minerAlarm: -9999, stop: 0, immune: 0, ruin: 0, away: false, over: 0, by: -1, fresh: true, temp: 0, ...extra };
+  const s = { id: g.tick === 0 ? ++g.stSeq : 10000 * (p + 1) + (++g.players[p].idSeq), kind, p, x, y, hp, hpMax: hp, dmg: 0, hurt: -9999, conn: false, net: false, lr: 0, done: true, prog: 0, cd: 0, high: highAt(g, x, y), miners: 0, mhp: 0, mdmg: 0, minerAlarm: -9999, stop: 0, immune: 0, ruin: 0, away: false, over: 0, by: -1, fresh: true, temp: 0, ...extra };
   g.structs.push(s); g.linkDirty = true;
   return s;
 }
@@ -151,6 +151,7 @@ export const triangle = (a, b) => {
   const beats = { fast: 'ranged', ranged: 'heavy', heavy: 'fast' };
   return beats[a] === b ? 1 : beats[b] === a ? -1 : 0;
 };
+const DUG = 35;
 // percent bonus and cut for one squad hitting another
 export function matchup(g, a, b, ua, ub) {
   const A = UNITS[a.unit], B = UNITS[b.unit], pa = g.players[a.p];
@@ -161,6 +162,7 @@ export function matchup(g, a, b, ua, ub) {
   const ha = highAt(g, ua.x, ua.y), hb = highAt(g, ub.x, ub.y);
   if (ha && !hb) up += COMBAT.highGround;
   if (g._nav.cover[cellAt(g, ub.x, ub.y)] && d2(ua.x, ua.y, ub.x, ub.y) > COMBAT.coverMinDist * COMBAT.coverMinDist) down += COMBAT.cover;
+  if (b.stance === 'hold' && !b.order && d2(ua.x, ua.y, ub.x, ub.y) > (B.range + 640) * (B.range + 640)) down += DUG; // told to hold and shot from where it may not go: dug in
   up += attackBonus(g, a, ua, pa);
   down += defence(g, b);
   return [Math.min(up, COMBAT.maxBonus), Math.min(down, COMBAT.maxCut)];

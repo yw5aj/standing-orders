@@ -4,9 +4,35 @@ import { emit, foe, structOf, squadOf, newStruct, spawnSquad, addMember, memberC
 import { covered, seesCell } from './link.js';
 import { canDo, perform } from './commands.js';
 
+// ---- purses. With no army left every purse opens for troops: money must never lie locked while the core falls.
+const armyGone = (g, p) => g.opt.units5 !== false && !g.players[p].training.length && !g.squads.some((s) => s.p === p && !s.ai && !(s.dead && s.linked)) && !g.players[p].rebuild.length;
+const opens = (g, p, lane, type) => lane === 'army' && type === 'buy' && armyGone(g, p);
+export const reach = (g, p, lane, type) => { const l = g.players[p].lanes; return opens(g, p, lane, type) ? l.army + l.expand + l.tech : l[lane]; }; // 1/100
+export function takeOut(g, p, lane, cost, type) {
+  let left = cost * 100; const l = g.players[p].lanes;
+  for (const k of opens(g, p, lane, type) ? ['army', 'expand', 'tech'] : [lane]) { const v = Math.min(left, Math.max(0, l[k])); l[k] -= v; left -= v; }
+  l[lane] -= left;
+}
+// ---- late game: all five squads or the cap reached. Levels may then pass the cap, hulls can be bought back; each purchase makes the next dearer.
+export const LATE = { step: 30, near: 60, floor: 20 };
+export const isLate = (g, p) => g.opt.units5 !== false && (slotsOf(g, p) >= ECON.maxSquads || powerOf(g, p) + LATE.near >= capOf(g, p)) && g.squads.some((s) => s.p === p && !s.ai);
+export const latePct = (g, p) => 100 + LATE.step * g.players[p].late;
+export function repairCost(g, p, sq) { // the worth of what is missing, on the last report
+  const full = unitHp(sq.unit, sq.level) * sq.max; let hp = 0; for (const u of sq.units) hp += u.hp;
+  return hp >= full ? 0 : idiv(Math.max(LATE.floor, idiv(squadPower(sq.unit, sq.level) * (full - hp), full)) * latePct(g, p), 100);
+}
+function idleLanes(g, pl) { // a purse with nothing left to buy pours into the army
+  if (g.opt.units5 === false) return;
+  const p = pl.i, know = (w) => (seesCell(g, p, w.x, w.y) || w.p === p ? w : pl.memS[w.id]);
+  const tech = g.opt.tech && !(pl.tech[0] && pl.tech[1]);
+  const wells = g.structs.some((w) => { if (w.kind !== 'well') return false; const k = know(w); return !k || k.p < 0; }), relays = g.structs.filter((s) => s.p === p && s.kind === 'relay' && !s.temp).length < ECON.relayMax;
+  if (!tech && !pl.queue.tech.length && pl.lanes.tech > 0) { pl.lanes.army += pl.lanes.tech; pl.lanes.tech = 0; }
+  if (!wells && !relays && !pl.queue.expand.length && pl.lanes.expand > 0) { pl.lanes.army += pl.lanes.expand; pl.lanes.expand = 0; }
+}
+
 export const capOf = (g, p) => {
   const f = g.players[p].faction;
-  return Math.min(ECON.capMax, ECON.cap0[f] + g.players[p].capPlus + idiv(ECON.capPerMin * g.tick, 1200));
+  return Math.min(ECON.capMax, ECON.cap0[f] + g.players[p].capPlus + idiv(ECON.capPerMin * g.tick, 1200)) + g.players[p].capLate;
 };
 export const powerOf = (g, p) => {
   let v = 0;
@@ -51,6 +77,7 @@ export function updateEconomy(g) {
   for (const pl of g.players) {
     const p = pl.i;
     earn(g, p, incomeOf(g, p));
+    if (t % 100 === 0) idleLanes(g, pl);
     // queued wishes, oldest first
     for (const lane of LANES) {
       const q = pl.queue[lane]; if (!q.length) continue;
@@ -136,7 +163,7 @@ export function destroy(g, st, by, how) {
   g.log.push({ tick: t, type: 'structLost', p, kind: st.kind, x: st.x, y: st.y, how });
   emit(g, 'structLost', { id: st.id, kind: st.kind, x: st.x, y: st.y, owner: p, how }, { x: st.x, y: st.y, p });
   g.linkDirty = true;
-  if (st.kind === 'well') { st.p = -1; st.done = true; st.miners = 0; st.mhp = 0; st.hp = st.hpMax; st.prog = 0; st.stop = 0; st.conn = false; st.lr = 0; st.over = 0; st.away = false; return; }
+  if (st.kind === 'well') { st.p = -1; st.done = true; st.miners = 0; st.mhp = 0; st.hp = st.hpMax; st.prog = 0; st.stop = 0; st.conn = st.net = false; st.lr = 0; st.over = 0; st.away = false; return; }
   if (st.kind === 'tech') g.players[p].tech[st.fork] = null;
   if (st.kind === 'relay') {
     g.players[p].relayAgain.push({ x: st.x, y: st.y, at: t + ECON.relayAgain }); if (g.players[p].relayAgain.length > 6) g.players[p].relayAgain.shift();

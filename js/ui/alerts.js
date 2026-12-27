@@ -4,6 +4,7 @@ const HOLD = 4500;
 export class Alerts {
   constructor(session, squadNo) { this.s = session; this.no = squadNo; this.cur = null; this.quiet = new Map(); this.onChange = null; }
   push(a, now = performance.now()) {
+    if (this.hold && this.hold()) { if (!this.wait || a.sev >= this.wait.a.sev) this.wait = { a, at: now }; return; }
     const k = a.key + ':' + (a.tag ?? '');
     if ((this.quiet.get(k) || 0) > now) return;
     if (this.cur && this.cur.until > now && this.cur.sev > a.sev) return;
@@ -11,17 +12,17 @@ export class Alerts {
     this.cur = { ...a, until: now + (a.hold ?? HOLD) }; this.onChange && this.onChange(this.cur);
   }
   clear() { this.cur = null; this.onChange && this.onChange(null); }
-  frame(now) { if (this.cur && this.cur.until < now) this.clear(); }
+  frame(now) { if (this.wait && !(this.hold && this.hold())) { const w = this.wait; this.wait = null; if (now - w.at < (w.a.sev >= 4 ? 7000 : 3000)) this.push(w.a, now); } if (this.cur && this.cur.until < now) this.clear(); }
   feed(view) {
     const me = this.s.me, A = (key, sev, e, vars, o) => this.push({ key, sev, text: t('alert.' + key, vars).trim(), x: e && e.x, y: e && e.y, tag: e && (e.squad ?? e.id), ...o });
     for (const e of view.events || []) {
-      const who = e.owner ?? e.p, mine = who === undefined || who === me, n = e.squad !== undefined ? this.no(e.squad) : 0;
+      const who = e.owner ?? e.p, mine = who === undefined || who === me, n = e.squad !== undefined ? this.name ? this.name(e.squad) : this.no(e.squad) : '', now = e.squad !== undefined && view.squads.find(q => q.id === e.squad);
       switch (e.type) {
         case 'minersAttacked': if (mine) A('minersAttacked', 4, e, null, { bad: true }); break;
         case 'minersKilled': mine ? A('minersKilled', 5, e, null, { bad: true }) : A(e.stolen === 0 ? 'killedMiners0' : 'killedMiners', 3, e); break;
-        case 'squadLost': if (mine) A('squadLost', 5, e, { n }, { bad: true }); break;
+        case 'squadLost': if (mine && !(now && !now.linked)) A('squadLost', 5, e, { n }, { bad: true }); break;
         case 'linkLost': if (mine) A('linkLost', 2, e, { n }); break;
-        case 'linkBack': if (mine) { const s = Math.round((e.lostTicks ?? e.ticks ?? 0) / 20), k = e.lost ?? e.losses ?? 0; if (s >= 5) A(k ? 'linkBack' : 'linkBackOk', 2, e, { n, s, k }); } break;
+        case 'linkBack': if (mine) { const s = Math.round((e.lostTicks ?? e.ticks ?? 0) / 20), q = now; if (s >= 5 && q) A('linkBack', 2, e, { n, a: q.n, b: q.max, h: Math.round(q.hp / Math.max(1, q.hpMax) * 100) }); } break;
         case 'rout': if (mine) A('rout', 4, e, { n }, { bad: true, why: e.reason }); break;
         case 'shaken': case 'wavering': if (mine) A('shaken', 4, e, { n }, { bad: true, why: e.reason, steady: e.squad }); break;
         case 'strikeWarning': if ((e.p ?? e.owner) !== me) A('strikeWarning', 6, e, null, { bad: true, hold: 3500, gap: 1000 }); break;

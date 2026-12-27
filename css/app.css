@@ -166,3 +166,20 @@ html[lang=en] .cards .say{line-height:1.42;font-size:clamp(19px,5.3vh,28px)}
 .res2 .turn,.res2 p{text-wrap:balance}
 .tight .lane{min-width:46px;grid-template-columns:auto;justify-items:center}.tight .lane .lb{display:none}.tight .lane .pc{grid-column:1}
 .sq.asleep .ic,.sq.asleep .hp{opacity:.35}.sq.asleep{filter:saturate(.35) brightness(.62)}.res2 h1.own{font-size:clamp(26px,8vh,34px);line-height:1.35;text-wrap:balance}.res2.calm .tl,.res2.calm .turn,.res2.calm .r{display:none}
+
+/* ---- after the first playtest */
+.res,.time,.goals,.cores,.sixbox,.timer{pointer-events:auto}
+.goals{gap:3px}.goal{display:flex;gap:7px;align-items:center;min-height:44px;padding:4px 11px;background:var(--plate);text-align:left;line-height:1.25;font-size:13px;color:#d9d0ca}.goal .ico{margin:0!important}.goal .dot{width:6px;height:6px;margin:0 5px;border-radius:50%;background:var(--dim);flex:none}.goal.act{color:var(--paper);font-weight:600;box-shadow:inset 3px 0 0 var(--call)}.goal.done{min-height:0;padding:3px 11px}.short .goals{top:92px}
+.row.gone{display:none}.squads.few .row.off{display:none}
+.sq.all{width:107px;height:44px;background:var(--plate);color:var(--paper);display:flex;align-items:center;justify-content:center;gap:7px;border:2px solid var(--rule);font-size:14px;font-weight:700}.row.rall{height:44px}.sq.all.sel{border-color:#fff}.sq.all .ico path{stroke-width:2.2}.sq.all.armed{border-color:var(--call)}
+.short .row{height:49px}.short .sq,.short .st,.short .plus{height:49px}.short .squads{gap:3px}.short .sq .ic{top:4px}.short .sq.all,.short .row.rall{height:44px}
+.sq .nm{position:absolute;left:3px;right:3px;top:1px;font-size:11.5px;line-height:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:clip;letter-spacing:-.02em}.sq.named .no{display:none}.sq.named .ic{top:15px;left:18px}.sq.named .ic .ico{width:22px;height:22px}.sq.named .lv{display:none}.short .sq.named .ic{top:13px}.short .sq.named .ic .ico{width:20px;height:20px}
+.five .sixbox{left:calc(var(--side) + 111px)}.lefty .five .sixbox{left:auto;right:calc(var(--side) + 111px)}.five .sixbox .od{display:none}
+.tip{background:var(--ink);box-shadow:inset 0 0 0 1px var(--rule);padding:9px 15px;font-size:14px;line-height:1.4;max-width:min(440px,calc(100vw - 470px));text-align:center;text-wrap:balance;z-index:2;animation:fade .15s}
+.beacon{min-height:44px;padding:0 12px;background:var(--call);color:var(--ink);font-weight:700;display:flex;align-items:center;gap:6px;white-space:nowrap}.beacon.world{position:absolute;left:0;top:0;min-width:112px;justify-content:center;z-index:1}
+.pressing .sixbox{opacity:.18}
+.scene>*:not(.press):not(.veil):not(.radio){opacity:0!important;pointer-events:none!important;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
+.scene .radio{bottom:182px;left:0;right:0;z-index:3;font-size:18px;background:none;border:0;text-align:center;text-shadow:0 1px 10px #000,0 0 4px #000;max-width:560px}
+.facts{margin-top:14px;display:flex;flex-direction:column;gap:9px}.facts p{display:flex;gap:10px;font-size:16px;line-height:1.45}.facts i{flex:none;width:20px;height:20px;margin-top:2px;background:var(--call);color:var(--ink);font-size:12px;font-weight:700;display:grid;place-items:center}.short .facts{margin-top:9px;gap:6px}.short .facts p{font-size:14px}
+.epi{justify-content:center;align-items:flex-start;gap:26px;padding-left:max(56px,11vw)}.epi h1.own{font-size:clamp(28px,9vh,40px);line-height:1.4;max-width:15em;text-wrap:balance}.epi .btns{margin:0}
+.cine .radio,.cine .press,.cine .veil{display:none}
