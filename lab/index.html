@@ -1,0 +1,25 @@
+<!doctype html><html lang=zh><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content=noindex><title>lab</title><body style="background:#05070b;color:#c8d6e8;font:13px/1.5 ui-monospace,monospace;white-space:pre-wrap;padding:16px" id=o>lab ready</body>
+<script type=module>
+// Test bench on a fast machine. Any commit of the repo is served by jsDelivr.
+//   ?play=SHA&...            opens that commit's game with the remaining parameters
+//   lab.start(SHA,'--mode mix --n 40') runs that commit's tools/balance.mjs in web workers; lab.out() reads its text; lab.busy
+const Q = new URLSearchParams(location.search), cdn = (s) => `https://cdn.jsdelivr.net/gh/yw5aj/standing-orders@${s}/`;
+if (Q.get('play')) {
+  const s = Q.get('play'); Q.delete('play'); history.replaceState(null, '', location.pathname + '?' + Q);
+  const h = await (await fetch(cdn(s) + 'index.html')).text(); document.open(); document.write(h.replace('<head>', `<head><base href="${cdn(s)}">`)); if (!h.includes('<head>')) document.write(''); document.close();
+} else {
+  const src = {}, get = async (s) => src[s] || (src[s] = await (await fetch(cdn(s) + 'tools/balance.mjs')).text());
+  const fix = (t, s, main) => t.replace(/import \{[^}]*\} from 'node:worker_threads';/, main ? 'const isMainThread=true,parentPort=null,Worker=globalThis.LabWorker;' : 'const isMainThread=false,Worker=null,parentPort={on(_,f){self.onmessage=e=>f(e.data)},postMessage:m=>self.postMessage(m)};globalThis.process={argv:[],exit(){self.close()}};')
+    .replace(/import fs from 'node:fs';/, 'const fs={writeFileSync(){}};').replace(/new URL\(import\.meta\.url\)/g, '0').replace(/from '\.\.\//g, `from '${cdn(s)}`).replace(/from '\.\//g, `from '${cdn(s)}tools/`);
+  const blob = (t) => URL.createObjectURL(new Blob([t], { type: 'text/javascript' })), o = document.getElementById('o'); let L = [], all = [];
+  window.lab = { busy: false, error: null, cores: navigator.hardwareConcurrency, out: () => L.join('\n'), stop() { all.forEach((w) => w.terminate()); all = []; lab.busy = false; },
+    async start(s, args = '', workers = Math.max(1, navigator.hardwareConcurrency - 2)) {
+      if (lab.busy) return 'busy'; lab.busy = true; lab.error = null; L = []; all = []; const t = await get(s), wu = blob(fix(t, s, false)), t0 = performance.now();
+      globalThis.LabWorker = class { constructor() { this.w = new Worker(wu, { type: 'module' }); all.push(this.w); } on(e, f) { if (e === 'message') this.w.onmessage = (m) => f(m.data); else this.w.onerror = (m) => { lab.error = m.message; f(m); }; } postMessage(m) { this.w.postMessage(m); } };
+      globalThis.process = { argv: ['node', 'balance.mjs', ...args.split(/\s+/).filter(Boolean), '--workers', String(workers)], exit() {} };
+      const log = console.log; console.log = (...a) => { L.push(a.join(' ')); o.textContent = `${s.slice(0, 7)} ${args}\n\n` + L.join('\n'); log(...a); };
+      import(blob(fix(t, s, true) + `\n//${Math.random()}`)).catch((e) => { lab.error = String(e.stack || e); }).finally(() => { console.log = log; lab.busy = false; document.title = 'lab done'; L.push(`wall ${((performance.now() - t0) / 1000).toFixed(1)} s, ${workers} workers`); o.textContent += '\n' + L.at(-1); });
+      return 'started';
+    } };
+}
+</script></html>
