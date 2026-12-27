@@ -23,20 +23,21 @@ export function fall(m) {
   // --- they hang on our core or stand at our rope: land on their heads
   const posts = [home, ...m.stars.filter((q) => q.by === m.p && q.state === 'winched')].map((h) => ({ h, f: m.foeAt(h, h === home ? 9 : 6, 180) })).filter((q) => q.f > 25).sort((a, b) => b.f - a.f);
   for (const { h, f } of posts) { const x = foes.filter((q) => near(q, h, 9)).sort((a, b) => worth(b) - worth(a))[0], l = idle.filter((s) => !(s.state === 'fight') && (!x || !near(s, x, 3))); if (!x || !l.length) continue; const pl = plan(l, m.where(x, 50), 1, 120).slice(0, f > 180 ? 3 : 2); if (pl.length) { send(87, pl, 'defend'); break; } }
+  const wait = m.opening === 'ambush' && t < sec(28) && L.lead && !P.rush; // nobody spends himself before there is somebody to hit; only what lies at the door is pulled
   // --- ropes: whoever has landed by a star pulls it. No order can walk them there
   const end = m.ready() && m.urge() === 1;
   if (!P.rush && (!end || m.left < 60)) { const b = m.pickStar(idle.filter((s) => s.state !== 'fight'), 3.8); if (b) { m.pull(84, b); idle.splice(idle.indexOf(b.s), 1); } }
   if (!end || m.left < 60) { const b = m.heave(idle.filter((s) => s.state !== 'fight'), 3.8); if (b) idle.splice(idle.indexOf(b.s), 1); }
   // --- a star is coming down: be there a second after it, two of us
   if (!P.rush && !end && L.lead && idle.length) { const l = idle.filter((s) => s.state !== 'fight'), q = l.length ? m.race(mid(l), 5, 6) : null; if (q && !(m.sent && m.sent.has(q.id)) && !live.some((s) => near(s, q, 3))) { const pl = plan(l, q, 0.8, 120).slice(0, 2); if (pl.length && t + L.delay + pl[pl.length - 1].eta >= q.land - 30) { send(83, pl, 'star'); (m.sent = m.sent || new Set()).add(q.id); } } }
-  if (!P.rush && !end && idle.length) { // or is thrown to one
+  if (!P.rush && !end && !wait && idle.length) { // or is thrown to one
     let b = null, bv = -INF; const lines = me.lines || { used: 0, max: 2 }, coming = live.filter((s) => m.job(s).sig === 'star' && t - m.job(s).at < 260).length;
     if (lines.used + coming < Math.min(lines.max, L.lines)) for (const q of m.stars) { if (q.state === 'winched' && q.by === m.p || q.sent || !m.mayPull(q.mass, !!q.land) || t - (m.asked.get(q.id) || -999) < 300 || live.some((s) => near(s, q, 3.6))) continue; for (const s of idle) { if (s.state === 'fight' || m.foeAt(q, 6) > worth(s) * 0.6) continue; const k = m.starValue(q, s); if (k > bv) { bv = k; b = { q, s }; } } }
     if (b) { const p = shot(b.s, b.q, 0.8); if (p) { m.asked.set(b.q.id, t - 300 + Math.min(290, p.eta)); send(80, [p], 'star'); } }
   }
   if (!idle.length) return;
   // --- together, on somebody who cannot leave: at a rope, on a hook, or simply standing
-  if (!P.home && m.begun(25) && !m.miss()) {
+  if (!P.home && m.begun(m.opening === 'ambush' ? 4 : 25) && !m.miss()) {
     const ready = idle.filter((s) => s.state !== 'fight' && !(siege && near(s, m.rival, 5))), my = ready.reduce((a, s) => a + worth(s), 0); let b = null, bv = 45;
     for (const f of foes) { const calm = f.at - f.still, tied = f.state === 'winch' || f.state === 'hook', at = m.where(f, tied ? 0 : 60); let k = 0; for (const g of foes) if (near(m.where(g, tied ? 0 : 60), at, 2.5)) k += worth(g); const all = m.foeAt(at, 7, 200); if (all > my * 1.3) continue; k *= (tied ? 1.7 : calm > 60 ? 1.1 : 0.5) * (all > my ? 0.6 : 1); if (k > bv) { bv = k; b = at; } }
     if (b && ready.length) { const pl = plan(ready, b, 0.9).slice(0, 4), need = Math.min(3, ready.length); if (pl.length >= Math.max(1, Math.min(2, need))) { send(76, pl, 'blow'); return; } }
