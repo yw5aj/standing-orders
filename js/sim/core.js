@@ -163,6 +163,7 @@ export function matchup(g, a, b, ua, ub) {
   if (g._nav.cover[cellAt(g, ub.x, ub.y)] && d2(ua.x, ua.y, ub.x, ub.y) > COMBAT.coverMinDist * COMBAT.coverMinDist) down += COMBAT.cover;
   up += attackBonus(g, a, ua, pa);
   down += defence(g, b);
+  if (B.cls === 'fast' && (A.cls === 'ranged' || A.cls === 'siege') && g.tick - ub.moved < 4) down += COMBAT.quick; // light craft closing in are hard to hit
   // the long-pressed order: wedged in where it stands, it can hardly be hurt from beyond its own reach. Come and get it.
   if (b.keep && !b.order && d2(ua.x, ua.y, ub.x, ub.y) > (B.range + 640) * (B.range + 640)) return [Math.min(up, COMBAT.maxBonus), 90];
   return [Math.min(up, COMBAT.maxBonus), Math.min(down, COMBAT.maxCut)];
