@@ -1,5 +1,5 @@
 // The Slow: one thought at a time, for everybody inside one circle. A small body thinks fast; a scattered one falls apart.
-import { DATA, U, C, dist, near, mid, toward, worth, sec, INF, clamp } from './mind.js';
+import { DATA, TPS, U, C, dist, near, mid, toward, worth, sec, INF, clamp } from './mind.js';
 
 const wait = (r) => 2 * r / (DATA.LIGHT || 123);       // ticks light needs to cross a circle
 const ring = (list) => { const c = mid(list); let r = 0; for (const s of list) r = Math.max(r, dist(s, c) + (s.state === 'move' ? 1.6 + (s.age || 0) * 0.01 : 0)); return { ...c, r: r + 1.2 }; }; // who walks is no longer quite where the light shows it
@@ -40,13 +40,14 @@ export function slow(m) {
     const stale = list.filter((s) => { const j = m.job(s); return !(j.to && j.sig === 'go' && near(j.to, to, 2.5) && t - j.at < again); }); if (stale.length < Math.max(1, list.length * 0.5) || list.every((s) => near(s, to, 2.6))) return false; return say(w, list, 'go', to); };
   // --- somebody at our core or at a rope
   const post = [home, ...m.stars.filter((q) => q.by === m.p && q.state === 'winched')].map((h) => ({ h, f: m.foeAt(h, h === home ? 12 : 8, 200) })).filter((q) => q.f > 25).sort((a, b) => b.f - a.f)[0];
-  if (post && body.length && (post.h === home || post.f < my * 1.6)) { const x = foes.filter((q) => near(q, post.h, 12)).sort((a, b) => dist(a, post.h) - dist(b, post.h))[0]; go(85, body, x ? m.where(x, 30) : post.h, 140); return; }
   // --- ropes cost no thought, but whoever holds one is a limb: only what the body can keep in reach
-  if (!P.rush && (!end || m.left < 60)) {
-    const held = (q, s) => near(q, home, 11.5) || live.some((x) => x !== s && near(x, q, x.unit === 'root' ? 18 : 10.8)), early = t < sec(25) && L.lead, b = m.pickStar(body.filter((s) => !early || s.unit !== 'root'), end ? 6 : 19.5, early ? null : held);
+  const brief = (q, s) => (q.progMax - q.prog) / (DATA.WINCH.rate.slow * TPS) + Math.max(0, Math.min(...live.map((x) => (x === s ? INF : dist(x, q) - 10))) * 2) / 3 < 17; // a limb far out thinks for itself after twenty seconds: what is done sooner is no risk
+  if (!P.rush && (!end || m.left < 60) && !(post && body.length < 3)) {
+    const held = (q, s) => near(q, home, 11.5) || live.some((x) => x !== s && near(x, q, x.unit === 'root' ? 18 : 10.8)) || brief(q, s), early = t < sec(25) && L.lead, b = m.pickStar(body.filter((s) => !early || s.unit !== 'root'), end ? 6 : 19.5, early ? null : held);
     if (b) { m.pull(82, b); return; }
-    const far = !me.lines || me.lines.used === 0 ? m.pickStar(body, 40) : null; if (far && !end && !(b && early)) { go(75, body, toward(far.q, c, 3), 260); return; }
+    const far = !post && (!me.lines || me.lines.used === 0) ? m.pickStar(body, 40) : null; if (far && !end && !(b && early)) { go(75, body, toward(far.q, c, 3), 260); return; }
   }
+  if (post && body.length && (post.h === home || post.f < my * 1.6)) { const x = foes.filter((q) => near(q, post.h, 12)).sort((a, b) => dist(a, post.h) - dist(b, post.h))[0]; go(85, body, x ? m.where(x, 30) : post.h, 140); return; }
   if (!end || m.left < 60) m.heave(body, 9);
   // --- a star is coming down: the whole body, in time
   if (!end && body.length && L.lead) { const q = m.race(c, 2.3, 8); if (q) { go(74, body, q, 200); return; } }

@@ -107,7 +107,7 @@ export class App {
       const s = new Session({ mods: this.m, cfg: this.cfg }); if (K) { this.screens.show('joining'); if (!(await replay(s, K, k => this.screens.joined(k)))) { console.warn('[so] the kept match came out different, tick', s.view.tick, 'of', K.tick); this.starting = false; return this.lostMatch(); } }
       this.session = s; this.colors = s.colours; this.stage.style.setProperty('--mine', FCOL[s.faction]);
       if (this.r.setGame) this.r.setGame((this.m.maps.getMap && typeof this.cfg.map === 'string' && this.m.maps.getMap(this.cfg.map)) || s.game.map || null, { me: s.me, players: s.players, factions: s.players.map(p => p.faction), seed: this.cfg.seed, mission: this.cfg.mission || null }); this.perf.grace(4000);
-      this.screens.show(null); this.radioQ = []; this.radioUp = 0; this.doneAt = 0; this.input = new Input(this); this.hud = new Hud(this, $('hud')); this.overlay = new Overlay(this, $('ov')); this.teach = new Teach(this, progress.known); if (K && K.teach) { this.teach.steps = K.teach[0]; this.teach.done = new Set(K.teach[1]); } if (K && K.waits) this.input.waits = new Map(K.waits); this.resize(); s.onTick = v => this.onTick(v);
+      this.screens.show(null); this.radioQ = []; this.radioUp = 0; this.doneAt = 0; this.fired = false; this.input = new Input(this); this.hud = new Hud(this, $('hud')); this.overlay = new Overlay(this, $('ov')); this.teach = new Teach(this, progress.known); if (K && K.teach) { this.teach.steps = K.teach[0]; this.teach.done = new Set(K.teach[1]); } if (K && K.waits) this.input.waits = new Map(K.waits); this.resize(); s.onTick = v => this.onTick(v);
       this.homeView(s); if (K && K.cam) { const c = this.r.camera; c.zoom = K.cam[2]; c.jumpTo(K.cam[0], K.cam[1], true); } if (!K) { progress.matches++; saveProgress(); } if (this.liteNote) { this.liteNote = false; this.toast(t('app.lite')); } this.mood(0); this.wake(); this.keptAt = performance.now(); if (K || document.hidden) this.togglePause(true); this.light();
     } catch (e) { console.error('[so] start', e); this.end(); this.screens.show('title'); $('fatal').hidden = false; $('fatal').textContent = t('app.fail'); $('fatal').onclick = () => location.reload(); }
     this.starting = false;
@@ -136,7 +136,8 @@ export class App {
     if (v.tick % 20 === 0) this.mood(Math.min(1, s.mine().filter(q => q.state === 'fight').length * 0.45));
     for (const e of (v.events || []).filter(mine)) switch (e.type) {
       case 'standing': if (s.mine().some(q => q.id === e.squad)) O.word(e.x, e.y, t('then.' + e.then), col); break;
-      case 'land': if (e.owner === me && e.together > 1) O.word(e.x, e.y, t('hud.together', { n: e.together }), '#fff'); break;
+      case 'shot': if (e.owner === me || s.mine().some(q => q.id === e.target)) this.fired = true; break;
+      case 'land': if (e.owner === me && e.together > 1) this.know('together'), O.word(e.x, e.y, t('hud.together', { n: e.together }), '#fff'); break;
       case 'willDone': if (e.n) O.word(e.x, e.y, '×' + e.n, FCOL.slow); break;
       case 'starIn': if (e.owner === me) this.know('in'); if (e.owner !== me && s.cfg.mission) this.toast(t('hud.hauled')); if (e.owner === me) O.word(e.x, e.y, '+' + Math.round(e.mass * 20), '#ffd9b0'); break;
       case 'hookOn': if (e.owner === me) this.toast(t('hud.hookOn')); break;

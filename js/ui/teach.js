@@ -45,12 +45,13 @@ export class Teach {
     if (this.app.settings.hints && s.live && !this.steps.length && !this.told && s.faction === 'man' && !this.known.retreat && !this.app.input.ptrs.size && s.mine().some(q => q.unit !== 'flagship' && q.state === 'fight' && q.hp < q.hpMax * 0.55)) { this.told = true; this.home = now + 6000; this.app.hud.teach(t('teach.retreat')); return; } // the way out of a fight, said when it is needed
     const k = this.steps[0]; if (!k || !s.live || this.app.radioUp) { if (this.cur) { this.app.hud.teach(null); this.cur = null; } return; }
     if (!this.cur) { if (now - this.at < this.wait) return; if (this.done.has(k) && k !== 'far') return this.next(300); if (!this.can(k)) return; this.cur = k; this.at = now; }
+    if (this.app.cfg.lesson === undefined && now - this.at > AGAIN + 2 * ROUND) return this.next(900); /* in an ordinary match a hint is offered three times; in a lesson until it is done */
     if (this.seen(k)) { this.app.sound('confirm'); return this.next(900); }
     if (k === 'hooked' && now - this.at > 4000) { const f = s.view.cores.find(o => o.owner !== s.me && !o.out), near = f && s.mine().some(q => q.unit !== 'flagship' && (q.pending || (q.order && dist(q.order, f) < 3600) || dist(q, f) < 3600)); if (!near) { this.steps.unshift(...(s.mine().length > 4 ? ['hook'] : ['army', 'hook'])); this.done.delete('hook'); this.done.delete('army'); this.cur = null; this.at = now; this.wait = 0; return; } } // beaten back: once more
     if (this.app.input.ptrs.size) return; // nobody talks while the finger is busy
     const n = now - this.at, r = n < AGAIN ? 0 : (n - AGAIN) % ROUND, two = has('teach2.' + k) ? 'teach2.' + k : 'teach.' + k; this.app.hud.teach(n < 5500 ? t('teach.' + k) : n >= AGAIN && r < 5500 ? t(two) : null);
     // nothing in the picture to show it with: go where there is
-    if (n > 4000 && !WATCH.has(k) && !this.app.input.main && !this.app.follow && now - (this.app.movedAt || 0) > 2500 && now - (this.back || 0) > 4000 && !this.path(k)) {
+    if (n > 4000 && !this.app.fired && /* never once shots have been fired: then the eye belongs to the fight */ !WATCH.has(k) && !this.app.input.main && !this.app.follow && now - (this.app.movedAt || 0) > 2500 && now - (this.back || 0) > 4000 && !this.path(k)) {
       this.back = now; const c = s.core(), v = s.view, f = k === 'wait' && v.stars.find(o => o.state === 'falling'), q = k === 'far' ? s.mine().find(q => this.far(q)) : f ? { x: f.tx * 0.8 + (c ? c.x * 0.2 : 0), y: f.ty * 0.8 + (c ? c.y * 0.2 : 0) } : !HOME.has(k) && s.mine().find(q => q.unit !== 'flagship' && !q.pending), to = q || (c && { x: c.x * 0.86, y: c.y * 0.86 }); if (to) this.app.jump(to);
     }
   }
