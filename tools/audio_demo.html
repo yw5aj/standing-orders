@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>原令有效 · 听音台 / Standing Orders audio bench</title>
+<style>
+body{margin:0 auto;padding:16px 16px 60px;max-width:960px;background:#070a12;color:#e8ecf4;font:16px/1.5 system-ui,"Noto Sans SC",sans-serif}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:22px 0 8px;color:#aab4c8;font-weight:600}p{margin:4px 0;color:#aab4c8}
+.r{display:flex;flex-wrap:wrap;gap:8px}button{min-height:44px;padding:0 14px;background:#121826;border:1px solid #3a465e;border-radius:8px;color:#e8ecf4;font:inherit;cursor:pointer}
+button.on{background:#24406b;border-color:#7fa8e8}label{display:flex;gap:10px;align-items:center;margin:6px 0}input[type=range]{flex:1;min-width:0;height:36px}output{min-width:5em;text-align:right;font-variant-numeric:tabular-nums}
+#s{position:fixed;left:0;right:0;bottom:0;background:#0d1320;padding:8px 16px;font-size:13px;color:#aab4c8}
+</style></head><body>
+<h1>听音台 <small>Audio bench</small></h1><p>先点一首曲子。音乐在后台合成，头几秒可能没声。 Tap a piece first; music is synthesised in the background and may take a few seconds.</p>
+<h2>曲子 Pieces</h2><div class="r" id="scenes"></div>
+<h2>局势 Mood</h2><div class="r" id="moods"></div>
+<label>第几分钟 Minute<input type="range" id="min" min="0" max="10" step="0.25" value="0"><output id="mo">0:00</output></label>
+<label>音乐 Music<input type="range" id="vm" min="0" max="1" step="0.05" value="0.75"></label><label>音效 Effects<input type="range" id="vs" min="0" max="1" step="0.05" value="0.9"></label>
+<h2>演一遍 Play out</h2><div class="r" id="acts"></div>
+<h2>音效 Effects</h2><div class="r" id="fx"></div><div id="s">—</div>
+<script type="module">
+import { createAudio, mix } from '../js/audio/index.js';
+import * as score from '../js/audio/score.js';
+import * as effects from '../js/audio/effects.js';
+import * as kit from '../js/audio/kit.js';
+window.SO = { createAudio, mix, score, effects, kit };
+const $ = i => document.getElementById(i), cam = { x: 48 * 256, y: 27 * 256, zoom: 1 };
+let a = null, tick = 0, timer = 0, st = { intensity: 0, tide: 'flood', faction: null };
+const audio = () => { if (!a) { a = window.demo = createAudio(); a.unlock(); timer = setInterval(() => { if (st.faction) { tick++; step([]); } }, 50); } return a; };
+const step = ev => a.onEvents(ev, { tick, me: { index: 0 }, tide: { phase: st.tide } }, cam);
+const btn = (box, text, f) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => { audio(); f(b); }; $(box).append(b); return b; };
+const only = (box, b) => { for (const x of $(box).children) x.classList.toggle('on', x === b); };
+const S = [['标题 Title', 'title'], ['朔 Ebb', 'ebb'], ['望 Wane', 'wane'], ['弦 Chord', 'chord'], ['胜 Victory', 'win'], ['败 Defeat', 'lose'], ['停 Stop', 'silence']];
+for (const [t, n] of S) btn('scenes', t, b => { only('scenes', b); if (score.SETS[n] && n !== 'title') { tick = 0; $('min').value = 0; st.faction = n; a.scene('match', { faction: n }); a.setMood(st); } else { st.faction = null; a.scene(n); } });
+for (const [t, v] of [['平静 Calm', 0], ['紧张 Tense', 0.4], ['交战 Battle', 0.9]]) btn('moods', t, () => { st.intensity = v; a.setMood({ intensity: v }); }); // quietens only after 8 s, as in a match
+for (const [t, v] of [['涨潮 Flood', 'flood'], ['退潮 Ebb', 'ebb']]) btn('moods', t, () => { st.tide = v; tick++; step([{ type: 'tideTurn', phase: v }]); });
+$('min').oninput = e => { tick = Math.max(tick % 1, e.target.value * 1200 | 0); if (a) step([]); };
+$('vm').oninput = e => audio().setVolume({ music: +e.target.value }); $('vs').oninput = e => audio().setVolume({ sfx: +e.target.value });
+const shots = (n, gap, f = i => ['slinger', 'thrower', 'arbalest', 'warden', 'ferry', 'tinder'][i % 6]) => { for (let i = 0; i < n; i++) setTimeout(() => { tick++; step([{ type: 'shot', unit: f(i), x: cam.x + (Math.random() - .5) * 8000, y: cam.y + (Math.random() - .5) * 3000 }, { type: 'hit', x: cam.x, y: cam.y }]); }, i * gap); };
+btn('acts', '轨道打击，20 秒 Strike, 20 s', () => { if (!st.faction) { st.faction = 'ebb'; a.setMood(st); } const t0 = tick; step([]); tick++; step([{ type: 'strikeCalled', p: 0, at: t0 + 400 }]); const w = setInterval(() => { if (tick >= t0 + 400) { clearInterval(w); tick++; step([{ type: 'strikeLand', p: 0, x: cam.x, y: cam.y }]); } }, 25); });
+btn('acts', '断联，5 秒后接回 Lost, then back', () => { tick++; step([{ type: 'linkLost', owner: 0 }]); setTimeout(() => { tick++; step([{ type: 'linkBack', owner: 0 }]); }, 5000); });
+btn('acts', '一场混战 A brawl', () => shots(60, 90));
+btn('acts', '漩涡 Vortex', () => { tick++; step([{ type: 'abilityCast', ability: 'vortex', p: 0, x: cam.x, y: cam.y }]); });
+for (const n of Object.keys(effects.VARIANTS)) btn('fx', n, () => a.play(n));
+$('min').addEventListener('input', () => 0);
+setInterval(() => { const m = tick / 1200; $('mo').textContent = `${m | 0}:${String((tick / 20 | 0) % 60).padStart(2, '0')}`; if (a) { const r = a.ready; $('s').textContent = `已合成 ${r.bank}，排队 ${r.waiting} · ${r.set || '—'} ${r.state} · ${Object.entries(r.stems).filter(x => x[1] !== null).map(x => x[0]).join(' + ')} · 主线程最长一段 ${r.worst.toFixed(0)} ms (${r.where})`; } }, 300);
+</script></body></html>

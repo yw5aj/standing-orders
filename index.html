@@ -2,31 +2,31 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#070a12">
-<title>Standing Orders</title>
-<style>
-html,body{margin:0;height:100%;background:#070a12;color:#e8ecf4;font-family:system-ui,-apple-system,"Noto Sans SC","PingFang SC",sans-serif}
-canvas{position:fixed;inset:0;width:100%;height:100%}
-main{position:relative;min-height:100%;box-sizing:border-box;padding:24px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
-h1{font-weight:600;letter-spacing:.06em;font-size:clamp(28px,7vw,56px);margin:0 0 16px}
-p{margin:4px 0;line-height:1.6;color:#aab4c8;max-width:34em}
-button{position:fixed;top:max(12px,env(safe-area-inset-top));right:16px;min-width:48px;height:48px;background:none;border:1px solid #3a465e;border-radius:8px;color:#e8ecf4;font-size:16px}
-</style>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#0e1c25">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="原令有效 / Standing Orders">
+<title>原令有效 Standing Orders</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<canvas id="c"></canvas>
-<button id="b"></button>
-<main><h1>Standing Orders</h1><p id="t"></p><p id="s"></p></main>
+<div id="stage">
+<canvas id="gl" data-g="map"></canvas>
+<canvas id="ov"></canvas>
+<div id="hud" hidden></div>
+<div id="screen"></div>
+<div id="rot" hidden></div>
+</div>
+<div id="fatal" hidden></div>
 <script>
-const T={zh:["喊不到他们的时候，他们按你最后的命令打。","正在制作中","EN"],en:["When you can't reach them, they fight on your last order.","In development","中文"]};
-let l;try{l=localStorage.getItem("so.lang")}catch(e){}
-l=T[l]?l:(navigator.language||"").startsWith("zh")?"zh":"en";
-const $=i=>document.getElementById(i);
-function show(){document.documentElement.lang=l==="zh"?"zh-CN":"en";$("t").textContent=T[l][0];$("s").textContent=T[l][1];$("b").textContent=T[l][2]}
-$("b").onclick=()=>{l=l==="zh"?"en":"zh";try{localStorage.setItem("so.lang",l)}catch(e){}show()};
-function stars(){const c=$("c"),d=devicePixelRatio||1,w=c.width=innerWidth*d,h=c.height=innerHeight*d,g=c.getContext("2d");for(let i=0;i<260;i++){g.fillStyle=`rgba(210,222,255,${.15+Math.random()*.6})`;const r=(Math.random()**3*1.4+.4)*d;g.beginPath();g.arc(Math.random()*w,Math.random()*h,r,0,7);g.fill()}}
-addEventListener("resize",stars);stars();show();
+// Runs even if every module fails: a dead page always says so, in both languages.
+(function(){var shown=false;function f(){if(shown||window.__soUp)return;shown=true;var e=document.getElementById("fatal");e.hidden=false;e.textContent="没能启动，点这里重开。 Could not start. Tap to reopen.";e.onclick=function(){location.reload()}}
+window.addEventListener("error",function(e){if(e.target&&e.target.tagName==="SCRIPT")f()},true);setTimeout(f,15000)})();
 </script>
+<script type="module" src="js/ui/main.js"></script>
 </body>
 </html>

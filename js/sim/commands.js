@@ -1,0 +1,325 @@
+// The only door into the simulation: canDo says whether, perform does it, apply routes it (all squads, couriers, queues).
+import { UNITS, ABILITIES, FACTION_ABILITIES, FACTIONS, ROSTER, STANCES, LANES, ECON, TECH, LEVEL, LINK, LINE, STRIKE, SCOUT, MORALE, CARGO, BURN, FOCUS, TIDE, END, S, D } from './data.js';
+import { squadOf, structOf, emit, foe, navKind, newStruct, squadPower, d2, dist, idiv, clamp, isFlood, has } from './core.js';
+import { snap, NAV } from './nav.js';
+import { giveOrder, homeOf, busy } from './squads.js';
+import { covered, sendCourier, cutLine, seesCell } from './link.js';
+import { capOf, powerOf, slotsOf, pay } from './economy.js';
+import { doCast, factionCast, callStrike, slingWay } from './powers.js';
+
+const no = (reason) => ({ ok: false, reason });
+const YES = { ok: true };
+const SQUAD_CMDS = new Set(['move', 'retreat', 'stance', 'focusFire', 'ability', 'load', 'land', 'pickup', 'tideOrder']);
+const ALL_OK = new Set(['move', 'retreat', 'stance', 'focusFire', 'tideOrder']);
+const TIDE_OK = new Set(['move', 'retreat', 'stance', 'ability', 'land', 'load', 'pickup', 'focusFire']);
+const LANE_OF = { buy: 'army', upgrade: 'army', claim: 'expand', buildRelay: 'expand', tech: 'tech' };
+const isInt = (v) => typeof v === 'number' && Number.isInteger(v);
+const isPt = (g, c) => c && isInt(c.x) && isInt(c.y) && c.x >= 0 && c.y >= 0 && c.x < g.map.w * 256 && c.y < g.map.h * 256;
+
+export function costOf(g, p, c) {
+  switch (c.type) {
+    case 'buy': return UNITS[c.unit] ? UNITS[c.unit].power : 0;
+    case 'upgrade': { const s = squadOf(g, c.squad); return s && s.level < 3 ? ECON.upgrade[s.level - 1] : 0; }
+    case 'claim': return ECON.claim;
+    case 'buildRelay': return ECON.relay;
+    case 'tech': return TECH.cost[c.fork] || 0;
+    default: return 0;
+  }
+}
+const money = (g, p, c, fromQueue) => {
+  const lane = LANE_OF[c.type], pl = g.players[p];
+  if (!fromQueue && pl.queue[lane].length) return pl.queue[lane].length >= ECON.queueMax ? no('queueFull') : { ok: true, queued: true };
+  if (pl.lanes[lane] >= costOf(g, p, c) * 100) return YES;
+  return !fromQueue && pl.queue[lane].length >= ECON.queueMax ? no('queueFull') : { ok: true, queued: true };
+};
+const mine = (g, p, id) => { const s = squadOf(g, id); return s && s.p === p ? s : null; };
+
+export function canDo(g, p, c, fromQueue = false) {
+  const pl = g.players[p], t = g.tick;
+  if (g.result) return no('gameOver');
+  if (!pl || !c || typeof c.type !== 'string') return no('bad');
+  if (c.squad === 'all') {
+    if (!ALL_OK.has(c.type) && c.type !== 'faction') return no('bad');
+    if (c.type !== 'faction') {
+      let r = no('noSquad');
+      for (const s of g.squads) if (s.p === p) { const q = canDo(g, p, { ...c, squad: s.id }); if (q.ok) return q; r = q; }
+      return r;
+    }
+  }
+  let sq = null;
+  if (SQUAD_CMDS.has(c.type)) {
+    sq = mine(g, p, (c.type === 'land' || c.type === 'pickup') ? c.transport : c.squad);
+    if (!sq) return no('noSquad');
+    if (!sq.linked) { if (sq.cour) return no('courierBusy'); } // beyond this the player cannot know more: let the courier find out
+    else if (c.type !== 'stance' && c.type !== 'tideOrder' && sq.order && sq.order.type === 'burn') return no('burning');
+  }
+  const known = !sq || sq.linked;
+  switch (c.type) {
+    case 'move': {
+      if (!Array.isArray(c.path) || !c.path.length || c.path.length > 12 || !c.path.every((q) => isPt(g, q))) return no('bad');
+      if (c.mode !== undefined && !['attack', 'move', 'burn'].includes(c.mode)) return no('bad');
+      if (c.mode === 'burn') {
+        if (pl.faction !== 'wane') return no('wrongFaction');
+        const e = c.path[c.path.length - 1]; if (known && dist(sq.x, sq.y, e.x, e.y) < BURN.minDist) return no('tooNear');
+      }
+      if (!known) return YES;
+      if (sq.inTr) return no('cargo');
+      if (sq.sling) return no('inFlight');
+      if (sq.routTo > t && c.mode !== 'move') return no('routed');
+      return YES;
+    }
+    case 'retreat': return known && sq.inTr ? no('cargo') : known && sq.sling ? no('inFlight') : YES;
+    case 'stance': return STANCES.includes(c.stance) ? YES : no('bad');
+    case 'focusFire': {
+      const e = squadOf(g, c.target), st = e ? null : structOf(g, c.target);
+      if (st) { if (st.p !== foe(p) || !(pl.memS[st.id] || st.kind === 'core')) return no('noTarget'); } else if (!e || e.p === p || !pl.mem[c.target]) return no('noTarget');
+      if (known && sq.inTr) return no('cargo');
+      if (known && sq.routTo > t) return no('routed');
+      return YES;
+    }
+    case 'ability': {
+      const A = ABILITIES[UNITS[sq.unit].ability];
+      if (A.aim === 'point' && !isPt(g, c)) return no('bad');
+      if (sq.cdA > t && known) return no('cooldown');
+      if (!known) return YES;
+      if (sq.routTo > t) return no('routed');
+      if (busy(g, sq)) return no('regroup');
+      if (sq.sling) return no('inFlight');
+      if (UNITS[sq.unit].ability === 'flash' && sq.units.length < 2) return no('tooFew');
+      return YES;
+    }
+    case 'load': {
+      const tr = mine(g, p, c.transport);
+      if (!tr || !UNITS[tr.unit].transport) return no('noTransport');
+      if (UNITS[sq.unit].transport) return no('bad');
+      if (!known) return YES;
+      if (sq.inTr) return no('cargo');
+      if (tr.cargo) return no('full');
+      if (sq.routTo > t) return no('routed');
+      return YES;
+    }
+    case 'land': {
+      if (!UNITS[sq.unit].transport) return no('noTransport');
+      if (!isPt(g, c)) return no('bad');
+      if (known && !sq.cargo && !sq.miners) return no('noCargo');
+      return YES;
+    }
+    case 'pickup': {
+      if (!UNITS[sq.unit].transport) return no('noTransport');
+      if (c.well !== undefined) { const w = structOf(g, c.well); if (!w || w.p !== p || w.kind !== 'well' || w.miners <= 0) return no('noTarget'); return known && sq.miners ? no('full') : YES; }
+      const s = mine(g, p, c.squad);
+      if (!s || s === sq || UNITS[s.unit].transport) return no('noTarget');
+      if (known && sq.cargo) return no('full');
+      if (s.linked && s.inTr) return no('cargo');
+      return YES;
+    }
+    case 'tideOrder': {
+      if (pl.faction !== 'ebb') return no('wrongFaction');
+      if (c.order === null) return YES;
+      if (!c.order || !TIDE_OK.has(c.order.type)) return no('bad');
+      return YES;
+    }
+    case 'faction': return canFaction(g, p, c);
+    case 'strike': {
+      if (!g.opt.strike) return no('notOpen');
+      if (!isPt(g, c)) return no('bad');
+      if (t < STRIKE.open) return no('notOpen');
+      return pl.strikeAt > t ? no('cooldown') : YES;
+    }
+    case 'priority': return LANES.includes(c.lane) ? YES : no('bad');
+    case 'buy': {
+      const U = UNITS[c.unit];
+      if (!U || U.faction !== pl.faction) return no('bad');
+      if (g.opt.units5 === false) return no('notOpen');
+      if (slotsOf(g, p) >= ECON.maxSquads) return no('slots');
+      if (powerOf(g, p) + U.power > capOf(g, p)) return no('cap');
+      return money(g, p, c, fromQueue);
+    }
+    case 'upgrade': {
+      const s = mine(g, p, c.squad);
+      if (!s) return no('noSquad');
+      if (!s.linked) return no('lost');
+      if (s.level >= 3) return no('maxLevel');
+      if (s.inTr) return no('cargo');
+      const add = squadPower(s.unit, s.level + 1) - squadPower(s.unit, s.level);
+      if (powerOf(g, p) + add > capOf(g, p)) return no('cap');
+      return money(g, p, c, fromQueue);
+    }
+    case 'disband': { const s = mine(g, p, c.squad); return !s ? no('noSquad') : !s.linked ? no('lost') : s.cargo || s.inTr ? no('cargo') : YES; }
+    case 'claim': {
+      const w = structOf(g, c.well);
+      if (!w || w.kind !== 'well') return no('noTarget');
+      const known2 = seesCell(g, p, w.x, w.y) || w.p === p ? w : pl.memS[w.id];
+      if (known2 && known2.p >= 0) return no('taken');
+      if ((known2 ? known2.ruin : 0) > t) return no('ruined');
+      if (pl.queue.expand.some((q) => q.type === 'claim' && q.well === c.well) && !fromQueue) return no('taken');
+      let near = covered(g, p, w.x, w.y);
+      for (const s of g.squads) if (s.p === p && !s.dead && s.linked && d2(s.x, s.y, w.x, w.y) < ECON.claimReach * ECON.claimReach) near = true;
+      if (!near) return no('noLink');
+      if (g.squads.some((e) => e.p !== p && !e.inTr && !e.dead && pl.mem[e.id] && pl.mem[e.id].tick >= g.fogTick && d2(e.x, e.y, w.x, w.y) < ECON.claimSafe * ECON.claimSafe)) return no('enemyNear');
+      if (w.p >= 0) return no('taken');
+      return money(g, p, c, fromQueue);
+    }
+    case 'buildRelay': {
+      if (!isPt(g, c)) return no('bad');
+      let n = 0, reach = false;
+      for (const s of g.structs) {
+        if (s.p === p && s.kind === 'relay' && !s.temp) n++;
+        if (s.kind !== 'gate' && s.kind !== 'centre' && (s.p === p || s.kind === 'well') && d2(s.x, s.y, c.x, c.y) < ECON.relayGap * ECON.relayGap) return no('tooNear');
+        if (s.p === p && s.conn) {
+          const r = pl.faction === 'chord' ? idiv(LINE.span[s.kind] * (has(g, p, 'longSpan') ? TECH.fx.longSpan.range : 100), 100) : s.lr + ECON.relayReach;
+          if (d2(s.x, s.y, c.x, c.y) <= r * r) reach = true;
+        }
+      }
+      if (n >= ECON.relayMax) return no('full');
+      if (!reach) return no('noLink');
+      const q = snap(g._nav, NAV.ground, c.x, c.y); if (d2(q.x, q.y, c.x, c.y) > D(2) * D(2)) return no('unreachable');
+      for (const a of pl.relayAgain) if (a.at > t && d2(a.x, a.y, c.x, c.y) < D(3) * D(3)) return no('cooldown');
+      return money(g, p, c, fromQueue);
+    }
+    case 'tech': {
+      if (c.fork !== 0 && c.fork !== 1) return no('bad');
+      if (!TECH.forks[pl.faction][c.fork].includes(c.choice)) return no('bad');
+      if (!g.opt.tech || t < TECH.open[c.fork]) return no('notOpen');
+      if (pl.tech[c.fork]) return no('taken');
+      if (!fromQueue && pl.queue.tech.some((q) => q.fork === c.fork)) return no('taken');
+      return money(g, p, c, fromQueue);
+    }
+    case 'cutLine': {
+      const l = g.lines.find((q) => q.id === c.line);
+      return !l || l.p !== p ? no('noTarget') : l.down > t ? no('cooldown') : YES;
+    }
+    case 'scout': return !isPt(g, c) ? no('bad') : pl.scout.state === 'dead' ? no('cooldown') : YES;
+    case 'steady': {
+      const s = mine(g, p, c.squad);
+      if (!s) return no('noSquad');
+      if (!s.linked) return no('lost');
+      return pl.focus < MORALE.steadyFocus ? no('focus') : YES;
+    }
+    case 'slowmo': return c.on && pl.focus < FOCUS.min && !pl.slow ? no('focus') : YES;
+    case 'cancel': return LANES.includes(c.lane) ? YES : no('bad');
+    case 'ceasefire': return YES;
+    default: return no('bad');
+  }
+}
+function canFaction(g, p, c) {
+  const pl = g.players[p], F = FACTION_ABILITIES[pl.faction][c.slot], t = g.tick;
+  if (!F) return no('bad');
+  const st = pl.fac[c.slot];
+  if (F.charges && st.left <= 0) return no('charges');
+  if (st.at > t) return no('cooldown');
+  switch (F.id) {
+    case 'earlyTide': return g.tide.at - t <= TIDE.warn ? no('tooNear') : YES;
+    case 'fallBack': return g.squads.some((s) => s.p === p && s.linked && !s.dead) ? YES : no('noSquad');
+    case 'burnDown': {
+      const s = structOf(g, c.target);
+      if (!s || s.p !== p || !s.done || !['well', 'relay', 'tech'].includes(s.kind) || s.temp) return no('noTarget');
+      if (c.choice !== undefined && c.choice !== 'cash' && c.choice !== 'troops') return no('bad');
+      if (c.choice === 'troops') {
+        if (slotsOf(g, p) >= ECON.maxSquads) return no('slots');
+        if (powerOf(g, p) + UNITS[F.unit].power > capOf(g, p) + ECON.overCap) return no('cap');
+      }
+      return YES;
+    }
+    case 'sacrifice': {
+      const a = mine(g, p, c.squad), b = mine(g, p, c.target);
+      if (!a || !b || a === b) return no('noSquad');
+      if (!a.linked || !b.linked) return no('lost');
+      if (a.cargo || a.inTr || b.inTr) return no('cargo');
+      return YES;
+    }
+    case 'sling': {
+      const s = mine(g, p, c.squad);
+      if (!s) return no('noSquad');
+      if (!s.linked) return no('lost');
+      if (s.sling || s.routTo > t || s.inTr) return no('regroup');
+      return slingWay(g, p, s, c.target) ? YES : no('noLine');
+    }
+    case 'overload': {
+      const s = structOf(g, c.target);
+      if (!s || s.p !== p || !s.done || !s.conn || (s.kind !== 'well' && s.kind !== 'relay')) return no('noTarget');
+      return s.over > t ? no('cooldown') : YES;
+    }
+  }
+  return no('bad');
+}
+
+// ---------------------------------------------------------------- doing it (canDo has said yes)
+export function perform(g, p, c) {
+  const pl = g.players[p], sq = c.squad !== undefined ? squadOf(g, c.squad) : null, cost = costOf(g, p, c);
+  if (cost) { pay(g, p, LANE_OF[c.type], cost); pl.stats.spent += cost * 100; }
+  switch (c.type) {
+    case 'move': {
+      const kind = navKind(g, sq); let fx = sq.x, fy = sq.y;
+      const path = c.path.map((q) => { const r = snap(g._nav, kind, q.x, q.y, fx, fy); return r; });
+      giveOrder(g, sq, { type: c.mode || 'attack', path, i: 0 }); break;
+    }
+    case 'retreat': giveOrder(g, sq, { type: 'retreat', path: [homeOf(g, sq)], i: 0 }); break;
+    case 'stance': sq.stance = c.stance; if (sq.tac === 'break') { sq.tac = 'none'; sq.home = null; } break;
+    case 'focusFire': {
+      const e = squadOf(g, c.target) || structOf(g, c.target), m = pl.mem[c.target], at = m && !seesCell(g, p, e.x, e.y) ? m : e;
+      giveOrder(g, sq, { type: 'attack', path: [snap(g._nav, navKind(g, sq), at.x, at.y, sq.x, sq.y)], i: 0 }); sq.focus = c.target; break;
+    }
+    case 'ability': {
+      const A = ABILITIES[UNITS[sq.unit].ability];
+      if (sq.inTr) { sq.landCast = { x: c.x | 0, y: c.y | 0 }; break; }
+      if (A.aim === 'point' && UNITS[sq.unit].ability !== 'dash' && dist(sq.x, sq.y, c.x, c.y) > A.range && !sq.rooted) {
+        giveOrder(g, sq, { type: 'cast', path: [snap(g._nav, navKind(g, sq), c.x, c.y, sq.x, sq.y)], i: 0, cx: c.x, cy: c.y }); break;
+      }
+      doCast(g, sq, c.x, c.y); break;
+    }
+    case 'load': giveOrder(g, sq, { type: 'board', t: c.transport }); { const tr = squadOf(g, c.transport); if (tr.linked && tr.order && tr.order.auto) giveOrder(g, tr, null); } break;
+    case 'land': { const tr = squadOf(g, c.transport), q = snap(g._nav, NAV.ground, c.x, c.y); giveOrder(g, tr, { type: 'land', path: [q], i: 0 }); break; }
+    case 'pickup': { const tr = squadOf(g, c.transport); giveOrder(g, tr, { type: 'pickup', t: c.well !== undefined ? 0 : c.squad, w: c.well !== undefined ? c.well : 0, home: c.home !== false }); break; }
+    case 'tideOrder': sq.tideOrder = c.order ? JSON.parse(JSON.stringify(c.order)) : null; break;
+    case 'faction': factionCast(g, p, c); break;
+    case 'strike': callStrike(g, p, c.x, c.y); break;
+    case 'priority': pl.priority = c.lane; break;
+    case 'buy': pl.training.push({ unit: c.unit, at: g.tick + ECON.train }); break;
+    case 'upgrade': {
+      const old = LEVEL.hp[sq.level - 1]; sq.level++;
+      sq.max = UNITS[sq.unit].n[sq.level - 1];
+      for (const u of sq.units) u.hp = idiv(u.hp * LEVEL.hp[sq.level - 1], old);
+      emit(g, 'upgraded', { squad: sq.id, level: sq.level, x: sq.x, y: sq.y }, p); break;
+    }
+    case 'disband': { sq.gone = true; if (sq.rooted) { const st = structOf(g, sq.rooted); if (st) g.structs.splice(g.structs.indexOf(st), 1); g.linkDirty = true; } for (const u of sq.units) g._un.delete(u.id); sq.units.length = 0; g.squads.splice(g.squads.indexOf(sq), 1); g._sq.delete(sq.id); break; }
+    case 'claim': { const w = structOf(g, c.well); w.p = p; w.done = false; w.prog = 0; w.hp = w.hpMax; w.miners = 0; break; }
+    case 'buildRelay': { const q = snap(g._nav, NAV.ground, c.x, c.y); newStruct(g, 'relay', p, q.x, q.y, { done: false }); break; }
+    case 'tech': {
+      const at = g.map.techSites[p][c.fork] || g.map.starts[p];
+      const st = newStruct(g, 'tech', p, at.x, at.y, { done: false, tech: c.choice, fork: c.fork });
+      pl.tech[c.fork] = { id: c.choice, done: false, st: st.id }; break;
+    }
+    case 'cutLine': pl.cutting = true; cutLine(g, g.lines.find((q) => q.id === c.line), 'self'); g.relinkNow = true; break;
+    case 'scout': { const sc = pl.scout, core = structOf(g, pl.core); if (sc.state === 'home') { sc.x = core.x; sc.y = core.y; sc.hp = SCOUT.hp; sc.dmg = 0; } sc.state = 'out'; sc.tx = c.x; sc.ty = c.y; break; }
+    case 'steady': pl.focus -= MORALE.steadyFocus; sq.morale = Math.min(MORALE.max, sq.morale + MORALE.steady); sq.shake = 0; if (sq.routTo > g.tick) { sq.routTo = g.tick; } break;
+    case 'slowmo': pl.slow = !!c.on; break;
+    case 'cancel': pl.queue[c.lane].length = 0; break;
+    case 'ceasefire': pl.ceasefire = !!c.on; emit(g, 'ceasefire', { owner: p, on: !!c.on }); break;
+  }
+}
+const refuse = (g, p, c, reason) => emit(g, 'rejected', { command: c.type, reason, squad: c.squad === undefined ? -1 : c.squad }, p);
+const freeze = (c) => JSON.parse(JSON.stringify(c));
+
+export function apply(g, p, c, carried = false) {
+  if (!c || typeof c.type !== 'string') return;
+  if (c.squad === 'all' && ALL_OK.has(c.type)) {
+    let any = false;
+    for (const s of g.squads.slice()) if (s.p === p) { const one = { ...c, squad: s.id }; if (canDo(g, p, one).ok) { any = true; apply(g, p, one, carried); } }
+    if (!any) refuse(g, p, c, canDo(g, p, c).reason || 'noSquad');
+    return;
+  }
+  const lead = c.type === 'land' || c.type === 'pickup' ? 'transport' : 'squad';
+  const sq = SQUAD_CMDS.has(c.type) ? squadOf(g, c[lead]) : null;
+  if (carried && sq && sq.linked === false) { // a courier delivers in person: judge the command as if in link
+    sq.linked = true; const r = canDo(g, p, c); sq.linked = false;
+    if (r.ok) perform(g, p, c); else refuse(g, p, c, r.reason);
+    return;
+  }
+  const r = canDo(g, p, c);
+  if (!r.ok) { refuse(g, p, c, r.reason); return; }
+  if (sq && !sq.linked) { sendCourier(g, sq, freeze(c)); return; }
+  if (r.queued) { g.players[p].queue[LANE_OF[c.type]].push(freeze(c)); emit(g, 'queued', { command: c.type }, p); return; }
+  perform(g, p, c);
+}
+export { FACTIONS, ROSTER, LINK, CARGO, END, S, clamp, isFlood };

@@ -28,3 +28,11 @@ createAudio() -> {unlock(), onEvents(events, view, camera), setMood({intensity, 
 
 ## js/story/ (owner: story)
 missions.js: {id, map, players, start, win(gameView), triggers[]}; deterministic triggers run inside the sim via game.mission; radio lines are i18n keys.
+
+# Sim details (published by the sim owner; the shapes below are what js/sim really returns)
+Unit ids. ebb: warden (礁卫 heavy), slinger (梭手 ranged), ferry (渡贝 fast+transport), caller (唤流者 special, vortex), leviathan (堤兽 siege). wane: hulk (殉炉者 heavy), thrower (投炭手 ranged), tinder (火绒 fast), stripper (拆骨匠 special), furnace (炉车 siege). chord: piler (桩兵 heavy), arbalest (线弩 ranged), glider (滑梭 fast), mender (修络师 special), bell (响钟车 siege). Plus type `scout` in view.units.
+Exports of js/sim/index.js: createGame, step, hash, view, canDo, getMap(id), MAPS (ids). All numbers: js/sim/data.js (UNITS, ROSTER, ABILITIES[UNITS[x].ability], FACTION_ABILITIES[faction][slot], TECH.forks[faction][fork], STRIKE...). `aim` there says how to aim: self | point | none | structure | squad | node.
+Player index p = 0 or 1. Ids: squads, units, structures and lines are numbers, stable for life. Events are only those of the last step: call view() after every step (or collect events). view() objects are fresh; fog is shared and must not be written.
+Extra commands: slowmo{on} (view.me.slow; the UI runs the sim clock at 0.3x while it is true; the sim drains and refills view.me.focus), cancel{lane} (drop the queue of a lane), faction{slot, squad, target, x, y, choice} (wane burnDown: target = structure id, choice 'cash'|'troops'; sacrifice: squad dies, target = squad id that frenzies; chord sling: squad + target = structure id; overload: target = structure id), pickup{transport, well} (take the miners away), tideOrder{squad, order:{type:'move'|'retreat'|'stance'|'ability'|'land'..., ...}} (order null clears), steady costs focus.
+Spending: each lane has its own purse. buy/upgrade use army, claim/buildRelay use expand, tech uses tech. A command that is legal but not yet affordable is queued (max 3 per lane) and runs when the purse is full enough; canDo then says {ok:true, queued:true}.
+Terrain: 0 low, 1 high, 2 cliff (nobody), 3 deep (hover units only; crossing it drained is slow).

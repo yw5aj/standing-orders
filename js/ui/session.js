@@ -1,0 +1,83 @@
+// One match: owns the game object, the fixed 20 Hz clock, the command queue, focus and undo. Frame rate never reaches the sim.
+export const TICK_MS = 50, SLOW = 0.3;
+const TRIANGLE = { fast: 'ranged', ranged: 'heavy', heavy: 'fast' };
+
+export class Session {
+  constructor({ mods, cfg, settings }) {
+    this.m = mods; this.cfg = cfg; this.data = mods.data || {}; this.me = 0;
+    const players = cfg.mission && cfg.mission.players ? cfg.mission.players.map(p => ({ ...p })) : [{ faction: cfg.me, controller: 'human', team: 0 }, { faction: cfg.foe, controller: 'bot', team: 1 }];
+    const h = players.findIndex(p => p.controller !== 'bot'); this.me = h < 0 ? 0 : h;
+    this.players = players;
+    const options = { units: settings.units, link: settings.link, fear: settings.fear };
+    const map = cfg.mission && cfg.mission.map !== undefined ? cfg.mission.map : cfg.map;
+    this.game = mods.sim.createGame({ seed: cfg.seed, map, players, options, mission: cfg.mission || null });
+    this.bots = [];
+    players.forEach((p, i) => { if (i !== this.me && !p.passive) this.bots[i] = mods.bot.createBot({ faction: p.faction, level: p.level || cfg.level || 1, style: p.style, seed: cfg.seed + i * 7919, apm: p.apm }); });
+    this.queue = []; this.log = []; this.acc = 0; this.paused = false; this.slow = false; this.focus = 1; this.undo = null; this.claims = new Map(); this.onTick = null; this.lastEvt = -1;
+    this.view = this.prev = mods.sim.view(this.game, this.me);
+    this.rates = this.data.FOCUS || { max: 1000, regen: 2, slow: 10, min: 100 };
+  }
+  get faction() { return this.players[this.me].faction; }
+  get simFocus() { return this.view.me && typeof this.view.me.focus === 'number' ? this.view.me.focus / this.rates.max : null; }
+  get focusNow() { return this.simFocus ?? this.focus; }
+  mine() { return this.view.squads.filter(s => s.owner === this.me); }
+  squad(id) { return this.view.squads.find(s => s.id === id); }
+  unit(id) { return (this.data.UNITS && this.data.UNITS[id]) || { cls: id }; }
+  role(id) { return this.unit(id).cls || id; }
+  roleIcon(id) { const r = this.role(id); return r === 'special' ? 'caster' : r; }
+  matchup(a, b) { const x = this.role(a), y = this.role(b); return TRIANGLE[x] === y ? 1 : TRIANGLE[y] === x ? -1 : 0; }
+  /** Slow motion lives in the sim (it costs focus there); the clock here only follows it. */
+  setSlow(on) { if (this.simFocus !== null) { const r = this.issue({ type: 'slowmo', on }); if (!r.ok) return r; } this.slow = on; this.slowAt = this.view.tick; return { ok: true }; }
+  over() { return !!this.view.result; }
+
+  can(cmd) {
+    if (this.paused) return { ok: false, reason: 'paused' };
+    if (this.over()) return { ok: false, reason: 'over' };
+    try { const r = this.m.sim.canDo && this.m.sim.canDo(this.game, this.me, { p: this.me, ...cmd }); return r === undefined ? { ok: true } : r; } catch (e) { console.warn('[so] canDo', cmd, e); return { ok: true }; }
+  }
+  /** Queue a command for the very next tick. undoWith: commands that put things back within one second. */
+  issue(cmd, undoWith) {
+    const r = this.can(cmd); if (!r.ok) return r;
+    this.queue.push({ p: this.me, ...cmd }); this.log.push([this.view.tick, cmd]);
+    if (cmd.squad !== undefined && cmd.type !== 'claim' && cmd.type !== 'stance') this.claims.delete(cmd.squad);
+    if (undoWith) this.undo = { until: performance.now() + 1000, cmds: undoWith };
+    return r;
+  }
+  takeUndo() { const u = this.undo; this.undo = null; if (!u || performance.now() > u.until || this.paused) return false; for (const c of u.cmds) this.queue.push({ p: this.me, ...c }); return true; }
+  /** What would restore this squad's current orders. */
+  restore(s) {
+    const o = s.order;
+    if (o && o.type === 'retreat') return [{ type: 'retreat', squad: s.id }];
+    let path = o && (o.path || (o.x !== undefined ? [{ x: o.x, y: o.y }] : null)); if (path && o.i > 0) path = path.slice(o.i);
+    if (path && path.length) { const e = path[path.length - 1]; if (o.type === 'land') return [{ type: 'land', transport: s.id, x: e.x, y: e.y }]; return [{ type: 'move', squad: s.id, path: path.map(p => ({ x: p.x, y: p.y })).slice(-12), mode: (o.mode || o.type) === 'move' ? 'move' : 'attack' }]; }
+    return [{ type: 'move', squad: s.id, path: [{ x: s.x, y: s.y }], mode: 'move' }];
+  }
+
+  /** Advance by real milliseconds. Returns the interpolation factor. */
+  advance(ms) {
+    if (this.paused || this.view.result) return 1;
+    if (this.slow && this.simFocus === null && this.focusNow <= 0.002) this.slow = false;
+    this.acc += Math.min(ms, 250) * (this.slow ? SLOW : 1);
+    let n = 0;
+    while (this.acc >= TICK_MS && n < 5) { this.tick(); this.acc -= TICK_MS; n++; if (this.view.result) break; }
+    if (n === 5 && this.acc > TICK_MS) this.acc = 0; // slow phone: the match runs slower, never differently
+    if (this.simFocus === null) { const r = this.rates; this.focus = Math.max(0, Math.min(1, this.focus + (this.slow ? -r.slow : r.regen) * (ms / TICK_MS) / r.max)); }
+    return Math.min(1, this.acc / TICK_MS);
+  }
+  tick() {
+    const cmds = this.queue; this.queue = [];
+    for (let i = 0; i < this.players.length; i++) if (this.bots[i]) {
+      try { const out = this.bots[i].think(this.m.sim.view(this.game, i)) || []; for (const c of out) cmds.push({ ...c, p: i }); } catch (e) { if (!this.botDead) console.error('[so] bot', e); this.botDead = true; }
+    }
+    this.m.sim.step(this.game, cmds);
+    this.prev = this.view; this.view = this.m.sim.view(this.game, this.me);
+    if (this.view.me.slow !== undefined && this.view.tick > (this.slowAt || 0) + 1) this.slow = !!this.view.me.slow;
+    for (const [id, w] of this.claims) {
+      const s = this.squad(id); if (!s) { this.claims.delete(id); continue; }
+      const W = this.st(w), c = { type: 'claim', well: w }; if (!W || (s.x - W.x) ** 2 + (s.y - W.y) ** 2 > (5 * 256) ** 2) continue;
+      const r = this.can(c); if (r.ok) { this.queue.push({ p: this.me, ...c }); this.claims.delete(id); } else if (r.reason === 'taken' || r.reason === 'ruined') this.claims.delete(id);
+    }
+    if (this.onTick) this.onTick(this.view, this.prev);
+  }
+  st(id) { return this.view.structures.find(s => s.id === id); }
+}
