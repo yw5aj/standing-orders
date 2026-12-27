@@ -12,8 +12,8 @@ export class Press {
     app.hud.root.append(this.veil, E);
   }
   buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch { /* not allowed */ } }
-  open(d) { this.def = d; this.live = true; this.given = false; this.k = 0; this.id = null; this.tx.textContent = t(d.text || 'hud.orderHold'); this.el.setAttribute('aria-label', this.tx.textContent); this.el.hidden = this.veil.hidden = false; this.el.className = 'press in'; this.veil.className = 'veil'; this.app.hud.root.classList.add('pressing'); this.app.askLine = null; this.app.input.abort(); this.app.hud.toggleDrawer && this.app.hud.drawerOpen && this.app.hud.toggleDrawer(false); this.app.hud.closeCard(); }
-  close() { if (!this.live) return; this.live = false; this.app.sceneAt = performance.now(); this.app.hud.root.classList.remove('pressing'); this.el.classList.add('out'); this.veil.classList.add('out'); clearTimeout(this.tm); this.tm = setTimeout(() => { this.el.hidden = this.veil.hidden = true; }, 700); }
+  open(d) { this.def = d; this.free = d.free ?? d.id === 'tie'; this.live = true; this.given = false; this.k = 0; this.id = null; this.tx.textContent = t(d.text || 'hud.orderHold'); this.el.setAttribute('aria-label', this.tx.textContent); this.el.hidden = this.veil.hidden = false; this.el.className = 'press in'; this.veil.className = 'veil'; this.app.hud.root.classList.add(this.free ? 'pressfree' : 'pressing'); if (this.free) this.veil.hidden = true; this.app.askLine = null; this.app.input.abort(); this.app.hud.toggleDrawer && this.app.hud.drawerOpen && this.app.hud.toggleDrawer(false); this.app.hud.closeCard(); }
+  close() { if (!this.live) return; this.live = false; this.app.sceneAt = performance.now(); this.app.hud.root.classList.remove('pressing', 'pressfree'); this.el.classList.add('out'); this.veil.classList.add('out'); clearTimeout(this.tm); this.tm = setTimeout(() => { this.el.hidden = this.veil.hidden = true; }, 700); }
   down(e) {
     if (!this.live || this.id !== null || this.given || !this.app.session || this.app.session.paused) return; e.preventDefault(); e.stopPropagation(); this.id = e.pointerId; try { this.el.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
     this.t0 = performance.now(); this.full = false; this.el.classList.add('held'); this.veil.classList.add('deep'); this.app.sound('select'); this.buzz(18); this.app.radioFlush(); this.app.askLine = null; this.app.session.answer(this.def.id + '_down'); // every time: she asks again
@@ -31,6 +31,7 @@ export class Press {
   frame(now) {
     const s = this.app.session; if (!s) return; const F = s.flags;
     if (!this.live) { const L = s.cfg.mission && s.cfg.mission.press; if (L) for (const d of Array.isArray(L) ? L : [L]) if (F[d.on] && !F[d.id] && !(this.did ||= new Set()).has(d.id)) { this.did.add(d.id); this.open(d); break; } return; }
+    if (this.free && this.id === null && (F[this.def.until || '_all'] || F[this.def.id])) return this.close();
     const ms = this.def.ms || 1600, held = this.id !== null, dt = Math.min(80, now - (this.last || now)); this.last = now;
     if (this.given) this.k = 1; else if (held) this.k = Math.min(1, (now - this.t0) / ms); else this.k = Math.max(0, this.k - dt / 420);
     if (held && !this.full && now - this.t0 > (this.pulse || 0) * 400 + 400) { this.pulse = (this.pulse || 0) + 1; this.buzz(8 + this.pulse * 3); } if (!held) this.pulse = 0;

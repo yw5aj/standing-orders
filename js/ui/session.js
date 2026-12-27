@@ -72,7 +72,7 @@ export class Session {
   /** Every place of an objective that is still to do. */
   goalPlaces(g) { const M = this.cfg.mission, d = M && (M.goals || []).find(x => x.id === g.id), at = g.at || (d && d.at), F = this.flags; return !at ? [] : (Array.isArray(at) ? at.filter(a => !a.off || !F[a.off]) : [at]).map(a => this.place(a)).filter(Boolean); }
   /** "2/5" for an objective that counts. */
-  goalCount(g) { const M = this.cfg.mission, d = M && (M.goals || []).find(x => x.id === g.id), c = d && d.count; return c && !g.done ? ` ${Math.min(c.of, Number(this.flags[c.flag]) || 0)}/${c.of}` : ''; }
+  goalCount(g) { const M = this.cfg.mission, d = M && (M.goals || []).find(x => x.id === g.id), c = d && d.count, F = this.flags; if (!d || g.done) return ''; if (c && c.flag) return ` ${Math.min(c.of, Number(F[c.flag]) || 0)}/${c.of}`; const L = Array.isArray(d.at) ? d.at.filter(a => a.off) : []; if (L.length < 2) return ''; const of = (c && c.of) || (M.id === 'm6' && g.id === 'captain' ? 2 : L.length); return ` ${Math.min(of, L.filter(a => F[a.off]).length)}/${of}`; }
   /** What a thing is called here: some missions call the wells towers. */
   word(kind) { const R = (this.cfg.mission || {}).rename; return R && R[kind] && has(R[kind]) ? t(R[kind]) : t('struct.' + kind); }
   get renamed() { return !!((this.cfg.mission || {}).rename || {}).well; }

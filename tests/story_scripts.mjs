@@ -33,7 +33,7 @@ export const scripts = {
       const f = a.flag, w = [0, 1, 2].map((i) => well(a, i)), g = a.v.me.abilities[1];
       if (a.t < 4) return [];
       if (f('_lift')) return [];
-      if (f('_third')) { const near = a.foes().filter((e) => e.x > 34 * 256).length; if (near >= 2 && g.ready && w[0].owner === 0) return [{ type: 'faction', slot: 1, target: w[0].id, x: w[0].x, y: w[0].y }]; return [to(a, 'pillar', 40, 21), to(a, 'lash', 43, 24), to(a, 'thread', 43, 20), hit(a, 'lash')]; }
+      if (f('_third')) { if (f('hud_f1') && g.ready && w[0].owner === 0) return [{ type: 'faction', slot: 1, target: w[0].id, x: w[0].x, y: w[0].y }]; return [to(a, 'pillar', 40, 21), to(a, 'lash', 43, 24), to(a, 'thread', 43, 20), hit(a, 'lash')]; }
       if (w[1].owner !== 0) { const c = to(a, 'thread', 41, 8, 2, 'attack', { claim: w[1].id }); if (c) return [c]; }
       if (w[2].owner !== 0) { const c = to(a, 'lash', 41, 36, 2, 'attack', { claim: w[2].id }); if (c) return [c]; }
       return [hit(a, 'lash'), to(a, 'pillar', 41, 12, 4), hit(a, 'thread', 4)];
@@ -107,11 +107,10 @@ export const scripts = {
     win: (pace) => every(1.5, (a) => {
       const f = a.flag, palm = a.sq('palm'), T = a.mine().filter((q) => q !== palm), all = (x, y, r = 4, mode) => T.map((q, i) => idle(q) && far(q, x, y, r) ? a.move(q.id, x, y + (i % 3) - 1, mode) : null);
       if (f('_hail') && !f('_ask')) return [];
-      if (f('_ask')) { const there = T.some((q) => a.is(q, 57, 35, 7)), out = a.foes().some((e) => a.is(e, 57, 35, 6)); if (there && !out) a.once.south = 1; return a.once.south ? [to(a, 'palm', 66, 27, 4, 'move')] : [...all(57, 35, 2), to(a, 'palm', 50, 28, 2)]; }
+      if (f('_ask')) return [to(a, 'palm', 66, 27, 4, 'move')]; // alone there, alone back
+      if (f('_all3')) return [to(a, 'palm', 48, 26, 2, 'move')];
       const use = [hit(a, 'lash'), hit(a, 'palm', 6)].filter(Boolean); if (use.length) return use;
-      if (!f('_south')) return [...all(47, 35), to(a, 'palm', 57, 35)];
-      if (!f('_mid')) return [...all(45, 28), to(a, 'palm', 57, 35)]; if (!f('_north')) return [...all(47, 10), to(a, 'palm', 57, 9)];
-      return [to(a, 'palm', 48, 28, 2), ...all(44, 29)];
+      if (!f('_south')) return all(47, 35); if (!f('_mid')) return all(45, 28); return all(47, 10);
     }, pace),
     lose: () => every(2, (a) => [to(a, 'palm', 47, 34, 2)]),
   },

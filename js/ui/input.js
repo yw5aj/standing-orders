@@ -53,7 +53,7 @@ export class Input {
     if (P.kind === 'map') { if (this.aim && this.aim.armed && P.touch) { this.aim.pt = p; this.aim.touch = true; P.dragging = true; } else { this.app.pan(p.x - last.x, p.y - last.y); this.app.learn('look'); } }
     else if (P.kind === 'mini') { if (!(this.aim && this.aim.armed)) this.miniTo(p, P); }
     else if (P.kind === 'squad') {
-      if (!P.dragging) { P.dragging = true; this.main = P; const G = P.all ? this.s.mine().map(q => q.id) : this.group && this.group.includes(P.squad) && !this.whole ? this.group : null; this.select(P.squad, false, G, P.all); this.armed = false; const q = this.s.squad(P.squad); if (!q) return this.abort(); this.aim = { kind: 'squad', squad: P.squad, touch: P.touch, trail: P.trail }; }
+      if (!P.dragging) { P.dragging = true; this.main = P; this.app.hud.onCommand('drag'); const G = P.all ? this.s.mine().map(q => q.id) : this.group && this.group.includes(P.squad) && !this.whole ? this.group : null; this.select(P.squad, false, G, P.all); this.armed = false; const q = this.s.squad(P.squad); if (!q) return this.abort(); this.aim = { kind: 'squad', squad: P.squad, touch: P.touch, trail: P.trail }; }
       const l = P.trail[P.trail.length - 1]; if (dist(l, p) > 5) P.trail.push(p); if (this.aim) this.aim.pt = p;
     } else if (P.kind === 'abil' && !P.dead) {
       if (!P.dragging) { if (!this.startAbility(P.slot, P)) { P.dead = true; return; } P.dragging = true; this.main = P; }
@@ -180,7 +180,7 @@ export class Input {
       return;
     }
     if (a.kind === 'flag') { if (a.to === undefined) { this.app.toast(t('hud.flagAim')); return; } if (a.bad && a.why === 'already') { this.app.toast(t('hud.flagStay')); return; } if (this.send({ type: 'flag', squad: a.to }, null, 'cast')) this.app.learn('flag'); return; }
-    if (a.bad) { this.app.toast(t('reason.' + (a.why || 'target'))); this.app.sound('deny'); return; }
+    if (a.bad) { const pick = a.kind === 'node' || a.kind === 'structure' || a.kind === 'squadPick'; this.app.toast(t(pick ? (a.kind === 'squadPick' ? 'reason.needOwn' : 'reason.needNode') : 'reason.' + (a.why || 'target'))); this.app.sound('deny'); if (pick && a.armed) { a.pt = null; a.pick = undefined; this.aim = a; } return; }
     if (!a.world) return; const { x, y } = a.world;
     if (a.kind === 'ability') { if (this.send({ type: 'ability', squad: a.squad, x, y }, null, 'cast')) this.app.learn('ability'); }
     else if (a.kind === 'strike') { if (this.send({ type: 'strike', x, y }, null, 'strike')) this.app.learn('strike'); }
@@ -197,7 +197,7 @@ export class Input {
   }
   quiet(c) { const s = this.s; if (s.can(c).ok) s.issue(c); }
   send(cmd, undo, snd = 'order', pt) {
-    const r = this.s.issue(cmd, undo); if (!r.ok) { this.app.toast(t('reason.' + (r.reason || 'invalid'))); this.app.sound('deny'); return false; }
+    this.app.hud.onCommand(cmd.type); const r = this.s.issue(cmd, undo); if (!r.ok) { this.app.toast(t('reason.' + (r.reason || 'invalid'))); this.app.sound('deny'); return false; }
     const q = cmd.squad ?? cmd.transport, u = q !== undefined && this.s.squad(q); if (r.later) { this.app.toast(t('hud.later')); undo = null; this.s.undo = null; } if (u && !u.linked) undo = null; this.app.pointDone(cmd); // a courier is on its way: nothing left to take back
     this.app.sound(snd); if (undo) this.app.hud.showUndo(pt); return true;
   }

@@ -26,6 +26,10 @@ class App {
     this.perf = new Perf(this); this.stage = $('stage'); this.session = null; this.input = null; this.r = null; this.map = null; this.rot = false; this.keyboard = matchMedia('(hover:hover)').matches; this.W = 1; this.H = 1; this.stopped = 0;
     this.screens = new Screens(this, $('screen')); this.hints = new Hints(this, progress, saveProgress); this.tips = new Tips(this);
   }
+  get settings() { return settings; }
+  /** Controls this player has met. */
+  known() { return (progress.known ||= {}); }
+  know(k) { this.known()[k] = 1; saveProgress(); }
   get lefty() { return settings.lefty; }
   size() { return { w: this.W, h: this.H }; }
 
@@ -118,7 +122,7 @@ class App {
       this.session = s; const me = s.faction; this.stage.style.setProperty('--mine', FCOL[me]); { const M = s.cfg.mission, O = s.game.options || {}; this.simple = !!M && (M.simple ?? (O.tech === false && O.units5 === false)); }
       this.resize(); this.rev = undefined; this.r.setGame(this.map, this.gameInfo()); this.perf.grace(4000);
       this.overlay = new Overlay($('ov')); this.alerts = new Alerts(s, id => this.hud.no(id)); this.rec = new Recorder(s.me);
-      $('hud').hidden = false; this.hud = new Hud(this, $('hud')); this.input = new Input(this); this.press = new Press(this); this.point = null; this.radioUntil = 0; this.radioQ = []; this.look = null; this.movedAt = -1e9; this.goalId = null; this.goalPulse = 0; this.coreHit = {}; this.coreHp = {}; this.askLine = null; this.cine = null; this.seen = new Set(); this.prepared = false; this.scene(false); this.alerts.hold = () => { const F = s.flags; return this.storyUp() || this.quietScene || !!(F._close && !F.cease) || !!F.reached; }; this.alerts.name = id => this.hud.name(id); this.alerts.onChange = a => this.hud.setAlert(a);
+      $('hud').hidden = false; this.hud = new Hud(this, $('hud')); this.input = new Input(this); this.press = new Press(this); this.point = null; this.radioUntil = 0; this.radioQ = []; this.look = null; this.movedAt = -1e9; this.goalId = null; this.goalPulse = 0; this.coreHit = {}; this.coreHp = {}; this.askLine = null; this.cine = null; this.seen = new Set(); this.prepared = false; this.scene(false); this.alerts.hold = () => { const F = s.flags; return this.storyUp() || this.quietScene || !!(F._close && !F.cease) || !!F.reached; }; this.alerts.name = id => this.hud.name(id); this.alerts.explain = x => this.hud.tip(x, 10000); this.alerts.onChange = a => this.hud.setAlert(a);
       s.onTick = (v, p) => this.onTick(v, p); const c = s.mine()[0] || s.view.structures.find(k => k.owner === s.me); if (c) this.r.camera.jumpTo(c.x + (c.x < this.map.w * 128 ? 6 : -6) * 256, c.y, true);
       this.screens.show(null); progress.started = true; progress.matches++; saveProgress(); this.colors = s.players.map(p => FCOL[p.faction]); this.doneAt = 0;
       if (this.liteNote) { this.liteNote = false; this.toast(t('app.lite')); }
@@ -132,7 +136,7 @@ class App {
 
   setMood(x) { const s = this.session; try { this.audio && this.audio.setMood({ intensity: x, tide: s.view.tide.phase, faction: s.faction, slow: s.slow, last: s.view.tick > ((s.data.END || {}).notice || 8400) }); } catch (e) { console.warn('[so] audio', e); } }
   onTick(v) {
-    this.rec.tick(v, this.session.data.fake ? null : () => this.session.m.sim.view(this.session.game, 1 - this.session.me).me); // the other side's force, kept for the result screen only
+    this.rec.tick(v, this.session.data.fake ? null : () => this.session.m.sim.view(this.session.game, 1 - this.session.me).me, u => this.session.unit(u)); // the other side's force, kept for the result screen only
     if (!(this.session.cfg.mission && this.session.cfg.mission.peace)) this.alerts.feed(v); this.overlay.track(v, this.session.me); if (v.tick % 5 === 0) { this.watchCores(v); if (v.tick > 30) this.meet(v); }
     try { this.audio && this.audio.onEvents(v.events || [], v, this.r.camera); } catch (e) { if (!this.audioErr) console.warn('[so] audio', e); this.audioErr = true; }
     // first matches only: the clock slows by itself when a raid or a strike begins, for two and a half seconds
@@ -147,9 +151,9 @@ class App {
   gameInfo() { const s = this.session; return { me: s.me, players: s.players, factions: s.players.map((p, i) => (i === s.me ? s.faction : p.faction)), seed: this.cfg.seed }; }
   /** Another people takes orders now: new colours, new abilities, same hand. */
   changeSides() { const f = this.session.faction; this.colors[this.session.me] = FCOL[f]; this.stage.style.setProperty('--mine', FCOL[f]); this.input.abort(); this.input.sel = null; this.hud.order = [null, null, null, null, null]; this.hud.build(); }
-  missionEvent(e) { const text = e.key || e.line || e.radio; if (text) { this.radioQ ||= []; this.radioQ.push({ kind: e.kind, look: e.look && e.x !== undefined ? { x: e.x, y: e.y } : null, who: e.who ? this.who(e.who) : '', text: t(text, e.vars), ms: e.ms, point: e.vars && e.vars.point ? { kind: e.vars.point, x: e.vars.x ?? e.x, y: e.vars.y ?? e.y } : null }); } }
+  missionEvent(e) { const text = e.key || e.line || e.radio; if (text) { this.radioQ ||= []; this.radioQ.push({ id: e.who, kind: e.kind, look: e.look && e.x !== undefined ? { x: e.x, y: e.y } : null, who: e.who ? this.who(e.who) : '', text: t(text, e.vars), ms: e.ms, point: e.vars && e.vars.point ? { kind: e.vars.point, x: e.vars.x ?? e.x, y: e.vars.y ?? e.y } : null }); } }
   radio(now) { if (this.radioUntil && (now < this.radioUntil || (this.askShown && this.press && this.press.id !== null && !this.press.given))) return; this.askShown = false; // her question stays as long as the finger does
-    const q = this.radioQ && this.radioQ.shift(); if (q) { this.line = q; this.hud.radio(q.who, q.text, q.kind); this.point = q.point; this.pointUntil = now + 9000; if (q.look) this.glance(q.look); if (this.press && this.press.id !== null && !this.press.given && (!this.askLine || this.askLine === q)) { this.askLine = q; this.askShown = true; } this.radioUntil = now + (q.ms ? Math.max(2600, q.ms) : Math.max(3800, q.text.length * (settings.lang === 'zh' ? 240 : 80))); } else if (this.radioUntil) { this.radioUntil = 0; this.hud.radio(null, null); } }
+    const q = this.radioQ && this.radioQ.shift(); if (q) { this.line = q; this.speaker = q.id; this.hud.radio(q.who, q.text, q.kind); this.point = q.point; this.pointUntil = now + 9000; if (q.look) this.glance(q.look); if (this.press && this.press.id !== null && !this.press.given && (!this.askLine || this.askLine === q)) { this.askLine = q; this.askShown = true; } this.radioUntil = now + (q.ms ? Math.max(2600, q.ms) : Math.max(3800, q.text.length * (settings.lang === 'zh' ? 240 : 80))); } else if (this.radioUntil) { this.radioUntil = 0; this.hud.radio(null, null); } }
   /** During the long press, its question and its answer there is only the ring, the words and the scene. */
   scene(on) { this.quietScene = on; this.sceneAt = performance.now(); if (this.hud) { this.hud.root.classList.toggle('scene', on); if (on) { this.hud.e.toast.hidden = true; this.hud.tip(null, 0); this.hud.hint(null); this.hud.showUndo(null); this.alerts.clear(); } } }
   /** The answer to a press must not wait behind small talk. */
@@ -158,7 +162,7 @@ class App {
   finish() {
     const s = this.session, r = s.view.result, won = r.winner === undefined || r.winner === null || r.winner < 0 ? null : r.winner === s.me || (r.winner === s.players[s.me].team && s.players[s.me].team !== undefined); const m = s.cfg.mission; this.rec.sample(s.view, s.data.fake ? null : () => s.m.sim.view(s.game, 1 - s.me).me);
     if (m && won) { progress.done[m.id] = 1; if (r.carry) (progress.carry ||= {})[m.id] = r.carry; saveProgress(); }
-    const R = { won, ticks: s.view.tick, turn: turningPoint({ samples: this.rec.samples, events: r.log ? this.rec.events.filter(e => /^rout/.test(e.key)).concat(fromLog(r.log, s.me)) : this.rec.events }, won, s.view.tick), samples: this.rec.samples, me: s.faction, foe: s.players[1 - s.me] ? s.players[1 - s.me].faction : 'none', mission: m, reason: r.reason, log: r.log || [], who: s.me, coreHit: this.coreHit || {} }; this.lastResult = R;
+    const R = { won, ticks: s.view.tick, turn: turningPoint({ samples: this.rec.samples, events: r.log ? this.rec.events.filter(e => /^rout/.test(e.key)).concat(fromLog(r.log, s.me)) : this.rec.events }, won, s.view.tick), samples: this.rec.samples, me: s.faction, foe: s.players[1 - s.me] ? s.players[1 - s.me].faction : 'none', mission: m, reason: r.reason, log: r.log || [], who: s.me, coreHit: this.coreHit || {}, deaths: this.rec.deaths }; this.lastResult = R;
     this.audio && this.audio.scene && this.audio.scene(won ? 'win' : 'lose'); this.end(); const last = m && won && !this.nextMission(m), show = () => (last ? this.toTitle() : this.screens.show('result', R)), c = m && won && !Q.has('nocards') ? this.cardsOf(m, 'close') : []; if (c.length) this.screens.show('cards', { cards: c, then: show }); else show();
   }
 
@@ -173,9 +177,9 @@ class App {
       if (this.look && now > this.look.until) { const b = this.look.back; this.look = null; if (!this.input.ptrs.size && !this.input.aim) this.jump(b); }
       if (this.follow) { const f = this.follow, u = Math.min(1, (performance.now() - f.t) / 220), k = 1 - (1 - u) ** 3; this.r.camera.jumpTo(f.fx + (f.x - f.fx) * k, f.fy + (f.y - f.fy) * k, true); if (u >= 1) this.follow = null; }
       const a = this.input.aim && this.input.aim.pt ? this.input.aim : null;
-      this.r.frame({ view: s.view, prevView: s.prev, alpha, dt: s.paused ? 0 : dt * (s.slow ? 0.3 : 1), preview: this.preview(a), camera: this.r.camera, colors: this.colors, selected: this.input.sel, me: s.me, quiet: this.quietScene });
-      this.overlay.frame({ session: s, r: this.r, aim: a, sel: this.input.sel, alpha, now, quiet: this.quietScene, goal: this.quietScene || this.press.live ? null : this.goalMark(now), hand: s.paused || this.press.live || this.quietScene ? null : this.point && now < this.pointUntil && !this.input.main ? this.hints.point(this.point) : settings.hints ? this.hints.hand() : null });
-      this.hud.update(now); this.hud.beacon(now); this.press.frame(now); if (this.quietScene && !this.press.live && !this.press.final && !s.over() && (now - this.sceneAt > 6000 || now - this.sceneAt > 1500 && !this.radioUntil)) this.scene(false); this.alerts.frame(now); this.radio(now); this.hints.frame(now, settings.hints && !s.paused && !s.over() && !this.press.live && !this.radioUntil && !(s.cfg.mission && s.cfg.mission.teach));
+      const calm = this.hush(s.view); this.r.frame({ view: calm, prevView: calm === s.view ? s.prev : { ...s.prev, squads: s.prev.squads.filter(q => calm.squads.some(o => o.id === q.id)) }, alpha, dt: s.paused ? 0 : dt * (s.slow ? 0.3 : 1), preview: this.preview(a), camera: this.r.camera, colors: this.colors, selected: this.input.sel, me: s.me, quiet: this.quietScene });
+      this.overlay.frame({ session: s, shown: calm === s.view ? null : new Set(calm.squads.map(q => q.id)), r: this.r, aim: a, sel: this.input.sel, alpha, now, quiet: this.quietScene, goal: this.quietScene || this.press.live ? null : this.goalMark(now), hand: s.paused || this.press.live || this.quietScene ? null : this.point && now < this.pointUntil && !this.input.main ? this.hints.point(this.point) : settings.hints ? this.hints.hand() : null });
+      this.hud.update(now); if (!s.paused && !this.quietScene) this.hud.introduce(now); this.hud.beacon(now); this.press.frame(now); if (this.quietScene && !this.press.live && !this.press.final && !s.over() && (now - this.sceneAt > 6000 || now - this.sceneAt > 1500 && !this.radioUntil)) this.scene(false); this.alerts.frame(now); this.radio(now); this.hints.frame(now, settings.hints && !s.paused && !s.over() && !this.press.live && !this.radioUntil && !(s.cfg.mission && s.cfg.mission.teach));
       if (s.over() && s.view.result.reason === 'home') this.cinema('m9_end'); if (s.over() && !this.cine) { this.doneAt ||= now; if (now - this.doneAt > (this.press.final ? 6000 : 1800)) this.finish(); }
       this.errs = 0;
     } catch (e) { if (!this.errs) console.error('[so] frame', e); this.errs = (this.errs || 0) + 1; }
@@ -188,6 +192,11 @@ class App {
   film(now) {
     const c = this.cine; c.t0 ||= now; let on = false; try { on = this.r.cinema(c.name, (now - c.t0) / 1000); } catch (e) { console.warn('[so] cinema', e); } if (on && !c.skip) return true;
     if (c.hold) { c.done = true; return true; } this.cine = null; this.hud.root.classList.remove('cine'); this.scene(false); return false;
+  }
+  /** At the talks and the long press the picture belongs to the faces: while two or more emblems sit on one spot, only the speaker's stays. */
+  hush(v) {
+    const M = this.session.cfg.mission; if (!M || !(this.press.live || this.quietScene || (this.radioUntil && this.speaker))) return v; const tags = (v.mission || {}).tags || {}, keep = tags[this.speaker] ?? tags[{ man: 'six', palm: 'palm' }[this.speaker]], all = this.press.live && !this.press.free || this.quietScene, w = q => this.r.worldToScreen(q.x, q.y), P = v.squads.map(q => ({ q, p: w(q) }));
+    const out = P.filter(a => (all ? a.q.id === tags.six : a.q.id === keep || !P.some(b => b !== a && Math.abs(a.p.x - b.p.x) < 46 && Math.abs(a.p.y - b.p.y) < 40 && (b.q.id === keep || b.q.id < a.q.id)))); return out.length === v.squads.length ? v : { ...v, squads: out.map(a => a.q) };
   }
   goalMark(now) { const g = this.session.cfg.mission && this.goalNow(); return g ? { ...this.session.goalPos(g), more: this.session.goalPlaces(g).slice(1), pulse: now - this.goalPulse < 4000 } : null; }
   /** What the 3D view should draw for the order being aimed, in its own terms. */
