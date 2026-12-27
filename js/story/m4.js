@@ -22,7 +22,7 @@ T('skirmish2', { since: ['rest~', sec(42)] }, [{ spawn: [at(1, 'spine', 30, -14,
 T('choice', any({ flag: 'block' }, { flag: 'let' }), []);
 T('reach', { flag: 'block' }, [{ spawn: [at(1, 'bulk', 34, -8, { tag: 'arm1' }), at(1, 'mote', 32, -10, { tag: 'arm2' }), at(1, 'spine', 36, -10, { tag: 'arm3' }), at(1, 'mote', 34, -14, { tag: 'arm4' })] }, truce(2), { ai: [...ARMS, 'arm3', 'arm4'].map((tag) => ({ tag, mode: 'path', path: [P(24, 6), P(CORNER[0] - 1, CORNER[1] - 2)] })) }, flag('blocking')]);
 triggers.push({ id: 'touch', if: { any: [...ARMS, 'arm3', 'arm4'].map((tag) => ({ area: { tag, ...P(...CORNER), r: U(3.5) } })) }, delay: sec(5), do: flag('touched') });
-T('kept', all(done('reach'), dead(...ARMS, 'arm3', 'arm4')), [flag('rest_free'), { goal: 'block' }]);
+T('kept', all(done('reach'), dead(...ARMS, 'arm3', 'arm4')), [(q) => flag([...S, 's4'].some((t) => q.alive(t)) ? 'rest_free' : 'joined'), { goal: 'block' }]);
 talk('free', done('kept'), [[1.5, 'rest', 'thanks', { ...P(...CORNER), look: true }], [2, { win: 0, why: 'parted' }]]);
 T('join', any({ flag: 'let' }, all({ flag: 'touched' }, not(done('kept')))), [...[...S, 's4'].map((tag) => ({ give: [tag, 1] })), truce(1), truce(0), go([...S, 's4'], 30, 0), flag('joined')], { delay: sec(3) });
 talk('joined', done('join'), [[0.2, 'rest', 'half', { ...P(...CORNER), look: true }], [12, 'largo', 'recall'], [2, { win: 0, why: 'parted' }]]);
@@ -41,6 +41,7 @@ export default {
     ],
   },
   names: { flag: 'flagship', marit: 'marit', first: 'first', second: 'second', third: 'second', fourth: 'first', ...Object.fromEntries([...N, 'n4', ...MID, ...ARMS, 'arm3', 'arm4', 'k1', 'k2', 'k3', 'k4'].map((t) => [t, 'largo'])), ...Object.fromEntries([...S, 's4'].map((t) => [t, 'rest'])) },
+  ships: { marit: { tags: ['marit'], there: ['in'], saved: ['ding', 'story.saved.cup'] }, rest: { tags: [...S, 's4'] } },
   goals: [{ id: 'cut', key: key('gCut') }, { id: 'hold', key: key('gHold') }, { id: 'block', key: key('gBlock'), from: 'blocking' }],
   triggers, lose: any(dead('flag'), { out: 0 }, { at: sec(900) }),
   open: [{ kind: 'report', day: 1082, oneWay: 332 }, story('open1', { scene: 'dark' }), story('letter', { kind: 'letter', by: key('letterBy'), day: 720 }), { kind: 'ledger', page: 'm4' }],

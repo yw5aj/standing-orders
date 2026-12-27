@@ -83,7 +83,7 @@ export class Hud {
     const a = this.app.input.aim, info = a && (a.kind === 'pull' || (a.kind === 'order' && a.star)) && a.info; if (info && !b.any) { const k = info.sooner / 20; patch(Math.max(0, b.lo - k), Math.max(0, b.hi - k), 0.4, COL.rope); } patch(B.lo, B.hi, 0.62 + 0.2 * br, '#ffd9b0'); if (a && a.kind === 'fling' && a.star && !b.any) { const k = laterBy(S, a.star.mass) || 0; patch(b.lo + k, b.hi + k, 0.4, COL.call); } g.fillStyle = COL.paper; g.fillRect(4, y - 7, 2, 14);
   }
   mini(v) {
-    const c = this.e.mini, g = c.getContext('2d'), n = c.width, R = v.field.r * 1.04, X = x => (x / R + 1) * n / 2, s = this.s; g.clearRect(0, 0, n, n); g.fillStyle = 'rgba(5,8,15,.72)'; g.beginPath(); g.arc(n / 2, n / 2, n / 2 - 2, 0, 7); g.fill(); g.save(); g.clip();
+    const c = this.e.mini, g = c.getContext('2d'), n = c.width, R = v.field.r * 1.04, X = x => (x / R + 1) * n / 2, s = this.s; g.clearRect(0, 0, n, n); g.fillStyle = 'rgba(5,8,15,.94)'; g.beginPath(); g.arc(n / 2, n / 2, n / 2 - 2, 0, 7); g.fill(); g.save(); g.clip();
     g.fillStyle = 'rgba(150,180,235,.1)'; for (const o of v.sight || []) { g.beginPath(); g.arc(X(o.x), X(o.y), o.r / R * n / 2, 0, 7); g.fill(); } const L = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, 26); L.addColorStop(0, 'rgba(255,170,110,1)'); L.addColorStop(0.2, 'rgba(255,110,60,.7)'); L.addColorStop(1, 'rgba(255,80,40,0)'); g.fillStyle = L; g.fillRect(0, 0, n, n);
     g.lineWidth = 2; g.strokeStyle = 'rgba(255,214,176,.8)'; for (const o of v.stars) if (o.state === 'falling') { g.beginPath(); g.arc(X(o.tx), X(o.ty), 5, 0, 7); g.stroke(); }
     for (const o of v.stars) if (o.state === 'free' || o.state === 'winched') { g.fillStyle = o.by >= 0 && s.players[o.by] ? s.colours[o.by] : '#93a0b6'; g.beginPath(); g.arc(X(o.x), X(o.y), 1.6 + o.mass * 0.38, 0, 7); g.fill(); }
@@ -103,7 +103,9 @@ export class Hud {
 
   // ---------------------------------------------------------------- words
   toast(s) { const E = this.e.toast; E.textContent = s; E.hidden = false; E.style.animation = 'none'; void E.offsetWidth; E.style.animation = ''; this.toastTo = performance.now() + 2200; }
-  radio(who, text, letter) { const E = this.e.radio; E.hidden = !text; if (letter && text) { E.replaceChildren(letterStrip(text)); this.app.screens.call('letter', { day: Math.floor(this.s.view.day / 10) }); } else if (text) E.replaceChildren(who ? h('b', { text: who }) : '', h('span', { text })); }
+  radio(who, text, letter) { const E = this.e.radio; E.hidden = !text; if (letter && text) { E.replaceChildren(letterStrip(text)); this.app.screens.call('letter', { day: Math.floor(this.s.view.day / 10) }); } else if (text) E.replaceChildren(who ? h('b', { text: who }) : '', h('span', { text })); if (!E.hidden) this.hug(E, !letter); }
+  /** A plate as wide as its longest line: a wrapped text alone would leave it as wide as it may be. */
+  hug(E, on) { E.style.width = ''; if (!on) return; const r = document.createRange(), R = this.app.rot; r.selectNodeContents(E); const b = E.getBoundingClientRect(), m = Math.max(...[...r.getClientRects()].map(q => (R ? q.bottom - b.top : q.right - b.left))); if (m > 0) E.style.width = Math.ceil(m + 19) + 'px'; }
   teach(text) { const E = this.e.teach; if (this.tt === text) return; this.tt = text; E.hidden = !text; if (text) { E.textContent = text; E.style.animation = 'none'; void E.offsetWidth; E.style.animation = ''; } }
   tip(text, ms) { if (!text) { if (this.card && this.card.tip) this.card.until = performance.now() + ms; return; } this.openCard([h('p', { text })]); this.card.tip = true; }
   /** A small plate beside what was tapped; closes by itself. */

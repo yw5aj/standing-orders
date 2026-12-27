@@ -78,3 +78,30 @@ The best one so far: I nearly threw it away twice.
 **Falling stars**: yes. **Door**: no. **Money**: 918 at the end, cap again.
 **The enemy**: went for 6 and 8 with one squad each, spent its throws on a far star while I took the middle, and did not come home until the hooks were on. No last stand came this time (its stars went out, no new squads that I saw).
 **Again?** Yes, against something harder. The one change: make big circles tempting (the more squads in one thought, the harder the first blow, and say the number on the circle).
+
+## 4. fall (me) v man, level 2, seed 8, snapshot a45bbab: **won at 3:43**. Sum 36 : 2. Door 4 min away.
+(While I aim, the clock runs at 1/50 so that I can look at the preview. A person aims in real time.)
+**Timeline**
+- 0:03 shard and needle thrown to the lamp with one second between them; the path bends round the dwarfs. The first ten seconds of this people are the best opening of the three.
+- 0:04 the needle I threw had just been given the rope of the second star. Nobody told me; the star lay there grey. Regret, not my fault (misread 2).
+- 0:27 a frigate sits on "my" heavy star; stone thrown at it, "lands in 7.4 s", and it landed on its head with the shard coming from the other side. Took the star at 90 %. Proud.
+- 1:03 "2 land together" with needle and stone, on a frigate that had left five seconds before. Fair, funny, my lesson: throw where it will be.
+- 1:47 the same with two stones on a hauling picket: **white flash, both in one second. The best single moment of all four matches.**
+- 2:00 to 3:20: waves of two, three, four against the core. Each lands, dies or hooks; the news comes 7 s late, the next hop is 7 s away and lands 3 s after that. More post office than battle.
+- 3:10 threw two anchors off the core they were already hooked to, because I saw them 7 s old. Regret, and the light's work.
+**No decision over 15 s**: 1:35 to 1:47, 2:18 to 2:30, 2:36 to 2:48, 3:20 to 3:43: waiting for landings. None quite 15, together a fifth of the match.
+**Misread orders**
+1. **Short throws are refused: "Too far".** Three in a row, each with a clean preview and "lands in 3.0 s". The rule refuses a slow start (under 0.7 of the smallest speed), aim() finds slow starts for near places. The hop to the first dwarf at home and the hop from beside a heavy star onto it cannot be made; and near landing is how this people pulls.
+2. Holding a star picks the squad by itself, the needle in the first try, the anchor now; the choice is shown only by a small mark at the squad. Throwing the hauler drops the rope without a word.
+3. A squad under the rivals plate cannot be taken: the plate gets the finger and the view jumps to the enemy core.
+4. **The teacher moves my view.** A hint that finds nothing to point at jumps home in the middle of the match; twice I had just thrown to the right and stood at the far left.
+**Could not read**
+- "Busy", "Too far", "No free squad near": three short words, no place shown.
+- Where the reach for a pull ends after landing. I guessed four times.
+- Enemy badges in old light over my own squads beside their core: I threw at ghosts and never knew what was still alive.
+- The hint "Throw far, then at once another." came back seven times, also after I had done it twice.
+**Light delay**: everywhere, and for this people it is the game. At the lamp it is good (3 to 4 s). At the enemy core it is 7 to 8 s each way, there is no way to bring the ear closer, and the siege is blind.
+**Falling stars**: two came and I left them, too busy. **Door**: no.
+**Money**: 1429 at the end. In the opening worse: 425 of 500 used at the start, cheapest squad 85: **nothing can be bought for the first 14 s although 100 lie there.**
+**The enemy**: 0 stars until 1:55, 2 mass in the whole match. A level 2 Mankind that does not pull is not an opponent. The last stand came late and small.
+**Again?** Yes, this is the people I would play first, with a better enemy. The one change: a forward ear (an anchor at rest hears for the others within 20 cells), so the siege is skill and not post.
