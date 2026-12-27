@@ -3,7 +3,6 @@ import { t, has } from './i18n.js';
 import { h, txt, cls } from './dom.js';
 import { s as svg, rnd } from './campaign_art.js';
 import { FONT, rgba } from './theme.js';
-import { mmss } from './geom.js';
 /** 单程 / 还来得及问答. update(v, days): days = one way, in days. A question that is gone goes dim, once, without a sound. */
 export function numbers() {
   const one = h('b'), ask = h('b'), pips = h('span.pp', null, Array.from({ length: 8 }, () => h('u'))), el = h('div.cm-num', { hidden: true }, h('div', null, h('i', { text: t('hud.oneWay') }), one), h('div', null, h('i', { text: t('hud.asks') }), ask, pips)); let was = -1;
@@ -34,5 +33,3 @@ export function rainMarks(o, v, s) {
     o.ring(w.x, w.y, w.r, 0, Math.min(1, sec / 15)); g.lineWidth = hit ? 4 : 2.6; g.strokeStyle = rgba(c, a); g.stroke(); const p = o.p(w.x, w.y); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `600 ${hit ? 22 : 17}px ${FONT}`; g.lineWidth = 4; g.strokeStyle = 'rgba(3,5,9,.8)'; const n = String(Math.max(0, Math.ceil(sec))); g.strokeText(n, p.x, p.y); g.fillStyle = hit ? '#fff' : rgba(c, 0.95); g.fillText(n, p.x, p.y);
   }
 }
-/** The mission's clocks (view.mission.timers): a name and what is left. */
-export function clocks() { const el = h('div.cm-clk'); let was = ''; return { el, update(v) { const L = ((v.mission || {}).timers || []).filter(q => q.key && has(q.key)), k = L.map(q => q.id + Math.ceil(q.ticksLeft / 20)).join(); if (k === was) return; was = k; el.replaceChildren(...L.map(q => h('div', null, h('i', { text: t(q.key) }), h('b', { text: mmss(Math.ceil(q.ticksLeft / 20)) })))); } }; }

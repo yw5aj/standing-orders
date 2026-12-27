@@ -16,6 +16,7 @@ export function slow(m) {
   const lumps = []; for (const s of live) { const hit = lumps.filter((q) => q.some((x) => near(x, s, 7.5))); if (!hit.length) lumps.push([s]); else { hit[0].push(s); for (const h of hit.slice(1)) { hit[0].push(...h); lumps.splice(lumps.indexOf(h), 1); } } }
   const sumOf = (l) => l.reduce((a, s) => a + worth(s), 0); lumps.sort((a, b) => sumOf(b) - sumOf(a));
   const all = lumps[0], body = all.filter((s) => !m.rope(s)), c = mid(all), my = sumOf(all), end = m.ready() && m.urge() === 1;
+  m.chores(toward(c, home, 2)); // the young ones walk to where the body is
   // --- a thread is fraying: draw together before that part starts to think for itself
   const fray = live.filter((s) => s.cutIn > 0 && s.cutIn < 300).sort((a, b) => a.cutIn - b.cutIn)[0];
   if (fray && t - (m.job(fray).back || -999) > 120) { const lump = lumps.find((l) => l.includes(fray)).filter((s) => !m.rope(s) || s.cutIn < 120), near1 = live.filter((s) => s !== fray).sort((a, b) => dist(a, fray) - dist(b, fray))[0]; if (lump.length && near1 && say(94, lump, 'go', toward(near1, fray, 5))) m.job(fray).back = t; }
@@ -51,7 +52,7 @@ export function slow(m) {
   const full = all.reduce((a, s) => a + s.hp, 0) / (all.reduce((a, s) => a + s.hpMax, 0) || 1); m.worn = m.worn ? full < 0.85 : full < 0.5; if (m.worn && !end && body.length && L.lead && t > sec(60)) { go(64, body, toward(home, c, 4), 500); return; }
   if (!body.length) return; if (P.home) { go(38, body, toward(home, { x: 0, y: 0 }, 3), 900); return; }
   // --- forward, as one
-  let b = null, bv = 0; if (t > sec(L.lead ? 30 : L.from * 0.6)) for (const q of m.stars) if (q.state === 'winched' && q.by !== m.p && q.by >= 0) { const k = 26 + q.mass * 2 - dist(q, c) * 0.6 - Math.max(0, m.foeAt(q, 8) - my * 0.8) * 0.4; if (k > bv) { bv = k; b = q; } }
+  let b = null, bv = 0; if (t > sec(L.lead ? 30 : L.from * 0.6)) ({ b, bv } = m.prey(c, my));
   if (m.rival && m.ready()) { const k = (end ? 200 : 32) + 40 * (1 - m.rival.grip / m.rival.gripMax) - dist(m.rival, c) * 0.3 - Math.max(0, m.foeAt(m.rival, 12) - my) * (end ? 0 : 0.4); if (k > bv) { bv = k; b = m.rival; } }
   if (b) go(63, body, b === m.rival ? toward(b, c, 2.5) : b, 260); else go(40, body, toward(home, m.rival || { x: 0, y: 0 }, t < sec(150) ? 8 : 13), 700);
 }

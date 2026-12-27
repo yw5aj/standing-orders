@@ -4,26 +4,25 @@
    START   (replaces the standard set-up; standard:true keeps it)  squads:[SQUAD], pulled:[{p,star}] (star = index), stars:[{i | kind,x,y, off:true}] (change or add), players:[{money, cap, income, grip}],
            sum (base mass), clock: ticks (how far the field has already shrunk), still:true (no drift), day: tenths of a day at tick 0, fall:true (oneWay and asks from the campaign's one clock, fall.js),
            flags, timers:[TIMER], flag: tag, deny:[command types], may:[command types of another people the hero may use]
-   SQUAD   { p, unit, x, y, tag, n, hpPct, then, order: COMMAND without squad, ai: AI, asleep, keep }     unit may be of any people. p:3 = the stray part (free:true = never taken back)
+   SQUAD   { p, unit, x, y, tag, n, hpPct, then, order: COMMAND without squad, ai: AI, asleep, keep }     unit may be of any people. p:3 = the stray part
    AI      { mode:'guard' } stays | { mode:'path', path:[{x,y}..], loop } | { mode:'hunt' } nearest enemy | { mode:'core', p } goes for that core | { mode:'follow', tag }      obeys nobody but triggers
    TIMER   { id, ticks, key }
    TRIGGER { id, if, do, delay, repeat, times, until }
    COND    all keys must hold: any, all, not, at: tick, day: tenths, flag (+ is), fired: id, since:[id,ticks], timer: id, ring: id (has arrived), dead: tag, alive: tag, wiped: p, fewer:[p,n], area:{x,y,r, tag|p, n},
            hp:[tag,pct], idle: tag, flagOn: tag, pulled:[p, mass], star:{i, state, by}, sum: n, grip:[p,pct], hooks:[p,n] (hooks on p's core), out: p, money:[p,n], stray: tag|true, asks: n (at or below), event:{type,..,tag}
    ACTION  say (+ who, ms, kind, vars, x, y, look), ask:{id,key,options}, flag (+ value), goal: id, timer, timerOff, spawn, order:{tag, ...command}, command:{p, ...}, ai:{tag, ...AI|mode:null}, wake: tag,
-           remove: tag, kill: tag, give:[tag,p], free: tag, cut: tag (at once a stray part), lend:{tag|p, to, off} (obeys `to` too), hurt:{tag|p,pct}, heal:{tag|p,pct}, money:[p,n], star:{i, state:'free'|'gone', p (pulled in by p)},
+           remove: tag, kill: tag, give:[tag,p], lend:{tag|p, to, off} (obeys `to` too), hurt:{tag|p,pct}, heal:{tag|p,pct}, money:[p,n], star:{i, state:'free'|'gone', p (pulled in by p)},
            sum: n (change of the base), clock: ticks, out:{p, how}, grip:[p, pct], reveal:{p,x,y,r,ticks}, deny / allow: [types], win: p (+ reason),
            rain: {id, x, y, x0, y0, ticks, unit, p, r, dmg, leave, shown (ticks before landing it is listed; default: at once), key} or a list      a stone thrown long ago; hits everybody; leave:true = its squad stays
            ring: {id, x, y, speed, max, ticks}      a free circle of light (view.rings); speed in units per tick (default LIGHT), max = where it ends (default the rim); `ticks` instead of speed = it crosses max in that time
-   A tag may stand wherever a squad or star id does (order, command). Scripted pulls cost nothing. A squad may be `spare` (nobody aims at it), `keep` (never moves by itself), `passive` players do nothing by themselves anyway.
-   COND also: ringPast:[ringId, tag] or [ringId, x, y], standing:[tag, then].  star:{tag,..} as well as star:{i,..}.  win: p with why:'my word' -> result.why.  start.end: tick = the match is cut there (result.why 'cut').
+   A tag may stand wherever a squad or star id does (order, command). Scripted pulls cost nothing. A squad may be `keep` (never moves by itself), `passive` players do nothing by themselves anyway.
+   COND also: ringPast:[ringId, tag] or [ringId, x, y], standing:[tag, then].  star:{tag,..} as well as star:{i,..}.  win: p with why:'my word' -> result.why.
    start.stars may be {kind,x,y,tag,p} entries together with start.bare:true (the map's own stars are left out).  start.players[p].ceasefire.  start.campaign: day in tenths = day, still door, fall:true in one word.
    api for functions: tick, flags, sum, asks, oneWay, alive(tag), near(tag,x,y,r), anyNear(p,x,y,r), dist(tag,tag), star(tag) -> {x,y,st,by,prog}, squads(p), pulled(p), money(p), grip(p), fired, events */
 import { UNITS, STRAY, THROW, LIGHT, D } from './data.js';
 import { squadOf, spawnSquad, emit, starOf, near, radiusAt, kill, hurt, hpMaxOf, hostile, massOf, idiv, dist } from './core.js';
 import { apply } from './commands.js';
 import { starIn, sumOf, out } from './stars.js';
-import { cutOff } from './slow.js';
 import { makeFall, at as fallAt } from './fall.js';
 
 const list = (v) => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]), copy = (v) => JSON.parse(JSON.stringify(v));
@@ -31,7 +30,7 @@ const starBy = (g, q) => (q === undefined ? null : typeof q === 'string' ? starO
 const byTag = (g, tag) => { const id = g.mission.tags[tag]; return id ? squadOf(g, id) : null; };
 export function setupMission(g, m) {
   const st = m.start || {}, set = (L) => Object.fromEntries(list(L).map((k) => [k, 1]));
-  g.mission = { id: m.id, flags: { ...(st.flags || {}) }, tags: {}, stars: {}, why: '', end: st.end || 0, fired: {}, due: {}, count: {}, goals: list(m.goals).map((q) => ({ id: q.id, key: q.key || q.id, done: false })), timers: [], rings: [], ask: null, deny: set(st.deny), may: set(st.may) };
+  g.mission = { id: m.id, flags: { ...(st.flags || {}) }, tags: {}, stars: {}, why: '', fired: {}, due: {}, count: {}, goals: list(m.goals).map((q) => ({ id: q.id, key: q.key || q.id, done: false })), timers: [], rings: [], ask: null, deny: set(st.deny), may: set(st.may) };
   if (st.sum !== undefined) g.base = st.sum; if (st.clock) g.clock = st.clock; if (st.still) g.still = true; if (st.day !== undefined) g.day0 = st.day;
   g.fall = !!st.fall; if (st.campaign !== undefined) { g.day0 = st.campaign; g.fall = true; g.opt.door = false; }
   if (st.bare) g.stars = [];
@@ -49,7 +48,7 @@ function spawn(g, q) {
   const s = spawnSquad(g, q.p, q.unit, q.x, q.y, { n: q.n, then: q.then });
   if (q.hpPct) { s.hp = idiv(s.hp * q.hpPct, 100); s.n = Math.max(1, Math.ceil(s.hp / UNITS[s.unit].hp)); }
   if (q.tag) { g.mission.tags[q.tag] = s.id; s.tag = q.tag; }
-  if (q.ai) s.ai = copy(q.ai); if (q.asleep) s.asleep = true; if (q.keep) { s.ord = { type: 'hold', x: s.x, y: s.y }; s.keep = true; } if (q.free) s.free = true; if (q.spare) s.spare = true; if (q.from !== undefined) s.from = q.from;
+  if (q.ai) s.ai = copy(q.ai); if (q.asleep) s.asleep = true; if (q.keep) { s.ord = { type: 'hold', x: s.x, y: s.y }; s.keep = true; } if (q.from !== undefined) s.from = q.from;
   if (q.order) apply(g, q.p, { ...resolve(g, q.order), squad: s.id }, true);
   if (q.unit === 'flagship' && q.p < 3) g.players[q.p].flag.sq = s.id;
   return s;
@@ -88,7 +87,7 @@ function act(g, a) {
   for (const o of list(a.order)) each(o.tag, (s) => { const { tag, ...c } = o; apply(g, s.p === STRAY ? 0 : s.p, { ...resolve(g, c), squad: s.id }, true); });
   for (const c of list(a.command)) apply(g, c.p, resolve(g, c), true);
   for (const q of list(a.ai)) each(q.tag, (s) => { const { tag, ...o } = q; s.ai = o.mode ? copy(o) : null; if (!s.ai) s.ord = null; });
-  each(a.wake, (s) => { s.asleep = false; }); each(a.remove, (s) => { s.dead = true; s.gone = true; g.anyDead = true; g._hist.delete(s.id); }); each(a.kill, (s) => kill(g, s)); each(a.free, (s) => { s.free = true; }); each(a.cut, (s) => cutOff(g, s));
+  each(a.wake, (s) => { s.asleep = false; }); each(a.remove, (s) => { s.dead = true; s.gone = true; g.anyDead = true; g._hist.delete(s.id); }); each(a.kill, (s) => kill(g, s));
   if (a.give) each(a.give[0], (s) => { s.p = a.give[1]; s.ord = null; s.star = 0; s.cutT = 0; });
   for (const q of list(a.lend)) for (const s of some(g, q)) { const to = q.to === undefined ? (q.tag !== undefined && q.p !== undefined ? q.p : 0) : q.to; s.lent = q.off || to < 0 ? undefined : to; }
   for (const q of list(a.hurt)) for (const s of some(g, q)) scale(s, -idiv(hpMaxOf(s) * q.pct, 100)); for (const q of list(a.heal)) for (const s of some(g, q)) scale(s, idiv(hpMaxOf(s) * q.pct, 100));
@@ -137,7 +136,6 @@ export function updateMission(g) {
     if (q.until && test(g, q.until)) return; if (!test(g, q.if || { at: 0 })) return;
     M.fired[id] = g.tick; M.count[id] = (M.count[id] || 0) + 1; if (q.delay) { M.due[id] = g.tick + q.delay; return; } for (const a of list(q.do)) act(g, a);
   });
-  if (M.end && g.tick >= M.end && !g.result) { M.why = 'cut'; g.finish(m.hero || 0, 'mission'); }
   if (g.tick % 5 || g.result) return;
   for (const q of list(m.goals)) if (q.if && test(g, q.if)) act(g, { goal: q.id });
   if (test(g, m.lose)) g.finish(m.enemy === undefined ? 1 : m.enemy, 'mission'); else if (test(g, m.win)) g.finish(m.hero || 0, 'mission');

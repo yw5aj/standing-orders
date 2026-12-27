@@ -8,10 +8,11 @@ export function fall(m) {
   m.buy({ stone: 3, shard: 2.4, needle: 2.4, anchor: live.some((s) => s.unit === 'anchor') || t < sec(60) ? 0.2 : 1 }, P.rush ? ['shard', 'stone'] : []);
   m.gone = m.gone || new Map(); const ground = live.filter((s) => s.state !== 'fly' && t > (m.gone.get(s.id) || 0) && !s.cd), idle = ground.filter((s) => !m.rope(s)); if (!ground.length) return;
   // flight for one squad to a place; hard: 0..1 of the strongest pull
-  const shot = (s, to, hard = 0.8) => { const a = SIM.aim && SIM.aim(v, { squad: s.id, x: Math.round(to.x + (L.lead ? 0 : (m.rnd() - 0.5) * 5 * C)), y: Math.round(to.y + (L.lead ? 0 : (m.rnd() - 0.5) * 5 * C)), speed: Math.round(vmin + (vmax - vmin) * hard) }); return a && a.vx * a.vx + a.vy * a.vy > 256 * 0.51 * vmin * vmin && { s, a, eta: (s.eta || 0) + a.ticks }; };
+  const shot = (s, to, hard = 0.8) => { const a = SIM.aim && SIM.aim(v, { squad: s.id, x: Math.round(to.x + (L.lead ? 0 : (m.rnd() - 0.5) * 5 * C)), y: Math.round(to.y + (L.lead ? 0 : (m.rnd() - 0.5) * 5 * C)), speed: Math.round(vmin + (vmax - vmin) * hard) }); return a && a.vx * a.vx + a.vy * a.vy > 256 * 0.51 * vmin * vmin && a.ticks >= (TH.minTicks || 20) && { s, a, eta: (s.eta || 0) + a.ticks }; };
   const send = (w, plans, why) => { // the slowest first; the others wait, so that all come down together
     const last = Math.max(...plans.map((q) => q.eta)); for (const q of plans) { const hold = L.lead >= 1 ? last - q.eta : 0, at = t + L.delay + hold; m.want(w, { type: 'launch', squad: q.s.id, vx: q.a.vx, vy: q.a.vy, ticks: q.a.ticks }, () => { m.gone.set(q.s.id, at + q.eta + 20); const j = m.job(q.s); j.sig = why; j.at = t; j.rope = 0; }, at); idle.splice(idle.indexOf(q.s), 1); }
   };
+  m.chores(toward(home, m.rival || { x: 0, y: 0 }, P.home ? 3 : 10));
   const plan = (list, to, hard, slack = 160) => { const l = list.map((s) => shot(s, to, hard)).filter(Boolean).sort((a, b) => a.eta - b.eta); return l.filter((q) => q.eta - l[0].eta < slack); };
   const foes = [...m.foes.values()].filter((f) => t - f.at < 200);
   // --- out of a losing fight: up and away
