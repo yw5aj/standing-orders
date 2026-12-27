@@ -5,7 +5,7 @@ import * as T from '../../vendor/three.module.js';
 import { COMMON, FCOMMON } from './glsl.js';
 import { FIRE, SKY } from './sky.js';
 const V = (x, y, z) => new T.Vector3(x, y, z), clamp = (x, a, b) => x < a ? a : x > b ? b : x, lin = (a, b, x) => clamp((x - a) / (b - a), 0, 1), ss = (a, b, x) => { x = lin(a, b, x); return x * x * x * (x * (x * 6 - 15) + 10); }, lerp = (a, b, k) => a + (b - a) * k;
-export const LENGTH = { m9_end: 10.5, m1_dawn: 4.8 };
+export const LENGTH = { m9_end: 10.5, m1_dawn: 4.8, m9_after: Infinity };   // m9_after: what is left behind the closing cards, no river in it
 
 const HOLD = { p: V(0, 10, 40), l: V(0, 6, -40), fov: 42 }, hold = new T.PerspectiveCamera(HOLD.fov, 915 / 412, .5, 900); hold.position.copy(HOLD.p); hold.lookAt(HOLD.l); hold.updateMatrixWorld(true);
 const pt = (x, y, d) => V(x / 50 - 1, 1 - y / 50, .5).unproject(hold).sub(hold.position).normalize().multiplyScalar(d).add(hold.position);   // percent across, percent down, distance
@@ -20,17 +20,17 @@ const yawTo = d => Math.atan2(d.z, d.x);
 export class Cinema {
   constructor(name, shared, fx, ov, mk, tier) {
     this.name = name; this.t = -1; this.sh = shared; this.fx = fx; this.ov = ov; this.tier = tier; this.cam = new T.PerspectiveCamera(42, 2, .3, 900); this.disp = []; this.batches = {}; this.mk = mk; this.now = 0; this.scene = new T.Scene(); this.scene.matrixWorldAutoUpdate = false;
-    const u = this.u = { uDs: { value: new T.Vector2() }, uGs: { value: V(0, 0, 1) }, uDay: { value: V(1, 1, 1) }, uHaze: { value: V(0, 0, 0) }, uCut: { value: V(-1, 9, 1) } };   // uDay: giant, dwarf, stars. uCut: gone below x, not yet above y, heat
+    const u = this.u = { uDs: { value: new T.Vector2() }, uGs: { value: V(0, 0, 1) }, uDay: { value: V(1, 1, 1) }, uHaze: { value: V(0, 0, 0) }, uDz: { value: 1 }, uHush: { value: 0 }, uCut: { value: V(-1, 9, 1) } };   // uDay: giant, dwarf, stars. uCut: gone below x, not yet above y, heat
     const mat = (v, f, o) => { const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: v, fragmentShader: f, uniforms: { ...shared, ...u }, depthWrite: false, ...o }); this.disp.push(m); return m; };
     const add = (g, m, o) => { const x = new T.Mesh(g, m); x.frustumCulled = false; x.matrixAutoUpdate = false; x.renderOrder = o; this.scene.add(x); this.disp.push(g); return x; };
     const tri = new T.BufferGeometry(); tri.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
-    add(tri, mat('in vec3 position; out vec2 vS; void main(){ vS = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }', FCOMMON + `uniform sampler2D uGas; uniform vec2 uDs; uniform vec3 uGs, uDay, uHaze; in vec2 vS; out vec4 o;\n${SKY}
+    add(tri, mat('in vec3 position; out vec2 vS; void main(){ vS = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }', FCOMMON + `uniform sampler2D uGas; uniform vec2 uDs; uniform vec3 uGs, uDay, uHaze; uniform float uDz; in vec2 vS; out vec4 o;\n${SKY}
 void main(){ vec2 s = vec2(vS.x*uRes.x/uRes.y, vS.y)*0.5; float t = uTime; vec3 c = vec3(0.0035,0.0032,0.0075); vec2 k = s - uDs*0.35;
   float neb = texture(uGas, k*0.19 + 0.1).r*0.6 + texture(uGas, k*0.57 + 0.5).a*0.4; c += vec3(0.016,0.005,0.011)*smoothstep(0.42,0.75,neb)*uDay.x + vec3(0.003,0.009,0.022)*smoothstep(0.55,0.25,neb);
   c += uDay.z*vec3(0.80,0.86,1.0)*(starLayer(k*38.0, 0.78, 0.07) + 0.55*starLayer(k*83.0 + 9.0, 0.76, 0.10));
   if(uGs.z > 0.0){ float r = length(s - uGs.xy)/uGs.z; vec3 g = giant(s - uGs.xy, uGs.z, t*4.0, 0.0, vec3(0.0))*uDay.x; c = mix(g, c + g, smoothstep(0.997, 1.003, r)); }
   c += uHaze*(0.30 + 1.1*exp(-abs(s.y - uDs.y + 0.10)*4.5) + 1.6*exp(-length(s - uDs)*3.2)) + uHaze.x*vec3(0.05,0.13,0.26)*smoothstep(-0.1, 0.6, s.y);
-  c += dwarf(s - uDs, t)*uDay.y; o = vec4(grade(c), 1.0); }`, { depthTest: false }), -10);
+  c += dwarf((s - uDs)/uDz, t)*uDay.y; o = vec4(grade(c), 1.0); }`, { depthTest: false }), -10);
     if (name === 'm9_end' || name === 'm1_dawn') {
       const n = 260, M = 10, p = [], a = [], ix = []; let run = 0, last = at(0); for (let i = 0; i <= n; i++) { const t = i / n, c = at(t), W = half(t), sd = side(t); run += c.distanceTo(last); last = c; for (let j = 0; j <= M; j++) { const v = j / M * 2 - 1; p.push(c.x + sd.x * v * W, c.y + sd.y * v * W, c.z + sd.z * v * W); a.push(run, v, W, t); } } for (let i = 0; i < n; i++) for (let j = 0; j < M; j++) { const q = i * (M + 1) + j; ix.push(q, q + 1, q + M + 1, q + 1, q + M + 2, q + M + 1); }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('aU', new T.Float32BufferAttribute(a, 4)); g.setIndex(ix);
@@ -42,6 +42,7 @@ void main(){ float x = vU.x, v = vU.y, W = vU.z, k = vU.w, t = uTime; float n = 
   vec3 c = ember(h)*0.62*uCut.z; float a = e*thin*lead; float bed = (1.0 - smoothstep(0.5, 0.95, abs(v) + (n - 0.5)*0.6))*(1.0 - thin)*smoothstep(-0.55, 0.0, tail)*lead*0.40; vec3 cb = vec3(0.16,0.013,0.005)*smoothstep(0.45,0.75,n2);
   o = vec4(grade(c)*a + grade(cb)*bed*(1.0 - a), max(a, bed)); }`, { transparent: true, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }), 8);
     }
+    if (name === 'm9_after') this.hush = add(tri.clone(), mat('in vec3 position; out vec2 vS; void main(){ vS = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }', FCOMMON + `uniform float uHush; in vec2 vS; out vec4 o; void main(){ float a = 0.80*(1.0 - smoothstep(-1.0, 0.35, vS.x)) + 0.62*(1.0 - smoothstep(-1.0, -0.30, vS.y)); o = vec4(0.0, 0.0, 0.0, max(min(a, 0.88), uHush)); }`, { depthTest: false, transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }), 95);   // words stand on the left
     let s = 11; const r = this.r = () => (s = (s * 16807) % 2147483647) / 2147483647;
     if (name === 'm9_end') { // the six, and everybody who came
       // two by two by two, stern first in the mouth, and the whole weight of the gate on their backs
@@ -59,7 +60,8 @@ void main(){ float x = vU.x, v = vU.y, W = vU.z, k = vU.w, t = uTime; float n = 
     for (const s of [-1, 1]) this.put('citadel', along(s * (GAP + 3.6), -2.6, base), yaw + Math.PI, S * .98, { k: .5, dim }); this.put('leaf', along(0, -1.4, leafY), yaw + Math.PI, 14.6, { dim }); }
   jet(p, d, on, s, hex = 0xffc04a) { if (on <= 0) return; const L = (1.0 + .25 * Math.sin(this.now * 23 + p.y * 9)) * on * 2.6 * s; this.fx.glow(p.x, p.y, p.z, .24 * s, hex, on, -d.x * L, -d.y * L, -d.z * L); this.fx.glow(p.x, p.y, p.z, .55 * s, 0xffdf9a, on); }
 
-  draw(gl, W, H, t, teamU) {
+  draw(gl, W, H, t, teamU, mood) {
+    if (mood !== this.mood) { this.mood = mood; this.since = t; }
     this.W = W; this.H = H; const sh = this.sh, fx = this.fx, dt = this.t < 0 || t < this.t ? 0 : Math.min(.1, t - this.t), fresh = this.t < 0 || t < this.t - .2; this.t = t; this.now = t; if (fresh) { fx.clear(); fx.time = 0; }
     sh.uTime.value = t + 60; fx.begin(t + 60); this.ov.begin(); for (const k in this.batches) this.batches[k].n = 0;
     sh.uTide.value = 1; sh.uFall.value.set(-30, 3.2, 0); sh.uAmb.value.set(.030, .036, .058); teamU.value[6].set(1.0, .62, .06); teamU.value[5].set(.55, .27, 1.0); teamU.value[4].set(.26, .19, .12); sh.uSun.value.copy(DWARF).normalize(); sh.uGi.value.copy(GIANT).normalize(); sh.uDawn.value.set(0, 0, 0, -1e4);
@@ -107,11 +109,32 @@ void main(){ float x = vU.x, v = vU.y, W = vU.z, k = vU.w, t = uTime; float n = 
     }
     // the city: night, and a line of light coming over the wheat
     const u = t - CUT, sweep = lerp(-6.5, 9, ss(.05, 1.75, u)), day = ss(.2, 1.7, u); sh.uExpo.value = 1.05 * lerp(1.5, 1, ss(0, .28, u)); this.u.uDay.value.set(0, lerp(.9, 1.3, day), lerp(1.2, 0, day)); this.u.uHaze.value.set(.34, .185, .085).multiplyScalar(day); sh.uSun.value.set(.62, .42, -.66).normalize(); sh.uDawn.value.set(-.68, 0, .73, sweep); sh.uKeyC.value.set(1.75, 1.32, .80); sh.uGiC.value.set(.05, .03, .04); sh.uUnder.value.set(.03, .025, .02); sh.uAmb.value.set(lerp(.022, .125, day), lerp(.030, .098, day), lerp(.062, .10, day));
-    const P = V(-1.75 + u * .20, 1.22 + u * .12, 3.0 + u * .10); this.look(P, V(.45, .42, -1.1), 46); { const q = this.cam.position.clone().add(V(.40, .045, -.9).multiplyScalar(300)); const s = q.project(this.cam); this.u.uDs.value.set(s.x * this.cam.aspect * .5, s.y * .5); this.u.uGs.value.set(0, 0, 0); }
-    this.put('city_wane', V(0, 0, 0), .5, 1, { dim: 1 }); this.put('stalks', V(0, .43, 0), 0, 1, { k: .3 }); for (const [x, y, z, s] of [[7.5, -1.0, -8, 1.2], [-6.5, -1.6, -9, 1.0], [14, -.5, -20, 1.8], [-2, -2.5, -22, 2.0], [-15, -1, -24, 2.2]]) this.put('core_wane', V(x, y, z), x, s, { dim: 1 });
-    for (let i = 0; i < 9; i++) { const q = this.towers[i], p = V(lerp(-5, 6, q[0]) + u * .4, 1.2 + q[1] * 2.2, -3 - q[2] * 9); this.put('wane_ranged', p, .2 + q[1], .42, { k: q[0], spd: 1 }); fx.glow(p.x - .3, p.y + .1, p.z, .10, 0xffd24a, .8, -.5, 0, 0); }
+    this.town(u);
     if (dt > 0 && day > .1) for (let i = 0; i < 2; i++) fx.part(0, (fx.rand() - .5) * 3.2, .6 + fx.rand() * .3, (fx.rand() - .5) * 3.2, .12, .10 + fx.rand() * .1, .05, 1.8, .012, .03, 0xffe6a8, .8);
     if (day > .02) { const q = this.cam.position.clone().add(V(.40, .045, -.9).multiplyScalar(60)); fx.glow(q.x, q.y, q.z, 34, 0xffd090, .30 * day); }
+  }
+  /** The city round its field, from the height of a roof. */
+  town(u, field = 1, busy = 9) {
+    const fx = this.fx;
+    const P = V(-1.75 + u * .20, 1.22 + u * .12, 3.0 + u * .10); this.look(P, V(.45, .42, -1.1), 46); { const q = this.cam.position.clone().add(V(.40, .045, -.9).multiplyScalar(300)); const s = q.project(this.cam); this.u.uDs.value.set(s.x * this.cam.aspect * .5, s.y * .5); this.u.uGs.value.set(0, 0, 0); }
+    this.put('city_wane', V(0, 0, 0), .5, 1, { dim: 1 }); if (field > 0) this.put('stalks', V(0, .43, 0), 0, 1, { k: .3 }); for (const [x, y, z, s] of [[7.5, -1.0, -8, 1.2], [-6.5, -1.6, -9, 1.0], [14, -.5, -20, 1.8], [-2, -2.5, -22, 2.0], [-15, -1, -24, 2.2]]) this.put('core_wane', V(x, y, z), x, s, { dim: 1 });
+    for (let i = 0; i < busy; i++) { const q = this.towers[i], p = V(lerp(-5, 6, q[0]) + u * .4, 1.2 + q[1] * 2.2, -3 - q[2] * 9); this.put('wane_ranged', p, .2 + q[1], .42, { k: q[0], spd: 1 }); fx.glow(p.x - .3, p.y + .1, p.z, .10, 0xffd24a, .8, -.5, 0, 0); }
+  }
+
+  // ---------------------------------------------------------------- behind the last cards: the gate is shut, nothing flows any more
+  m9_after(t, dt) {
+    const fx = this.fx, sh = this.sh, q = t - (this.since || 0), m = this.mood; this.u.uHush.value = 1 - ss(0, .7, q); this.u.uDz.value = 1; this.u.uHaze.value.set(0, 0, 0); sh.uExpo.value = 1.05; sh.uGiC.value.set(.05, .03, .04); sh.uUnder.value.set(.02, .018, .02);
+    if (m === 'disc' || !m) { // the dwarf lives on what lies in its disc. A line of small lights, homeward
+      this.look(V(0, 4, 40), V(0, 4, -40), 42); this.u.uGs.value.set(0, 0, 0); this.u.uDs.value.set(.50, .17); this.u.uDz.value = 3.1; this.u.uDay.value.set(.4, .62 + .05 * Math.sin(t * .9), 1.1); sh.uKeyC.value.set(.5, .6, .8); sh.uAmb.value.set(.02, .025, .04);
+      for (let i = 0; i < 46; i++) { const a = this.towers[i % 40], u = (i / 46 + t * .0035) % 1, p = V(lerp(26, -30, u) + (a[0] - .5) * 5, lerp(7, -5.5, u) + Math.sin(u * 5) * 1.6 + (a[1] - .5) * 2.6, lerp(-46, 6, u) + a[2] * 6), k = ss(0, .08, u) * (1 - ss(.92, 1, u)); fx.glow(p.x, p.y, p.z, .32 + .22 * a[2], i % 5 ? 0xffd890 : 0xffffff, .9 * k); fx.glow(p.x + .3, p.y - .05, p.z, .12, 0xff9a40, .7 * k, 1.1, .1, -.6); }
+      return;
+    }
+    const night = m === 'dark', dusk = night ? 0 : lerp(1, .42, ss(0, 14, q)); sh.uSun.value.set(.62, night ? .7 : .30, -.66).normalize(); sh.uDawn.value.set(-.68, 0, .73, night ? -60 : lerp(5.5, 1.4, ss(0, 14, q)));
+    this.u.uDay.value.set(0, night ? 0 : .20 + .55 * dusk, night ? 1.3 : 1 - .8 * dusk); if (!night) this.u.uHaze.value.set(.30, .125, .065).multiplyScalar(.75 * dusk); sh.uKeyC.value.set(1.5, .92, .46).multiplyScalar(dusk); sh.uAmb.value.set(lerp(.030, .085, dusk), lerp(.036, .060, dusk), lerp(.070, .080, dusk)); this.town(1.2 + Math.min(q, 40) * .02, night ? 0 : 1, night ? 0 : 9);
+    if (night) { // six lamps come in over the roofs, and one of them is the old one
+      for (let i = 0; i < 6; i++) { const a = this.towers[i + 20], u = 1 - Math.exp(-q * .16), p = V(lerp(7.5, 1.6, u) + [0, .9, -.7, 1.5, .4, 2.1][i], lerp(3.4, 1.75, u) + [0, .28, .22, -.12, .55, .34][i], lerp(-11, -2.6, u) - [0, .6, 1.2, 1.5, 2.2, 2.6][i]); this.put(i % 2 ? 'wane_ranged' : 'wane_heavy', p, 2.35, .50, { team: 4, k: a[0], spd: .5, burn: .1, dim: .30 }); fx.glow(p.x - .12, p.y + .34, p.z, i ? .16 : .30, 0xffe2a8, 1); if (!i) fx.glow(p.x - .12, p.y + .34, p.z, 1.1, 0xffa94a, .34 + .08 * Math.sin(t * 6.1) * Math.sin(t * 2.7)); }
+      for (let i = 0; i < 60; i++) { const a = this.towers[i % 40], b = this.towers[(i * 7 + 3) % 40], x = lerp(-1.4, 1.5, a[0]), z = lerp(-1.35, .9, b[1]); if (x * x + z * z < 2.2) fx.glow(x, .50 + .02 * a[2], z, .045 + .03 * b[2], 0xffc878, .55 + .35 * Math.sin(t * (1 + a[2]) + i)); }   // the field is cut; people stand on it with lamps
+    }
   }
   dispose() { for (const d of this.disp) d.dispose(); for (const k in this.batches) { const b = this.batches[k]; b.g.dispose(); b.mesh.material.dispose(); } }
 }

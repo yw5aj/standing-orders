@@ -19,6 +19,7 @@ import { Overlay, F, GLYPHS } from './overlay.js';
 import { gasTexture } from './sky.js';
 import { Title } from './title.js';
 import { Cinema, LENGTH } from './cinema.js';
+import { Swell } from './swell.js';
 import { UNITS, ABILITIES } from '../sim/data.js';
 
 registerUnits(UNITS);
@@ -43,7 +44,7 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'riv
   const V4 = () => [0, 1, 2, 3].map(() => new T.Vector4());
   const shared = { uTime: { value: 0 }, uSun: { value: new T.Vector3(.66, .52, -.54).normalize() }, uKeyC: { value: new T.Vector3(1.35, 1.65, 2.1) }, uGi: { value: new T.Vector3(-.72, .38, -.58).normalize() }, uGiC: { value: new T.Vector3(2.0, .46, .19) }, uUnder: { value: new T.Vector3(.4, .11, .03) }, uAmb: { value: new T.Vector3(.06, .072, .105) }, uFall: { value: new T.Vector3(-13, 3.2, 1) }, uDawn: { value: new T.Vector4(0, 0, 0, -1e4) }, uWin: { value: 13 }, uGas: { value: gasTexture() }, uL: { value: V4() }, uLC: { value: [0, 1, 2, 3].map(() => new T.Vector3()) }, uMap: { value: new T.Vector4(96, 54, 18, 4) }, uRes: { value: new T.Vector2(1, 1) }, uExpo: { value: 1 }, uHeight: { value: null }, uFog: { value: null }, uWaterY: { value: -.5 }, uTide: { value: 0 }, uCam: { value: new T.Vector3() } };
   const teamU = { value: Array.from({ length: 8 }, () => new T.Vector3(.5, .55, .62)) };
-  const detail = detailTexture(); const fx = new Fx(shared, detail, teamU, tier, worldId !== 'ice'), ov = new Overlay(shared); scene.add(fx.group, ov.group);
+  const detail = detailTexture(); const fx = new Fx(shared, detail, teamU, tier, worldId !== 'ice'), ov = new Overlay(shared), swell = new Swell(shared); let flags0 = null; scene.add(fx.group, ov.group);
   let map = null, world = null, ratio = 1, W = 1, H = 1, lost = false, disposed = false, lastArgs = null;
   let fogTex = null, fogA = null, fogCur = null, fogTarget = null, linkSig = '';
   const batches = new Map(), recs = new Map(), corpses = [], squadRec = new Map(), portraits = new Map(); let labels = [];
@@ -76,7 +77,7 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'riv
      if (lv !== null && world.setLevel) world.setLevel(lv); if (fr > -50 && world.setFront) world.setFront(fr); }
   const floodFlag = () => { const v = lastArgs && lastArgs.view, f = v && v.mission && v.mission.flags && v.mission.flags.front; return typeof f === 'number' ? f : 0; };
   function dropWorld() { if (!world) return; scene.remove(...world.objects); world.dispose(); world = null; for (const b of scenery) { scene.remove(b.mesh); b.g.dispose(); b.mesh.material.dispose(); } scenery.clear(); }
-  function reset() { recs.clear(); corpses.length = 0; squadRec.clear(); fx.clear(); cast.reset(); structPrev.clear(); strikeSeen.clear(); vortexSeen.clear(); lastTick = -1; prevRef = null; if (world) world.reset(); ownerF = {}; }
+  function reset() { recs.clear(); corpses.length = 0; squadRec.clear(); fx.clear(); cast.reset(); structPrev.clear(); strikeSeen.clear(); vortexSeen.clear(); swell.clear(); flags0 = null; lastTick = -1; prevRef = null; if (world) world.reset(); ownerF = {}; }
 
   const surface = (x, z) => (world ? world.surface(x, z) : 0), lineH = (x, z) => world.lineH(x, z); lineH.over = (x, z) => !!(world.lineH.over && world.lineH.over(x, z));
 
@@ -113,6 +114,7 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'riv
     const time = Math.max(0, (view.tick - 1 + alpha) / 20), sdt = clamp(time - lastTime, 0, .25); if (time < lastTime - 1) reset(); lastTime = time; shared.uTime.value = time % 3600;
     fx.begin(time); ov.begin(); world.update({ view, dt: sdt, time, cam: { x: camera.x / C, z: camera.y / C }, cast, linkOn }); fog(view, sdt || dt); clampCam(); placeCam(); placedShake(dt); cullScenery();
     if (view.tick !== lastTick) { const isNew = lastTick >= 0; lastTick = view.tick; for (const e of view.events || []) event(e, view, isNew); }
+    storyBeats(view, time); const sw = swell.update(time, fx.tier, scene); if (sw && sw.h > .4 && swell.on.k !== 'flare') fx.shake = Math.max(fx.shake, .05 * sw.h);
     if (prevView !== prevRef) { prevRef = prevView; prevMap = new Map(); for (const u of (prevView && prevView.units) || []) prevMap.set(u.id, u); prevMap.sq = new Map(((prevView && prevView.squads) || []).map(s => [s.id, s])); }
     for (const b of batches.values()) b.n = 0;
     zones(view, time); structures(view, sdt, time); units(view, alpha, sdt, time); linesOf(view); previews(view, preview, time); lightRings(view, preview, time); if (badges) emblems(view, alpha, preview, time);
@@ -131,6 +133,13 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'riv
     if (ch) fogTex.needsUpdate = true;
   }
 
+  /** Moments the story marks with a flag and nothing else. Only the change counts, so a mission resumed later does not replay them. */
+  function storyBeats(view, time) {
+    const M = view.mission, F = M && M.flags; if (!F) return; const f0 = flags0; flags0 = { _over: F._over, fired: F.fired }; if (!f0) return;
+    if (M.id === 'm2' && F._over && !f0._over) { swell.rise(time, 36, 22, [20, 1, 50, 42, -20, 2.6]); cast.uprise(36, 22, 7); }
+    if (M.id === 'm9' && F.fired && !f0.fired) { swell.flare(time, 48.5, 34, 3.2, 10.5); cast.closeGap(48.5, 25.5, 42.5); }
+  }
+
   // ---------------------------------------------------------------- troops
   const inSight = (x, z, m = 3) => Math.abs(x - cs.x) < W / pxPerCell() / 2 + m + 2 && Math.abs(z - cs.z) < H / pxPerCell() / Math.sin(PITCH) / 2 + m + 2;
   function units(view, alpha, sdt, time) {
@@ -145,6 +154,7 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'riv
       const nx = surface(x + Math.cos(yaw) * .4, z + Math.sin(yaw) * .4) - surface(x - Math.cos(yaw) * .4, z - Math.sin(yaw) * .4); tilt = Math.atan2(nx, .8) * .7;
       const flung = u.state === 'sling'; if (flung) { y += 2.2; cast.sling(u.id, [x, y + .4, z], r.fly); r.fly = [x, y + .4, z]; } else r.fly = null;
       for (const v of vort) { const q = Math.hypot(x - v.x, z - v.z); if (q < v.r) { const k = (1 - q / v.r); y -= k * .28; tilt -= .28 + .45 * k; yaw += time * 5 * k; } }
+      const up = swell.lift(x, z); if (up > .02) { y += up; const k = Math.min(1, up / 2), w = swell.carrying() ? 1 : .35, p = r.seed * 6.28; tilt += k * w * .75 * Math.sin(time * 3.4 + p); yaw += k * w * .85 * Math.sin(time * 2.3 + p * 1.7); }
       const fire = clamp(1 - (time - r.fire) / .32, 0, 1), fl = clamp(1 - (time - r.hit) / .16, 0, 1); r.open += (((sq && (sq.landing || sq.state === 'load' || sq.state === 'land')) ? 1 : (u.cargo || (sq && sq.cargo)) ? .22 : .04) - r.open) * Math.min(1, sdt * 6);
       const hot = sq && (sq.rage || sq.frenzy || sq.mode === 'burn' || (sq.order && sq.order.mode === 'burn')) ? .5 : 0;
       batch(far && MODELS[model] ? model + '~' : model, 0).put(x, y, z, yaw, r.gait, r.spd, fire * fire, 0, teamIdx(u.owner), fl, s, r.open, 0, r.seed, tilt, 1); fx.blob(x, y, z, L.b, teamHex(u.owner), .9); lightsOf(L, x, y, z, yaw, s, r, teamHex(u.owner));
@@ -233,7 +243,7 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'riv
       case 'claimed': case 'techDone': if (e.x !== undefined) fx.timer(.9, k => fx.decal(DK.shock, x, z, 4.5, teamHex(e.owner ?? e.p ?? me), k, .8)); break;
       case 'sling': case 'slingLand': case 'slingCut': if (inSight(x, z)) { const p = [x, surface(x, z) + 1.2, z]; cast.blast(x, z, e.type === 'sling' ? 2.2 : 3.2, FACTIONS.chord.team, .8); cast.sparks(p, 0, 0, 14, 0xf3c4ff); } break;
       case 'coreHit': fx.shake = Math.max(fx.shake, .12); break;
-      case 'wave': cast.surge(e.x0 / C, e.y0 / C, e.x1 / C, e.y1 / C, e.dx, e.dy, (e.ticks || 40) / 20); break;
+      case 'wave': if (view.mission && view.mission.flags && view.mission.flags.front) break; if (Math.abs(e.dx) >= Math.abs(e.dy)) swell.carry(lastTime, e.x0 / C, e.y0 / C, e.x1 / C, e.y1 / C, e.dx / C, (e.ticks || 40) / 20); cast.surge(e.x0 / C, e.y0 / C, e.x1 / C, e.y1 / C, e.dx, e.dy, (e.ticks || 40) / 20); break;
       case 'gameOver': break;
     }
   }
@@ -267,8 +277,8 @@ export function createRenderer(canvas, { quality = 'auto', world: worldId = 'riv
       const model = modelOf(s.unit, ownerF[s.owner]), role = ROLES.indexOf(model.split('_')[1]); const hp = clamp(s.hpMax ? s.hp / s.hpMax : s.max ? s.n / s.max : 1, 0, 1); let g = squadRec.get(s.id); if (!g) { g = { ghost: hp, ox: 0, oy: 0 }; squadRec.set(s.id, g); } g.ghost = Math.max(hp, g.ghost - .006);
       const unc = (s.uncertainty || 0) / C; const stale = !mine && s.visible === false; if ((lostS && mine || stale) && unc > .4) { const on = sel.includes(s.id), R = Math.min(unc, 18); if (mine || R < 7) fx.decal(DK.unsure, x, z, R, teamHex(s.owner), 0, on ? 1 : mine ? clamp(5 / R, .30, .8) : .35, on ? 1 : clamp(1.3 - R / 4, 0, 1)); } // big circles keep only their edge, or five lost squads would paint the whole field
       if (s.courier && mine) { const c = s.courier, X = c.x / C, Z = c.y / C, Y = surface(X, Z) + .8; fx.decal(DK.light, X, Z, .9, UI.link, 0, .7); if (cast.often('cr' + s.id, .05)) fx.part(0, X, Y, Z, 0, 0, 0, .5, .30, .05, UI.link, .9); }
-      const a = worldToScreen(x * C, z * C, modelHeight(model) * LOOK[model].s + .15); let fl = (mine ? F.own : 0) | (lostS || stale ? F.lost : 0) | (sel.includes(s.id) ? F.sel : 0) | (s.morale === 'rout' ? F.rout : 0) | (s.cargo ? F.cargo : 0); const sh = s.morale === 'shaken' || s.morale === 'rout' ? Math.sin(ov.u.uUi.value * 38 + s.id) * 1.7 : 0;
-      list.push({ s, g, x: a.x, y: a.y - 26, ax: a.x, ay: a.y, wx: x, wz: z, wy: surface(x, z) + modelHeight(model) * LOOK[model].s + .15, fl, sh, hp, role, mine, num: lostS && mine && s.lostTicks > 0 ? Math.round(s.lostTicks / 20) : -1 }); }
+      const up = swell.lift(x, z), a = worldToScreen(x * C, z * C, modelHeight(model) * LOOK[model].s + .15 + up); let fl = (mine ? F.own : 0) | (lostS || stale ? F.lost : 0) | (sel.includes(s.id) ? F.sel : 0) | (s.morale === 'rout' ? F.rout : 0) | (s.cargo ? F.cargo : 0); const sh = s.morale === 'shaken' || s.morale === 'rout' ? Math.sin(ov.u.uUi.value * 38 + s.id) * 1.7 : 0;
+      list.push({ s, g, x: a.x, y: a.y - 26, ax: a.x, ay: a.y, wx: x, wz: z, wy: surface(x, z) + modelHeight(model) * LOOK[model].s + .15 + up, fl, sh, hp, role, mine, num: lostS && mine && s.lostTicks > 0 ? Math.round(s.lostTicks / 20) : -1 }); }
     for (let it = 0; it < 6; it++) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], b = list[j], dx = b.x - a.x, dy = b.y - a.y, ox = 41 - Math.abs(dx), oy = 50 - Math.abs(dy); if (ox > 0 && oy > 0) { if (ox < oy) { const k = ox * .5 * (dx >= 0 ? 1 : -1); a.x -= k; b.x += k; } else { const k = oy * .5 * (dy >= 0 ? 1 : -1); a.y -= k; b.y += k; } } }
     list.sort((a, b) => a.y - b.y); for (const l of list) { l.x = clamp(l.x, 20, W - 20); l.y = clamp(l.y, 32, H - 30); l.g.ox += (l.x - l.ax - l.g.ox) * (l.g.set ? .25 : 1); l.g.oy += (l.y - l.ay - l.g.oy) * (l.g.set ? .25 : 1); l.g.set = 1; ov.emblem(l.wx, l.wy, l.wz, l.g.ox + l.sh, -l.g.oy, Math.max(0, l.role), 0, l.fl, teamHex(l.s.owner), l.s.level || 1, l.hp, l.num, l.g.ghost, 1); badgePos.set(l.s.id, { x: l.ax + l.g.ox, y: l.ay + l.g.oy }); }
   }
@@ -289,15 +299,15 @@ let intro = null, light0 = null; const LK = ['uDawn', 'uSun', 'uGi', 'uKeyC', 'u
   const keepLight = () => LK.map(k => { const v = shared[k].value; return v && v.clone && !v.isTexture ? v.clone() : v; }), giveLight = o => LK.forEach((k, i) => { const v = shared[k].value; if (v && v.copy && !v.isTexture && o[i]) v.copy(o[i]); else shared[k].value = o[i]; });
   function titleReset() { if (intro) intro.t = 0; fx.clear(); }
   function title(dt = 1 / 60, { skip = false } = {}) {
-    if (disposed || lost) return; if (!intro) intro = new Title(shared, detail, fx, (id, struct, cap) => new Batch(MODELS[id] ? buildModel(id) : buildStruct(id), modelMat(LOOK[id] ? LOOK[id].m : [0, 0, 0, 0], struct), cap), tier); if (!light0) { light0 = keepLight(); fx.clear(); lastTime = 0; } if (!shared.uFog.value) shared.uFog.value = detail; if (!shared.uHeight.value) shared.uHeight.value = detail;
+    if (disposed || lost) return; if (cine) { cine.dispose(); cine = null; } shared.uDawn.value.set(0, 0, 0, -1e4); if (!intro) intro = new Title(shared, detail, fx, (id, struct, cap) => new Batch(MODELS[id] ? buildModel(id) : buildStruct(id), modelMat(LOOK[id] ? LOOK[id].m : [0, 0, 0, 0], struct), cap), tier); if (!light0) { light0 = keepLight(); fx.clear(); lastTime = 0; } if (!shared.uFog.value) shared.uFog.value = detail; if (!shared.uHeight.value) shared.uHeight.value = detail;
     if (canvas.clientWidth && (canvas.clientWidth !== W || canvas.clientHeight !== H)) resize(); if (skip && intro.t < 14) intro.t = 14; frames++; if (auto) autoQuality(dt); teamU.value[7].set(...lin(NEUTRAL.team)); shared.uL.value.forEach(v => (v.w = 0)); gl.info.reset(); intro.draw(gl, W, H, Math.min(dt, .1), teamU);
   }
   /** The wordless scenes; see docs/INTERFACES.md, Story contract. */
   let cine = null; const cineBatch = id => new Batch(MODELS[id] ? buildModel(id) : buildStruct(id), modelMat(LOOK[id] ? LOOK[id].m : [0, 0, 0, 0], 0), 60);
   function cinemaPrepare(name) { if (disposed || lost || !LENGTH[name]) return false; if (cine && cine.name !== name) { cine.dispose(); cine = null; } if (!cine) cine = new Cinema(name, shared, fx, ov, cineBatch, tier); return true; }
-  function cinema(name, t = 0) {
+  function cinema(name, t = 0, { mood = '' } = {}) {
     if (disposed || !LENGTH[name]) return false; if (lost) return t < LENGTH[name]; cinemaPrepare(name); if (!light0) { light0 = keepLight(); fx.clear(); } if (!shared.uFog.value) shared.uFog.value = detail; if (!shared.uHeight.value) shared.uHeight.value = detail;
-    if (canvas.clientWidth && (canvas.clientWidth !== W || canvas.clientHeight !== H)) resize(); teamU.value[7].set(...lin(NEUTRAL.team)); shared.uL.value.forEach(v => (v.w = 0)); gl.info.reset(); return cine.draw(gl, W, H, Math.max(0, t), teamU);
+    if (canvas.clientWidth && (canvas.clientWidth !== W || canvas.clientHeight !== H)) resize(); teamU.value[7].set(...lin(NEUTRAL.team)); shared.uL.value.forEach(v => (v.w = 0)); gl.info.reset(); return cine.draw(gl, W, H, Math.max(0, t), teamU, mood);
   }
   function endTitle() { if (cine) { cine.dispose(); cine = null; } giveLight(light0); light0 = null; if (intro) { intro.dispose(); intro = null; } fx.clear(); lastTick = -1; prevRef = null; }
 
@@ -306,5 +316,5 @@ let intro = null, light0 = null; const LK = ['uDawn', 'uSun', 'uGi', 'uKeyC', 'u
   function setQuality(q) { const t = TIERS[q] ?? 1; tier = t; fx.tier = t; if (world && world.setTier) world.setTier(t); ratio = 9; frames = 0; resize(); }
   resize();
   return { setGame, setTerrain, frame, title, titleReset, cinema, cinemaPrepare, cinemaLength: LENGTH, screenToWorld, worldToScreen, camera, resize, portrait, setQuality, labels: () => labels, badgeAt: id => badgePos.get(id), stats: () => ({ calls: gl.info.render.calls, tris: gl.info.render.triangles, ratio, ms: ema, tier }), get lost() { return lost; }, native: { badges: true, lines: true, circles: true, strikes: true }, debug: { gl, scene, fx, cast, world: () => world, batches },
-    dispose() { disposed = true; if (intro) intro.dispose(); if (cine) cine.dispose(); canvas.removeEventListener('webglcontextlost', onLost); canvas.removeEventListener('webglcontextrestored', onBack); fx.dispose(); ov.dispose(); dropWorld(); detail.dispose(); if (fogTex) fogTex.dispose(); for (const b of batches.values()) { b.g.dispose(); b.mesh.material.dispose(); } gl.dispose(); } };
+    dispose() { disposed = true; if (intro) intro.dispose(); if (cine) cine.dispose(); swell.dispose(); canvas.removeEventListener('webglcontextlost', onLost); canvas.removeEventListener('webglcontextrestored', onBack); fx.dispose(); ov.dispose(); dropWorld(); detail.dispose(); if (fogTex) fogTex.dispose(); for (const b of batches.values()) { b.g.dispose(); b.mesh.material.dispose(); } gl.dispose(); } };
 }

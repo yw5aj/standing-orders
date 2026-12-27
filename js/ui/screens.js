@@ -37,17 +37,17 @@ export class Screens {
     return h('div.scr.ttl' + (settings.lang === 'en' ? '.en' : ''), null, cv, h('div.col', null, h('h1', { text: t('app.name') }), h('p', { text: t('app.sub') }), menu), lang, rest ? h('div.sixr', null, six('rest')) : null, foot);
   }
   /** Our own picture at once; on the title the renderer's shot takes over as soon as it has one. */
-  scene(cv, mood) {
-    const bg = backdrop(cv, mood); let shot = null; this.mood = m => bg.set(m); this.stop = () => { bg.stop(); shot && shot(); };
+  scene(cv, mood, dry) {
+    const bg = backdrop(cv, mood, dry); let shot = null; this.mood = m => bg.set(m); this.stop = () => { bg.stop(); shot && shot(); };
     if (mood === 'title') shot = this.app.titleShot(() => { cv.classList.add('gone'); setTimeout(() => bg.stop(), 900); });
   }
 
   /** Story cards: one thought per screen, tap anywhere to go on. arg: {cards, m, then} */
-  cards({ cards, m, then }) {
+  cards({ cards, m, then, dry }) {
     const a = this.app, cv = h('canvas.bg'); let i = -1, at = 0, over = false; const who = h('b.who'), tx = h('p.say'), dots = h('div.dots', null, cards.map(() => h('i'))), cap = h('div.cap');
     const end = () => { if (over) return; over = true; then(); };
     const go = () => { if (over || performance.now() - at < 250) return; at = performance.now(); i++; if (i >= cards.length) return end(); const c = cards[i], txt = typeof c === 'string' ? { text: c } : c; who.textContent = txt.who ? a.who(txt.who) : ''; who.hidden = !txt.who; tx.textContent = t(txt.text); a.cue(txt.text); tx.style.animation = 'none'; void tx.offsetWidth; tx.style.animation = ''; dots.querySelectorAll('i').forEach((d, k) => d.classList.toggle('on', k <= i)); if (txt.scene || i === 0) this.mood && this.mood(txt.scene || 'river'); if (i) a.sound('tap'); };
-    const first = cards[0]; this.scene(cv, (first && first.scene) || 'river'); const w = m && a.mText(m, 'when', true); cap.textContent = w || '';
+    const first = cards[0]; this.scene(cv, (first && first.scene) || 'river', dry); const w = m && a.mText(m, 'when', true); cap.textContent = w || '';
     const root = h('div.scr.cards', { on: { click: e => { if (!e.target.closest('.skip')) go(); } } }, cv, cap, this.b('lnk.skip', t('campaign.skip'), end), h('div.box', null, who, tx), h('div.nx', null, dots, h('button.next', { type: 'button', 'aria-label': t('campaign.next') }, icon('fast', 22))));
     go(); return root;
   }
