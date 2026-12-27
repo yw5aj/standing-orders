@@ -99,7 +99,8 @@ export function updateLines(g) { // every 5 ticks: an enemy standing on a line s
   for (const l of g.lines) {
     if (l.down > g.tick) continue;
     if (l.by) { l.by = ''; g.linkDirty = true; emit(g, 'lineBack', { line: l.id }, l.p); }
-    const need = has(g, l.p, 'twinLine') ? idiv(LINE.cutTime * TECH.fx.twinLine.cut, 100) : LINE.cutTime;
+    const saw = g.players[foe(l.p)].faction === 'ebb' ? LINE.cutTide : LINE.cutTime; // the Swell's hulls saw a cable in half the time
+    const need = has(g, l.p, 'twinLine') ? idiv(saw * TECH.fx.twinLine.cut, 100) : saw;
     let on = false;
     for (const sq of g.squads) {
       if (sq.p === l.p || sq.dead || sq.inTr || sq.sling || (sq.order && sq.order.type === 'retreat')) continue;

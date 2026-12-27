@@ -494,7 +494,7 @@ export function move(g) {
       let vx = 0, vy = 0; i++;
       const cell = cellAt(g, u.x, u.y), ground = ter[cell];
       let sp = base;
-      if (flood && ground === 0) sp = idiv(sp * (ebb ? quick : TIDE.slowFoe), 100);
+      if (flood && ground === 0) sp = idiv(sp * (ebb ? quick : sq.order && sq.order.type === 'burn' ? 100 : TIDE.slowFoe), 100);
       if (dry && ground === 3) sp = idiv(sp * TIDE.deepAtEbb, 100);
       if (fordHot && fordHot[cell] && !U.hover) { sp = idiv(sp * TIDE.fordSpeed, 100); if (t % 20 === 0) { u.dmg += idiv(unitHp(sq.unit, sq.level) * TIDE.fordBurn, 100); sq.scald = t; } }
       if (u.slT > t) sp = idiv(sp * u.slP, 100);

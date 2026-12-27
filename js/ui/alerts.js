@@ -17,7 +17,9 @@ export class Alerts {
     const me = this.s.me, A = (key, sev, e, vars, o) => this.push({ key, sev, text: t('alert.' + key, vars).trim(), x: e && e.x, y: e && e.y, tag: e && (e.squad ?? e.id), ...o });
     for (const e of view.events || []) {
       const who = e.owner ?? e.p, mine = who === undefined || who === me, n = e.squad !== undefined ? this.name ? this.name(e.squad) : this.no(e.squad) : '', now = e.squad !== undefined && view.squads.find(q => q.id === e.squad);
+      if (this.s.renamed && ['minersAttacked', 'minersKilled', 'claimed', 'wellLost', 'wellBack', 'structHit', 'structLost'].includes(e.type)) continue; // there they are towers, and nobody trades
       switch (e.type) {
+        case 'claimWaits': if (mine) A('claimWaits', 3, e, { n, w: t('reason.' + e.reason) }); break;
         case 'minersAttacked': if (mine) A('minersAttacked', 4, e, null, { bad: true }); break;
         case 'minersKilled': mine ? A('minersKilled', 5, e, null, { bad: true }) : A(e.stolen === 0 ? 'killedMiners0' : 'killedMiners', 3, e); break;
         case 'squadLost': if (mine && !(now && !now.linked)) A('squadLost', 5, e, { n }, { bad: true }); break;
