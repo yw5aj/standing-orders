@@ -80,6 +80,7 @@ export default {
     ],
   },
   names: { flag: 'flagship', marit: 'marit', first: 'first', second: 'second', seven: 'seven', tug1: 'tug', tug2: 'tug', tug3: 'tug', esc1: 'guard', esc2: 'guard', esc3: 'guard', esc4: 'guard', esc5: 'guard' },
+  ships: { marit: { tags: ['marit'], there: ['yes', 'late', 'horn'], saved: ['ding', 'story.saved.hot'] } },
   goals: [{ id: 'stop', key: key('gStop') }, { id: 'keep', key: key('gKeep') }],
   // the cease-fire with the tugs is there from the first tick; the escorts never heard of it
   triggers: [{ id: 'peace', do: [truce(0), truce(1)] }, ...triggers],

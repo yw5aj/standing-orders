@@ -32,6 +32,7 @@ export default {
     squads: [at(0, 'flagship', ...NEXT, { tag: 'flag', then: 'hold' }), at(0, 'tug', -4, 4, { tag: 'winch2', then: 'ignore' }), at(0, 'picket', 2, -3, { tag: 'marit' }), at(0, 'frigate', -2, 9, { tag: 'first' }), at(0, 'lancer', -7, -2, { tag: 'second' })],
   },
   names: { flag: 'flagship', winch2: 'winch2', marit: 'marit', first: 'first', second: 'second' }, foe: 'plumb',
+  ships: { marit: { tags: ['marit'], there: ['again'], saved: ['ding', 'story.saved.cup'] } },
   goals: [{ id: 'last', key: key('gLast') }, { id: 'keep', key: key('gKeep') }],
   triggers, lose: any(dead('flag'), dead('winch2'), { out: 0 }),
   open: [{ kind: 'report', day: 1470, oneWay: 307 }, story('open1', { scene: 'fall' }), { kind: 'ledger', page: 'm5' }],

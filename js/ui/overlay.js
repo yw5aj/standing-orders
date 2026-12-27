@@ -7,6 +7,7 @@ import { WHEEL } from './input.js';
 import { rainMarks } from './campaign_hud.js';
 /** Where an emblem may stand, nearest first: beside or above its ships, never below them. */
 const SPOTS = Array.from({ length: 55 }, (_, i) => [(i % 11 - 5) * 30, -Math.floor(i / 11) * 30]).sort((a, b) => Math.hypot(a[0], a[1] * 1.25) - Math.hypot(b[0], b[1] * 1.25) || b[0] - a[0]);
+const FAR = []; for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (i || j) FAR.push([i * 34, j * 34]); FAR.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 const TAU = Math.PI * 2, PET = [[0, -1], [1, 0], [0, 1], [-1, 0]], STATE = { winch: 'winch', hook: 'hook', back: 'back' };
 
 export class Overlay {
@@ -31,8 +32,19 @@ export class Overlay {
   word(x, y, s, col) { this.words.push({ x, y, s, col, t: performance.now() }); if (this.words.length > 12) this.words.shift(); }
 
   frame({ alpha, now }) {
-    const g = this.g, s = this.app.session, v = s.view, I = this.app.input; g.setTransform(this.d, 0, 0, this.d, 0, 0); g.clearRect(0, 0, this.W, this.H); this.mine = FCOL[s.faction]; this.now = now; const old = new Map(s.prev.squads.map(q => [q.id, q]));
+    const g = this.g, s = this.app.session, v = s.view, I = this.app.input; g.setTransform(this.d, 0, 0, this.d, 0, 0); g.clearRect(0, 0, this.W, this.H); this.mine = FCOL[s.faction]; this.now = now; const old = new Map(s.prev.squads.map(q => [q.id, q])); this.plates(now);
     this.rings(v, s); rainMarks(this, v, s); this.stars(v, s); this.cores(v, s); if (this.app.plain) this.orders(v, alpha); if (I.ring || v.me.will) this.circle(v, I, alpha); this.squads(v, s, I, old, alpha); this.speak(now); if (I.aim && I.aim.pt) this.hand(I.aim, s, v, I); if (this.app.teach) this.app.teach.draw(this, now);
+  }
+  /** Where the plates lie. Nothing of the field is written under them. Measured four times a second. */
+  plates(now) {
+    if (this.maskAt !== undefined && now - this.maskAt < 250 && now >= this.maskAt) return; this.maskAt = now; const A = this.app, root = A.hud && A.hud.root, busy = !!(A.input.aim && A.input.aim.pt), L = '.res,.sum,.cm-num,.radio,.teach,.note,.mini,.goals div,.toast,.ruler,.acts button,.cm-q' + (busy ? '' : ',.rv,.pausebtn,.right button,.left button'); this.masks = [];
+    if (root) for (const e of root.querySelectorAll(L)) if (e.offsetWidth) this.masks.push(A.rectOf(e));
+  }
+  under(x, y, m = 8) { return (this.masks || []).find(r => x > r.x - m && x < r.x + r.w + m && y > r.y - m && y < r.y + r.h + m); }
+  /** The nearest place outside every plate, or null. */
+  outside(x, y, m = 17) {
+    const x0 = x, y0 = y; for (let i = 0; i < 5; i++) { const r = this.under(x, y, m); if (!r) return Math.hypot(x - x0, y - y0) < 150 ? { x, y } : null; const E = [[r.x - m, y], [r.x + r.w + m, y], [x, r.y - m], [x, r.y + r.h + m]].filter(([a, b]) => a > 14 && a < this.W - 14 && b > 14 && b < this.H - 14 && !this.under(a, b, m - 1)).sort((a, b) => Math.hypot(a[0] - x0, a[1] - y0) - Math.hypot(b[0] - x0, b[1] - y0)); if (!E.length) { y = r.y + r.h + m; if (y > this.H - 14) return null; continue; } [x, y] = E[0]; }
+    return null;
   }
   col(o) { const c = this.app.session.colours[o]; return c ? c : o === 3 ? FCOL.stray : FCOL.none; }
 
@@ -46,8 +58,8 @@ export class Overlay {
     const g = this.g; for (const o of v.stars) {
       if (o.state === 'falling') { this.falling(o, v); continue; }
       if (o.state !== 'free' && o.state !== 'winched') continue; const p = this.p(o.x, o.y); if (p.x < -40 || p.y < -40 || p.x > this.W + 40 || p.y > this.H + 40) continue; const k = 13 + o.mass * 1.6;
-      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `500 13px ${FONT}`; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,13,.8)'; g.strokeText(o.mass, p.x, p.y + k + 9); g.fillStyle = o.stale ? COL.dim : '#ffd6b0'; g.fillText(o.mass, p.x, p.y + k + 9);
-      if (o.prog > 0) this.dial(p, o.prog / (o.progMax || 1), k, o.by >= 0 ? this.col(o.by) : COL.dim);
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `500 13px ${FONT}`; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,13,.8)'; if (!this.under(p.x, p.y + k + 9)) { g.strokeText(o.mass, p.x, p.y + k + 9); g.fillStyle = o.stale ? COL.dim : '#ffd6b0'; g.fillText(o.mass, p.x, p.y + k + 9); }
+      if (o.prog > 0 && this.app.plain) this.dial(p, o.prog / (o.progMax || 1), k, o.by >= 0 ? this.col(o.by) : COL.dim);
     }
     const c = s.core(); if (c) for (const m of v.me.pulled) if (m.fling) { const p = this.p(c.x, c.y); g.lineWidth = 2.5; g.strokeStyle = COL.rope; g.beginPath(); g.arc(p.x, p.y, 44, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(1 - m.fling / 240, 0, 1)); g.stroke(); }
   }
@@ -55,7 +67,7 @@ export class Overlay {
   falling(o, v) {
     const g = this.g, p = this.p(o.tx, o.ty), q = this.p(o.x, o.y), k = 15 + o.mass * 1.6; if (p.x < -60 || p.y < -60 || p.x > this.W + 60 || p.y > this.H + 60) return; g.strokeStyle = 'rgba(255,214,176,.8)'; g.lineWidth = 1; g.setLineDash([5, 5]); g.beginPath(); g.arc(p.x, p.y, k, 0, TAU); g.stroke(); g.setLineDash([]);
     const d = dist(p, q); if (d > k + 20) { g.globalAlpha = 0.4; g.lineWidth = 1; g.beginPath(); const u = (d - Math.min(d - k, 170)) / d; g.moveTo(p.x + (q.x - p.x) * k / d, p.y + (q.y - p.y) * k / d); g.lineTo(q.x + (p.x - q.x) * u, q.y + (p.y - q.y) * u); g.stroke(); g.globalAlpha = 1; }
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = 'rgba(4,7,13,.85)'; const s = String(Math.max(0, Math.ceil((o.land - v.tick) / 20))); g.lineWidth = 3; g.font = `500 13px ${FONT}`; g.strokeText(s, p.x, p.y); g.fillStyle = COL.paper; g.fillText(s, p.x, p.y); g.strokeText(o.mass, p.x, p.y + k + 9); g.fillStyle = '#ffd6b0'; g.fillText(o.mass, p.x, p.y + k + 9);
+    if (this.under(p.x, p.y)) return; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = 'rgba(4,7,13,.85)'; const s = String(Math.max(0, Math.ceil((o.land - v.tick) / 20))); g.lineWidth = 3; g.font = `500 13px ${FONT}`; g.strokeText(s, p.x, p.y); g.fillStyle = COL.paper; g.fillText(s, p.x, p.y); g.strokeText(o.mass, p.x, p.y + k + 9); g.fillStyle = '#ffd6b0'; g.fillText(o.mass, p.x, p.y + k + 9);
   }
   cores(v, s) {
     const g = this.g; for (const c of v.cores) {
@@ -69,26 +81,32 @@ export class Overlay {
 
   squads(v, s, I, old, alpha) {
     const g = this.g; this.badges = []; for (const q of v.squads) {
-      const b = old.get(q.id) || q, p = this.p(b.x + (q.x - b.x) * alpha, b.y + (q.y - b.y) * alpha); if (p.x < -40 || p.y < -50 || p.x > this.W + 40 || p.y > this.H + 50) continue; this.badges.push({ q, x: p.x, y: p.y, bx: p.x, by: p.y - 32 });
+      const b = old.get(q.id) || q, p = this.p(b.x + (q.x - b.x) * alpha, b.y + (q.y - b.y) * alpha); if (p.x < -40 || p.y < -50 || p.x > this.W + 40 || p.y > this.H + 50) continue; const B = this.app.r.squadBox && this.app.r.squadBox(q.id), at = B ? { x: (B.left + B.right) / 2, y: B.top - 22 } : { x: p.x, y: p.y - 32 }, o = this.outside(at.x, at.y); this.badges.push({ q, x: p.x, y: p.y, bx: o ? o.x : at.x, by: o ? o.y : at.y, hx: at.x, hy: at.y, off: !o, box: B });
     }
     // Emblems never sit on each other: each takes the nearest free place, always in the same order, and a thin line leads back to its ships.
-    const L = this.badges.sort((a, b) => a.q.id - b.q.id), taken = []; for (const k of L) { for (const [dx, dy] of SPOTS) { const x = k.bx + dx, y = k.by + dy; if ((dx || dy) && (x < 15 || x > this.W - 15 || y < 15)) continue; if (!taken.some(o => Math.abs(o.x - x) < 28 && Math.abs(o.y - y) < 28)) { k.bx = x; k.by = y; break; } } taken.push({ x: k.bx, y: k.by }); }
-    for (const k of L) if (Math.hypot(k.bx - k.x, k.by + 32 - k.y) > 8) { g.lineWidth = 1; g.strokeStyle = rgba(this.col(k.q.owner), 0.35); g.beginPath(); g.moveTo(k.bx, k.by + 12); g.lineTo(k.x, k.y); g.stroke(); }
+    // Each takes the nearest free place, always in the same order: above its ships, else beside them; never on ships, on another emblem or under a plate.
+    const L = this.badges.sort((a, b) => a.q.id - b.q.id), taken = [], rocks = [...v.cores.filter(o => !o.out).map(o => ({ ...this.p(o.x, o.y), r: 52 })), ...v.stars.filter(o => o.state === 'free' || o.state === 'winched').map(o => ({ ...this.p(o.x, o.y), r: 25 }))], free = (x, y, k) => !this.under(x, y, 16) && !taken.some(o => Math.abs(o.x - x) < 33 && Math.abs(o.y - y) < 33) && !rocks.some(o => Math.hypot(o.x - x, o.y - y) < o.r) && !L.some(o => o.box && (o !== k || y > o.box.top) && x > o.box.left - 9 && x < o.box.right + 9 && y > o.box.top - 9 && y < o.box.bottom + 9);
+    // Foes of one kind standing together share one emblem and a number.
+    for (const k of L) { if (k.off || s.own(k.q)) continue; const o = L.find(o => o !== k && !o.off && !o.lead && o.q.id < k.q.id && o.q.owner === k.q.owner && o.q.unit === k.q.unit && Math.hypot(o.x - k.x, o.y - k.y) < 64); if (o) { k.lead = o; o.n = (o.n || 1) + 1; } }
+    for (const k of L) { if (k.off || k.lead) continue; const b = k.box, m = b && (b.top + b.bottom) / 2, C = [...SPOTS.slice(0, 1).map(([dx, dy]) => [k.bx + dx, k.by + dy]), ...(b ? [[b.right + 20, m], [b.left - 20, m], [b.right + 20, b.top], [b.left - 20, b.top], [b.right + 54, m], [b.left - 54, m]] : []), ...SPOTS.slice(1).map(([dx, dy]) => [k.bx + dx, k.by + dy]), ...FAR.map(([dx, dy]) => [k.bx + dx, k.by + dy])], p = C.find(([x, y]) => x > 16 && x < this.W - 16 && y > 16 && y < this.H - 16 && free(x, y, k)); if (p) [k.bx, k.by] = p; taken.push({ x: k.bx, y: k.by }); }
+    for (const k of L) if (k.lead) { k.bx = k.lead.bx; k.by = k.lead.by; }
+    for (const k of L) if (!k.off && !k.lead && Math.hypot(k.bx - k.hx, k.by - k.hy) > 8 && !(k.box && k.bx > k.box.left - 26 && k.bx < k.box.right + 26 && k.by > k.box.top - 26) && !this.under(k.x, k.y, 0)) { g.lineWidth = 1; g.strokeStyle = rgba(this.col(k.q.owner), 0.35); g.beginPath(); g.moveTo(k.bx, k.by + 12); g.lineTo(k.x, k.y); g.stroke(); }
     for (const k of L) {
-      const q = k.q, own = s.own(q), col = this.col(q.owner), sel = I.sel.includes(q.id), ghost = q.visible === false, x = k.bx, y = k.by, S = 12; g.globalAlpha = ghost ? 0.45 : 1;
+      if (k.off || k.lead) continue; const q = k.q, own = s.own(q), col = this.col(q.owner), sel = I.sel.includes(q.id), ghost = q.visible === false, x = k.bx, y = k.by, S = 12; g.globalAlpha = ghost ? 0.45 : 1;
       const shape = e => { g.beginPath(); if (own) { g.moveTo(x - S - e, y - S - e); g.lineTo(x + S + e, y - S - e); g.lineTo(x + S + e, y + S - 6 + e * 0.6); g.lineTo(x + S - 6 + e * 0.6, y + S + e); g.lineTo(x - S - e, y + S + e); } else { g.moveTo(x, y - S - 3 - e); g.lineTo(x + S + 3 + e, y); g.lineTo(x, y + S + 3 + e); g.lineTo(x - S - 3 - e, y); } g.closePath(); };
       shape(0); g.fillStyle = sel ? col : 'rgba(5,8,14,.72)'; g.fill(); if (ghost) g.setLineDash([3, 3]); if (!own) { g.lineWidth = 1.25; g.strokeStyle = col; g.stroke(); } else if (!sel) { g.lineWidth = 1; g.strokeStyle = rgba(col, 0.35); g.stroke(); g.strokeStyle = col; g.beginPath(); g.moveTo(x + S, y + S - 6); g.lineTo(x + S - 6, y + S); g.stroke(); g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - S, y - S); g.lineTo(x + S, y - S); g.stroke(); } if (sel) { g.lineWidth = 1; g.strokeStyle = col; shape(3); g.stroke(); } g.setLineDash([]); this.glyph(q.unit, x, y, 17, sel ? '#05070c' : col, 1.7);
+      if (k.n > 1) { g.font = `500 13px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,13,.8)'; g.strokeText('×' + k.n, x + S + 6, y - 9); g.fillStyle = col; g.fillText('×' + k.n, x + S + 6, y - 9); }
       if (own && q.owner !== s.me) { g.strokeStyle = this.mine; g.lineWidth = 1.5; for (const r of [5, 9]) { g.beginPath(); g.arc(x - S, y - S, r, Math.PI * 0.95, Math.PI * 1.55); g.stroke(); } g.fillStyle = this.mine; g.fillRect(x - S - 1.5, y - S - 1.5, 3, 3); } // another people's squad that hears you today: its own colour, your light at its corner
-      const hp = clamp(q.hp / (q.hpMax || 1), 0, 1); if (hp < 0.99) { g.fillStyle = 'rgba(4,7,13,.8)'; g.fillRect(x - 12, y + S + 3, 24, 4); g.fillStyle = hp < 0.35 ? COL.bad : own ? COL.paper : col; g.fillRect(x - 12, y + S + 4, 24 * hp, 2); }
+      const all = k.n > 1 ? L.filter(o => o === k || o.lead === k) : [k], hp = clamp(all.reduce((a, o) => a + o.q.hp, 0) / Math.max(1, all.reduce((a, o) => a + (o.q.hpMax || 1), 0)), 0, 1); if (hp < 0.99) { g.fillStyle = 'rgba(4,7,13,.8)'; g.fillRect(x - 12, y + S + 3, 24, 4); g.fillStyle = hp < 0.35 ? COL.bad : own ? COL.paper : col; g.fillRect(x - 12, y + S + 4, 24 * hp, 2); }
       const st = STATE[q.state]; if (own && st) this.glyph(st, x + S + 9, y - 4, 13, COL.rope, 2); else if (q.owner === s.me && s.faction === 'man' && q.then && q.then !== 'fight' && q.unit !== 'flagship') this.glyph(q.then, x + S + 9, y - 4, 13, rgba(this.mine, 0.95), 2);
       if (q.fx & 1) { g.strokeStyle = '#eaf4ff'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 19, -2.4, -0.7); g.stroke(); }
       if (own && q.cutIn > 0) { g.globalAlpha = 0.45 + 0.55 * Math.abs(Math.sin(this.now / (q.cutIn < 120 ? 170 : 420))); g.lineWidth = 2; g.strokeStyle = '#fff'; g.beginPath(); g.arc(x, y, 19, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(q.cutIn / 400, 0, 1)); g.stroke(); g.globalAlpha = 1; }
       if (own && q.pending > 0) { g.fillStyle = '#ffeccb'; g.beginPath(); g.arc(x - S, y - S, 3, 0, TAU); g.fill(); }
-      if (q.age >= 30 && (q.age <= 300 || !own) && (sel || !own)) { g.font = `500 11px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = COL.dim; g.fillText(`−${Math.round(q.age / 20)}s`, x, y - S - 9); } g.globalAlpha = 1; // how old this picture is
-      if (sel && q.order && q.order.x !== undefined) { const e = this.p(q.order.x, q.order.y); g.setLineDash([2, 6]); g.lineWidth = 1; g.strokeStyle = rgba(this.mine, 0.6); g.beginPath(); g.moveTo(k.x, k.y); g.lineTo(e.x, e.y); g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(e.x, e.y, 5, 0, TAU); g.stroke(); }
+      if (q.age >= 30 && (q.age <= 300 || !own) && (sel || !own) && !this.under(x, y - S - 9, 6)) { g.font = `500 11px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = COL.dim; g.fillText(`−${Math.round(q.age / 20)}s`, x, y - S - 9); } g.globalAlpha = 1; // how old this picture is
+      if (sel && this.app.plain && q.order && q.order.x !== undefined) { const e = this.p(q.order.x, q.order.y); g.setLineDash([2, 6]); g.lineWidth = 1; g.strokeStyle = rgba(this.mine, 0.6); g.beginPath(); g.moveTo(k.x, k.y); g.lineTo(e.x, e.y); g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(e.x, e.y, 5, 0, TAU); g.stroke(); }
     }
   }
-  speak(now) { const g = this.g; this.words = this.words.filter(w => now - w.t < 1200); for (const w of this.words) { const u = (now - w.t) / 1200, p = this.p(w.x, w.y); g.globalAlpha = Math.min(1, (1 - u) * 2.2); g.font = `500 15px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,13,.8)'; g.strokeText(w.s, p.x, p.y - 58 - u * 10); g.fillStyle = w.col; g.fillText(w.s, p.x, p.y - 58 - u * 10); g.globalAlpha = 1; } }
+  speak(now) { const g = this.g; this.words = this.words.filter(w => now - w.t < 1200); for (const w of this.words) { const u = (now - w.t) / 1200, p = this.p(w.x, w.y), y0 = this.badges.some(b => !b.off && Math.abs(b.bx - p.x) < 48 && Math.abs(b.by - p.y + 62) < 28) ? p.y + 104 : p.y; g.globalAlpha = Math.min(1, (1 - u) * 2.2); g.font = `500 15px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,13,.8)'; g.strokeText(w.s, p.x, y0 - 58 - u * 10); g.fillStyle = w.col; g.fillText(w.s, p.x, y0 - 58 - u * 10); g.globalAlpha = 1; } }
 
   /** The slow: the circle waiting for a place, and the thought that is crossing it. */
   circle(v, I, alpha) {
@@ -132,7 +150,7 @@ export class Overlay {
   dial(p, k, r, col = this.mine) { const g = this.g, a = -Math.PI / 2; g.lineWidth = 1; g.strokeStyle = rgba(col, 0.25); g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.stroke(); g.strokeStyle = col; g.beginPath(); g.moveTo(p.x, p.y - r - 5); g.lineTo(p.x, p.y - r); g.stroke(); if (k > 0) { g.lineWidth = 2; g.beginPath(); g.arc(p.x, p.y, r, a, a + TAU * clamp(k, 0, 1)); g.stroke(); } }
   /** Four standing orders around the thumb. */
   wheel(a, s) {
-    const g = this.g, x = a.wheel.mini ? a.wheel.x : clamp(a.wheel.x, 112, this.W - 112), y = a.wheel.mini ? a.wheel.y : clamp(a.wheel.y, 112, this.H - 108), q = s.squad(a.lead), cur = a.pick || (q && q.then) || 'fight', D = g.createRadialGradient(x, y, 0, x, y, 112); D.addColorStop(0, 'rgba(4,7,13,.8)'); D.addColorStop(0.8, 'rgba(4,7,13,.8)'); D.addColorStop(1, 'rgba(4,7,13,0)'); g.fillStyle = D; g.beginPath(); g.arc(x, y, 112, 0, TAU); g.fill();
+    const g = this.g, x = a.wheel.mini ? a.wheel.x : clamp(a.wheel.x, 112, this.W - 112), y = a.wheel.mini ? a.wheel.y : clamp(a.wheel.y, 112, this.H - 108), q = s.squad(a.lead), cur = a.pick || (q && q.then) || 'fight', D = g.createRadialGradient(x, y, 0, x, y, 136); D.addColorStop(0, 'rgba(4,7,13,.93)'); D.addColorStop(0.8, 'rgba(4,7,13,.93)'); D.addColorStop(1, 'rgba(4,7,13,0)'); g.fillStyle = D; g.beginPath(); g.arc(x, y, 136, 0, TAU); g.fill();
     g.lineWidth = 1; g.strokeStyle = rgba(this.mine, 0.3); g.beginPath(); for (let i = 0; i < 4; i++) { const an = Math.PI / 4 + i * Math.PI / 2; g.moveTo(x + Math.cos(an) * 34, y + Math.sin(an) * 34); g.lineTo(x + Math.cos(an) * 96, y + Math.sin(an) * 96); } g.stroke();
     PET.forEach(([ux, uy], i) => {
       const k = WHEEL[i], on = cur === k, a0 = Math.atan2(uy, ux), px = x + ux * 66, py = y + uy * 66; if (on) { const I = g.createRadialGradient(x, y, 34, x, y, 96); I.addColorStop(0, rgba(this.mine, 0)); I.addColorStop(1, rgba(this.mine, a.pick ? 0.5 : 0.18)); g.fillStyle = I; g.beginPath(); g.arc(x, y, 96, a0 - 0.74, a0 + 0.74); g.arc(x, y, 34, a0 + 0.74, a0 - 0.74, true); g.closePath(); g.fill(); g.lineWidth = 2; g.strokeStyle = rgba(this.mine, a.pick ? 1 : 0.5); g.beginPath(); g.arc(x, y, 96, a0 - 0.72, a0 + 0.72); g.stroke(); }
@@ -141,7 +159,7 @@ export class Overlay {
     const lines = [{ s: t('then.if'), size: 13, col: COL.dim }, { s: t('thend.' + cur), size: 15 }]; if (y > 200) this.say(x, y - 116, lines); else this.say(x, y + 172, lines);
   }
   sling(a, s) {
-    const g = this.g, M = this.mine, q = s.squad(a.squad); if (!q) return; const far = (s.data.THROW || {}).reach; if (far) { g.lineWidth = a.limit ? 2 : 1; g.strokeStyle = rgba(M, a.limit ? 0.8 : 0.4); g.setLineDash([5, 5]); this.ring(q.x, q.y, far); g.stroke(); g.setLineDash([]); } const p = this.p(q.x, q.y); g.lineWidth = 2; g.strokeStyle = rgba(M, a.shot ? 0.9 : 0.4); g.beginPath(); g.arc(a.p0.x, a.p0.y, 24, 0, TAU); g.stroke(); g.lineWidth = 1.5; g.beginPath(); g.moveTo(a.p0.x, a.p0.y); g.lineTo(a.pt.x, a.pt.y); g.stroke();
+    const g = this.g, M = this.mine, q = s.squad(a.squad); if (!q) return; const far = (s.data.THROW || {}).reach; if (far) { g.lineWidth = a.limit ? 2 : 1; g.strokeStyle = rgba(M, a.limit ? 0.8 : 0.4); g.setLineDash([5, 5]); this.ring(q.x, q.y, far); g.stroke(); g.setLineDash([]); } const p = this.p(q.x, q.y); g.lineWidth = 2; g.strokeStyle = rgba(M, a.shot ? 0.9 : 0.4); if (this.app.plain) { g.beginPath(); g.arc(a.p0.x, a.p0.y, 24, 0, TAU); g.stroke(); } g.lineWidth = 1.5; g.beginPath(); g.moveTo(a.p0.x, a.p0.y); g.lineTo(a.pt.x, a.pt.y); g.stroke();
     if (!a.shot || !a.tr) { const S = this.spot(a.pt); return this.say(S.x, S.y, [{ s: t(a.bad ? 'reason.' + a.bad : 'hud.slingBack'), col: COL.dim }]); } const P = a.tr.path, n = P.length, cut = Math.ceil(n * 0.7); let last = p;
     for (let i = 1; i < n; i++) { const o = this.p(P[i].x, P[i].y), u = i / n; g.globalAlpha = i < cut ? 0.95 : 0.95 * (1 - (u - 0.7) / 0.3 * 0.75); g.strokeStyle = a.met ? '#fff' : M; g.lineWidth = i < cut ? 2.6 : 1.6; if (i >= cut) g.setLineDash([3, 6]); g.beginPath(); g.moveTo(last.x, last.y); g.lineTo(o.x, o.y); g.stroke(); last = o; } g.setLineDash([]); g.globalAlpha = 1;
     g.lineWidth = 2; g.strokeStyle = a.bad ? COL.bad : a.met ? '#fff' : M; g.fillStyle = rgba(M, a.met ? 0.22 : 0.1); this.ring(a.end.x, a.end.y, 2.5 * C); g.fill(); g.stroke(); const e = this.p(a.end.x, a.end.y), sec = Math.max(0, (a.at - s.view.tick) / 20).toFixed(1); this.say(e.x, e.y - 34, [a.bad ? { s: t('reason.' + a.bad), col: COL.bad } : { s: a.met ? t('hud.together', { n: a.n }) : t('hud.lands', { s: sec }), size: a.met ? 18 : 15 }]);

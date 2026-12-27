@@ -6,11 +6,11 @@ const flat = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v
 test('both languages say the same things', () => assert.deepEqual(flat(i18n.zh).sort(), flat(i18n.en).sort()));
 for (const m of missions) {
   test(`${m.id}: every key it uses exists`, () => {
-    const keys = new Set(); const walk = (x) => { if (typeof x === 'string') { if (/^story\.[\w.]+$/.test(x)) keys.add(x); } else if (x && typeof x === 'object') Object.values(x).forEach(walk); };
+    const keys = new Set(); const walk = (x) => { if (typeof x === 'string') { if (/^story\.[\w.]+$/.test(x)) keys.add(x); } else if (x && (typeof x === 'object' || x.line)) Object.values(x).forEach(walk); };
     walk(m); for (const k of keys) for (const d of [i18n.zh, i18n.en]) assert.ok(typeof text(k, d) === 'string', k);
   });
   test(`${m.id}: played with sense it is won, the same way twice`, () => {
-    const r = play(m, PLANS[m.id]()); assert.equal(r.winner, 0, `ended ${r.seconds} s`); assert.ok(r.bad.length < 5, `refused after all: ${JSON.stringify(r.bad)}`);
+    const r = play(m, PLANS[m.id]()); assert.equal(r.winner, 0, `ended ${r.seconds} s`); assert.deepEqual(r.ghosts, []); assert.ok(r.bad.length < 5, `refused after all: ${JSON.stringify(r.bad)}`);
     assert.equal(play(m, PLANS[m.id]()).hash, r.hash, 'the same twice');
   });
   test(`${m.id}: left alone it ends`, () => { const r = play(m, () => []); assert.notEqual(r.winner, null); });
@@ -35,7 +35,7 @@ const FULL = process.env.STORY === 'full', limit = (m) => ((m.lose.any || []).fi
 for (const m of missions) test(`${m.id}: any named squad may die at any time`, () => {
   const base = play(m, PLANS[m.id]()), own = m.start.squads.filter((q) => q.p === 0).map((q) => q.tag), all = Object.keys(base.g.mission.tags), few = own.filter((t) => t !== m.start.flag);
   const cases = FULL ? all.flatMap((t) => [0, 0.15, 0.3, 0.45, 0.6, 0.8].map((f) => [[t], f])) : [...own, ...m.start.squads.filter((q) => q.p).map((q) => q.tag)].map((t, i) => [[t], [0, 0.3, 0.6][i % 3]]);
-  for (const [tags, f] of [...cases, [few, 0], [few, 0.4]]) { const r = play(m, without(PLANS[m.id](), tags, f * base.seconds)); assert.ok(r.winner !== null && r.seconds < limit(m), `without ${tags} from ${Math.round(f * base.seconds)} s: ended ${r.winner} at ${r.seconds} s`); }
+  for (const [tags, f] of [...cases, [few, 0], [few, 0.4]]) { const r = play(m, without(PLANS[m.id](), tags, f * base.seconds)); assert.ok(r.winner !== null && r.seconds < limit(m), `without ${tags} from ${Math.round(f * base.seconds)} s: ended ${r.winner} at ${r.seconds} s`); assert.deepEqual(r.ghosts, [], `without ${tags} from ${Math.round(f * base.seconds)} s: nobody speaks after his ship is lost`); }
 });
 // what earlier missions leave, given in the way js/ui/main.js does it: a mission's own keepFlags taken out
 const sets = (L) => L.reduce((o, l) => o.flatMap((a) => l.map((b) => ({ ...a, ...b }))), [{ signed: 1 }]);
