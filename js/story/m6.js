@@ -24,6 +24,7 @@ triggers.push(...waves('w', {}, [[26, [sp(2, 'mote', 20, 30), sp(2, 'bulk', 23, 
 T('way', all({ flag: 'rest_free' }, { at: sec(108) }), [{ spawn: at(0, 'mote', -14, 20, { tag: 'restx', ai: { mode: 'hunt' } }) }], {});
 triggers.push({ id: 'waySay', if: all(done('way'), { since: ['way', sec(12)] }), do: say('rest', 'way', { ...P(-6, 8) }) });
 // their home stars, close by the lamp
+T('stone', { since: ['meal~', sec(76)] }, [say('plumb', 'stone')]);
 talk('ways', all(done('hung'), { since: ['meal~', sec(126)] }), [[0, 'feng', 'ways'], [0.4, 'ruta', 'cost'], [0.5, 'plumb', 'home', { ...P(6, 0), look: true }], [0.6, choose('cradle', key('ask'), [{ id: 'cr_pull', key: key('pull') }, { id: 'cr_fling', key: key('fling') }])]]);
 T('pulled', { flag: 'cr_pull' }, [...[0, 1, 2].map((i) => ({ star: { i, p: 0 } })), ...CR.map((tag) => ({ remove: tag })), { spawn: [at(0, 'frigate', -5, 2, { tag: 'gain1' }), at(0, 'lancer', -5, -2, { tag: 'gain2' })] }]);
 triggers.push({ id: 'noon', if: { since: ['pulled', sec(22)] }, do: say('ding', 'noon', { x: 0, y: 0 }) });
@@ -33,7 +34,7 @@ T('hold0', chosen, [flag('holding'), timer('hold', 60, key('timer'))]);
 triggers.push(...waves('v', { fired: 'hold0' }, [[3, [sp(2, 'mote', 24, 20), sp(2, 'bulk', 26, 20)]], [20, [sp(1, 'shard', 10, -14), sp(1, 'needle', 13, -12)]], [36, [sp(2, 'spine', 22, 24), sp(2, 'mote', 24, 26)]]]));
 T('held', all(done('hold0'), { timer: 'hold' }, LAMP), [{ goal: 'hold' }, { timerOff: 'hold' }]);
 nag('nagBack', all(done('hold0'), { timer: 'hold' }, not(LAMP)), 6, '', 'gLamp', { vars: { point: 'squad:flag' }, x: 0, y: 0 });
-talk('sun', done('held'), [[2.5, 'ding', 'skin'], [0.6, 'ruta', 'burn'], [0.6, 'ruta', 'year'], [0.6, 'marit', 'worth'], [1.5, { win: 0, why: 'lamp' }]]);
+talk('sun', done('held'), [[2.5, 'ding', 'skin'], [0.6, 'ruta', 'burn'], [0.6, 'feng', 'burp'], [0.6, 'marit', 'worth'], [1.5, { win: 0, why: 'lamp' }]]);
 triggers.push({ id: 'calm', if: done('held'), do: [{ command: [{ p: 0, type: 'ceasefire' }, { p: 1, type: 'ceasefire' }, { p: 2, type: 'ceasefire' }] }] }, mend(3));
 
 export default {

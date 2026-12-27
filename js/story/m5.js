@@ -28,12 +28,12 @@ export default {
   players: [{ faction: 'man', controller: 'human', team: 0 }, { faction: 'fall', controller: 'bot', team: 1, passive: true }],
   options: { door: false, winch: false, leave: false, thin: false },
   start: {
-    still: true, day: 14430, fall: true, deny: ['winch', 'fling', 'ignite', 'leave', 'ceasefire'], flag: 'flag', players: [{ money: 150 }, { money: 0 }],
+    still: true, day: 14700, fall: true, deny: ['winch', 'fling', 'ignite', 'leave', 'ceasefire'], flag: 'flag', players: [{ money: 150 }, { money: 0 }],
     squads: [at(0, 'flagship', ...NEXT, { tag: 'flag', then: 'hold' }), at(0, 'tug', -4, 4, { tag: 'winch2', then: 'ignore' }), at(0, 'picket', 2, -3, { tag: 'marit' }), at(0, 'frigate', -2, 9, { tag: 'first' }), at(0, 'lancer', -7, -2, { tag: 'second' })],
   },
   names: { flag: 'flagship', winch2: 'winch2', marit: 'marit', first: 'first', second: 'second' }, foe: 'plumb',
   goals: [{ id: 'last', key: key('gLast') }, { id: 'keep', key: key('gKeep') }],
   triggers, lose: any(dead('flag'), dead('winch2'), { out: 0 }),
-  open: [{ kind: 'report', day: 1443, oneWay: 309 }, story('open1', { scene: 'fall' }), { kind: 'ledger', page: 'm5' }],
+  open: [{ kind: 'report', day: 1470, oneWay: 307 }, story('open1', { scene: 'fall' }), { kind: 'ledger', page: 'm5' }],
   close: [story('close1', { scene: 'lamp' })],
 };

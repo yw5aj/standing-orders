@@ -9,6 +9,7 @@ register({
   zh: { cm: { day: '第 {d} 天', way: '单程 {n} 天', sent: '第 {d} 天写', road: '路上 {n} 天', got: '第 {d} 天到', outpost: '外岗', us: '旗舰', close: '合上' } },
   en: { cm: { day: 'Day {d}', way: 'One way: {n} days', sent: 'Written day {d}', road: '{n} days on the road', got: 'In on day {d}', outpost: 'Outpost', us: 'Flagship', close: 'Close' } },
 });
+let pt = e => ({ x: e.clientX, y: e.clientY }); // a finger in stage coordinates, also when the stage is turned
 const zh = () => getLang() === 'zh', reduce = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion:reduce)').matches;
 const PAGES = ['m3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9'], X = [0, 78, 246, 366, 474, 640];
 const arr = k => { const v = t(k); return v.split(','); }; // the dictionaries turn a list into text; no figure in the ledger has a comma
@@ -32,9 +33,10 @@ export function report({ day, oneWay, by, big, place }, { quiet } = {}) {
 // ---------------------------------------------------------------- letters
 /** "...text. 1.00. Seventeen, all present." -> what she says, what the meter says, how many there are. */
 export function readLetter(x) {
-  const m = /^([\s\S]*?)(测光\s*|Meter:\s*)?(\d\.\d\d)\s*[。.]\s*([\s\S]*)$/.exec(x); if (!m) return { body: x }; const w = { 十七: 17, 十二: 12, Seventeen: 17, Twelve: 12 }, n = Object.keys(w).find(k => m[4].includes(k)); return { body: m[1].trim(), light: +m[3], shown: m[3], heads: m[4].trim(), n: w[n] || 0 };
+  const m = /^([\s\S]*?)(\d\.\d\d)([^。.]{0,12})[。.]\s*([\s\S]*)$/.exec(x); if (!m) return { body: x }; const w = { 十七: 17, 十二: 12, Seventeen: 17, Twelve: 12 }, n = Object.keys(w).find(k => m[4].includes(k)), q = /^([\s\S]*?[。.？?！!])?\s*([^。.？?！!]*)$/.exec(m[1].trim()) || [0, m[1], ''];
+  return { body: (q[1] || '').trim(), light: +m[2], shown: m[2], said: q[2].replace(/[:：]\s*$/, '').trim(), heads: m[4].trim(), n: w[n] || 0 };
 }
-const instruments = L => [L.light === undefined ? null : h('div.cm-in', null, meter(L.light), h('b', { text: L.shown })), L.n ? h('div.cm-in.hd', null, tally(L.n, zh()), h('span', { text: L.heads })) : null];
+const instruments = L => [L.light === undefined ? null : h('div.cm-in', null, meter(L.light), h('b', { text: L.shown }), L.said ? h('span.sd', { text: L.said }) : null), L.n ? h('div.cm-in.hd', null, tally(L.n, zh()), h('span', { text: L.heads })) : null];
 export function letter({ text, day, by, at }) {
   const L = readLetter(t(text)), R = day === undefined ? null : road(day, at), way = R ? h('div.cm-road', null, day < 0 ? null : h('span', { text: t('cm.sent', { d: day }) }), h('u'), h('b', { text: t('cm.road', { n: R.days }) }), h('u.b'), h('span', { text: t('cm.got', { d: R.at }) })) : null;
   return h('div.cm-let', null, way, h('div.cm-lb', null, h('div.cm-lt', null, h('p', { text: L.body }), h('i.cm-by', { text: by ? t(by) : '' })), h('div.cm-ins', null, instruments(L))));
@@ -46,7 +48,7 @@ export function letterStrip(x) { const L = readLetter(x); return h('div.cm-strip
 export function table({ text }) {
   const [head, ...rows] = t(text).split('\n'), V = rows.map(r => /^(.*?)[\s　]+([\d.]+)\s*(.*)$/.exec(r)).filter(Boolean), R = [34, 68, 102];
   const pic = s('svg', { viewBox: '-112 -112 224 224', class: 'cm-circ', 'aria-hidden': true }, R.map((r, i) => s('circle', { r, class: 'c' + i, pathLength: 100 })), s('circle', { r: 3.2, class: 'lamp' }), R.map((r, i) => Array.from({ length: i + 1 }, (_, k) => { const a = -0.9 + (k * 6.283) / (i + 1) + i * 0.5; return s('circle', { cx: Math.cos(a) * r, cy: Math.sin(a) * r, r: 3, class: 'fam c' + i }); })));
-  const cut = /^(.*?)\s*[（(](.*)[)）]$/.exec(head) || [0, head, '']; return h('div.cm-tab', null, pic, h('div', null, h('p.cm-th', { text: cut[1] }), h('p.cm-ts', { text: cut[2] }), V.map((m, i) => h('div.cm-tr.c' + i, null, h('span', { text: m[1] }), h('b', { text: m[2] }), h('i', { text: m[3] })))));
+  const cut = /^(.*?)\s*[（(](.*?)[)）][。.]?\s*(.*)$/.exec(head) || [0, head, '', '']; return h('div.cm-tab', null, pic, h('div', null, h('p.cm-th', { text: cut[1] }), h('p.cm-ts', { text: cut[2] }), V.map((m, i) => h('div.cm-tr.c' + i, null, h('span', { text: m[1] }), h('b', { text: m[2] }), h('i', { text: m[3] }))), cut[3] ? h('p.cm-ts.nb', { text: cut[3] }) : null));
 }
 
 // ---------------------------------------------------------------- Ruta's ledger
@@ -69,24 +71,24 @@ const flat = () => { const r = rnd(12); let v = 0; return Array.from({ length: 4
 /** A tap brings the page up to the eye, at the place that was tapped; a second one puts it down. */
 function zoom(el) {
   let on = false, x = 0, y = 0, d = null, moved = false; const set = () => { el.style.transform = on ? `translate(${x}px,${y}px) scale(1.8)` : ''; };
-  el.addEventListener('pointerdown', e => { moved = false; d = on ? { x: e.clientX - x, y: e.clientY - y, X: e.clientX, Y: e.clientY } : null; });
-  el.addEventListener('pointermove', e => { if (!d || !on) return; if (Math.hypot(e.clientX - d.X, e.clientY - d.Y) > 8) moved = true; if (moved) { x = e.clientX - d.x; y = e.clientY - d.y; el.style.transition = 'none'; set(); } });
+  el.addEventListener('pointerdown', e => { moved = false; const q = pt(e); d = on ? { x: q.x - x, y: q.y - y, X: q.x, Y: q.y } : null; });
+  el.addEventListener('pointermove', e => { if (!d || !on) return; const q = pt(e); if (Math.hypot(q.x - d.X, q.y - d.Y) > 8) moved = true; if (moved) { x = q.x - d.x; y = q.y - d.y; el.style.transition = 'none'; set(); } });
   el.addEventListener('pointerup', () => { d = null; el.style.transition = ''; }); el.addEventListener('pointercancel', () => { d = null; });
-  el.addEventListener('click', e => { if (el.dataset.lock || e.target.closest('button')) return; e.stopPropagation(); if (moved) { moved = false; return; } on = !on; el.classList.toggle('zoom', on); if (on) { const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; x = (cx - e.clientX) * 0.8; y = (cy - e.clientY) * 0.8; } else x = y = 0; set(); });
+  el.addEventListener('click', e => { if (el.dataset.lock || e.target.closest('button')) return; e.stopPropagation(); if (moved) { moved = false; return; } on = !on; el.classList.toggle('zoom', on); if (on) { const r = el.getBoundingClientRect(), c = pt({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }), q = pt(e); x = (c.x - q.x) * 0.8; y = (c.y - q.y) * 0.8; } else x = y = 0; set(); });
 }
 /** Read and signed: a line in pencil for as long as the thumb stays. Lift it and the line waits where it stopped. */
 function signing(S, L, done) {
   const V = [0]; let on = false, last = 0, u = 0, dy = 0, y0 = 0, over = false; const r = rnd(Date.now() % 1e6 + 1), b = h('button.cm-sign', { type: 'button', 'aria-label': t('story.sign') }, h('span', { text: t('story.sign') })); L.sheet.dataset.lock = 1; L.sheet.append(b);
   const step = n => { if (!on || over || !b.isConnected) return; u = Math.min(1, u + Math.min(60, n - last) / 1250); last = n; const N = Math.floor(u * 40); while (V.length <= N) V.push(V[V.length - 1] * 0.66 + (r() - 0.5) * 0.5 + Math.max(-1.2, Math.min(1.2, dy / 26)) * 0.34); L.sig.setAttribute('d', linePath(V, 440, 616, 21)); if (u < 1) return requestAnimationFrame(step); over = true; b.remove(); progress.sign = V.map(v => +v.toFixed(2)); progress.flags.signed = 1; saveProgress(); S.app.sound('confirm'); setTimeout(done, 500); };
   const go = y => { if (on) return; on = true; y0 = y; dy = 0; last = performance.now(); b.classList.add('on', 'had'); requestAnimationFrame(step); }, stop = () => { on = false; b.classList.remove('on'); };
-  b.addEventListener('pointerdown', e => { e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch { /* a made-up pointer */ } go(e.clientY); }); b.addEventListener('pointermove', e => { if (on) dy = e.clientY - y0; }); for (const n of ['pointerup', 'pointercancel', 'blur', 'keyup']) b.addEventListener(n, stop); b.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); go(0); } }); b.addEventListener('click', e => e.stopPropagation());
+  b.addEventListener('pointerdown', e => { e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch { /* a made-up pointer */ } go(pt(e).y); }); b.addEventListener('pointermove', e => { if (on) dy = pt(e).y - y0; }); for (const n of ['pointerup', 'pointercancel', 'blur', 'keyup']) b.addEventListener(n, stop); b.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); go(0); } }); b.addEventListener('click', e => e.stopPropagation());
 }
 
 // ---------------------------------------------------------------- the row of cards
 const open = c => (!c.if || progress.flags[c.if]) && (!c.ifNot || !progress.flags[c.ifNot]);
 /** One thought per screen; tap or swipe to go on, swipe back to read again. arg: {cards, m, then} */
 export function cards(S, { cards: list, m, then }) {
-  const a = S.app, C = list.map(c => (typeof c === 'string' ? { text: c } : c)).filter(open), day = (C.find(c => c.kind === 'report') || {}).day, box = h('div.cm-box'), dots = h('div.dots', null, C.map(() => h('i'))), bg = h('div.cm-bg'); let i = -1, floor = 0, at = -1e9, over = false, lock = false, pic = null, stop = null;
+  const a = S.app; if (a.toStage) pt = e => a.toStage(e); const C = list.map(c => (typeof c === 'string' ? { text: c } : c)).filter(open), day = (C.find(c => c.kind === 'report') || {}).day, box = h('div.cm-box'), dots = h('div.dots', null, C.map(() => h('i'))), bg = h('div.cm-bg'); let i = -1, floor = 0, at = -1e9, over = false, lock = false, pic = null, stop = null;
   const must = c => (c.sign && !progress.flags.signed) || (c.ask && !c._done), end = () => { if (!over) { over = true; stop && stop.stop(); then(); } }, next = () => go(1);
   const scene = n => { if (n === pic) return; pic = n; stop && stop.stop(); stop = null; bg.replaceChildren(); if (!n || n === 'black' || n === 'ledger') return; const cv = h('canvas'); bg.append(cv); stop = n === 'lamp' || n === 'fall' ? backdrop(cv) : still(cv, n); };
   const go = d => { if (over || lock || performance.now() - at < 260) return; if (d < 0 && i <= floor) return; at = performance.now(); i += d; if (i >= C.length) return end(); const c = C[i]; lock = false; scene(c.kind ? null : c.scene); box.className = 'cm-box ' + (c.kind || 'say'); box.replaceChildren(card(c)); box.style.animation = 'none'; void box.offsetWidth; box.style.animation = ''; [...dots.children].forEach((e, k) => e.classList.toggle('on', k <= i)); };
@@ -147,7 +149,7 @@ export function ending(S, { then }) {
         else if (/\.head$/.test(x.log)) root.append(h('div.cm-oh', { text: t(x.log) }));
         else { if (/\.l7$/.test(x.log)) { st.lift = performance.now() / 1000; await wait(2.6); if (!on) return; } write(t(x.log, vars(x.vars))); if (/\.l9$/.test(x.log)) { delete st.lift; st.k = null; } await wait(x.wait || 3.4 + t(x.log).length * (zh() ? 0.07 : 0.022)); }
       } else if (x.record) {
-        await wait(1.6); if (!on) return; call(S, 'cue', 'crossings'); const V = record(S, { upTo: 9, onNone: () => signedPage(root) }), nx = h('button.next.cm-go', { type: 'button', 'aria-label': t('campaign.next') }, icon('next', 22)); box.replaceChildren(h('div.cm-mid', null, V.el)); root.append(nx); await wait(1.4, false); const id = setTimeout(() => V.under.classList.add('again'), 5000); await forTap(); clearTimeout(id); nx.remove(); if (!on) return; log.replaceChildren(); box.replaceChildren(h('div.cm-ol.end', null, log)); await wait(1, false);
+        await wait(1.6); if (!on) return; call(S, 'cue', 'crossings'); const V = record(S, { upTo: 9, onNone: () => signedPage(root) }), nx = h('button.next.cm-go', { type: 'button', 'aria-label': t('campaign.next') }, icon('next', 22)); box.replaceChildren(h('div.cm-mid', null, V.el)); root.append(nx); root.querySelector('.cm-oh')?.remove(); await wait(1.4, false); const id = setTimeout(() => V.under.classList.add('again'), 5000); await forTap(); clearTimeout(id); nx.remove(); if (!on) return; log.replaceChildren(); box.replaceChildren(h('div.cm-ol.end', null, log)); await wait(1, false);
       } else if (x.choice) {
         await wait(1.5); if (!on) return; const f = h('canvas.cm-film'), D = { born: performance.now() / 1000, gap: 0 }, w = h('div.cm-last'); box.replaceChildren(f, w); films = dwarfs(f, D); await wait(2.4, false); const o = await new Promise(r => { w.append(h('p', { text: t(x.key) }), h('div.cm-opts', null, x.options.map(q => h('button.cm-slipb', { type: 'button', on: { click: e => { e.stopPropagation(); r(q); } } }, h('span', { text: t(q.key) }))))); }); if (!on) return;
         for (const q of x.options) delete F[q.id]; F[x.choice] = o.id; F[o.id] = 1; saveProgress(); w.classList.add('off'); a.sound('confirm'); D.how = o.film; D.at = performance.now() / 1000; if (o.film === 'lamp') { await wait(2.6, false); call(S, 'cue', 'lamp'); await wait(6, false); if (!on) return; box.append(h('p.cm-cap', { text: t(o.then) })); await wait(22.5); } else { call(S, 'cue', 'dark'); await wait(9, false); if (!on) return; a.sound('close'); const [d, place, ok] = t(o.then).split(/[。.]\s*/); box.replaceChildren(report({ day: num(d), place, big: ok, by: t('story.who.luo') }, { quiet: true })); await wait(12); }

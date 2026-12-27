@@ -16,10 +16,13 @@ STONES.forEach(([s]) => triggers.push({ id: 'walk' + s, if: { at: sec(s + 3) }, 
 T('drift', { at: sec(97) }, [say('ding', 'drift', { ...P(12, -10) })]);
 
 triggers.push({ id: 'peace', do: [truce(0), truce(1), truce(2), { lend: [...A, ...F].map((tag) => ({ tag, to: 0 })) }, { reveal: { p: 0, x: 0, y: 0, r: U(70) } }] }); // for once all three look at the same map
-talk('start', { at: sec(1) }, [[0, 'largo', 'me', { ...P(14, 0), look: true }], [0.6, 'feng', 'years'], [0.8, 'largo', 'scatter'], [0.6, 'ruta', 'sum'], [0.6, 'feng', 'two', { ...P(30, 16), look: true }], [1.2, 'luo', 'letter', { kind: 'letter', ms: 8000 }]]);
+talk('start', { at: sec(1) }, [[0, 'largo', 'me', { ...P(14, 0), look: true }], [0.6, 'feng', 'years'], [0.8, 'largo', 'scatter'], [0.6, 'ruta', 'sum'], [0.6, 'feng', 'two', { ...P(30, 16), look: true }]]);
+T('salt', { at: sec(165) }, [say('luo', 'letter', { kind: 'letter', ms: 8000 })]);
 T('sent', { at: sec(SENT) }, [{ ring: { id: 'truce', ticks: sec(THERE - SENT), x: 0, y: 0, max: U(44) } }, say('ding', 'sent')]);
 talk('list', { at: sec(64) }, [[0, 'plumb', 'list'], [0.3, 'ding', 'read', { ...P(12, -10), look: true }], [0.3, 'plumb', 'help'], [0.3, '', 'tHelp', { vars: { point: 'squad:la' } }]]);
 talk('tow', { at: sec(130) }, [[0, 'marit', 'tow']]);
+// Largo has not recognised it
+talk('whois', all({ flag: 'rest_free' }, { at: sec(200) }), [[0, 'largo', 'whois', { ...P(14, 0) }], [0.8, 'rest', 'asks'], [0.4, 'ding', 'what'], [0.6, 'rest', 'passing']]);
 T('eleven', { at: sec(189) }, [say('ding', 'eleven')]);
 T('done', { at: sec(303.5) }, [say('ding', 'done'), { goal: 'list' }]);
 if (SEEN < 340) throw new Error('m7: the news comes too early');

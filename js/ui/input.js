@@ -41,7 +41,8 @@ export class Input {
     const s = this.s, p = P.p, star = this.starAt(p), core = s.core(), R = this.ring, inRing = R && dist(this.app.r.screenToWorld(p.x, p.y), this.ringAt()) < R.r * 1.05;
     const sq = this.squadAt(p, q => s.own(q)), c = core && !core.out && this.near([core], p, () => true, 38); if (inRing) { P.ring = true; P.kind = 'thing'; return; }
     if (sq) P.squad = sq.o.id; if (star && !(sq && sq.d + 6 < star.d)) P.star = star.o.id;
-    if (c && !(sq && sq.d < c.d) && !(star && star.d < c.d)) { P.core = core.id; P.squad = P.star = undefined; }
+    const own = core && !core.out && this.near(s.view.stars, p, o => o.state === 'core' && o.by === s.me, 24), k = own && (!c || own.d < c.d) ? own : c;
+    if (k && !(sq && sq.d < k.d) && !(star && star.d < k.d)) { P.core = core.id; P.pick = own ? own.o.id : null; P.squad = P.star = undefined; }
     if (P.squad !== undefined || P.star !== undefined || P.core !== undefined) P.kind = 'thing';
   }
   capture(e) { try { this.app.stage.setPointerCapture(e.pointerId); } catch { /* synthetic events */ } }
@@ -125,8 +126,8 @@ export class Input {
       if (!a.still || dist(a.still, a.pt) > 5) a.still = { ...a.pt, t: performance.now() }; else if (!last && !a.star && !a.cancel && !a.mini && !(a.p0 && dist(a.p0, a.pt) < 70) && !(q.unit === 'flagship' && this.sel.length === 1) && performance.now() - a.still.t > HOLD.wheel) { a.wheel = { x: a.pt.x, y: a.pt.y, world: a.world }; a.pick = null; this.app.sound('open'); this.buzz(8); this.app.know('wheel'); }
       return;
     }
-    if (a.kind === 'circle') { const q = s.squad(a.squad); if (!q) return this.abort(); const w = r.screenToWorld(a.pt.x, a.pt.y); a.r = Math.round(Math.max(1.2 * C, dist(w, q))); a.c = { x: q.x, y: q.y }; const n = this.inside(q, a.r).length; if (n !== a.n) { if (a.n) this.app.sound('tap'); a.n = n; } a.secs = s.willDelay(a.r) / 20; return; }
-    if (a.kind === 'will') { const R = this.ring; if (!R) return this.abort(); a.world = this.clampW(at()); const f = !mini && (this.squadAt(a.pt, k => !s.own(k), 26) || this.near(s.view.cores, a.pt, k => k.owner !== s.me && !k.out, 40)); a.foe = f && f.o; if (f) a.world = { x: f.o.x, y: f.o.y }; if (!a.tap) a.cancel ||= dist(a.world, this.ringAt()) < Math.min(R.r * 0.4, 1.5 * C); else a.cancel = false; a.secs = s.willDelay(R.r) / 20; return; }
+    if (a.kind === 'circle') { const q = s.squad(a.squad); if (!q) return this.abort(); const w = r.screenToWorld(a.pt.x, a.pt.y); a.r = Math.round(Math.max(1.2 * C, dist(w, q))); a.c = { x: q.x, y: q.y }; const n = this.inside(q, a.r).length; if (n !== a.n) { if (a.n) this.app.sound('tap'); a.n = n; } a.secs = s.willDelay(a.r, q) / 20; return; }
+    if (a.kind === 'will') { const R = this.ring; if (!R) return this.abort(); a.world = this.clampW(at()); const f = !mini && (this.squadAt(a.pt, k => !s.own(k), 26) || this.near(s.view.cores, a.pt, k => k.owner !== s.me && !k.out, 40)); a.foe = f && f.o; if (f) a.world = { x: f.o.x, y: f.o.y }; if (!a.tap) a.cancel ||= dist(a.world, this.ringAt()) < Math.min(R.r * 0.4, 1.5 * C); else a.cancel = false; a.secs = s.willDelay(R.r, this.ringAt()) / 20; return; }
     if (a.kind === 'throw') return this.pull(a);
     if (a.kind === 'fling') { const c = s.core(), dx = a.pt.x - a.menu.x, dy = a.pt.y - a.menu.y, d = Math.hypot(dx, dy); a.cancel = d < 44 || !a.star; a.dir = a.cancel ? null : { x: dx / d, y: dy / d }; if (a.dir) { const k = this.scale(c), wx = a.dir.x / k.x, wy = a.dir.y / k.y, n = Math.hypot(wx, wy), R = s.view.field.r * 1.6; a.world = { x: Math.round(c.x + wx / n * R), y: Math.round(c.y + wy / n * R) }; } return; }
     if (a.kind === 'pull') { a.cancel = !a.full || dist(a.pt, a.p0) > 44; return; }
@@ -171,7 +172,7 @@ export class Input {
       if (a.kind === 'pull') { a.k = clamp((ms - 160) / (HOLD.pull - 160), 0, 1); if (a.k >= 1 && !a.full) { a.full = a.lever = true; if (!a.bad) { this.buzz(20); this.app.sound('select'); } } } return;
     }
     if (P.core !== undefined) {
-      if (!a) { if (ms < HOLD.core) return; const L = s.view.me.pulled.filter(o => !o.fling).sort((x, y) => y.mass - x.mass); this.main = P; this.aim = { kind: 'fling', lever: true, star: L[0], menu: { ...P.p0 }, pt: P.p, cancel: true }; this.app.hud.closeCard(); this.app.sound('open'); this.buzz(12); return; }
+      if (!a) { if (ms < HOLD.core) return; const L = s.view.me.pulled.filter(o => !o.fling).sort((x, y) => y.mass - x.mass); this.main = P; this.aim = { kind: 'fling', lever: true, star: L.find(o => o.id === P.pick) || L[0], menu: { ...P.p0 }, pt: P.p, cancel: true }; this.app.hud.closeCard(); this.app.sound('open'); this.buzz(12); return; }
       a.leave = s.view.canLeave && !a.dir ? clamp((ms - HOLD.core) / (HOLD.leave - HOLD.core), 0, 1) : 0; if (a.dir) P.t0 = now; if (a.leave >= 1) { const on = !s.view.me.leaveAt; this.main = null; this.aim = null; P.dead = true; this.send({ type: 'leave', on }, 'retreat'); this.buzz([20, 40, 20]); } return;
     }
     if (P.squad !== undefined && s.faction === 'man') {

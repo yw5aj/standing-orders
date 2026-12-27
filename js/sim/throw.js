@@ -31,6 +31,8 @@ function land(g, s, ticks) {
   g.zones.push({ id: ++g.seq * 4 + 3, kind: 'burst', x: s.x, y: s.y, r: THROW.r, t0: t, t1: t + 16, owner: s.p });
   for (const q of g.squads) if (!q.dead && !q.fly && hostile(g, s.p, q.p) && near(q, s, THROW.r)) sum += hurt(g, q, dmg, s.p, s.unit);
   if (sum && !g.firstShot) g.firstShot = t;
+  let food = 0; for (const w of pullers(g.stars)) if (near(w, s, THROW.feedR)) food = Math.max(food, w.kind === 'neutron' ? 2 : 1); const c = g.cores[s.p]; if (c && !c.out && near(c, s, D(8))) food = Math.max(food, 1);
+  if (food && !s.dead) { const M = U.hp * U.n, add = Math.min(M - s.hp, idiv(M * THROW.feed * food * Math.min(THROW.full, ticks), 100 * THROW.full)); if (add > 0) { s.hp += add; s.n = Math.min(U.n, idiv(s.hp + U.hp - 1, U.hp)); emit(g, 'fed', { squad: s.id, owner: s.p, hp: add, x: s.x, y: s.y }); } }
   if (s.unit === 'anchor') for (const q of g.squads) if (!q.dead && !q.fly && hostile(g, s.p, q.p) && near(q, s, THROW.holdR)) q.held = t + THROW.holdT;
   emit(g, 'land', { squad: s.id, unit: s.unit, owner: s.p, dmg: sum, together: k + 1, x: s.x, y: s.y });
 }

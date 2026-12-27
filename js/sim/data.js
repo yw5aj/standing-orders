@@ -18,7 +18,7 @@ export const STAR = {
   white: { mass: 4, r: D(0.8), time: S(32) },
   neutron: { mass: 8, r: D(0.6), time: S(64), roped: 50 }, // roped: old ropes hang on them, half the work is done and paid for
 };
-export const WINCH = { near: D(4), stand: D(2.2), cost: 10, now: 20, income: 25, cap: 15, lines: [0, 0, 12, 28], armour: 75, keep: S(10), back: 2, rate: { man: 100, slow: 125, fall: 100 }, tug: 160 }; // income: hundredths per s and mass
+export const WINCH = { near: D(4), stand: D(2.2), cost: 10, now: 20, income: 25, cap: 15, lines: [0, 0, 12, 28], armour: 75, keep: S(10), back: 2, rate: { man: 100, slow: 115, fall: 130 }, tug: 160 }; // income: hundredths per s and mass
 // lines: a third rope from 12 pulled mass on, a fourth from 28. armour: percent of damage a squad takes while it pulls, dug in at its star
 export const FLING = { time: S(12), cost: 10, speed: V(6), r: D(1.3), dmg: 55, grip: 12, coreR: D(2) };
 export const ECON = { start: 100, income: 400, cap: 500, queue: 5, reward: 200, yards: [0, 14, 30] }; // yards: a second and a third squad are built at the same time from this mass on
@@ -61,7 +61,8 @@ export const ORDER = {
 export const SCREEN = { time: S(6), cd: S(30), pct: 40 };
 export const LAMP = { r: D(14), time: S(60), cd: S(90), need: 2, range: D(2) };
 export const FLAG = { board: S(3), silent: S(3) };
-export const MIND = { link: D(12), root: D(20), cut: S(20), weak: S(8), back: S(5), backR: D(6), sync: 3, syncDmg: 130, strike: 32, strikeReach: D(3), strikeR: D(2.5), strikeCd: S(12), close: S(6), closeArmour: 60, slowR: D(4), slowPct: 65 }; // strike: tenths of a volley
-export const THROW = { min: V(4), max: V(8), minTicks: S(1), maxTicks: S(12), rest: S(2), r: D(2.5), full: S(5), wind: S(1), more: [100, 125, 150], holdT: S(8), holdR: D(4), g: 265000, soft: D(1.5) * D(1.5) };
+export const MIND = { link: D(12), root: D(20), cut: S(20), weak: S(8), back: S(5), backR: D(6), sync: 3, syncDmg: 130, strike: 27, strikeReach: D(3), strikeR: D(2.5), strikeCd: S(12), close: S(6), closeArmour: 60, slowR: D(4), slowPct: 65 }; // strike: tenths of a volley
+// feed: the Falling live on what drops: landing beside a dead star (or at home) gives back this many percent of full health, twice that at a heavy one; less after a short fall
+export const THROW = { min: V(4), max: V(8), minTicks: S(1), maxTicks: S(12), rest: S(2), r: D(3), full: S(5), wind: S(1), more: [100, 125, 150], feed: 25, feedR: D(4), holdT: S(8), holdR: D(4), g: 170000, soft: D(2) * D(2) };
 export const UNIT_FX = { screen: 1, armour: 2, slowed: 4, pincer: 8, thinking: 16, lit: 32, sync: 64 };
 export const STALE = S(15);

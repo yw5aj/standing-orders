@@ -1,8 +1,11 @@
 // The plates around the battle. Everything is built once and only touched when a value changes.
-import { t } from './i18n.js';
+import { t, getLang } from './i18n.js';
+import { mark } from './screens.js';
 import { h, icon, txt, cls, sty } from './dom.js';
 import { clamp, mmss, band, laterBy } from './geom.js';
 import { FCOL, COL, FONT, rgba } from './theme.js';
+import { numbers, question, stub } from './campaign_hud.js';
+import { letterStrip } from './campaign.js';
 const ACTS = ['go', 'strike', 'close', 'hold'];
 const fit = c => { const d = Math.min(2, devicePixelRatio || 1), W = c.clientWidth, H = c.clientHeight; if (!W) return null; if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); return { g, W, H }; };
 
@@ -14,20 +17,20 @@ export class Hud {
     const s = this.s, F = s.faction, app = this.app, I = () => app.input, b = (c, on, ...k) => h('button.' + c, { type: 'button', on: { click: on } }, ...k), E = this.e = {}; this.closeCard(); this.sk = this.gk = this.qk = this.tt = undefined;
     E.money = h('b'); E.inc = h('i'); E.pow = h('b'); E.cap = h('i'); const res = h('div.res', null, h('span.rw', null, icon('money', 15), E.money, E.inc), h('span.rw', null, icon('power', 15), E.pow, E.cap));
     E.band = h('canvas.band'); E.sum = h('b'); E.eta = h('b'); E.now = h('i.nw'); E.bd = b('sum', () => this.sumCard(), h('span.sl', null, h('i', { text: t('sum.name') }), E.sum), h('span.sr', null, h('i', { text: t('sum.left') }), E.eta), E.band, E.now);
-    E.one = h('b'); E.ask = h('b'); E.asks = h('div.asks', { hidden: true }, h('span', null, h('i', { text: t('hud.oneWay') }), E.one), h('span', null, h('i', { text: t('hud.asks') }), E.ask));
+    this.num = numbers(); this.num.el.hidden = true; this.ask = question(id => s.answer(id));
     E.note = b('note', () => this.noteAt && app.jump(this.noteAt)); E.note.hidden = true; E.riv = h('div.riv'); this.riv = [];
-    s.players.forEach((p, i) => { if (i === s.me) return; const k = { i, g: h('u'), n: h('b') }; k.el = b('rv', () => { const c = s.view.cores.find(c => c.owner === i); if (c) app.jump(c); }, h('span.fa', { text: t('faction.' + p.faction + '.short') }), h('i.gr', null, k.g), k.n); k.el.style.setProperty('--fc', s.colours[i]); this.riv.push(k); E.riv.append(k.el); });
+    s.players.forEach((p, i) => { if (i === s.me) return; const k = { i, g: h('u'), n: h('b') }; k.el = b('rv', () => { const c = s.view.cores.find(c => c.owner === i); if (c) app.jump(c); }, getLang() === 'zh' ? h('span.fa', { text: t('faction.' + p.faction + '.short') }) : mark(p.faction, 20), h('i.gr', null, k.g), k.n); k.el.style.setProperty('--fc', s.colours[i]); this.riv.push(k); E.riv.append(k.el); });
     E.mini = h('canvas.mini', { width: 200, height: 200, 'data-g': 'mini' }); E.pause = b('pausebtn', () => app.togglePause(true), icon('pause', 20)); E.pause.setAttribute('aria-label', t('pause.title')); const box = h('div.mapbox', null, h('div.mc', null, E.pause, E.riv), E.mini);
     E.strip = h('div.strip'); this.cards = new Map(); E.all = h('button.all', { type: 'button', 'data-g': 'all' }, icon(F === 'slow' ? 'circle' : 'all', 18), h('span', { text: t(F === 'slow' ? 'hud.whole' : 'hud.all') })); if (F === 'fall') E.all.hidden = true;
     E.q = h('div.queue'); E.buy = h('div.buy'); this.cells = s.roster().map((u, i) => { const c = { u, wipe: h('u.wipe'), n: h('i.qn') }; c.el = b('cell', () => this.buy(i), c.wipe, icon(u, 24), h('span.lb', { text: t('unit.' + u) }), h('i.ct', { text: s.unit(u).cost ?? '' }), c.n); c.el.dataset.u = u; E.buy.append(c.el); return c; });
     E.big = h('div.big'); if (F === 'man') for (const [k, ic, f] of [['board', 'board', 'board'], ['ignite', 'ignite', 'ignite'], ['screen', 'screen', 'screen']]) { E[k] = b('ab', () => I()[f](), icon(ic, 20), h('span.lb', { text: t('hud.' + k) })); E[k].dataset.k = k; E[k].hidden = true; E.big.append(E[k]); }
     E.acts = h('div.acts', { hidden: true }, ACTS.map(a => { const x = b('act', () => I().setAct(a), icon(a, 20), h('span', { text: t('act.' + a) })); x.dataset.a = a; return x; }), b('act.x', () => { I().ring = null; app.sound('cancel'); this.touch(); }, icon('closex', 18))); E.acts.lastChild.setAttribute('aria-label', t('hud.cancel'));
     E.ruler = h('canvas.ruler', { hidden: F !== 'fall' }); E.toast = h('div.toast', { hidden: true }); E.radio = h('div.radio', { hidden: true }); E.goals = h('div.goals'); E.teach = h('div.teach', { hidden: true }); E.fast = h('span', { text: t('hud.fast') }); E.out = h('div.outbar', { hidden: true }, b('sec', () => app.restart(), t('result.again')), b('sec', () => { s.speed = s.speed === 1 ? 4 : 1; txt(E.fast, t(s.speed === 1 ? 'hud.fast' : 'hud.normal')); }, E.fast));
-    this.root.replaceChildren(res, h('div.top', null, E.bd, E.asks, E.note), E.goals, box, h('div.left', null, E.strip, E.all), h('div.right', null, E.big, E.q, E.buy), h('div.foot', null, E.toast, E.teach, E.acts, E.ruler), E.radio, E.out); this.root.dataset.f = F; this.root.hidden = false; this.touch(); this.miniT = this.bandT = 0; this.span = 0; this.any = null;
+    this.root.replaceChildren(res, h('div.top', null, E.bd, this.num.el, E.note), E.goals, box, h('div.left', null, E.strip, E.all), h('div.right', null, E.big, E.q, E.buy), E.teach, h('div.foot', null, this.ask.el, E.toast, E.acts, E.ruler), E.radio, E.out, s.cfg.mission && this.app.missionNo(s.cfg.mission) === 9 ? stub() : ''); this.root.dataset.f = F; this.root.hidden = false; this.touch(); this.miniT = this.bandT = 0; this.span = 0; this.any = null;
   }
   // ---------------------------------------------------------------- places
   /** The plate under a point, if any: letting go there means "never mind". */
-  zoneAt(p) { for (const c of this.root.querySelectorAll('.right button,.left button,.mapbox,.acts')) { if (!c.offsetWidth) continue; const r = this.app.rectOf(c); if (p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) return c; } return null; }
+  zoneAt(p) { for (const c of this.root.querySelectorAll('.right button,.left button,.mapbox,.acts,.cm-q')) { if (!c.offsetWidth) continue; const r = this.app.rectOf(c); if (p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) return c; } return null; }
   overMini(p) { const r = this.app.rectOf(this.e.mini); return Math.hypot(p.x - r.x - r.w / 2, p.y - r.y - r.h / 2) < r.w / 2 + 4; }
   overLeft(p) { const r = this.app.rectOf(this.e.strip.parentNode); return this.zoneAt(p) !== null && p.x >= r.x && p.x <= r.x + r.w; }
   stripRect() { return this.order.length ? this.app.rectOf(this.e.strip) : null; }
@@ -45,7 +48,7 @@ export class Hud {
     if (this.toastTo && now > this.toastTo) { this.toastTo = 0; E.toast.hidden = true; } if (this.card && this.card.until && now > this.card.until) this.closeCard();
   }
   slow(v, s, me, I, E) {
-    const M = s.cfg.mission, two = !!M && v.oneWay !== undefined && this.app.missionNo(M) >= 2; if (E.asks.hidden === two) E.asks.hidden = !two; if (two) { txt(E.one, t('hud.days', { n: this.app.oneWayDays(v) })); txt(E.ask, t('hud.times', { n: v.asks })); }
+    const M = s.cfg.mission, two = !!M && v.oneWay !== undefined && this.app.missionNo(M) >= 2; this.num.el.hidden = !two; if (two) this.num.update(v, this.app.oneWayDays(v)); this.ask.update(v);
     for (const k of this.riv) { const p = v.players[k.i], c = v.cores.find(c => c.owner === k.i); cls(k.el, 'gone', p.out); sty(k.g, 'width', (c && !p.out ? clamp(c.grip / Math.max(1000, c.gripMax), 0, 1) * 100 : 0).toFixed(0) + '%'); txt(k.n, p.out ? t(p.left ? 'hud.left' : 'hud.gone') : p.mass || 0); }
     const o = v.stars.filter(o => o.state === 'winched' && o.by >= 0 && o.by !== s.me && s.players[o.by]).sort((a, b) => b.mass - a.mass)[0]; this.noteAt = o || null; if (E.note.hidden !== !o) E.note.hidden = !o; if (o) { const f = s.players[o.by].faction; txt(E.note, t('hud.pulling', { f: t('faction.' + f + '.short'), m: o.mass })); sty(E.note, '--fc', s.colours[o.by]); }
     for (const c of this.cells) { const n = me.queue.filter(q => q.unit === c.u).length, f = me.queue[0] && me.queue[0].unit === c.u ? me.queue[0].ticksLeft : null, U = s.unit(c.u); cls(c.el, 'no', !s.can({ type: 'buy', unit: c.u }).ok); cls(c.el, 'on', n > 0); txt(c.n, n > 1 ? n : ''); sty(c.wipe, 'transform', `scaleX(${f === null || f === undefined ? 0 : clamp(1 - f / (U.ticks || U.time || U.build || 200), 0, 1).toFixed(2)})`); }
@@ -90,7 +93,7 @@ export class Hud {
 
   // ---------------------------------------------------------------- words
   toast(s) { const E = this.e.toast; E.textContent = s; E.hidden = false; E.style.animation = 'none'; void E.offsetWidth; E.style.animation = ''; this.toastTo = performance.now() + 2200; }
-  radio(who, text) { const E = this.e.radio; E.hidden = !text; if (text) E.replaceChildren(who ? h('b', { text: who }) : '', h('span', { text })); }
+  radio(who, text, letter) { const E = this.e.radio; E.hidden = !text; if (letter && text) { E.replaceChildren(letterStrip(text)); this.app.screens.call('letter', { day: Math.floor(this.s.view.day / 10) }); } else if (text) E.replaceChildren(who ? h('b', { text: who }) : '', h('span', { text })); }
   teach(text) { const E = this.e.teach; if (this.tt === text) return; this.tt = text; E.hidden = !text; if (text) { E.textContent = text; E.style.animation = 'none'; void E.offsetWidth; E.style.animation = ''; } }
   tip(text, ms) { if (!text) { if (this.card && this.card.tip) this.card.until = performance.now() + ms; return; } this.openCard([h('p', { text })]); this.card.tip = true; }
   /** A small plate beside what was tapped; closes by itself. */

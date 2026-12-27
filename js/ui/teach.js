@@ -21,6 +21,7 @@ export class Teach {
   frame(now) {
     const s = this.app.session, k = this.steps[0]; if (!k || !s.live || this.app.radioUp) { if (this.cur) { this.app.hud.teach(null); this.cur = null; } return; }
     if (!this.cur) { if (now - this.at < this.wait) return; if (this.done.has(k) && k !== 'far') return this.next(300); if (!this.can(k)) return; this.cur = k; this.at = now; this.app.hud.teach(t('teach.' + k)); }
+    if (!READ[k]) this.app.hud.teach((now - this.at) % 15000 < 5500 ? t('teach.' + k) : null); // said, then out of the way; the ghost finger stays
     if (READ[k] && now - this.at > READ[k]) return this.next(1500); if (k === 'hook' && s.view.cores.some(c => c.owner !== s.me && (c.hooks || []).some(h => h.owner === s.me && h.on))) this.next(0);
   }
   /** Where the ghost finger goes, on screen: {a, b?, hold?, ring?, wheel?, sling?} */

@@ -18,6 +18,7 @@ T('three', all({ flag: 'rest_free' }, { at: sec(100) }), [down(3), say('rest', '
 [[994, 'n994'], [988, 'n988'], [982, 'n982'], [976, 'n976'], [973, 'n973']].forEach(([n, k]) => T(k, (q) => q.flags.sum <= n, [say('ruta', k)]));
 talk('post', { at: sec(66) }, [[0, 'ding', 'post'], [3, 'marit', 'leave']]);
 triggers.push({ id: 'moreSay', if: { flag: 'sum', is: 973 }, delay: sec(4), do: say('feng', 'more') });
+T('stone', { at: sec(128) }, [say('plumb', 'stone')]);
 talk('ship', all({ flag: 'ship' }, { at: sec(92) }), [[0, { spawn: [at(0, 'tug', -40, 4, { tag: 'out1' }), at(0, 'lancer', -41, 1, { tag: 'out2' })] }, { order: [{ tag: 'out1', type: 'move', ...P(-24, 5), then: 'ignore' }, { tag: 'out2', type: 'move', ...P(-20, 2), then: 'fight' }] }, say('outpost', 'arrive', { ...P(-38, 3), look: true })], [0.5, 'ding', 'left']]);
 // they come and try, more boldly the emptier we get
 [[40, [raid(1, 'mote', 30, -12, 5)]], [70, [raid(2, 'shard', -8, 13)]], [104, [raid(1, 'mote', 30, -12), raid(1, 'bulk', 32, -10, 1)]], [140, [raid(2, 'needle', -10, -12), raid(1, 'mote', 30, 12)]], [180, [raid(1, 'spine', 30, 12), raid(1, 'mote', 32, 10)]], [225, [raid(1, 'bulk', 30, -12), raid(1, 'mote', 32, -10), raid(2, 'shard', -9, 12)]], [275, [raid(1, 'mote', 30, 0), raid(1, 'mote', 31, 3), raid(1, 'spine', 33, 1)]]]

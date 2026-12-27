@@ -5,6 +5,7 @@ import { FCOL, COL, FONT, rgba } from './theme.js';
 import { mmss } from './geom.js';
 import { backdrop } from './backdrop.js';
 import { LESSONS } from './teach.js';
+import * as Camp from './campaign.js';
 const FACTIONS = ['man', 'slow', 'fall'];
 /** The mark of a people: a window, a closed ring, a curve that falls. */
 export function mark(f, size = 30) {
@@ -27,7 +28,7 @@ export class Screens {
     const menu = h('div.menu', null, first ? it('hot', L ? 'title.lesson' : 'title.first', t('teach.l' + L), () => a.startLesson(L)) : null, ms.length ? it(first ? 'm' : 'hot', any ? 'title.continue' : 'title.campaign', cur ? a.mText(cur, 'title', true) : '', () => this.show('campaign')) : null,
       it(first || ms.length ? 'm' : 'hot', L ? 'title.skirmish' : 'title.veteran', L ? '' : t('title.veterand'), () => this.show('setup')), it('m', 'title.options', '', () => this.show('options', 'title')));
     const foot = h('div.foot', null, a.updateReady ? [h('span', { text: t('app.update') }), this.b('u', t('app.updateGo'), () => a.applyUpdate())] : a.offlineReady ? h('span', { text: t('app.offline') }) : null, this.b('lnk.apb', t('title.appendix'), () => this.show('appendix')));
-    this.scene(cv, true); return h('div.scr.ttl', null, cv, h('div.col', null, h('h1', { text: t('app.name') }), h('p', { text: t('app.sub') }), menu), this.b('lnk.lang', settings.lang === 'zh' ? 'English' : '中文', () => a.setLang(settings.lang === 'zh' ? 'en' : 'zh')), foot);
+    if (Camp.lampOut()) { const d = Camp.darkTitle(cv); this.stop = () => d.stop(); } else this.scene(cv, true); return h('div.scr.ttl', null, cv, h('div.col', null, h('h1', { text: t('app.name') }), h('p', { text: t('app.sub') }), menu), this.b('lnk.lang', settings.lang === 'zh' ? 'English' : '中文', () => a.setLang(settings.lang === 'zh' ? 'en' : 'zh')), foot);
   }
   appendix() { return h('div.scr', null, this.head(t('title.appendix'), () => this.show('title')), h('div.list.apx', null, [1, 2, 3, 4, 5, 6].map(i => h('p', { text: t('apx.' + i) })))); }
 
@@ -41,7 +42,7 @@ export class Screens {
   }
 
   campaign() {
-    const a = this.app, ms = a.missions(), cur = a.currentMission(), rows = ms.map((m, i) => { const done = !!progress.done[m.id], open = a.unlocked(i); return this.b('mis' + (m === cur ? '.cur' : done ? '.done' : ''), [h('span.num', { text: i + 1 }), h('b', { text: open ? a.mText(m, 'title') : '' }), h('p', { text: i === 8 && done ? t('result.noRecord') : open ? a.mText(m, 'line', true) : '' })], () => a.startMission(m), { disabled: !open, 'aria-label': open ? null : t('campaign.locked') }); });
+    const a = this.app, ms = a.missions(), cur = a.currentMission(), rows = ms.map((m, i) => { const done = !!progress.done[m.id], open = a.unlocked(i); return this.b('mis' + (m === cur ? '.cur' : done ? '.done' : ''), [h('span.num', { text: i + 1 }), h('b', { text: open ? a.mText(m, 'title') : '' }), h('p', { text: i === 8 && done ? t('result.noRecord') : open ? a.mText(m, 'line', true) : '' })], () => (i === 8 && done ? this.show('recordScreen', { then: () => this.show('campaign') }) : a.startMission(m)), { disabled: !open, 'aria-label': open ? null : t('campaign.locked') }); });
     return h('div.scr', null, this.head(t('title.campaign'), () => this.show('title')), h('div.list', null, rows.length ? h('div.nine', null, rows) : h('p.sub', { text: t('campaign.empty') })));
   }
 
@@ -71,31 +72,13 @@ export class Screens {
     requestAnimationFrame(() => chart(cv, R)); return h('div.scr', null, h('div.res2.' + key, null, h('div.l', null, h('h1', { text: t('result.' + key) }), say.map(s => h('p.sub', { text: s })), top.length ? h('div.top3', null, h('div.lab', { text: t('result.heavy') }), top) : null, btns), h('div.r', null, h('div.lab', { text: t('result.chart') }), cv, h('div.leg', null, R.players.map((p, i) => h('span', { style: `--fc:${R.colours[i]}` }, h('u'), i === R.me ? t('result.you', { f: nm(i) }) : nm(i)))))));
   }
 
-  // ---------------------------------------------------------------- story cards
-  /** One thought per screen, tap anywhere to go on. arg: {cards, m, then} */
-  cards({ cards, then }) {
-    const a = this.app, cv = h('canvas.bg'), box = h('div.box'), dots = h('div.dots', null, cards.map(() => h('i'))); let i = -1, at = -1e9, over = false, lock = false; const end = () => { if (!over) { over = true; then(); } }, C = { lock: v => { lock = v; }, go: () => { lock = false; at = -1e9; go(); } };
-    const go = () => { if (over || lock || performance.now() - at < 300) return; at = performance.now(); if (++i >= cards.length) return end(); const c = typeof cards[i] === 'string' ? { text: cards[i] } : cards[i]; box.replaceChildren(...this.card(c, C).filter(Boolean)); box.className = 'box ' + (c.kind || 'say'); box.style.animation = 'none'; void box.offsetWidth; box.style.animation = ''; [...dots.children].forEach((d, k) => d.classList.toggle('on', k <= i)); if (i) a.sound('tap'); };
-    this.scene(cv, false); const root = h('div.scr.cards', { on: { click: e => { if (!e.target.closest('button')) go(); } } }, cv, box, h('div.nx', null, dots, h('button.next', { type: 'button', 'aria-label': t('campaign.next'), on: { click: go } }, icon('next', 22))), this.b('lnk.skip', t('campaign.skip'), end)); go(); return root;
-  }
+  // ---------------------------------------------------------------- the campaign's screens live in campaign.js
+  cards(x) { return Camp.cards(this, x); }
+  epilogue(R) { return Camp.epilogue(this, R); }
+  ending(x) { return Camp.ending(this, x); }
+  recordScreen(x) { return Camp.recordScreen(this, x); }
   call(n, x) { const A = this.app.audio; try { return A && A[n] ? A[n](x) : null; } catch (e) { console.warn('[so] audio', e); return null; } }
-  card(c, C) {
-    const a = this.app;
-    if (c.kind === 'report') { this.call('report', { day: c.day, outside: false }); return [h('i.dy', { text: t('card.day', { d: c.day }) + (c.oneWay ? '　' + t('card.oneWay', { d: c.oneWay }) : '') }), h('b.ok', { text: t('app.name') }), h('i.by', { text: t('card.by') })]; }
-    if (c.kind === 'letter') { this.call('letter', { day: c.day }); return [h('i.dy', { text: t('card.letter') }), h('p', { text: t(c.text) })]; }
-    if (c.kind === 'ledger') {
-      const S = (a.m.story || {}).ledger || [], K = ['sum', 'gate', 'edge', 'due'], rows = (S.rows || S).slice(0, c.page || undefined), last = rows[rows.length - 1], pg = h('div.page', { on: { click: e => { if (e.target.closest('button')) return; e.stopPropagation(); pg.classList.toggle('zoom'); } } }, h('table', null, h('tr', null, K.map(k => h('th', { text: t('ledger.' + k) }))), rows.map((r, i) => h('tr' + (i === rows.length - 1 ? '.now' : ''), null, K.map(k => h('td', { text: typeof r[k] === 'string' && has(r[k]) ? t(r[k]) : r[k] ?? '' }))))), last && last.note ? h('p.pen', { text: has(last.note) ? t(last.note) : last.note }) : null, progress.flags.signed && !c.sign ? h('p.sig', { text: t('ledger.signed') }) : null);
-      return [pg, c.sign ? this.sign(C) : null];
-    }
-    if (c.ask) { C.lock(true); return [c.text ? h('p', { text: t(c.text) }) : null, h('div.opts2', null, c.ask.options.map(o => { const id = o.id || o; return this.b('sec', t(o.text || o), () => { progress.flags[c.ask.id] = id; progress.flags[id] = 1; saveProgress(); if (o.cue) this.call('cue', o.cue); C.go(); }); }))]; }
-    if (c.sign) return [c.text ? h('p', { text: t(c.text) }) : null, this.sign(C)]; this.call('cue', c.text); return [c.who ? h('b.who', { text: a.who(c.who) }) : null, h('p' + (c.kind === 'table' ? '.tab' : ''), { text: t(c.text) })];
-  }
-  /** Signed by holding: the pencil line is drawn while the thumb stays. */
-  sign(C) {
-    C.lock(true); const bar = h('u'), b = h('button.signb', { type: 'button' }, h('span', { text: t('ledger.sign') }), bar); let t0 = 0, on = false; const off = () => { on = false; if (!b.disabled) bar.style.transform = 'scaleX(0)'; };
-    const loop = () => { if (!on || !b.isConnected) return; const k = Math.min(1, (performance.now() - t0) / 1100); bar.style.transform = `scaleX(${k})`; if (k < 1) return requestAnimationFrame(loop); on = false; progress.flags.signed = 1; saveProgress(); this.app.sound('confirm'); b.disabled = true; b.replaceChildren(h('span', { text: t('ledger.signed') })); setTimeout(C.go, 900); };
-    b.addEventListener('pointerdown', e => { e.stopPropagation(); if (b.disabled) return; t0 = performance.now(); on = true; loop(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, off); return b;
-  }
+
   /** One light year away. The reports come slower, lower, redder; then none. arg: {lines?, then} */
   outside({ lines, then }) {
     const a = this.app, P = this.call('outside'), AT = [0, 7, 15, 27, 43, 62], DAYS = [2886, 3160, 3200, 3215, 3219, 3221], ST = [1.04, 1.4, 2.6, 7, 17, 60], plan = (Array.isArray(P) && P.length ? P : AT.map((x, i) => [x, DAYS[i]])).map((x, i) => (Array.isArray(x) ? { at: x[0], day: x[1], stretch: ST[i] } : { at: x.at ?? x.t ?? x.second ?? AT[i], day: x.day, stretch: x.stretch ?? ST[i] })), end = plan[plan.length - 1].at + 14;
@@ -103,12 +86,6 @@ export class Screens {
     const show = k => { const p = plan[k], s = p.stretch || 1, last = k === plan.length - 1; box.replaceChildren(h('p', { style: `--red:${(k / (plan.length - 1)).toFixed(2)};--dur:${Math.min(9, 1.2 * s).toFixed(1)}s`, text: `${t('card.day', { d: Math.floor(p.day) })}　${t('app.name')}` }), h('i', { text: lines && lines[k] ? t(lines[k]) : last ? t('outside.none') : t('outside.took', { s: s < 10 ? s.toFixed(1) : Math.round(s) }) })); };
     const loop = () => { if (!on) return; const s = (performance.now() - t0) / 1000; while (i < plan.length && plan[i].at <= s) show(i++); if (s > end) return fin(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); return root;
   }
-  epilogue(R) {
-    const a = this.app, m = R.mission, next = R.won ? a.nextMission(m) : null, line = (!R.won && R.reason && a.mText(m, 'lost_' + R.reason, true)) || a.mText(m, R.won ? 'won' : 'lost', true) || a.mText(m, 'title');
-    return h('div.scr.epi', null, h('h1.own', { text: line }), h('div.btns', null, next ? this.b('go', t('result.goOn'), () => a.startMission(next)) : !R.won ? this.b('go', t('result.again'), () => a.restart()) : null, this.b('sec', t('result.title'), () => a.toTitle())));
-  }
-  /** Nine rows. The ninth has nothing in it. */
-  record({ then }) { const a = this.app, ms = a.missions(); this.call('cue', 'crossings'); return h('div.scr', { on: { click: () => then() } }, h('div.head', null, h('span.hs'), h('h1', { text: t('outside.record') }), h('span.hs')), h('div.rec', null, ms.map((m, i) => h('div' + (i === 8 ? '.none' : ''), null, h('i', { text: i + 1 }), h('b', { text: a.mText(m, 'title') }), h('span', { text: t(i === 8 ? 'result.noRecord' : 'result.win') }))))); }
 }
 
 /** Who had pulled how much, when, and when the door closed. */

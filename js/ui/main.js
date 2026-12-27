@@ -8,6 +8,7 @@ import { Hud } from './hud.js';
 import { Screens } from './screens.js';
 import { Teach, LESSONS } from './teach.js';
 import { icon, h } from './dom.js';
+import * as Camp from './campaign.js';
 import { FCOL } from './theme.js';
 import { setupWorker } from './offline.js';
 import { reliableTaps } from './taps.js';
@@ -26,7 +27,7 @@ export class App {
   // ---------------------------------------------------------------- geometry: the stage turns itself when the phone is upright
   resize() {
     const vw = innerWidth, vh = innerHeight, touch = matchMedia('(pointer:coarse)').matches; this.rot = vh > vw * 1.05 && (touch || vw < 700); this.W = this.rot ? vh : vw; this.H = this.rot ? vw : vh; this.vw = vw;
-    const s = this.stage.style; s.width = this.W + 'px'; s.height = this.H + 'px'; s.transform = this.rot ? `translateX(${vw}px) rotate(90deg)` : 'none'; const C = this.stage.classList; C.toggle('short', this.H < 385 || this.W < 800); C.toggle('lefty', settings.lefty); C.toggle('zh', settings.lang === 'zh');
+    const s = this.stage.style; s.width = this.W + 'px'; s.height = this.H + 'px'; s.setProperty('--vh', this.H + 'px'); s.transform = this.rot ? `translateX(${vw}px) rotate(90deg)` : 'none'; const C = this.stage.classList; C.toggle('short', this.H < 385 || this.W < 800); C.toggle('lefty', settings.lefty); C.toggle('zh', settings.lang === 'zh');
     const rot = $('rot'); rot.hidden = !this.rot || this.rotSeen; if (!rot.hidden) { rot.replaceChildren(h('span', { text: t('app.rotate') }), h('button', { type: 'button', 'aria-label': t('hud.close'), on: { click: () => { this.rotSeen = true; rot.hidden = true; } } }, icon('closex', 18))); this.rotT ||= setTimeout(() => { this.rotSeen = true; rot.hidden = true; }, 9000); }
     if (this.r) this.r.resize(this.W, this.H); if (this.overlay) this.overlay.resize(); if (this.hud && this.session) this.hud.touch();
   }
@@ -80,7 +81,7 @@ export class App {
   mapFor(n) { const M = this.m.maps, L = (M.SKIRMISH_MAPS || []).map(m => (typeof m === 'string' ? { id: m, ...(M.getMap ? M.getMap(m) : {}) } : m)); return (L.find(m => m.seats === n) || {}).id || (n > 2 ? 'three' : 'pair'); }
   startSkirmish() { const S = progress.setup; return this.start({ me: S.me, foes: S.foes.slice(), level: S.level }); }
   startLesson(i) { const L = LESSONS[i]; return this.start({ me: L.me, foes: L.foes, level: L.level, options: L.options, lesson: i }); }
-  startMission(m) { const go = () => this.start({ mission: m, level: m.level || 1, carry: { ...(progress.carry || {}), flags: progress.flags } }), c = Q.has('nocards') ? [] : this.cardsOf(m, 'open'); this.unlock(); this.fullscreen(); if (!c.length) return go(); this.end(); this.ensureRenderer().catch(() => {}); this.screens.show('cards', { cards: c, m, then: go }); }
+  startMission(m) { if (m === this.missions()[0] && Camp.lampOut()) Camp.newCampaign(); const go = () => this.start({ mission: m, level: m.level || 1, carry: { ...(progress.carry || {}), flags: progress.flags } }), c = Q.has('nocards') ? [] : this.cardsOf(m, 'open'); this.unlock(); this.fullscreen(); if (!c.length) return go(); this.end(); this.ensureRenderer().catch(() => {}); this.screens.show('cards', { cards: c, m, then: go }); }
   restart() { return this.start({ ...this.cfg, seed: undefined }); }
   async start(cfg) {
     if (this.starting) return; this.starting = true; this.fullscreen(); this.unlock(); this.end();
@@ -113,22 +114,22 @@ export class App {
       case 'starIn': if (e.owner === me) O.word(e.x, e.y, '+' + Math.round(e.mass * 20), '#ffd9b0'); break;
       case 'hookOn': if (e.owner === me) this.toast(t('hud.hookOn')); break;
       case 'gripLow': case 'cutOff': case 'tookBack': this.toast(t('hud.' + e.type)); break;
+      case 'starTorn': if (e.owner === me) this.toast(t('hud.torn', { m: e.mass })); break;
+      case 'reward': if (e.amount) O.word(e.x, e.y, '+' + Math.round(e.amount), '#ffd9b0'); break;
       case 'coreOut': this.toast(e.owner === me ? t('hud.outYou') : t(e.how === 'left' ? 'hud.outLeft' : 'hud.outFoe', { f: fs(e.owner) })); break;
       case 'rejected': if ((e.p === undefined || e.p === me) && e.reason) this.toast(t('reason.' + e.reason)); break;
       case 'missionEvent': this.line(e); break; case 'goalDone': this.sound('confirm'); break;
     }
   }
-  line(e) { const k = e.key || e.line || e.text; if (k) this.radioQ.push({ who: e.who ? this.who(e.who) : '', text: t(k, e.vars), ms: e.ms, look: e.look && e.x !== undefined ? { x: e.x, y: e.y } : null }); }
-  radio(now) { if (this.radioUp && now < this.radioUp) return; const q = this.radioQ.shift(); if (q) { this.hud.radio(q.who, q.text); this.radioUp = now + (q.ms ? Math.max(2400, q.ms) : Math.max(3200, q.text.length * (settings.lang === 'zh' ? 230 : 75))); if (q.look && !this.input.ptrs.size && now - (this.movedAt || 0) > 4000) this.jump(q.look); } else if (this.radioUp) { this.radioUp = 0; this.hud.radio(null, null); } }
+  line(e) { const k = e.key || e.line || e.text; if (k) this.radioQ.push({ who: e.who ? this.who(e.who) : '', text: t(k, e.vars), ms: e.ms, letter: e.kind === 'letter', look: e.look && e.x !== undefined ? { x: e.x, y: e.y } : null }); }
+  radio(now) { if (this.radioUp && now < this.radioUp) return; const q = this.radioQ.shift(); if (q) { this.hud.radio(q.who, q.text, q.letter); this.radioUp = now + (q.ms ? Math.max(2400, q.ms) : Math.max(3200, q.text.length * (settings.lang === 'zh' ? 230 : 75))); if (q.look && !this.input.ptrs.size && now - (this.movedAt || 0) > 4000) this.jump(q.look); } else if (this.radioUp) { this.radioUp = 0; this.hud.radio(null, null); } }
 
   finish() {
     const s = this.session, r = s.view.result, M = s.cfg.mission, team = s.players[s.me].team, won = r.winner === s.me || (r.winner >= 0 && team !== undefined && (s.players[r.winner] || {}).team === team); for (const k of (M && M.keepFlags) || []) if (s.flags[k] !== undefined) progress.flags[k] = s.flags[k];
     if (M && won) { progress.done[M.id] = 1; if (r.carry) (progress.carry ||= {})[M.id] = r.carry; } if (s.cfg.lesson !== undefined && (won || r.reason === 'noRecord' || s.cfg.lesson > 0)) progress.lesson = Math.max(progress.lesson, s.cfg.lesson + 1); saveProgress();
     const R = { result: r, me: s.me, players: s.players, colours: s.colours, ticks: s.view.tick, lesson: s.cfg.lesson, left: s.view.players[s.me] && s.view.players[s.me].left, mission: M, won, reason: r.why || r.reason }; this.lastResult = R; if (r.why !== 'cut') this.scene(won ? 'win' : 'lose'); this.end();
-    if (!M) return this.screens.show('result', R); const c = (won || r.why === 'cut') && !Q.has('nocards') ? this.cardsOf(M, 'close') : [], after = () => this.screens.show('epilogue', R); if (r.why === 'cut') { progress.done[M.id] = 1; saveProgress(); return this.cut(c); } if (c.length) this.screens.show('cards', { cards: c, m: M, then: after }); else after();
+    if (!M) return this.screens.show('result', R); const c = (won || r.why === 'cut') && !Q.has('nocards') ? this.cardsOf(M, 'close') : [], after = () => this.screens.show('epilogue', R); if (r.why === 'cut') { progress.done[M.id] = 1; saveProgress(); return Camp.cut(this.screens, () => this.toTitle()); } if (c.length) this.screens.show('cards', { cards: c, m: M, then: after }); else after();
   }
-  /** The last mission: black and silent in the same frame; then the view from outside, the record, the last choice. */
-  cut(cards) { this.scene('silence'); this.audio && this.audio.suspend(); this.screens.show('black'); const F = progress.flags, S = this.m.story || {}, L = (S.outside || []).filter(x => !x.if || F[x.if]).map(x => x.log || x), last = () => (cards.length ? this.screens.show('cards', { cards, then: () => this.toTitle() }) : this.toTitle()); setTimeout(() => { this.audio && this.audio.resume(); this.screens.show('outside', { lines: L.length ? L : null, then: () => this.screens.show('record', { then: last }) }); }, 2000); }
 
   // ---------------------------------------------------------------- frame loop
   wake() { if (!this.raf) { this.last = 0; this.raf = requestAnimationFrame(n => this.frame(n)); } }
