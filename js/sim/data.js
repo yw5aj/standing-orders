@@ -18,7 +18,7 @@ export const STAR = {
   white: { mass: 4, r: D(0.8), time: S(32) },
   neutron: { mass: 8, r: D(0.6), time: S(64), roped: 50 }, // roped: old ropes hang on them, half the work is done and paid for
 };
-export const WINCH = { near: D(4), stand: D(2.2), cost: 10, now: 20, income: 25, cap: 15, lines: [0, 0, 12, 28], armour: 75, keep: S(10), back: 2, rate: { man: 100, slow: 115, fall: 130 }, tug: 160 }; // income: hundredths per s and mass
+export const WINCH = { near: D(4), stand: D(2.2), cost: 10, now: 20, income: 25, cap: 15, lines: [0, 0, 12, 28], armour: 75, keep: S(10), back: 2, rate: { man: 100, slow: 115, fall: 130 }, reach: D(20), tug: 160 }; // income: hundredths per s and mass
 // lines: a third rope from 12 pulled mass on, a fourth from 28. armour: percent of damage a squad takes while it pulls, dug in at its star
 export const FLING = { time: S(12), cost: 10, speed: V(6), r: D(1.3), dmg: 55, grip: 12, coreR: D(2) };
 export const ECON = { start: 100, income: 400, cap: 500, queue: 5, reward: 200, yards: [0, 14, 30] }; // yards: a second and a third squad are built at the same time from this mass on
@@ -54,6 +54,7 @@ export const ROSTER = {
   man: ['picket', 'frigate', 'lancer', 'tug'], slow: ['mote', 'bulk', 'spine', 'root'], fall: ['shard', 'stone', 'needle', 'anchor'],
 };
 export const START = { man: ['flagship', 'picket', 'frigate'], slow: ['mote', 'mote', 'spine', 'root'], fall: ['shard', 'stone', 'needle', 'anchor'] };
+export const START_AT = { man: D(3.4), slow: D(10), fall: D(3.4) }; // how far in front of the core they stand at the start: the Slow has let its body out before it let go
 export const ORDER = {
   chase: D(8), idle: D(6), body: D(3), stray: D(1), back: D(12), holdR: D(3), holdArmour: 80,
   pincer: S(6), pincerDmg: 125, pincerHurt: 125,

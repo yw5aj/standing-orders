@@ -4,10 +4,9 @@ import { t, has, register, getLang } from './i18n.js';
 import { h, icon } from './dom.js';
 import { settings, progress, saveProgress } from './settings.js';
 import { s, pencilPath, pencilWidth, linePath, graphite, rnd, live, desk, pen, meter, tally, road, still, dwarfs } from './campaign_art.js';
-import { backdrop } from './backdrop.js';
 register({
-  zh: { cm: { day: '第 {d} 天', way: '单程 {n} 天', sent: '第 {d} 天写', road: '路上 {n} 天', got: '第 {d} 天到', outpost: '外岗', us: '旗舰', close: '合上' } },
-  en: { cm: { day: 'Day {d}', way: 'One way: {n} days', sent: 'Written day {d}', road: '{n} days on the road', got: 'In on day {d}', outpost: 'Outpost', us: 'Flagship', close: 'Close' } },
+  zh: { cm: { day: '第 {d} 天', way: '单程 {n} 天', sent: '第 {d} 天写', road: '路上 {n} 天', got: '第 {d} 天到', outpost: '外岗', table: '时刻表', lamp: '四十瓦' } },
+  en: { cm: { day: 'Day {d}', way: 'One way: {n} days', sent: 'Written day {d}', road: '{n} days on the road', got: 'In on day {d}', outpost: 'Outpost', table: 'Timetable', lamp: 'Forty Watts' } },
 });
 let pt = e => ({ x: e.clientX, y: e.clientY }); // a finger in stage coordinates, also when the stage is turned
 const zh = () => getLang() === 'zh', reduce = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -51,6 +50,8 @@ export function table({ text }) {
   const cut = /^(.*?)\s*[（(](.*?)[)）][。.]?\s*(.*)$/.exec(head) || [0, head, '', '']; return h('div.cm-tab', null, pic, h('div', null, h('p.cm-th', { text: cut[1] }), h('p.cm-ts', { text: cut[2] }), V.map((m, i) => h('div.cm-tr.c' + i, null, h('span', { text: m[1] }), h('b', { text: m[2] }), h('i', { text: m[3] }))), cut[3] ? h('p.cm-ts.nb', { text: cut[3] }) : null));
 }
 
+/** The company's timetable: two printed lines, and what is printed small underneath. */
+const timetable = (p, small) => h('div.cm-say.tt', null, h('div.cm-tt', null, h('b', { text: t('cm.table') }), h('div', null, h('i', { text: '0' }), h('span', { text: t('story.m1.title') })), h('div', null, h('i', { text: '3750' }), h('span', { text: t('cm.lamp') })), h('small', { text: small })), p);
 // ---------------------------------------------------------------- Ruta's ledger
 /** page: 'm3'..'m9'. only: just that day's line, as in the hour it was signed. Returns {el, sign(done)}. */
 export function ledger(page, { edge, only, press } = {}) {
@@ -90,15 +91,15 @@ const open = c => (!c.if || progress.flags[c.if]) && (!c.ifNot || !progress.flag
 export function cards(S, { cards: list, m, then }) {
   const a = S.app; if (a.toStage) pt = e => a.toStage(e); const C = list.map(c => (typeof c === 'string' ? { text: c } : c)).filter(open), day = (C.find(c => c.kind === 'report') || {}).day, box = h('div.cm-box'), dots = h('div.dots', null, C.map(() => h('i'))), bg = h('div.cm-bg'); let i = -1, floor = 0, at = -1e9, over = false, lock = false, pic = null, stop = null;
   const must = c => (c.sign && !progress.flags.signed) || (c.ask && !c._done), end = () => { if (!over) { over = true; stop && stop.stop(); then(); } }, next = () => go(1);
-  const scene = n => { if (n === pic) return; pic = n; stop && stop.stop(); stop = null; bg.replaceChildren(); if (!n || n === 'black' || n === 'ledger') return; const cv = h('canvas'); bg.append(cv); stop = n === 'lamp' || n === 'fall' ? backdrop(cv) : still(cv, n); };
-  const go = d => { if (over || lock || performance.now() - at < 260) return; if (d < 0 && i <= floor) return; at = performance.now(); i += d; if (i >= C.length) return end(); const c = C[i]; lock = false; scene(c.kind ? null : c.scene); box.className = 'cm-box ' + (c.kind || 'say'); box.replaceChildren(card(c)); box.style.animation = 'none'; void box.offsetWidth; box.style.animation = ''; [...dots.children].forEach((e, k) => e.classList.toggle('on', k <= i)); };
+  const scene = n => { if (n === pic) return; pic = n; stop && stop.stop(); stop = null; bg.replaceChildren(); if (!n || n === 'black' || n === 'ledger') return; const cv = h('canvas'); bg.append(cv); stop = still(cv, n); };
+  const go = d => { if (over || lock || performance.now() - at < 260) return; if (d < 0 && i <= floor) return; at = performance.now(); i += d; if (i >= C.length) return end(); const c = C[i]; lock = false; scene(c.kind ? null : c.scene); box.className = 'cm-box ' + (c.kind || 'say') + (!c.kind && ['lamp', 'fall', 'outpost'].includes(c.scene) ? ' pic' : ''); box.replaceChildren(card(c)); box.style.animation = 'none'; void box.offsetWidth; box.style.animation = ''; [...dots.children].forEach((e, k) => e.classList.toggle('on', k <= i)); };
   const card = c => {
     if (c.kind === 'report') { call(S, 'report', { day: c.day, outside: false }); return report(c); }
     if (c.kind === 'letter') { call(S, 'letter', { day: c.day }); return letter({ ...c, at: day }); }
     if (c.kind === 'table') return table(c);
     if (c.kind === 'ledger') { const L = ledger(c.page, { edge: c.edge }); if (must(c)) { lock = true; root.classList.add('held'); signing(S, L, () => { lock = false; floor = i; root.classList.remove('held'); setTimeout(() => { if (C[i] === c) next(); }, 1300); }); } return L.el; }
     if (c.kind === 'row') { const v = t(c.text).split(/[\s　]+/).filter(Boolean); return h('div.cm-row', null, s('svg', { viewBox: '0 0 560 56' }, graphite(), s('path', { class: 'gr', d: 'M0 .5H560M0 55.5H560M140 0V56M280 0V56M420 0V56' }), s('path', { class: 'pn now', filter: 'url(#cm-gr)', d: v.map((q, k) => pencilPath(q, 70 + 140 * k - pencilWidth(q, 24) / 2, 16, 24, 71 + k)).join('') }))); }
-    const who = c.who ? h('b.cm-who', { text: a.who(c.who) }) : null, p = c.text ? h('p', { text: t(c.text) }) : null; if (!c.ask) { if (typeof c.text === 'string') call(S, 'cue', c.text); return h('div.cm-say', null, who, p); }
+    const who = c.who ? h('b.cm-who', { text: a.who(c.who) }) : null, fine = c.text && /[，,.]\s*(?:底下一行小字：|In small print underneath: )([^。.]*)[。.]/.exec(t(c.text)), p = c.text ? h('p', { text: fine ? t(c.text).replace(fine[0], zh() ? '。' : '.') : t(c.text) }) : null; if (!c.ask && fine) return timetable(p, fine[1]); if (!c.ask) { if (typeof c.text === 'string') call(S, 'cue', c.text); return h('div.cm-say', null, who, p); }
     lock = !c._done; root.classList.toggle('held', lock); const O = c.ask.options.map(o => (typeof o === 'string' ? { id: o, key: o } : o)).filter(open), B = O.map(o => h('button.cm-slipb', { type: 'button', on: { click: () => { if (c._done) return; c._done = 1; for (const q of O) delete progress.flags[q.id]; progress.flags[c.ask.id] = o.id; progress.flags[o.id] = 1; saveProgress(); a.sound('confirm'); B.forEach((b, k) => b.classList.add(O[k] === o ? 'yes' : 'no')); setTimeout(() => { lock = false; floor = i + 1; root.classList.remove('held'); at = -1e9; next(); }, 750); } } }, h('span', { text: t(o.key || o.text || o.id) }))); return h('div.cm-say.ask', null, who, p, h('div.cm-opts', null, B));
   };
   const skip = () => { const k = C.findIndex((c, n) => n > i && must(c)); if (lock) return; if (k < 0) return end(); i = k - 1; at = -1e9; next(); };
