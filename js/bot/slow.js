@@ -39,7 +39,7 @@ export function slow(m) {
   const go = (w, list, to, again = 220) => { if (!list.length) return false; const o = mid(list); if (list.length > 2 && L.lead && dist(o, to) > 12) { if (ring(list).r > 8.5 && !list.some((s) => s.state === 'fight')) return say(w, list, 'go', o); to = toward(o, to, 10); again = Math.min(again, 110); } // in steps: the quick ones must not run ahead of the heavy ones
     const stale = list.filter((s) => { const j = m.job(s); return !(j.to && j.sig === 'go' && near(j.to, to, 2.5) && t - j.at < again); }); if (stale.length < Math.max(1, list.length * 0.5) || list.every((s) => near(s, to, 2.6))) return false; return say(w, list, 'go', to); };
   // --- somebody at our core or at a rope
-  const post = [home, ...m.stars.filter((q) => q.by === m.p && q.state === 'winched')].map((h) => ({ h, f: m.foeAt(h, h === home ? 12 : 8, 200) })).filter((q) => q.f > 25).sort((a, b) => b.f - a.f)[0];
+  const wide = m.watch(c), post = [home, ...m.stars.filter((q) => q.by === m.p && q.state === 'winched')].map((h) => ({ h, f: m.foeAt(h, h === home ? wide : 8, 200) })).filter((q) => q.f > 25).sort((a, b) => b.f - a.f)[0];
   // --- ropes cost no thought, but whoever holds one is a limb: only what the body can keep in reach
   const brief = (q, s) => (q.progMax - q.prog) / (DATA.WINCH.rate.slow * TPS) + Math.max(0, Math.min(...live.map((x) => (x === s ? INF : dist(x, q) - 10))) * 2) / 3 < 17; // a limb far out thinks for itself after twenty seconds: what is done sooner is no risk
   if (!P.rush && (!end || m.left < 60) && !(post && body.length < 3)) {
@@ -47,7 +47,7 @@ export function slow(m) {
     if (b) { m.pull(82, b); return; }
     const far = !post && (!me.lines || me.lines.used === 0) ? m.pickStar(body, 40) : null; if (far && !end && !(b && early)) { go(75, body, toward(far.q, c, 3), 260); return; }
   }
-  if (post && body.length && (post.h === home || post.f < my * 1.6)) { const x = foes.filter((q) => near(q, post.h, 12)).sort((a, b) => dist(a, post.h) - dist(b, post.h))[0]; go(85, body, x ? m.where(x, 30) : post.h, 140); return; }
+  if (post && body.length && (post.h === home || post.f < my * 1.6)) { const x = foes.filter((q) => near(q, post.h, post.h === home ? wide : 12)).sort((a, b) => dist(a, post.h) - dist(b, post.h))[0]; go(85, body, x ? m.where(x, 30) : post.h, 140); return; }
   if (!end || m.left < 60) m.heave(body, 9);
   // --- a star is coming down: the whole body, in time
   if (!end && body.length && L.lead) { const q = m.race(c, 2.3, 8); if (q) { go(74, body, q, 200); return; } }
