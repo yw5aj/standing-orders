@@ -1,10 +1,12 @@
-# python3 tools/ui_check.py [hands] [door] [fit]   real touch in headless Chrome on the real rules and the plain map. Screenshots go to $SHOTS (default /tmp/uishots).
+# python3 tools/ui_check.py [hands] [life] [door] [plates] [fit]   real touch in headless Chrome on the real rules and the plain map. Screenshots go to $SHOTS (default /tmp/uishots).
 # hands: every gesture of the three peoples does what it says, and jittering or slipping fingers give no order nobody meant.
 # door:  a match whose door closes and the same match whose door never does: HUD, canvases and plates must be equal, pixel for pixel.
+# life:  a match and the ending survive a call, the lock and a killed page; back means one step out.
+# plates: all nine missions on 740x360 in both languages at three moments: nothing on anything else.
 # fit:   both languages on 740x360, 915x412 and 1366x640: no text cut off, no two buttons on each other, nothing under 44 px, no missing text.
-import sys, os, json, math, random; sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sys, os, json, math, random, time; sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ui_harness import *
-os.makedirs(os.environ.get('SHOTS', '/tmp/uiq/s'), exist_ok=True); want = [a for a in sys.argv[1:] if a[0] != '-'] or ['hands', 'door', 'fit']; bad = []; n = 0
+os.makedirs(os.environ.get('SHOTS', '/tmp/uiq/s'), exist_ok=True); want = [a for a in sys.argv[1:] if a[0] != '-'] or ['hands', 'life', 'door', 'plates', 'fit']; bad = []; n = 0
 def ok(c, what):
     global n; n += 1
     if not c: bad.append(what)
@@ -90,12 +92,56 @@ def door(b, base):
             if shut and t < shut + 40: A.shot('door_' + me)
         ok(shut and seen > 40 and not diff, f'{me}: {seen} pictures compared, door closed at tick {shut}, over at {t}; different: {diff[:4]}'); A.close(); B.close()
 
-FIT = """()=>{const out=[],R=e=>e.getBoundingClientRect(),vis=e=>{const r=R(e);return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'};const st=document.getElementById('stage');
+FIT = """()=>{const out=[],R=e=>e.getBoundingClientRect(),vis=e=>{const r=R(e);return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'&&!e.closest('.off')};const st=document.getElementById('stage');
  for(const e of st.querySelectorAll('button,p,b,h1,h3,span,i,.lab,td,th,.teach,.toast')){if(!vis(e)||!e.textContent.trim()||e.closest('.dots'))continue;const own=[...e.childNodes].some(n=>n.nodeType===3&&n.data.trim());if(!own)continue;const r=R(e);if(e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline')out.push('cut: '+e.textContent.slice(0,30));const b=e.closest('button')||e.parentElement,q=R(b);if(b.tagName==='BUTTON'&&(r.left<q.left-1||r.right>q.right+1||r.bottom>q.bottom+2||r.top<q.top-2))out.push('out of button: '+e.textContent.slice(0,30)+' '+Math.round(r.right-q.right));if((r.right>innerWidth+1||r.left<-1||r.bottom>innerHeight+1)&&!e.closest('.list'))out.push('off screen: '+e.textContent.slice(0,30));}
  const B=[...st.querySelectorAll('button,.mini')].filter(e=>vis(e)&&!e.closest('[hidden]')&&!(st.querySelector('.over')&&e.closest('#hud')));for(const e of B){const r=R(e),k=e.matches('.rv')?8:e.matches('.qi')?10:0;if(r.width+k<43.5||r.height+k<43.5)out.push('small: '+(e.className||e.textContent).slice(0,20)+' '+Math.round(r.width)+'x'+Math.round(r.height));}
  for(let i=0;i<B.length;i++)for(let j=0;j<i;j++){const a=R(B[i]),b=R(B[j]);if(B[i].contains(B[j])||B[j].contains(B[i])||B[i].closest('.list')&&!B[j].closest('.list'))continue;const w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);if(w>3&&h>3)out.push('overlap: '+B[i].className+' / '+B[j].className);}
- const T=st.querySelectorAll('.sum,.res,.mapbox,.radio:not([hidden]),.teach:not([hidden]),.left,.right');for(let i=0;i<T.length;i++)for(let j=0;j<i;j++){const a=R(T[i]),b=R(T[j]),w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);if(w>(T[i].matches('.teach')||T[j].matches('.teach')?14:2)&&h>2)out.push('plates: '+T[i].className+' / '+T[j].className);}
+ const T=st.querySelectorAll('.sum,.res,.mapbox,.radio:not([hidden]),.teach:not([hidden]),.strip,.all,.buy,.queue,.big,.goals,.cm-num,.cm-q:not([hidden]),.tms:not([hidden]),.cm-big');for(let i=0;i<T.length;i++)for(let j=0;j<i;j++){const a=R(T[i]),b=R(T[j]);if(!a.width||!b.width||T[i].matches('.big')||T[j].matches('.big'))continue;const w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);if(w>(T[i].matches('.teach')||T[j].matches('.teach')?14:2)&&h>2)out.push('plates: '+T[i].className+' / '+T[j].className);}
  return [...new Set(out)]}"""
+HIDE = "on=>{Object.defineProperty(document,'hidden',{get:()=>on,configurable:true});Object.defineProperty(document,'visibilityState',{get:()=>on?'hidden':'visible',configurable:true});document.dispatchEvent(new Event('visibilitychange'))}"
+def life(b, base):
+    A = 'window.__so.app'
+    # A resume
+    P=Phone(b,base,740,360,store=store(lesson=9)); P.p.add_init_script("window.WL=0;try{Object.defineProperty(navigator,'wakeLock',{value:{request:async()=>{window.WL++;const l=new EventTarget();l.release=async()=>{if(l.x)return;l.x=1;window.WL--;l.dispatchEvent(new Event('release'))};addEventListener('visibilitychange',()=>{});document.addEventListener('visibilitychange',()=>{if(document.hidden&&!l.x){l.x=1;window.WL--;l.dispatchEvent(new Event('release'))}});return l}}})}catch(e){}")
+    P.go('?skirmish=man,slow,1&seed=5&fake=render,audio', UP); P.wait(300); ok(P.js('WL')==1,'wake lock during a match')
+    P.js(f"()=>{{const s={A}.session;for(let i=0;i<900;i++){{if(i%90===10){{s.issue({{type:'buy',unit:'picket'}});const o=s.view.stars.find(o=>o.state==='free');s.issue({{type:'winch',star:o.id}});s.issue({{type:'move',squads:[s.mine()[1].id],x:i*3,y:-i}})}}s.tick()}}}}")
+    P.js(HIDE,True); P.wait(100); a=P.js(f"[{A}.session.view.tick,{A}.session.sum(),{A}.session.paused,WL]"); ok(a[2] and a[3]==0,f'hidden: paused, lock gone {a}'); P.js(HIDE,False); P.wait(100); ok(P.js('WL')==0,'paused: no lock'); P.shot('paused')
+    P.go('?fake=render,audio',UP); P.wait(300); c=P.js(f"[{A}.session.view.tick,{A}.session.sum(),{A}.session.paused,{A}.screens.cur,{A}.session.log.length]"); ok(c[:2]==a[:2] and c[2] and c[3]=='pause',f'reload: same match, paused {c}'); P.shot('rejoined')
+    P.tap_el('.pan .go'); P.wait(400); ok(P.js(f"!{A}.session.paused&&{A}.session.view.tick>{a[0]}&&WL===1"),'goes on, lock on')
+    P.p.go_back(wait_until='commit') if False else P.js('history.back()'); P.wait(300); ok(P.js(f"{A}.session.paused&&{A}.screens.cur==='pause'"),'back: pause menu')
+    P.tap_el('.pan .go'); P.wait(200); P.js('history.back()'); P.wait(300); ok(P.js(f"{A}.session.paused"),'back again: pause menu again')
+    P.go('?fake=render,audio&title'); P.wait(300); P.shot('title_rejoin'); ok(P.js("document.querySelector('.menu .hot span').textContent")=='接着打','title offers it')
+    P.js("()=>{const K=JSON.parse(localStorage['an.match']);K.sum='x';localStorage['an.match']=JSON.stringify(K)}"); P.go('?fake=render,audio'); P.wait(2500); ok(P.js(f"{A}.screens.cur==='title'&&!document.getElementById('fatal').hidden&&!localStorage['an.match']"),'a broken one is said and dropped'); P.shot('lost'); P.tap(300,200); P.wait(100)
+    P.tap_el('.ttl .menu button:last-child'); P.wait(200); ok(P.js(f"{A}.screens.cur")=='options','options'); P.js('history.back()'); P.wait(300); ok(P.js(f"{A}.screens.cur")=='title','back from options: title'); print(P.errors[:4]); P.close()
+    # B the ending
+    P=Phone(b,base,740,360,store=store(done={f'm{i}':1 for i in range(1,10)},flags={'signed':1,'rest_free':1})); P.go('?fake=render,audio'); P.wait(300); P.shot('title_owed'); ok(P.js(f"{A}.endingOwed()"),'owed'); P.tap_el('.menu .hot'); P.wait(300); P.shot('cut'); t0=time.time()
+    P.js(HIDE,True); P.wait(3000); ok(P.js(f"{A}.screens.cur")!='ending','hidden: the black waits'); P.js(HIDE,False); P.p.wait_for_function(f"{A}.screens.cur==='ending'",timeout=5000); P.wait(2600); k=P.js("document.querySelectorAll('.cm-log p').length"); P.js(HIDE,True); P.wait(12000); k2=P.js("document.querySelectorAll('.cm-log p').length"); ok(k==k2 and k>0,f'12 s hidden: no line passes {k} {k2}'); P.js(HIDE,False); P.wait(500); P.shot('ending')
+    P.go('?fake=render,audio'); P.wait(300); ok(P.js(f"{A}.endingOwed()"),'killed in the middle: still owed'); P.js(f"{A}.screens.show('campaign')"); P.wait(100); P.shot('campaign_owed'); P.js("[...document.querySelectorAll('.mis')][8].click()"); P.wait(2800); ok(P.js(f"{A}.screens.cur")=='ending','row 9 opens it')
+    for i in range(200):
+        if P.js("!!document.querySelector('.cm-last button')"): break
+        if P.js("!!document.querySelector('.cm-go')"): P.shot('record'); P.tap_el('.cm-go')
+        else: P.tap(30,100)
+        P.wait(400)
+    print('taps',i)
+    P.shot('last'); P.js("document.querySelectorAll('.cm-last button')[1].click()"); 
+    for i in range(60):
+        if P.js(f"{A}.screens.cur")=='title': break
+        P.tap(30,100); P.wait(800)
+    ok(P.js(f"{A}.screens.cur==='title'&&!!window.__so.progress.flags.lampOut&&!{A}.endingOwed()"),'seen to the end'); P.shot('title_dark')
+    P.js(f"{A}.startMission({A}.missions()[0])"); P.wait(300); ok(P.js(f"!window.__so.progress.flags.rest_free&&{A}.unlocked(8)&&!{A}.endingOwed()&&Object.keys(window.__so.progress.done).length===0"),'a new campaign is clean, nothing locked'); ok(P.js(f"{A}.back(),{A}.screens.cur")=='campaign','back from cards'); print(P.errors[:4]); P.close()
+
+def plates(b, base):
+    A = 'window.__so.app'
+    for lang in ('zh', 'en'):
+        P = Phone(b, base, 740, 360, store=store(lang))
+        for m in range(1, 10):
+            match(P, f'?mission=m{m}&nocards&unlock&seed=3'); P.js(f"()=>{{const a={A};cancelAnimationFrame(a.raf);a.raf=1;a.jump=()=>{{}}}}"); seen = []
+            for upto in (500, 1300, 2600):
+                P.js(f"n=>{{const a={A},s=a.session;while(s.view.tick<n&&!s.over())s.tick();const q=s.mine().find(q=>q.unit==='frigate')||s.mine()[1]||s.mine()[0];if(q){{a.input.select([q.id]);s.issue({{type:'move',squads:[q.id],x:q.x+3000,y:q.y}})}}s.tick();for(let i=0;i<3&&s.issue({{type:'buy',unit:s.roster()[0]}}).ok;i++)s.tick();const L=a.radioQ.filter(x=>!x.cap).sort((x,y)=>y.text.length-x.text.length)[0],C=a.radioQ.filter(x=>x.cap).sort((x,y)=>y.text.length-x.text.length)[0];a.hud.teach(null);a.hud.radio(null,null);if(L&&n%1000)a.hud.radio(L.who,L.text,L.letter);else if(C)a.hud.teach(C.text);a.radioQ=[];s.issue=()=>({{ok:true}});a.hud.touch();a.input.frame(16);a.r.frame({{view:s.view,prevView:s.prev,alpha:1,colors:a.colors,me:s.me,dt:.05}});a.overlay.frame({{alpha:1,now:performance.now()}});a.hud.update(performance.now())}}", upto)
+                P.wait(80); r = P.js(FIT); P.shot(f'{lang}_m{m}_{upto}'); seen += [f'{upto} {x}' for x in r]
+            ok(not seen, f'{lang} m{m}: {seen[:6]}')
+        miss = P.js("import('/js/ui/i18n.js').then(m=>[...m.missing])"); ok(not miss, f'{lang} missions: every text exists {miss[:6]}'); ok(not P.errors, f'{lang}: no errors {P.errors[:3]}'); P.close()
+
 def fit(b, base):
     for lang in ('zh', 'en'):
         for w, h in ((740, 360), (915, 412), (1366, 640)):

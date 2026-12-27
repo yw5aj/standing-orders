@@ -65,7 +65,7 @@ export const START = { man: ['flagship', 'picket', 'frigate'], slow: ['mote', 'm
 export const START_AT = { man: D(3.4), slow: D(14), fall: D(3.4) }; // how far in front of the core they stand at the start: the Slow has let its body out before it let go
 export const ORDER = {
   chase: D(8), idle: D(6), body: D(3), stray: D(1), back: D(12), holdR: D(3), holdArmour: 80,
-  pincer: S(6), pincerAgain: S(20), pincerDmg: 125, pincerHurt: 125,
+  pincerDmg: 125, round: S(8), // surround: only from two directions, 90 degrees apart or more. round: so long a squad looks for its own side
 };
 // What squads do without being told (12:55): care = below `low` percent a squad with `care` on goes home, and back to the rally point at `well`. escort = the flagship keeps this far behind the army.
 export const AUTO = { low: 30, well: 90, screen: 60, escort: D(8) };
@@ -73,7 +73,8 @@ export const SCREEN = { time: S(6), cd: S(30), pct: 40 };
 export const LAMP = { near: D(9), r: D(14), time: S(60), cd: S(90), need: 2, range: D(2) }; // near: whoever is this close to the red lamp in the middle is seen by everybody
 export const FLAG = { board: S(3), silent: S(3) };
 export const MIND = { link: D(12), root: D(20), cut: S(20), weak: S(8), back: S(5), backR: D(6), sync: 3, syncDmg: 130, strike: 27, strikeReach: D(3), strikeR: D(2.5), strikeCd: S(12), close: S(6), closeArmour: 60, slowR: D(4), slowPct: 65 }; // strike: tenths of a volley
+// reach: no throw goes further. From core to core it takes a stop on the way, in sight, at the start of a match
 // feed: the Falling live on what drops: landing beside a dead star (or at home) gives back this many percent of full health, twice that at a heavy one; less after a short fall
-export const THROW = { min: V(4), max: V(8), minTicks: S(2.5), maxTicks: S(12), rest: S(5), r: D(3), full: S(5), wind: S(1), more: [100, 125, 150], feed: 25, feedR: D(4), holdT: S(8), holdR: D(4), g: 170000, soft: D(2) * D(2) };
+export const THROW = { min: V(4), max: V(8), reach: D(52), minTicks: S(2.5), maxTicks: S(12), rest: S(5), r: D(3), full: S(5), wind: S(1), more: [100, 125, 150], feed: 25, feedR: D(4), holdT: S(8), holdR: D(4), g: 170000, soft: D(2) * D(2) };
 export const UNIT_FX = { screen: 1, armour: 2, slowed: 4, pincer: 8, thinking: 16, lit: 32, sync: 64, stand: 128 };
 export const STALE = S(15);

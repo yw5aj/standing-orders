@@ -49,7 +49,7 @@ export const hpMaxOf = (s) => UNITS[s.unit].hp * UNITS[s.unit].n;
 export function spawnSquad(g, p, unit, x, y, o = {}) {
   const U = UNITS[unit], own = g.players[p], id = own ? ++own.seq * 4 + p : ++g.seq * 4 + 3, dx = -x, dy = -y;
   const s = { id, p, unit, n: o.n || U.n, hp: (o.n || U.n) * U.hp, x, y, face: face32(dx, dy), ord: null, then: 'fight', home: { x, y }, st: 'idle', tgt: 0, cd: 0, abAt: 0, star: 0,
-    screen: 0, pin: 0, pinned: false, sync: 0, close: 0, slow: 0, held: 0, hurtT: -1000, hurtBy: -1, cutT: 0, backT: 0, trig: 0, chargeAt: 0, pinAt: 0, care: true, sick: false, fly: null, moved: 0, dead: false, keep: false };
+    screen: 0, pin: 0, side: 0, ax: 0, ay: 0, sync: 0, close: 0, slow: 0, held: 0, hurtT: -1000, hurtBy: -1, cutT: 0, backT: 0, trig: 0, chargeAt: 0, care: true, sick: false, fly: null, moved: 0, dead: false, keep: false };
   if (o.then) s.then = o.then;
   g.squads.push(s); g._sq.set(id, s);
   return s;
@@ -62,7 +62,6 @@ export function hurt(g, t, dmg, by, unit) { // by = player, unit = who shot (for
   if (t.close > g.tick) dmg = idiv(dmg * MIND.closeArmour, 100);
   if (t.st === 'hold' && t.ord && t.ord.type === 'hold') dmg = idiv(dmg * ORDER.holdArmour, 100);
   if (t.st === 'winch') dmg = idiv(dmg * WINCH.armour, 100);
-  if (t.pin > g.tick) dmg = idiv(dmg * ORDER.pincerHurt, 100);
   dmg = Math.max(1, dmg);
   t.hp -= dmg; t.hurtT = g.tick; t.hurtBy = by;
   if (by >= 0 && by < g.players.length) g.players[by].dealt += dmg;

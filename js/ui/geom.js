@@ -1,6 +1,8 @@
 // Small pure helpers for the hand and the screen. No DOM here, so tests can run them in Node.
 export const C = 256;
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+/** Room for the wheel's plate on a screen, and a place for it beside the small map m = {x, y, w, h}: there is no room for four directions up in the corner, so the finger slides over to it. */
+export const besideMap = (m, W) => ({ x: m.x > W / 2 ? m.x - 126 : m.x + m.w + 126, y: Math.max(118, m.y + m.h / 2 + 62) });
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const mmss = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 /** Which petal of the wheel the thumb is on: 0 up, 1 right, 2 down, 3 left; null = still in the middle, -1 = pulled right out of the wheel. */

@@ -107,7 +107,7 @@ export class App {
       const s = new Session({ mods: this.m, cfg: this.cfg }); if (K) { this.screens.show('joining'); if (!(await replay(s, K, k => this.screens.joined(k)))) { console.warn('[so] the kept match came out different, tick', s.view.tick, 'of', K.tick); this.starting = false; return this.lostMatch(); } }
       this.session = s; this.colors = s.colours; this.stage.style.setProperty('--mine', FCOL[s.faction]);
       if (this.r.setGame) this.r.setGame((this.m.maps.getMap && typeof this.cfg.map === 'string' && this.m.maps.getMap(this.cfg.map)) || s.game.map || null, { me: s.me, players: s.players, factions: s.players.map(p => p.faction), seed: this.cfg.seed, mission: this.cfg.mission || null }); this.perf.grace(4000);
-      this.screens.show(null); this.radioQ = []; this.radioUp = 0; this.doneAt = 0; this.input = new Input(this); this.hud = new Hud(this, $('hud')); this.overlay = new Overlay(this, $('ov')); this.teach = new Teach(this, progress.known); if (K && K.teach) { this.teach.steps = K.teach[0]; this.teach.done = new Set(K.teach[1]); } this.resize(); s.onTick = v => this.onTick(v);
+      this.screens.show(null); this.radioQ = []; this.radioUp = 0; this.doneAt = 0; this.input = new Input(this); this.hud = new Hud(this, $('hud')); this.overlay = new Overlay(this, $('ov')); this.teach = new Teach(this, progress.known); if (K && K.teach) { this.teach.steps = K.teach[0]; this.teach.done = new Set(K.teach[1]); } if (K && K.waits) this.input.waits = new Map(K.waits); this.resize(); s.onTick = v => this.onTick(v);
       this.homeView(s); if (K && K.cam) { const c = this.r.camera; c.zoom = K.cam[2]; c.jumpTo(K.cam[0], K.cam[1], true); } if (!K) { progress.matches++; saveProgress(); } if (this.liteNote) { this.liteNote = false; this.toast(t('app.lite')); } this.mood(0); this.wake(); this.keptAt = performance.now(); if (K || document.hidden) this.togglePause(true); this.light();
     } catch (e) { console.error('[so] start', e); this.end(); this.screens.show('title'); $('fatal').hidden = false; $('fatal').textContent = t('app.fail'); $('fatal').onclick = () => location.reload(); }
     this.starting = false;
@@ -132,7 +132,7 @@ export class App {
   mood(x) { const s = this.session; try { this.audio && this.audio.setMood && this.audio.setMood({ intensity: x, faction: s.faction }); } catch (e) { console.warn('[so] audio', e); } }
 
   onTick(v) {
-    const s = this.session, me = s.me, O = this.overlay, col = FCOL[s.faction], fs = p => t('faction.' + s.players[p].faction + '.short'), mine = e => !OWN_ONLY.has(e.type) || e.owner === undefined || e.owner === me /* a foreign core that slips, a foreign thought that comes home: no alarm for me */; try { this.audio && this.audio.onEvents((v.events || []).filter(mine), v, this.r.camera); } catch (e) { if (!this.audioErr) console.warn('[so] audio', e); this.audioErr = true; }
+    const s = this.session, me = s.me, O = this.overlay; if (this.input && s.live) this.input.tick(); const col = FCOL[s.faction], fs = p => t('faction.' + s.players[p].faction + '.short'), mine = e => !OWN_ONLY.has(e.type) || e.owner === undefined || e.owner === me /* a foreign core that slips, a foreign thought that comes home: no alarm for me */; try { this.audio && this.audio.onEvents((v.events || []).filter(mine), v, this.r.camera); } catch (e) { if (!this.audioErr) console.warn('[so] audio', e); this.audioErr = true; }
     if (v.tick % 20 === 0) this.mood(Math.min(1, s.mine().filter(q => q.state === 'fight').length * 0.45));
     for (const e of (v.events || []).filter(mine)) switch (e.type) {
       case 'standing': if (s.mine().some(q => q.id === e.squad)) O.word(e.x, e.y, t('then.' + e.then), col); break;
@@ -145,13 +145,13 @@ export class App {
       case 'stand': this.toast(e.owner === me ? t('hud.stood') : t('hud.stoodFoe', { f: fs(e.owner) })); break;
       case 'starTorn': if (e.owner === me) this.toast(t('hud.torn', { m: e.mass })); break;
       case 'reward': if (e.amount) O.word(e.x, e.y, '+' + Math.round(e.amount), '#ffd9b0'); break;
-      case 'coreOut': this.toast(e.owner === me ? t('hud.outYou') : t(e.how === 'left' ? 'hud.outLeft' : 'hud.outFoe', { f: fs(e.owner) })); break;
+      case 'coreOut': if (s.over() && !this.input.ptrs.size) this.jump({ x: e.x, y: e.y }); /* the last core falls: look at it */ this.toast(e.owner === me ? t('hud.outYou') : t(e.how === 'left' ? 'hud.outLeft' : 'hud.outFoe', { f: fs(e.owner) })); break;
       case 'rejected': if ((e.p === undefined || e.p === me) && e.reason) this.toast(t('reason.' + e.reason)); break;
       case 'missionEvent': this.line(e); break; case 'goalDone': this.sound('confirm'); break;
     }
   }
   line(e) { const k = e.key || e.line || e.text; if (k && e.kind === 'caption') return void this.radioQ.push({ cap: { ...(e.vars || {}), ...(e.vars && e.vars.then && !e.vars.to && e.x !== undefined ? { to: `at:${e.x},${e.y}` } : {}) }, text: t(k, e.vars), ms: e.ms }); if (k) this.radioQ.push({ who: e.who ? this.who(e.who) : '', text: t(k, e.vars), ms: e.ms, letter: e.kind === 'letter', look: e.look && e.x !== undefined ? { x: e.x, y: e.y } : null }); }
-  radio(now) { if (this.radioUp && now < this.radioUp) return; const q = this.radioQ.shift(); if (q && q.cap) { this.hud.radio(null, null); this.teach.caption(q.text, q.cap, q.ms); this.radioUp = now + Math.min(q.ms || 5500, 5500); return; } if (q) { this.hud.radio(q.who, q.text, q.letter); this.radioUp = now + (q.ms ? Math.max(2400, q.ms) : Math.max(3200, q.text.length * (settings.lang === 'zh' ? 230 : 75))); if (q.look && !this.input.ptrs.size && now - (this.movedAt || 0) > 4000) this.jump(q.look); } else if (this.radioUp) { this.radioUp = 0; this.hud.radio(null, null); } }
+  radio(now) { if (this.radioUp && now < this.radioUp) return; if (this.radioQ[0] && this.radioQ[0].cap && this.input.ptrs.size) return; /* a hint waits until no finger is down */ const q = this.radioQ.shift(); if (q && q.cap) { this.hud.radio(null, null); this.teach.caption(q.text, q.cap, q.ms); this.radioUp = now + Math.min(q.ms || 5500, 5500); return; } if (q) { this.hud.radio(q.who, q.text, q.letter); this.radioUp = now + (q.ms ? Math.max(2400, q.ms) : Math.max(3200, q.text.length * (settings.lang === 'zh' ? 230 : 75))); if (q.look && !this.input.ptrs.size && now - (this.movedAt || 0) > 4000) this.jump(q.look); } else if (this.radioUp) { this.radioUp = 0; this.hud.radio(null, null); } }
 
   finish() {
     const s = this.session, r = s.view.result, M = s.cfg.mission, last = isEnding(M, M && this.missionNo(M), r), team = s.players[s.me].team, won = r.winner === s.me || (r.winner >= 0 && team !== undefined && (s.players[r.winner] || {}).team === team); 
@@ -170,7 +170,7 @@ export class App {
       if (s.paused && (this.still = (this.still || 0) + 1) % 10) return this.input.frame(dt); // a paused picture does not change
       const alpha = s.advance(dt); if (this.follow) { const f = this.follow, u = Math.min(1, (performance.now() - f.t) / 240), k = 1 - (1 - u) ** 3; this.r.camera.jumpTo(f.fx + (f.x - f.fx) * k, f.fy + (f.y - f.fy) * k, true); if (u >= 1) this.follow = null; }
       this.input.frame(dt); this.r.frame({ view: s.view, prevView: s.prev, alpha, dt: s.paused ? 0 : dt * s.speed / 1000, real: dt / 1000, preview: { select: this.input.sel }, camera: this.r.camera, colors: this.colors, selected: this.input.sel, me: s.me, badges: false }); this.overlay.frame({ alpha, now }); this.hud.update(now); if (!s.paused) { this.radio(now); this.teach.frame(now); }
-      if (s.over()) { this.doneAt ||= now; if (now - this.doneAt > (isEnding(s.cfg.mission, s.cfg.mission && this.missionNo(s.cfg.mission), s.view.result) ? 0 : 1600)) this.finish(); } this.errs = 0;
+      if (s.over()) { this.doneAt ||= now; if (now - this.doneAt > (isEnding(s.cfg.mission, s.cfg.mission && this.missionNo(s.cfg.mission), s.view.result) ? 0 : s.cfg.mission ? 1600 : 2600)) this.finish(); } this.errs = 0;
     } catch (e) { if (!this.errs) console.error('[so] frame', e); this.errs = (this.errs || 0) + 1; if (this.errs > 40) { this.errs = 0; this.end(); this.screens.show('title'); $('fatal').hidden = false; $('fatal').textContent = t('app.broke'); $('fatal').onclick = () => { $('fatal').hidden = true; }; } }
   }
 }

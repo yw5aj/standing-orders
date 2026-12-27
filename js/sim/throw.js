@@ -53,7 +53,7 @@ export function trace(v, c) {
 export function aim(v, c) { // a throw that lands on (x, y), a place that drifts in with the field meanwhile
   const q = setup(v, c.squad); if (!q) return null;
   const speed = Math.max(THROW.min, Math.min(THROW.max, c.speed || THROW.max)), d = Math.sqrt((c.x - q.x) ** 2 + (c.y - q.y) ** 2), ticks = c.ticks || Math.max(THROW.minTicks, Math.round(d / speed));
-  if (ticks > THROW.maxTicks) return null;
+  if (ticks > THROW.maxTicks || d > THROW.reach) return null;
   const t0 = v.tick + v.clock, T = q.t + ticks, X = v.still ? c.x : carry(c.x, t0, T), Y = v.still ? c.y : carry(c.y, t0, T);
   let vx = Math.round((X - q.x) * 16 / ticks), vy = Math.round((Y - q.y) * 16 / ticks), best = null, bd = Infinity;
   for (let i = 0; i < 7; i++) {
