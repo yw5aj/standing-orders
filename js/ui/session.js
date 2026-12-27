@@ -23,6 +23,9 @@ export class Session {
   mine() { return this.view.squads.filter(s => s.owner === this.me); }
   squad(id) { return this.view.squads.find(s => s.id === id); }
   unit(id) { return (this.data.UNITS && this.data.UNITS[id]) || { cls: id }; }
+  /** Squad id carried by a transport, and the transport a squad sits in. The sim may give an id or an object. */
+  cargoOf(q) { const c = q && q.cargo; const id = c && typeof c === 'object' ? c.id ?? c.squad : c; return id ? this.squad(id) || null : null; }
+  aboard(q) { if (!q) return null; const id = q.inTransport || q.aboard || q.inTr; if (id && id !== true) return this.squad(id) || null; return this.mine().find(t => { const c = t.cargo; return c && (c === q.id || c.id === q.id || c.squad === q.id); }) || null; }
   role(id) { return this.unit(id).cls || id; }
   roleIcon(id) { const r = this.role(id); return r === 'special' ? 'caster' : r; }
   matchup(a, b) { const x = this.role(a), y = this.role(b); return TRIANGLE[x] === y ? 1 : TRIANGLE[y] === x ? -1 : 0; }

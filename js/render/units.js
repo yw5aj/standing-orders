@@ -1,19 +1,19 @@
-// The fifteen troops. Silhouette rules:
-//  Ebb   = shells: curved, ribbed, low domes; they glide and undulate.
-//  Wane  = cut-up ship: boxes, slabs, chimneys, asymmetry; they stomp, shake and smoke.
-//  Chord = instruments: thin masts, hoops, taut lines; they float, spin and swing.
+// PLACEHOLDER BODIES. The only file to change when the troops get their final design. Nothing else in js/render knows
+// what a body looks like; it reads MODELS[id](kit) and LOOK[id]. Ids are <faction>_<heavy|ranged|fast|caster|siege>, plus miner and scout.
+// Model space: forward +X, up +Y, 1 unit = 1 cell, feet at y = 0. Surfaces: c colour, team 0..1 mask, em glow, gl gloss, a/ph/pv animation (geo.js ANIM).
+// Silhouette rule until then: ebb = domes and curves, wane = slabs and boxes, chord = hoops and thin masts.
 import * as T from '../../vendor/three.module.js';
 import { Kit, ANIM as A, PI, TAU } from './geo.js';
 import { FACTIONS as F } from './palette.js';
 
 const E = F.ebb, W = F.wane, C = F.chord;
 const eHull = { c: E.hull, gl: .55 }, eMid = { c: E.mid, gl: .3 }, eDark = { c: E.dark, gl: .3 }, eTeam = { c: 0xffffff, team: 1, gl: .4 }, eGlow = { c: E.glow, team: .55, em: 1 };
-const wHull = { c: W.hull, gl: .15 }, wPlate = { c: W.mid, gl: .1 }, wDark = { c: W.dark, gl: .1 }, wBone = { c: 0xcabfb0, gl: .1 }, wTeam = { c: 0xffffff, team: 1 }, wGlow = { c: W.glow, em: 1.25 };
+const wHull = { c: W.hull, gl: .15 }, wPlate = { c: W.mid, gl: .1 }, wDark = { c: W.dark, gl: .1 }, wBone = { c: 0xcabfb0, gl: .1 }, wTeam = { c: 0xffffff, team: 1 }, wGlow = { c: 0xff5a14, em: .8 };
 const cHull = { c: C.hull, gl: .7 }, cMid = { c: C.mid, gl: .5 }, cDark = { c: C.dark, gl: .5 }, cTeam = { c: 0xffffff, team: 1, gl: .5 }, cGlow = { c: C.glow, team: .5, em: 1.1 };
 
 const legs = (k, n, x0, x1, z, h, w, opt, foot) => { for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const x = n > 1 ? x0 + (x1 - x0) * i / (n - 1) : x0, o = { ...opt, a: A.leg, ph: ((i % 2) * .5 + (s > 0 ? .5 : 0)) % 1, pv: [x, h, s * z * .6] };
   k.bar([x, h, s * z * .6], [x + .04, h * .55, s * z], w, o, 5, w * .8); k.bar([x + .04, h * .55, s * z], [x, 0.02, s * z * 1.12], w * .8, o, 5, w * (foot || .5)); } };
-const flame = (k, x, y, z, r, h, rot = [0, 0, 0], ph = 0) => { k.cone(r, h, 5, [x, y, z], rot, { c: 0xff7a1c, em: 1.4, a: A.flame, ph, pv: [x, y, z] }); k.cone(r * .55, h * .7, 5, [x, y, z], rot, { c: 0xffe39a, em: 1.8, a: A.flame, ph: ph + .3, pv: [x, y, z] }); };
+const flame = (k, x, y, z, r, h, rot = [0, 0, 0], ph = 0) => { k.cone(r, h, 5, [x, y, z], rot, { c: 0xff5a10, em: 1.0, a: A.flame, ph, pv: [x, y, z] }); k.cone(r * .55, h * .7, 5, [x, y, z], rot, { c: 0xffb050, em: 1.4, a: A.flame, ph: ph + .3, pv: [x, y, z] }); };
 
 export const MODELS = {
   // ------------------------------------------------ EBB
@@ -149,13 +149,13 @@ export const MODELS = {
 
 /** Per-type motion and size: [bobAmp, bobFreq, stomp, hover], scale, blob radius, emblem height. */
 export const LOOK = {
-  ebb_heavy: { m: [.02, 2.0, .05, 0], s: 1.12, b: .72 }, ebb_ranged: { m: [.03, 2.4, .05, 0], s: 1.0, b: .42 }, ebb_fast: { m: [.07, 2.6, 0, .16], s: 1.2, b: .85 }, ebb_caster: { m: [.09, 1.8, 0, .12], s: 1.12, b: .62 }, ebb_siege: { m: [.03, 1.6, .03, 0], s: 1.12, b: 1.35 },
-  wane_heavy: { m: [.012, 14, .10, 0], s: 1.08, b: .72 }, wane_ranged: { m: [.01, 12, .08, 0], s: .98, b: .48 }, wane_fast: { m: [.02, 26, .04, 0], s: 1.12, b: .62 }, wane_caster: { m: [.012, 22, .02, 0], s: 1.12, b: .75 }, wane_siege: { m: [.016, 19, .02, 0], s: 1.05, b: 1.35 },
-  chord_heavy: { m: [.012, 1.5, .03, 0], s: 1.0, b: .8 }, chord_ranged: { m: [.02, 1.6, .02, 0], s: 1.02, b: .5 }, chord_fast: { m: [.06, 3.2, 0, .14], s: 1.12, b: .55 }, chord_caster: { m: [.02, 1.7, .02, 0], s: 1.08, b: .62 }, chord_siege: { m: [.0, 1, 0, 0], s: 1.12, b: 1.05 },
-  miner: { m: [.0, 2, .04, 0], s: .78, b: .24 }, scout: { m: [.12, 3, 0, .5], s: 1.0, b: .3 },
+  // m motion [bob, bob speed, stomp, hover]; s scale; b footprint radius; h height for the badge; pulse = breathing; string = members joined by a thread at this height; trail = what it leaves behind
+  ebb_heavy: { m: [.01, 2.0, .03, 0], s: .92, b: .74, h: 1.0, pulse: .045, trail: 'wet' }, ebb_ranged: { m: [.02, 2.4, .04, 0], s: .90, b: .46, h: 1.2, pulse: .04 }, ebb_fast: { m: [.05, 2.6, 0, .12], s: 1.04, b: .84, h: .9, pulse: .025, trail: 'wake' }, ebb_caster: { m: [.06, 1.8, 0, .06], s: .95, b: .62, h: 1.4, pulse: .03 }, ebb_siege: { m: [.02, 1.6, .03, 0], s: 1.08, b: 1.35, h: 1.3, pulse: .03, trail: 'wet' },
+  wane_heavy: { m: [.010, 14, .09, 0], s: .90, b: .72, h: 1.8, trail: 'smoke' }, wane_ranged: { m: [.008, 12, .07, 0], s: .88, b: .50, h: 1.6 }, wane_fast: { m: [.02, 26, .03, 0], s: .96, b: .60, h: 1.0, trail: 'sparks' }, wane_caster: { m: [.012, 18, .03, 0], s: .98, b: .70, h: 1.7 }, wane_siege: { m: [.014, 19, .02, 0], s: 1.0, b: 1.35, h: 2.4, trail: 'stack' },
+  chord_heavy: { m: [.012, 1.5, .02, 0], s: .86, b: .78, h: 2.1, string: 1.5 }, chord_ranged: { m: [.04, 1.6, .01, 0], s: .92, b: .54, h: 1.4, string: 1.2 }, chord_fast: { m: [.06, 3.2, 0, .14], s: .98, b: .56, h: 1.1, string: .75, trail: 'light' }, chord_caster: { m: [.02, 1.7, .01, 0], s: .98, b: .62, h: 1.6, string: 1.45 }, chord_siege: { m: [.0, 1, 0, 0], s: 1.05, b: 1.1, h: 2.4, string: 2.3 },
+  miner: { m: [.0, 2, .04, 0], s: .78, b: .24, h: 1 }, scout: { m: [.12, 3, 0, .5], s: 1.0, b: .3, h: 1.2 },
 };
-const SIZE_H = { ebb_siege: 1.3, wane_siege: 2.2, chord_siege: 2.3, chord_heavy: 1.9, wane_heavy: 1.7 };
-export const modelHeight = m => (SIZE_H[m] || 1.2);
+export const modelHeight = m => (LOOK[m] ? LOOK[m].h : 1.2);
 export const ROLES = ['heavy', 'ranged', 'fast', 'caster', 'siege'];
 /** Any spelling of a unit type -> model id. The sim's own table (data.js) is registered at start-up. */
 const ALIAS = new Map();

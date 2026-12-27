@@ -17,14 +17,14 @@ export default {
   },
   pause: { title: '已暂停', note: '暂停时不能下令', resume: '继续', restart: '重打', quit: '退出这局', options: '设置', quitAsk: '退出后这局不保存。', yes: '退出', no: '不退' },
   hud: {
-    queued: '已排队，水够就办', courier: '喊不到，已派传令艇', evac: '撤矿工', dropCast: '落地就放', orderedRelay: '点地面，建在圈边上', walkCast: '走近再放', ownWell: '你的矿井', cancelQueue: '取消排队', 
+    queued: '已排队，水够就办', courier: '喊不到，已派传令艇', evac: '撤矿工', dropCast: '落地就放', orderedRelay: '点地面，建在圈边上', walkCast: '走近再放', ownWell: '你的矿井', cancelQueue: '取消排队', waiting: '等水', foeCore: '敌方核心', courierIn: '传令{s}秒', wait: '等水', dropNext: '再拖技能，落地就放',
     water: '水', force: '兵力', perSec: '+{n}/秒', flood: '涨潮', ebb: '退潮', turnIn: '{s} 秒后换潮', army: '补兵', expand: '扩张', tech: '科技', slow: '慢放', build: '编队', retreat: '撤退', steady: '顶住', undo: '撤销', pause: '暂停', strike: '天击', tideOrder: '潮令', tideSet: '已存', tideDrag: '拖队徽，存到换潮',
     lost: '失联{s}秒', lostShort: '{s}秒', lostHere: '到此失联', burnHere: '到此叫不回', good: '占优', even: '相当', bad: '吃亏', cancel: '松手取消', flank: '包抄', attack: '进攻', steadyNow: '顶住', land: '空投', pickup: '接走', load: '装载', shaken: '慌', rout: '溃', empty: '空位',
     aimTap: '点地面施放', strikeAim: '瞄 20 秒后的位置', strikeIn: '{s} 秒后落地', in20: '20 秒后', core: '核心', foe: '敌', map: '小地图', endIn: '潮闸决胜', levelN: '{n} 级', now: '此刻', gate: '潮闸', all: '全队', cut: '断线', cutNote: '主动断开，不掉士气', focusFire: '集火', claim: '占矿', burnIt: '烧掉', overload: '过载', sling: '急送', holdConfirm: '按住确认', close: '关闭', scout: '侦察', relay: '建中继', moveHere: '派这队去',
   },
   struct: { well: '矿井', relay: '中继', tech: '科技', node: '节点', building: '建筑', foe: '敌方占着', mine: '你的', free: '没人占', low: '低地井，涨潮产得多。', high: '高地井，产量不变。', stopped: '矿工被杀，停产中。', need: '派一队来就能占。', burnNote: '烧掉就没了，井停产 90 秒。', lastWell: '最后一口井。按住才烧。', cutoff: '失联' },
   stance: { hold: '死守', skirmish: '缠斗', preserve: '保命', holdd: '守到最后', skirmishd: '打不过就退一步', preserved: '要输就先走' },
-  drawer: { squads: '队伍', tech: '科技', newSquad: '编新队', cost: '{n} 水', upgrade: '升到 {n} 级', max: '已满级', disband: '解散', beats: '克 {x}', fork1: '第一次岔路', fork2: '第二次岔路', forkAt: '{t} 开放', chosen: '已选', building: '建造中', ready: '已建成', lost: '已被摧毁', pickOne: '二选一，选后不改', full: '五队已满', short: '还差 {n}' },
+  drawer: { squads: '队伍', tech: '科技', newSquad: '编新队', cost: '{n} 水', upgrade: '升到 {n} 级', max: '已满级', disband: '解散', beats: '克 {x}', fork1: '第一次岔路', fork2: '第二次岔路', forkAt: '{t} 开放', chosen: '已选', building: '建造中', ready: '已建成', lost: '已被摧毁', pickOne: '二选一，选后不改', full: '五队已满', short: '还差 {n}', capIn: '{s} 秒后有名额', purse: '{x} {n} 水' },
   role: { heavy: '重兵', ranged: '远程', fast: '快兵', caster: '特种', siege: '攻城', special: '特种', scout: '侦察' },
   unit: {
     warden: '礁卫',
@@ -139,6 +139,7 @@ export default {
     minersAttacked: '矿区挨打', minersKilled: '矿工被杀，停产', squadLost: '{n} 队没了', linkLost: '{n} 队失联', linkBack: '{n} 队接通：失联 {s} 秒，折 {k}', linkBackOk: '{n} 队接通，失联 {s} 秒，无损', rout: '{n} 队溃退', shaken: '{n} 队慌了', strikeWarning: '天击将至，躲开', strikeLand: '天击落地', tideWarning: '{s} 秒后换潮', flood: '涨潮了', ebb: '退潮了', claimed: '矿井到手', wellLost: '丢了一口井', techDone: '科技建成', seenTech: '发现敌方科技', gate: '敌方占了潮闸', gateMine: '潮闸到手', coreHit: '核心挨打', endSoon: '一分钟后潮闸决胜', endNow: '潮闸少的一方掉血', foeStrike: '发现敌方天击', courierLost: '传令艇没找到 {n} 队', relayLost: '中继被毁', killedMiners: '敌井停产，抢到 60 水', nodeLost: '节点断网', seenAir: '敌方来袭',
   },
   queue: { buy: '新队开训', upgrade: '队伍升级', claim: '占矿开工', buildRelay: '中继开工', tech: '科技开工' },
+  wait: { buy: '编新队', upgrade: '升级', claim: '占矿', buildRelay: '建中继', tech: '科技' },
   why: { friendRout: '友军溃退', netCut: '断网', flank: '侧面挨打', losses: '伤亡太快', allyRout: '友军溃退', cut: '断网', alone: '孤立无援', strike: '天击', lowHp: '伤亡太快' },
   reason: {
     gameOver: '已经结束', bad: '做不到', noSquad: '这队没了', courierBusy: '传令艇还在路上', burning: '点了火，回不了头', wrongFaction: '本族没有这一手', tooNear: '太近', cargo: '人在船上', inFlight: '正在路上', routed: '正在溃退，不能进攻', regroup: '还没站稳', tooFew: '人太少', noTransport: '不是运输队', notOpen: '时候未到', slots: '五队已满', maxLevel: '已满级', taken: '已经定了', ruined: '井烧过，还没缓过来', enemyNear: '敌人太近，占不了', unreachable: '到不了', noLine: '没有连着的缆线', queueFull: '排队已满', 
@@ -147,8 +148,8 @@ export default {
   hint: {
     drag: '拖队徽，拖到敌人身上', look: '拖空地，看别处', slow: '忙不过来，点慢放', retreat: '打不过，点撤退', ability: '拖出技能，对准敌群', flank: '画弯线，绕到侧面', lane: '点一下，水花在哪', stance: '圈外喊不到，先定态度', well: '派一队，去占矿井', build: '有水有空位，编新队', strike: '瞄敌人 20 秒后在哪', miners: '杀矿工，井就停产', undo: '下错令，马上撤销', skip: '不再提示',
   },
-  result: { win: '守住了', lose: '核心失守', draw: '两败俱伤', winSkirmish: '敌方核心已毁', time: '用时 {t}', turning: '转折点', again: '再来一局', change: '换阵容', title: '回到开头', next: '下一关', retry: '重打这关', you: '你', foe: '对手', chart: '兵力对比', none: '双方一直相当。', watch: '那一刻 {t}' },
+  result: { win: '守住了', lose: '核心失守', draw: '两败俱伤', winSkirmish: '敌方核心已毁', time: '用时 {t}', turning: '转折点', again: '再来一局', change: '换阵容', title: '回到开头', next: '下一关', retry: '重打这关', you: '你', foe: '对手', chart: '兵力对比', none: '没有哪一下定胜负，差距是一点点攒出来的。', quick: '一口气打完，没有转折。', watch: '那一刻 {t}' },
   turn: {
-    minersKilledBy: '你在 {t} 炸了对方矿区。', minersKilledOf: '{t} 你的矿区被炸，水断了。', squadLostOf: '{t} 你丢了一整队{u}。', squadLostBy: '{t} 你吃掉对方一队{u}。', strikeBy: '{t} 你的天击砸中了。', strikeOf: '{t} 你挨了一记天击。', gateBy: '{t} 你拿下潮闸。', gateOf: '{t} 对方拿下潮闸。', techOf: '{t} 你的科技建筑被毁。', techBy: '{t} 你毁了对方的科技。', linkOf: '{t} 你有 {n} 队同时失联。', relayBy: '{t} 你打掉对方中继。', relayOf: '{t} 你的中继被打掉。', drift: '从 {t} 起，差距一路拉开。', routOf: '{t} 你的队伍溃散。', routBy: '{t} 对方溃散。', wellBy: '{t} 你多占了一口井。', wellOf: '{t} 你丢了一口井。',
+    minersKilledBy: '你在 {t} 炸了对方矿区。', minersKilledOf: '{t} 你的矿区被炸，水断了。', squadLostOf: '{t} 你丢了一整队{u}。', squadLostBy: '{t} 你吃掉对方一队{u}。', strikeBy: '{t} 你的天击砸中了。', strikeOf: '{t} 你挨了一记天击。', gateBy: '{t} 你拿下潮闸。', gateOf: '{t} 对方拿下潮闸。', techOf: '{t} 你的科技建筑被毁。', techBy: '{t} 你毁了对方的科技。', linkOf: '{t} 你有 {n} 队同时失联。', relayBy: '{t} 你打掉对方中继。', relayOf: '{t} 你的中继被打掉。', vortexBy: '{t} 你的漩涡卷进 {n} 人。', vortexOf: '{t} 对方的漩涡卷走你 {n} 人。', lostAlone: '{t} 你一队{u}失联，再没回来。', wellKill: '{t} 你打掉对方一口井。', drift: '从 {t} 起，差距一路拉开。', routOf: '{t} 你的队伍溃散。', routBy: '{t} 对方溃散。', wellBy: '{t} 你多占了一口井。', wellOf: '{t} 你丢了一口井。',
   },
 };

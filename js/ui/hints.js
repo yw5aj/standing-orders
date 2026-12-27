@@ -7,7 +7,7 @@ export class Hints {
   pick() {
     const a = this.app, s = a.session, v = s.view, T = v.tick, mine = s.mine(), foe = v.squads.filter(q => q.owner !== s.me), hud = a.hud, ok = k => !this.done(k);
     const simple = a.simple, sel = a.input.sel !== null && s.squad(a.input.sel);
-    if (!mine.length) return null;
+    if (!mine.length || hud.drawerOpen || hud.card) return null;
     if (ok('drag')) return 'drag';
     const losing = mine.find(q => q.state === 'fight' && q.hp < q.hpMax * 0.45); if (ok('retreat') && losing) return 'retreat';
     if (ok('ability') && sel && foe.length && hud.ready('unit') && Math.min(...foe.map(f => Math.hypot(f.x - sel.x, f.y - sel.y))) < 8 * 256) return 'ability';
@@ -24,7 +24,7 @@ export class Hints {
   }
   frame(now, on) {
     if (!on) { if (this.cur) { this.cur = null; this.app.hud.hint(null); } return; }
-    if (this.app.input.main) return;
+    if (this.app.hud.drawerOpen && this.cur) { this.cur = null; this.app.hud.hint(null); } if (this.app.input.main) return;
     if (this.cur && now - this.since > 14000 && this.cur !== 'drag') { this.p.learned[this.cur] = 1; this.save(); this.cur = null; this.next = now + 6000; this.app.hud.hint(null); }
     const urgent = this.cur !== 'retreat' && !this.done('retreat'); if (this.cur && !urgent) return;
     if (now < this.next && !urgent) return;

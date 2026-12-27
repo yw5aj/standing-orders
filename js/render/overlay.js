@@ -52,7 +52,7 @@ void main(){
 
 const RIB_VERT = COMMON + /* glsl */`
 in vec3 position; in vec3 aUv; in vec4 aCol; uniform mat4 viewMatrix, projectionMatrix; out vec3 vUv; out vec4 vCol;
-void main(){ vUv = aUv; vCol = aCol; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.0); if(aUv.z < 3.5) gl_Position.z -= 0.006*gl_Position.w; }`;
+void main(){ vUv = aUv; vCol = aCol; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.0); if(aUv.z < 3.5) gl_Position.z -= 0.006*gl_Position.w; if(aUv.z > 9.5){ vUv.z -= 10.0; vCol.a *= 0.62; gl_Position.z = -0.98*gl_Position.w; } }`;
 const RIB_FRAG = FCOMMON + /* glsl */`
 uniform float uUi; in vec3 vUv; in vec4 vCol; out vec4 o;
 void main(){ float d = vUv.x, x = vUv.y, k = floor(vUv.z + 0.5); vec3 c = vCol.rgb; float e = abs(x), aa = fwidth(x), a = 0.0; vec3 ink = vec3(0.02,0.05,0.07);
@@ -72,7 +72,7 @@ export class Overlay {
     this.cap = 48; this.a = new Float32Array(this.cap * 16); const q = new T.PlaneGeometry(2, 2), g = this.eg = new T.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position);
     this.buf = new T.InstancedInterleavedBuffer(this.a, 16, 1); this.buf.setUsage(T.DynamicDrawUsage); ['iA', 'iB', 'iC', 'iD'].forEach((n, i) => g.setAttribute(n, new T.InterleavedBufferAttribute(this.buf, 4, i * 4)));
     this.em = new T.Mesh(g, new T.RawShaderMaterial({ ...BL, depthTest: false, vertexShader: EM_VERT, fragmentShader: EM_FRAG, uniforms: { ...shared, ...this.u } })); this.em.frustumCulled = false; this.em.renderOrder = 80;
-    this.rc = 5200; this.rp = new Float32Array(this.rc * 10); const rg = this.rg = new T.BufferGeometry(); this.rb = new T.InterleavedBuffer(this.rp, 10); this.rb.setUsage(T.DynamicDrawUsage); rg.setAttribute('position', new T.InterleavedBufferAttribute(this.rb, 3, 0)); rg.setAttribute('aUv', new T.InterleavedBufferAttribute(this.rb, 3, 3)); rg.setAttribute('aCol', new T.InterleavedBufferAttribute(this.rb, 4, 6));
+    this.rc = 9600; this.rp = new Float32Array(this.rc * 10); const rg = this.rg = new T.BufferGeometry(); this.rb = new T.InterleavedBuffer(this.rp, 10); this.rb.setUsage(T.DynamicDrawUsage); rg.setAttribute('position', new T.InterleavedBufferAttribute(this.rb, 3, 0)); rg.setAttribute('aUv', new T.InterleavedBufferAttribute(this.rb, 3, 3)); rg.setAttribute('aCol', new T.InterleavedBufferAttribute(this.rb, 4, 6));
     const mk = o => { const m = new T.Mesh(rg, new T.RawShaderMaterial({ ...BL, side: T.DoubleSide, vertexShader: RIB_VERT, fragmentShader: RIB_FRAG, uniforms: { ...shared, ...this.u } })); m.frustumCulled = false; m.renderOrder = o; return m; };
     this.rib = mk(35); this.group.add(this.em, this.rib); this.begin();
   }
@@ -82,8 +82,8 @@ export class Overlay {
   /** Line lying on the ground. pts: [[x,z],...] in cells; hAt(x,z) height. Returns end point and heading. */
   ground(pts, w, hex, kind, al, hAt, d0 = 0) {
     const c = srgb(hex), P = resample(smooth(pts), .45); if (P.length < 2) return null; let d = d0, prev = null;
-    for (let i = 0; i < P.length; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L * w, nz = (b[0] - a[0]) / L * w; const p = P[i], y = Math.max(hAt(p[0], p[1]), hAt(p[0] + nx, p[1] + nz), hAt(p[0] - nx, p[1] - nz)) + .07; const cur = [p[0] + nx, y, p[1] + nz, p[0] - nx, y, p[1] - nz, d];
-      if (prev && this.v + 6 <= this.rc) { const q = prev, k = kind; this._vert(q[0], q[1], q[2], q[6], 1, k, c, al); this._vert(q[3], q[4], q[5], q[6], -1, k, c, al); this._vert(cur[0], cur[1], cur[2], d, 1, k, c, al); this._vert(cur[0], cur[1], cur[2], d, 1, k, c, al); this._vert(q[3], q[4], q[5], q[6], -1, k, c, al); this._vert(cur[3], cur[4], cur[5], d, -1, k, c, al); }
+    for (let i = 0; i < P.length; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L * w, nz = (b[0] - a[0]) / L * w; const p = P[i], y = Math.max(hAt(p[0], p[1]), hAt(p[0] + nx, p[1] + nz), hAt(p[0] - nx, p[1] - nz)) + .07; const cur = [p[0] + nx, y, p[1] + nz, p[0] - nx, y, p[1] - nz, d]; const hid = hAt.over && hAt.over(p[0], p[1]) ? 10 : 0;
+      if (prev && this.v + 6 <= this.rc) { const q = prev, k = kind + hid; this._vert(q[0], q[1], q[2], q[6], 1, k, c, al); this._vert(q[3], q[4], q[5], q[6], -1, k, c, al); this._vert(cur[0], cur[1], cur[2], d, 1, k, c, al); this._vert(cur[0], cur[1], cur[2], d, 1, k, c, al); this._vert(q[3], q[4], q[5], q[6], -1, k, c, al); this._vert(cur[3], cur[4], cur[5], d, -1, k, c, al); }
       prev = cur; if (i < P.length - 1) d += Math.hypot(P[i + 1][0] - p[0], P[i + 1][1] - p[1]); }
     const e = P[P.length - 1], f = P[Math.max(0, P.length - 3)]; return { x: e[0], z: e[1], a: Math.atan2(e[1] - f[1], e[0] - f[0]), d };
   }

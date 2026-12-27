@@ -2,9 +2,9 @@
 import { Color } from '../../vendor/three.module.js';
 
 export const FACTIONS = {
-  ebb:   { team: 0x2ff5bd, glow: 0x9dffe6, hull: 0xe9efe6, mid: 0x5fa39a, dark: 0x123c40, alt: 0x4aa8ff },
-  wane:  { team: 0xff5a14, glow: 0xffb648, hull: 0x7d6c60, mid: 0xa04a26, dark: 0x201c1d, alt: 0xffd21f },
-  chord: { team: 0xe06bff, glow: 0xf3c4ff, hull: 0xeeeaf6, mid: 0x7d72a8, dark: 0x28243f, alt: 0xff5f8f },
+  ebb:   { team: 0x2ff5bd, glow: 0x9dffe6, hull: 0xc6d8d1, mid: 0x3f8480, dark: 0x0d2f35, alt: 0x4aa8ff },
+  wane:  { team: 0xff5a14, glow: 0xff9a34, hull: 0x6f7377, mid: 0x84492f, dark: 0x1d1b1e, alt: 0xffd21f },
+  chord: { team: 0xe06bff, glow: 0xf3c4ff, hull: 0xdcd6ec, mid: 0x6d6299, dark: 0x211c38, alt: 0xff5f8f },
 };
 export const FACTION_IDS = ['ebb', 'wane', 'chord'];
 export const NEUTRAL = { team: 0xb9c8dc, glow: 0xffd9a0, hull: 0x9aa7b8, mid: 0x5c6b80, dark: 0x222b3a, alt: 0xb9c8dc };

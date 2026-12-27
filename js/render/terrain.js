@@ -21,6 +21,8 @@ export function bakeTerrain(map, seed = 7) {
   const w = map.w, h = map.h, M = MARGIN, src = map.terrain, ns = noise2(seed), n3 = noise2(seed + 99);
   const cell = (x, y) => { if (x < 0 || y < 0 || x >= w || y >= h) return -1; return src ? (src[y * w + x] ?? 0) : 0; };
   const TW = w + 2 * M, TH = h + 2 * M;
+  // broken-block field: one height per crooked cell, so walls read as split ice and not as cloth
+  const blk = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y); let a = 9, v = 0, b = 9, v2 = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = xi + i, Y = yi + j, px = X + ns(X * 7.31 + 3, Y * 3.17 + 8), py = Y + ns(X * 2.91 + 50, Y * 8.13), d = Math.hypot(px - x, py - y), q = ns(X * 5.77 + 21, Y * 6.43 + 33); if (d < a) { b = a; v2 = v; a = d; v = q; } else if (d < b) { b = d; v2 = q; } } const k = Math.min(1, (b - a) * 5); return v * (.5 + .5 * k) + v2 * (.5 - .5 * k); };
   // --- height
   const hw = TW * HR, hh = TH * HR, H = new Float32Array(hw * hh), K = new Float32Array(hw * hh); // K = cliffness
   for (let j = 0; j < hh; j++) for (let i = 0; i < hw; i++) {
@@ -35,8 +37,8 @@ export function bakeTerrain(map, seed = 7) {
     const tot = H[j * hw + i]; const hi = ss(.30, .72, sh / (sh + sl)), de = ss(.36, .62, sd / tot), cl = ss(.34, .60, sc / tot), out = ss(.3, .75, so / tot);
     const ridge = 1 - Math.abs(n3.fbm(X * .42, Y * .42, 4) * 2 - 1), rough = ns.fbm(X * .5, Y * .5, 4) - .5;
     let y = hi * H_HIGH + rough * (.30 + hi * .22); y += (H_DEEP - y + rough * .4) * de;
-    const top = 1.75 + ridge * 1.9 + rough * .8; y += (Math.max(y, top) - y) * cl;
-    if (out > 0) { const d = Math.max(-X, X - w, -Y, Y - h, 0); const rim = 1.1 + ridge * 2.6 + Math.min(d, 9) * .22 + rough * 1.5; y += (rim - y) * out; }
+    const top = 1.15 + blk(X * .62, Y * .62) * 1.75 + ridge * .5 + rough * .5; y += (Math.max(y, top) - y) * cl;
+    if (out > 0) { const d = Math.max(-X, X - w, -Y, Y - h, 0); const rim = .8 + blk(X * .5 + 9, Y * .5) * 1.9 + ridge * 1.2 + Math.min(d, 9) * .24 + rough; y += (rim - y) * out; }
     H[j * hw + i] = y; K[j * hw + i] = Math.max(cl, out);
   }
   const at = (X, Y) => { let x = clamp((X + M) * HR - .5, 0, hw - 1.001), y = clamp((Y + M) * HR - .5, 0, hh - 1.001); const i = x | 0, j = y | 0; x -= i; y -= j; const o = j * hw + i; return (H[o] * (1 - x) + H[o + 1] * x) * (1 - y) + (H[o + hw] * (1 - x) + H[o + hw + 1] * x) * y; };
@@ -60,7 +62,7 @@ export function bakeTerrain(map, seed = 7) {
 
   const surf = new Uint8Array(sw * sh * 4);
   for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) { const o = j * sw + i, X = (i + .5) / SR - M, Y = (j + .5) / SR - M; const n = ns.fbm(X * .7 + 9, Y * .7, 3);
-    surf[o * 4] = clamp(crack[o] * 220, 0, 255); surf[o * 4 + 1] = clamp((dAt(X, Y) / far * .85 + (n - .5) * .28 + .06) * 255, 0, 255);
+    surf[o * 4] = clamp(crack[o] * 220, 0, 255); surf[o * 4 + 1] = clamp((dAt(X, Y) / far * .88 + (n - .5) * .09 + .05) * 255, 0, 255);
     const y = at(X, Y); surf[o * 4 + 2] = clamp((ss(.45, 1.15, y) * .75 + (n - .42) * .9) * 255, 0, 255); surf[o * 4 + 3] = 255 * n3.fbm(X * 2.4, Y * 2.4, 4); }
 
   // --- light: normals, occlusion, one cast shadow from the key light
@@ -102,16 +104,21 @@ void main(){
   float st = smoothstep(0.16, 0.42, slope);
   vec2 dn = mix((d1.rg-0.5)*0.55 + (d2.rg-0.5)*0.42, (ds.rg-0.5)*1.2, st);
   vec3 n = normalize(vec3(nb.x + dn.x, ny, nb.y + dn.y));
+  vec3 fn = normalize(cross(dFdy(vP), dFdx(vP))); if(fn.y < 0.0) fn = -fn;
+  float fs = smoothstep(0.10, 0.34, 1.0 - fn.y); st = max(st*0.6, fs);
+  n = normalize(mix(n, fn + vec3(dn.x, 0.0, dn.y)*0.16, fs*0.92));              // walls are cut facets, like the troops
   vec3 v = normalize(uCam - vP);
   float high = smoothstep(0.5, 1.05, vP.y), deep = smoothstep(-0.35, -1.0, vP.y);
   float snow = clamp(S.b*1.25 + (d1.b-0.5)*0.9 - slope*1.6, 0.0, 1.0);
-  vec3 low = mix(vec3(0.060,0.095,0.150), vec3(0.120,0.170,0.245), d1.b*0.75 + S.a*0.35);
-  vec3 hi  = mix(vec3(0.200,0.250,0.335), vec3(0.330,0.385,0.480), S.a);
+  vec3 low = mix(vec3(0.020,0.036,0.066), vec3(0.058,0.088,0.138), d1.b*0.75 + S.a*0.35);
+  vec3 hi  = mix(vec3(0.080,0.112,0.170), vec3(0.150,0.190,0.262), S.a);
+  float big = texture(uDetail, vP.xz*0.021 + 0.13).b, mid = texture(uDetail, vP.xz*0.055 + 0.61).b; float sheet = smoothstep(0.40, 0.66, big*0.65 + mid*0.45);   // swept black ice against frost
+  low *= mix(vec3(0.50,0.55,0.62), vec3(1.25,1.18,1.10), sheet);
   vec3 alb = mix(low, hi, high*0.85);
-  alb = mix(alb, vec3(0.56,0.63,0.74), smoothstep(0.42,0.95,snow)*(0.28 + 0.55*high));
+  alb = mix(alb, vec3(0.40,0.47,0.58), smoothstep(0.45,1.0,snow)*(0.13*sheet + 0.34*high + 0.40*smoothstep(1.6,2.3,vP.y)));
   // walls: blue ice in layers
   float band = 0.5 + 0.5*sin(vP.y*9.0 + ds.b*7.0 + vP.x*0.25);
-  vec3 wall = mix(vec3(0.050,0.115,0.190), vec3(0.17,0.32,0.46), band*0.6 + ds.b*0.5);
+  vec3 wall = mix(vec3(0.030,0.085,0.150), vec3(0.105,0.235,0.350), band*0.35 + ds.b*0.55);
   wall = mix(wall, vec3(0.06,0.075,0.10), smoothstep(0.55,0.8,S.a)*0.7);
   alb = mix(alb, wall, st);
   alb = mix(alb, vec3(0.018,0.045,0.075), deep*0.85);
@@ -123,23 +130,23 @@ void main(){
   alb *= 1.0 - 0.42*wet;
   float sh = L.a, ao = L.b;
   float key = max(0.0, dot(n, uSun))*sh;
-  vec3 c = alb*(vec3(1.0,1.05,1.15)*2.5*key + vec3(0.17,0.25,0.42)*(0.35 + 0.65*n.y)*ao);
+  vec3 c = alb*(vec3(1.0,1.05,1.17)*2.9*key + vec3(0.13,0.20,0.35)*(0.35 + 0.65*n.y)*ao);
   c += alb*dynLight(vP, n)*1.25;
   // light carried inside the ice, shown on lit cliff edges
-  c += st*vec3(0.02,0.085,0.13)*ao*(0.5 + 0.8*max(0.0,dot(nb,uSun.xz)))*(1.0-deep);
+  c += st*vec3(0.006,0.050,0.085)*ao*(0.5 + 0.8*max(0.0,dot(nb,uSun.xz)))*(1.0-deep);
   vec3 h = normalize(uSun + v);
-  float gl = mix(0.10, 0.55, wet) + 0.35*(1.0-snow)*(1.0-high)*0.5;
+  float gl = mix(0.10, 0.55, wet) + (0.10 + 0.34*(1.0 - sheet))*(1.0-snow)*(1.0-high);
   c += pow(max(0.0, dot(n,h)), mix(26.0,70.0,wet))*gl*sh*vec3(0.85,0.95,1.1)*1.3;
   float spk = hash21(floor(vP.xz*22.0)); c += step(0.9965, spk)*snow*sh*(0.5+0.5*sin(uTime*2.0 + spk*900.0))*0.5;
   // cracks breathe: they gape as the flood comes, close at ebb
-  float cd = S.r*255.0/220.0, open = (0.045 + 0.20*uCrack)*(0.7 + 0.6*d2.b), cm = (1.0 - smoothstep(open*0.55, open, cd))*lowMask;
+  float cd = S.r*255.0/220.0, open = (0.15 + 0.17*uCrack)*(0.8 + 0.4*d2.b), cm = (1.0 - smoothstep(open*0.5, open, cd))*lowMask;
   float lip = (1.0 - smoothstep(open, open + 0.13, cd))*(1.0-cm)*lowMask;
-  c = mix(c, vec3(0.002,0.008,0.014) + vec3(0.05,0.42,0.52)*(0.10 + 1.1*uCrack)*(1.0 - smoothstep(0.0, open*0.8, cd))*(0.65 + 0.35*sin(uTime*1.7 + vP.x*0.8 + vP.z*0.6)), cm);
-  c += lip*vec3(0.20,0.30,0.38)*(0.25 + key);
-  c += vec3(0.02,0.16,0.20)*uCrack*(1.0 - smoothstep(0.0, 0.95, cd))*lowMask*0.7;
+  c = mix(c, vec3(0.002,0.008,0.014) + vec3(0.03,0.36,0.44)*(0.22 + 1.1*uCrack)*(1.0 - smoothstep(0.0, open*0.8, cd))*(0.65 + 0.35*sin(uTime*1.7 + vP.x*0.8 + vP.z*0.6)), cm);
+  c += lip*vec3(0.10,0.17,0.23)*(0.2 + key)*(1.0 - 0.8*uCrack);
+  c += vec3(0.01,0.12,0.15)*(0.10 + uCrack)*(1.0 - smoothstep(0.0, 1.0, cd))*lowMask*0.7;
   // sight and link
   vec4 fg = texture(uFog, vP.xz/uMap.xy); float vis = mix(1.0, fg.r, inMap);
-  float g = dot(c, vec3(0.3,0.5,0.2)); c = mix(vec3(g)*vec3(0.62,0.78,1.12), c, 0.35 + 0.65*vis)*(0.34 + 0.66*vis);
+  float g = dot(c, vec3(0.3,0.5,0.2)); c = mix(vec3(g)*vec3(0.62,0.78,1.12), c, 0.25 + 0.75*vis)*(0.20 + 0.80*vis);
   if(uLinkOn > 0.0){ float f = (fg.g - 0.5)*32.0; // cells inside (+) or outside (-) the net
     float aa = 0.05 + fwidth(f); float edge = 1.0 - smoothstep(0.05, 0.05+aa, abs(f) - 0.05); float dash = step(0.32, fract((vP.x + vP.z)*0.42 - uTime*0.25));
     float inner = smoothstep(0.0,0.2,f)*(1.0 - smoothstep(0.0,2.4,f));
@@ -159,6 +166,8 @@ void main(){
   float lane = 1.0 - smoothstep(-0.55, -0.35, gh);
   float front = uLevel*1.16 - S.g;                       // how long ago the tide reached this spot
   float flood = smoothstep(0.0, 0.05, front)*(1.0 - smoothstep(0.30, 0.44, gh));
+  float tx = 0.3; vec2 gd = vec2(texture(uSurf, bakeUV(vP.xz + vec2(tx,0.0))).g - texture(uSurf, bakeUV(vP.xz - vec2(tx,0.0))).g, texture(uSurf, bakeUV(vP.xz + vec2(0.0,tx))).g - texture(uSurf, bakeUV(vP.xz - vec2(0.0,tx))).g)/(2.0*tx);
+  float fd = front/max(length(gd), 0.022);              // the same, in cells behind the running edge
   float cover = max(lane, flood); if(cover < 0.01) discard;
   float depth = max(0.02, vP.y - gh);
   vec2 q = vP.xz; float t = uTime;
@@ -168,8 +177,9 @@ void main(){
   float spec = pow(max(0.0, dot(n,h)), 160.0);
   float fres = 0.04 + 0.5*pow(1.0 - max(0.0,dot(n,v)), 4.0);
   float dk = smoothstep(0.1, 1.5, depth);
-  vec3 c = mix(vec3(0.030,0.150,0.205), vec3(0.006,0.042,0.082), dk);
+  vec3 c = mix(vec3(0.018,0.105,0.150), vec3(0.004,0.030,0.064), dk);
   c += fres*vec3(0.20,0.32,0.55); c += spec*vec3(1.5,1.65,1.9)*0.55;
+  float big2 = texture(uDetail, q*0.018 + 0.3).b, fg0 = texture(uFog, vP.xz/uMap.xy).r; c *= 0.62 + 0.85*smoothstep(0.30,0.70,big2);
   float ca = abs(texture(uDetail, q*0.13 + w2*0.35 + t*0.004).b - texture(uDetail, q*0.13 - w1*0.35 - t*0.005 + 0.4).b);
   c += (1.0 - smoothstep(0.0, 0.045, ca))*vec3(0.03,0.10,0.12)*(1.0 - dk);
   float flow = texture(uDetail, vec2(q.x*0.05 + q.y*0.02 - t*0.02*(uRise*2.0+0.4), q.y*0.34)).b; c += lane*smoothstep(0.60,0.72,flow)*vec3(0.02,0.07,0.09);
@@ -177,7 +187,9 @@ void main(){
   // shore and advancing front
   float wob = (w1.x + w2.y)*0.5;
   float shore = 1.0 - smoothstep(0.0, 0.10, abs(depth - 0.05 + wob*0.10)); shore *= 1.0 - lane*0.6;
-  float bore = (1.0 - smoothstep(0.0, 0.055, abs(front - 0.035 + wob*0.05)))*(1.0 - lane)*smoothstep(0.02,0.25,abs(uRise));
+  float churn = texture(uDetail, q*0.42 - t*0.05).b; float bore = ((1.0 - smoothstep(0.10, 0.30, abs(fd - 0.42 + wob*0.5))) + (1.0 - smoothstep(0.0, 2.6, fd))*smoothstep(0.50,0.72,churn)*0.55)*(1.0 - lane)*smoothstep(0.02,0.25,abs(uRise));
+  float gl1 = texture(uDetail, q*0.31 + vec2(t*0.021, -t*0.013)).b, gl2 = texture(uDetail, q*0.27 - vec2(t*0.017, t*0.019) + 0.5).b; float glint = smoothstep(0.38, 0.56, gl1*gl2 + (big2 - 0.5)*0.12);
+  c += glint*vec3(0.12,0.17,0.21)*(0.35 + 0.65*step(0.4, fg0));
   c += (shore*0.13 + bore*0.95)*vec3(0.62,0.90,1.0);
   vec4 fg = texture(uFog, vP.xz/uMap.xy); c *= 0.42 + 0.58*fg.r;
   float a = cover*mix(0.50, 0.93, max(dk, lane*0.85)); a = max(a, bore*0.8*cover);

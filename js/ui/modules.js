@@ -16,14 +16,14 @@ export async function loadModules() {
   m.sim = okSim ? sim : await import('./fake/sim.js');
   m.data = okSim && data ? data : m.sim.data || {};
   m.maps = okSim ? maps || {} : {};
-  m.bot = okSim && bot && bot.createBot ? bot : { createBot: () => ({ think: () => [] }) };
+  m.bot = okSim && bot && bot.createBot ? bot : (okSim && await tryImport('./fake/bot.js')) || { createBot: () => ({ think: () => [] }) };
   m.audio = audio && audio.createAudio ? audio : null;
   const missions = story || (skip('story') ? null : await tryImport('../story/missions.js'));
   m.story = missions || {};
   m.missions = (okSim && missions && (missions.missions || missions.MISSIONS || missions.default)) || [];
   if (!Array.isArray(m.missions)) m.missions = Object.values(m.missions);
   for (const d of [m.story.i18n, m.story.dict, m.data.i18n]) if (d) register(d);
-  Object.assign(status, { sim: okSim ? 'real' : 'fake', bot: okSim && bot && bot.createBot ? 'real' : 'none', audio: m.audio ? 'real' : 'none', missions: m.missions.length });
+  Object.assign(status, { sim: okSim ? 'real' : 'fake', bot: okSim && bot && bot.createBot ? 'real' : okSim ? 'stand-in' : 'none', audio: m.audio ? 'real' : 'none', missions: m.missions.length });
   return m;
 }
 /** three.js is heavy, so the renderer loads after the title is up. Falls back to the plain 2D map. */

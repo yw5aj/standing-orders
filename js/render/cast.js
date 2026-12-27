@@ -57,7 +57,12 @@ export class Cast {
   }
 
   // ---------------------------------------------------------------- continuous emitters (called every frame while something is alive)
-  fire(id, x, y, z, k) { if (!this.often('f' + id, .07)) return; const fx = this.fx, R = .7; fx.part(PK.glow, x + this.r(R), y + .5 + fx.rand() * 1.1, z + this.r(R), 0, 1.5, 0, .5, .5 * k + .15, .1, 0xff7a1e, .75); fx.part(PK.spark, x + this.r(R), y + .8, z + this.r(R), this.r(.5), 1.8 + fx.rand(), this.r(.5), .8, .05, .02, 0xffb04a, 1, 1, .5, .05); if (this.often('g' + id, .17)) fx.part(PK.smoke, x + this.r(.4), y + 1.5, z + this.r(.4), .5, 1.4, -.12, 2.6, .5, 1.9, 0x1d1a1c, .75 * k, 0, .25); }
+  fire(id, x, y, z, k) { // licking flames low down, a black leaning column above: reads as "burning" from across the map
+    const fx = this.fx, R = .75 * Math.min(1.2, k + .3); if (this.often('f' + id, .055)) { const h = fx.rand(); fx.part(PK.flame, x + this.r(R), y + .25 + h * .9, z + this.r(R), .25, 1.7 + fx.rand() * .9, 0, .55 + fx.rand() * .3, .55 * k + .22, .22, 0xffffff, .95, .6, .4); }
+    if (this.often('e' + id, .13)) fx.part(PK.spark, x + this.r(R), y + 1, z + this.r(R), .5 + this.r(.6), 2.4 + fx.rand() * 1.4, this.r(.6), 1.1, .055, .02, 0xffb04a, 1, .6, .4, .05);
+    if (this.often('g' + id, .15)) fx.part(PK.smoke, x + this.r(.35), y + 1.9, z + this.r(.35), .65, 1.7, -.15, 3.0, .50 * k + .12, 1.75, 0x15131a, .72 * Math.min(1, k), 0, .22);
+    if (this.often('fl' + id, .16)) fx.light(x, y + 1.3, z, 4.6 * Math.min(1.2, k + .2), 0xff6a1c, 1.5 + fx.rand() * .8, .32); }
+  scorch(id, x, z, r) { if (!this.often('z' + id, .04)) return; const fx = this.fx, a = fx.rand() * TAU, R = r * .92 * Math.sqrt(fx.rand()), X = x + Math.cos(a) * R, Z = z + Math.sin(a) * R, y = this.y(X, Z); fx.part(PK.flame, X, y + .22, Z, .2, 1.1 + fx.rand() * .6, 0, .6 + fx.rand() * .3, .46, .16, 0xffffff, .9, .5, .4); if (fx.rand() < .28) fx.part(PK.smoke, X, y + .9, Z, .6, 1.2, -.1, 1.9, .3, 1.1, 0x15131a, .45, 0, .3); if (fx.rand() < .4) fx.part(PK.spark, X, y + .3, Z, .4, 2 + fx.rand(), 0, .9, .05, .02, 0xffb04a, 1, .6, .4, .05); }
   steam(id, x, y, z, gap, s = 1, a = .30) { if (this.often('s' + id, gap)) this.fx.part(PK.steam, x + this.r(.12), y, z + this.r(.12), .30 + this.r(.12), .8 * s, -.10, 2.4, .22 * s, 1.15 * s, 0xc8d9ea, a, 0, .4); }
   chimney(id, x, y, z, s = 1) { if (this.often('c' + id, .22)) this.fx.part(PK.smoke, x, y, z, .35, .9, -.08, 1.5, .10 * s, .55 * s, 0x3a3331, .5, 0, .4); }
 
@@ -72,7 +77,7 @@ export class Cast {
 
   // ---------------------------------------------------------------- the strike. 3 s of dread, one frame of day, ten seconds of falling ice
   strikeWarn(s, left) { // left = seconds to impact, 3..0
-    const fx = this.fx, k = 1 - left / 3, y = this.y(s.x, s.z); fx.decal(DK.strike, s.x, s.z, s.r, UI.danger, k, 1, 0); fx.beam(s.x, y, s.z, s.r, -1 + k * .999, .9); fx.dim = Math.max(fx.dim, k * k * .42); fx.shake = Math.max(fx.shake, k * k * .05);
+    const fx = this.fx, k = 1 - left / 3, y = this.y(s.x, s.z); fx.decal(DK.strike, s.x, s.z, s.r, UI.danger, k, 1, 0); fx.beam(s.x, y, s.z, s.r, -1 + k * .999, .9); fx.dim = Math.max(fx.dim, k * .62); fx.shake = Math.max(fx.shake, k * k * .05);
     if (this.often('sw' + s.id, .05)) for (let i = 0; i < 1 + k * 4; i++) { const a = fx.rand() * TAU, R = s.r * Math.sqrt(fx.rand()); fx.part(PK.dot, s.x + Math.cos(a) * R, y + .05, s.z + Math.sin(a) * R, 0, 1.2 + k * 4, 0, .9, .045, .03, 0xe8f2ff, .8, 2); }
     if (k > .5 && this.often('sl' + s.id, .1)) fx.light(s.x, y + 2, s.z, s.r * 2.4, 0xffc0a8, .4 + k * 1.2, .2);
   }
@@ -97,7 +102,7 @@ export class Cast {
     else if (kind === 'toll') { for (let i = 0; i < 3; i++) fx.timer(.9, k => fx.decal(DK.shock, x, z, r, CHORD.team, k, .9), i * .22); fx.light(x, y + 1.6, z, r * 1.3, 0xc060ff, 2, .8); }
     else if (kind === 'mend') { for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; fx.streak([x, y + 1.5, z], [x + Math.cos(a) * r * .8, y + .4, z + Math.sin(a) * r * .8], .5, 0xf3c4ff, 1, .05, .6); } fx.timer(.8, k => fx.decal(DK.shock, x, z, r, 0xf3c4ff, k, .6)); }
     else if (kind === 'pin') { for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; fx.streak([x + Math.cos(a) * r, y + 3.4, z + Math.sin(a) * r], [x + Math.cos(a + 2.4) * r * .8, y + .05, z + Math.sin(a + 2.4) * r * .8], .5, 0xe9a8ff, 1, .08, 0); } this.blast(x, z, r, CHORD.team, .6); }
-    else if (kind === 'fire') { this.embers([x, y + .4, z], 34, 5.5); for (let i = 0; i < 9; i++) fx.part(PK.smoke, x + this.r(r * .4), y + .4, z + this.r(r * .4), this.r(1.6), 1.6 + fx.rand(), this.r(1.6), 1.9, .5, 2, 0x2a2422, .8, 0, .9); fx.part(PK.star, x, y + .7, z, 0, 0, 0, .28, r * 1.2, .6, 0xffc87a, 1); this.blast(x, z, r, 0xff8a2a, 1.1); }
+    else if (kind === 'fire') { this.embers([x, y + .4, z], 34, 5.5); for (let i = 0; i < 18; i++) { const a = fx.rand() * TAU; fx.part(PK.flame, x, y + .5, z, Math.cos(a) * r * 1.3, 1 + fx.rand() * 3, Math.sin(a) * r * 1.3, .5 + fx.rand() * .4, .7, r * .42, 0xffffff, 1, 0, 1.6); } for (let i = 0; i < 9; i++) fx.part(PK.smoke, x + this.r(r * .4), y + .4, z + this.r(r * .4), this.r(1.6), 1.6 + fx.rand(), this.r(1.6), 1.9, .5, 2, 0x2a2422, .8, 0, .9); fx.part(PK.star, x, y + .7, z, 0, 0, 0, .28, r * 1.2, .6, 0xffc87a, 1); this.blast(x, z, r, 0xff8a2a, 1.1); }
     else { fx.timer(.7, k => fx.decal(DK.shock, x, z, r, hex, k, .8)); fx.light(x, y + 1, z, r * 1.8, hex, 1.6, .5); } }
   overload(s, k, left) { const fx = this.fx, y = this.y(s.x, s.z), al = Math.min(1, k * 3) * Math.min(1, left * 2); fx.decal(DK.field, s.x, s.z, s.r, CHORD.team, 0, al * .9); fx.crown(2, s.x, y, s.z, s.r * .42, k, al * .8); if (this.often('ov' + s.id, .09)) { const a = fx.rand() * TAU, R = 1 + fx.rand() * s.r * .4; fx.streak([s.x, y + 2.4, s.z], [s.x + Math.cos(a) * R, y + .1, s.z + Math.sin(a) * R], .22, 0xf7d4ff, 1, .09, .6); } if (this.often('ol' + s.id, .22)) fx.light(s.x, y + 2.2, s.z, s.r, 0xd060ff, 2.2, .4); }
   /** One squad thrown along a cable: bright beads and a tearing trail. */
