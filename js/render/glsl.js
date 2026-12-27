@@ -15,6 +15,7 @@ uniform sampler2D uFog; // r visibility, g link distance field, b unused
 uniform float uWaterY;
 uniform float uTide;    // 0 ebb .. 1 flood (animated)
 uniform vec3 uKeyC, uGi, uGiC, uUnder, uAmb; // key light colour; second star: direction, colour; glow from below; fill
+uniform vec4 uDawn;     // a line of daylight crossing the scene: direction, offset (-1e4 = off)
 uniform vec3 uFall;     // x: where debris stops (-99 = ground texture), y: gravity, z: 1 = bodies break up and fall
 
 vec2 bakeUV(vec2 p){ return (p + uMap.z) / (uMap.xy + 2.0*uMap.z); }
@@ -158,16 +159,16 @@ void main(){
   vec2 pl = abs(n.y) > 0.7 ? vL.xz : vec2(vL.x + vL.z*1.7, vL.y);                       // plate and window grid, in the body's own space
   alb *= 0.80 + 0.40*hash21(floor(pl*vec2(5.0,7.0) + 31.0));
   alb = mix(alb, vec3(0.012,0.011,0.012), burn*0.8);
-  float key = max(0.0, dot(n, uSun)), gi = max(0.0, (dot(n, uGi) + 0.30)/1.30);
+  float dawn = uDawn.w > -1e3 ? smoothstep(0.35, -0.35, dot(vP, uDawn.xyz) - uDawn.w) : 1.0; float key = max(0.0, dot(n, uSun))*dawn, gi = max(0.0, (dot(n, uGi) + 0.30)/1.30);
   vec3 c = alb*(uKeyC*key + uGiC*gi + uUnder*(0.55 - 0.45*n.y) + uAmb*(0.6 + 0.4*n.y));
   c += alb*dynLight(vP, n);
   vec3 h = normalize(uSun + v);
-  c += uKeyC*gl*pow(max(0.0,dot(n,h)), 30.0)*0.9;
-  float fr = pow(1.0 - max(0.0,dot(n,v)), 3.0), sd = smoothstep(-0.45, 0.45, dot(n, uSun - uGi));
+  c += dawn*uKeyC*gl*pow(max(0.0,dot(n,h)), 30.0)*0.9;
+  float fr = pow(1.0 - max(0.0,dot(n,v)), 3.0)*(0.12 + 0.88*dawn), sd = smoothstep(-0.45, 0.45, dot(n, uSun - uGi));
   c += fr*mix(uGiC*vec3(1.0,0.8,0.8), uKeyC*0.55, sd)*(0.30 + 0.70*max(0.0, n.y + 0.35))*1.15*(1.0 - burn) + fr*vTeam*1.1*(1.0 - uStruct01)*(1.0 - burn);   // each star rims its own side
   vec3 ec = mix(vC, vTeam, vM.x);
-  c += ec*vM.y*2.7*(1.0 - 0.9*burn)*vX.z;
-  if(win > 0.5){ vec2 q = pl*uWin, f = fract(q); float hh = hash21(floor(q) + 7.0); c += step(mix(0.62, 0.80, uStruct01), hh)*step(0.45, hash21(vec2(floor(q.y), 3.0)))*step(0.35, f.x)*step(0.40, f.y)*mix(vec3(1.9,1.15,0.42), vec3(1.2,1.5,1.9), step(0.93, hh))*(1.0 - burn)*vX.z*(0.5 + 0.7*hash21(floor(q))); }
+  c += ec*vM.y*2.7*(0.08 + 0.92*dawn)*(1.0 - 0.9*burn)*vX.z;
+  if(win > 0.5){ vec2 q = pl*uWin, f = fract(q); float hh = hash21(floor(q) + 7.0); c += step(mix(0.62, 0.80, uStruct01), hh)*step(0.45, hash21(vec2(floor(q.y), 3.0)))*step(0.35, f.x)*step(0.40, f.y)*mix(vec3(1.9,1.15,0.42), vec3(1.2,1.5,1.9), step(0.93, hh))*(1.0 - burn)*vX.z*(0.5 + 0.7*hash21(floor(q)))*(uDawn.w > -1e3 ? 1.0 - 0.92*dawn : 1.0); }
   if(burn > 0.02){ float f = vnoise(vP.xz*3.0 + vec2(vP.y*2.0, -uTime*1.6)); c += vec3(1.9,0.42,0.05)*smoothstep(0.55,0.9,f)*burn; }
   c = mix(c, vec3(1.9,1.6,1.3), vX.x*0.07);
   c *= 0.35 + 0.65*vX.z;

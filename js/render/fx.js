@@ -225,7 +225,7 @@ export class Fx {
     const cg = new T.PlaneGeometry(1, 1, 56, 6); cg.translate(.5, .5, 0); this.crowns = new Pool(inst(cg), ['iA', 'iB'], 8, mat(CROWN_VERT, CROWN_FRAG, {}, { side: T.DoubleSide }), 50);
     const mg = new T.PlaneGeometry(2, 1, 1, 12); mg.translate(0, .5, 0); this.beams = new Pool(inst(mg), ['iA', 'iB'], 4, mat(BEAM_VERT, BEAM_FRAG, {}, { side: T.DoubleSide }), 65);
     this.debris = new Pool(inst(buildStruct('chunk')), ['iA', 'iB', 'iC'], [120, 220, 360][tier], mat(DEB_VERT, MODEL_FRAG, { uTeam: teamU }, { transparent: false, depthWrite: true, blending: T.NoBlending }), 5);
-    this.glows = new Pool(inst(new T.PlaneGeometry(2, 2)), ['iA', 'iB', 'iC'], 320, mat(GLOW_VERT, GLOW_FRAG, {}, { side: T.DoubleSide }), 40);
+    this.glows = new Pool(inst(new T.PlaneGeometry(2, 2)), ['iA', 'iB', 'iC'], 480, mat(GLOW_VERT, GLOW_FRAG, {}, { side: T.DoubleSide }), 40);
     const wg = new T.PlaneGeometry(1, 1, 120, 1); wg.translate(.5, .5, 0); this.waves = new Pool(inst(wg), ['iA', 'iB', 'iC'], 16, mat(WAVE_VERT, WAVE_FRAG, {}, { side: T.DoubleSide, depthTest: false }), 72);
     this.pools = [this.glows, this.waves, this.parts, this.streaks, this.decals, this.blobs, this.crowns, this.beams, this.debris]; for (const p of this.pools) this.group.add(p.mesh); this.group.add(over, ...this.rims); this.rand = Math.random;
   }

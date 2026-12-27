@@ -3,7 +3,7 @@ import { FCOMMON } from './glsl.js';
 import { FIRE, SKY } from './sky.js';
 export const SPAN = [2.72, 1.36];
 export const FIELD_FRAG = FCOMMON + /* glsl */`
-uniform sampler2D uTerr, uGas, uSky, uFlow; uniform vec3 uCam; uniform float uLinkOn, uLevel, uRise; uniform vec2 uAim; uniform vec4 uRing; uniform vec3 uCity, uWheat; in vec3 vD; in vec2 vS; out vec4 o;
+uniform sampler2D uTerr, uGas, uSky, uFlow; uniform vec3 uCam; uniform float uLinkOn, uLevel, uRise; uniform vec2 uAim; uniform vec4 uRing; uniform vec3 uCity, uWheat; uniform float uFlood; in vec3 vD; in vec2 vS; out vec4 o;
 ${FIRE}
 float stars(vec2 p, float dens, float sz){ vec2 i = floor(p); float h = hash21(i); if(h < dens) return 0.0; vec2 f = fract(p) - 0.5, j = vec2(fract(h*173.3), fract(h*571.7)) - 0.5; return smoothstep(sz, 0.0, length(f - j*0.6))*(0.25 + 0.75*fract(h*91.0)); }
 #ifdef CITY
@@ -124,6 +124,12 @@ void main(){
 #endif
   // ---- sight, link, borders
   c += vec3(0.10,0.045,0.02)*dynLight(vec3(g.x, 0.0, g.y), vec3(0.0,1.0,0.0))*(0.35 + smoothstep(-0.03,0.03,hi));
+#ifdef FLOOD
+  // ---- the great flood: everything west of uFlood is river now, and the ground before it already glows
+  { float nz = texture(uGas, vec2(g.y*0.060, t*0.035)).r - 0.5, fd = uFlood + nz*3.2 - g.x; if(fd > -16.0 && g.x > -14.0){
+      c += vec3(0.62,0.105,0.018)*exp(min(fd, 0.0)*0.36)*(0.75 + 0.25*sin(t*7.0 + g.y)) *step(fd, 0.0); c *= 1.0 + 0.8*exp(min(fd,0.0)*0.8)*step(fd,0.0);
+      if(fd > 0.0){ float n = stream(vec2(g.x*2.0, g.y*1.5), t*4.2, 0.9), roll = texture(uGas, vec2(g.x*0.060 - t*0.16, g.y*0.022)).r; c = ember(0.34 + (n - 0.5)*0.85 + (roll - 0.5)*0.95 + 0.42*exp(-fd*0.45)) * mix(0.62, 0.95, exp(-fd*0.30)); vis = 1.0; } } }
+#endif
   float gy = dot(c, vec3(0.35,0.45,0.2)); c = mix(vec3(gy)*vec3(0.75,0.72,1.00), c, 0.68 + 0.32*vis)*(DARK + (1.0 - DARK)*vis);
   if(uLinkOn > 0.0){ float f = (fg.g - 0.5)*32.0, aa = 0.05 + fwidth(f), ed = 1.0 - smoothstep(0.05, 0.05 + aa, abs(f) - 0.05), dash = step(0.32, fract((g.x + g.y)*0.42 - t*0.25)), inner = smoothstep(0.0,0.2,f)*(1.0 - smoothstep(0.0,2.4,f));
     c *= 1.0 - inMap*uLinkOn*(1.0 - smoothstep(-0.3,0.2,f))*0.42; c += inMap*uLinkOn*vec3(0.42,0.78,1.0)*(ed*(0.35 + 0.65*dash) + inner*0.10); }

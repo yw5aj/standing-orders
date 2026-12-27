@@ -4,6 +4,7 @@ import { settings, setSetting, progress, saveProgress } from './settings.js';
 import { FCOL, COL, FONT } from './theme.js';
 import { mmss } from './geom.js';
 import { backdrop } from './backdrop.js';
+import { facts } from './turning.js';
 const FACTIONS = ['ebb', 'wane', 'chord'];
 
 /** Squad Six. The emblem and the order it was given; nothing else, anywhere. */
@@ -93,19 +94,27 @@ export class Screens {
   quit() { const a = this.app; return h('div.scr.over', null, h('div.pan', null, h('h1', { text: t('pause.quit') }), h('p', { text: t('pause.quitAsk') }), h('div.menu', null, this.b('go', t('pause.no'), () => this.show('pause')), this.b('m', t('pause.yes'), () => a.toTitle())))); }
 
   result(R) {
-    const a = this.app, m = R.mission, next = m && R.won ? a.nextMission(m) : null, tp = R.turn, cv = h('canvas');
-    const text = tp ? t('turn.' + tp.key, { t: mmss(tp.tick / 20), u: tp.unit ? t('unit.' + tp.unit) : '', n: tp.n ?? '' }) : t(R.ticks < 900 ? 'result.quick' : 'result.none');
-    const btns = h('div.btns', null, next ? this.b('go', t('result.next'), () => a.startMission(next)) : m && !R.won ? this.b('go', t('result.retry'), () => a.restart()) : this.b('go', t('result.again'), () => a.restart()), m ? null : this.b('sec', t('result.change'), () => { a.toTitle(); this.show('setup'); }), this.b('sec', t('result.title'), () => a.toTitle()));
-    const out = R.won === null ? 'draw' : R.won ? (m ? 'win' : 'winSkirmish') : 'lose', own = m && ((!R.won && R.reason && a.mText(m, 'lost_' + R.reason, true)) || a.mText(m, R.won ? 'won' : 'lost', true));
-    requestAnimationFrame(() => chart(cv, R)); this.stop = null;
-    return h('div.scr', null, h('div.res2' + (m && m.peace ? '.calm' : ''), null, h('div.l', null, m ? h('p.sub', { text: a.mText(m, 'title', true) }) : null, h(own ? 'h1.own' : 'h1', { text: own || (m && R.won ? a.mText(m, 'title') : t('result.' + out)) }), h('p.sub', { text: t('result.time', { t: mmss(R.ticks / 20) }), style: 'margin-bottom:0' }), h('div.tl', { text: t('result.turning') }), h('p.turn', { text }), btns), h('div.r', null, h('div.lab', null, h('span', { text: t('result.chart') }), h('span.key', { style: '--k:' + FCOL[R.me], text: t('result.you') }), h('span.key', { style: '--k:' + FCOL[R.foe], text: t('result.foe') })), cv)));
+    const a = this.app, m = R.mission; this.stop = null; if (m) return this.epilogue(R);
+    const tp = R.turn, cv = h('canvas'), F = facts({ log: R.log, samples: R.samples, who: R.who, won: !!R.won, hit: R.coreHit }), v = o => { const x = { ...o, u: o.unit ? t('unit.' + o.unit) : '' }; for (const k of ['t', 't2']) if (x[k] !== undefined) x[k] = mmss(x[k] / 20); return x; };
+    const text = F.list.length ? null : tp ? t('turn.' + tp.key, { t: mmss(tp.tick / 20), u: tp.unit ? t('unit.' + tp.unit) : '', n: tp.n ?? '' }) : t(R.ticks < 900 ? 'result.quick' : 'result.none');
+    const btns = h('div.btns', null, this.b('go', t('result.again'), () => a.restart()), this.b('sec', t('result.change'), () => { a.toTitle(); this.show('setup'); }), this.b('sec', t('result.title'), () => a.toTitle()));
+    const out = R.won === null ? 'draw' : R.won ? 'winSkirmish' : 'lose', last = R.won !== null && F.last ? t(F.last.key, { u: F.last.unit ? t('unit.' + F.last.unit) : '' }) : ''; R.facts = F.list; requestAnimationFrame(() => chart(cv, R));
+    return h('div.scr', null, h('div.res2', null, h('div.l', null, h('h1', { text: t('result.' + out) }), h('p.sub', { text: `${t('result.time', { t: mmss(R.ticks / 20) })}${last ? '  ' + last : ''}`, style: 'margin-bottom:0' }), h('div.facts', null, text ? h('p', { text }) : F.list.map((f, i) => h('p', null, h('i', { text: i + 1 }), h('span', { text: t(f.key, v(f.vars)) })))), btns), h('div.r', null, h('div.lab', null, h('span', { text: t('result.chart') })), cv)));
+  }
+  /** After a mission: its one line, and on. */
+  epilogue(R) {
+    const a = this.app, m = R.mission, next = R.won ? a.nextMission(m) : null, line = (!R.won && R.reason && a.mText(m, 'lost_' + R.reason, true)) || a.mText(m, R.won ? 'won' : 'lost', true) || a.mText(m, 'title');
+    return h('div.scr.epi', null, h('h1.own', { text: line }), h('div.btns', null, next ? this.b('go', t('result.goOn'), () => a.startMission(next)) : this.b('go', t('result.retry'), () => a.restart()), this.b('sec', t('result.title'), () => a.toTitle())));
   }
 }
 
 function chart(c, R) {
   const W = c.clientWidth, H = c.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (!W) return; c.width = W * d; c.height = H * d; const g = c.getContext('2d'); g.scale(d, d); const S = R.samples; if (S.length < 2) return;
-  const end = S[S.length - 1].tick, top = Math.max(300, ...S.map(s => Math.max(s.a, s.b))) * 1.1, X = k => 4 + k / end * (W - 8), Y = v => H - 24 - v / top * (H - 44);
-  g.fillStyle = '#17141a'; g.fillRect(0, 0, W, H - 22); g.font = `12px ${FONT}`; g.fillStyle = COL.dim; for (let m = 60; m * 20 < end; m += end > 8000 ? 120 : 60) { g.fillRect(X(m * 20), 0, 1, H - 22); g.textAlign = 'center'; if (X(m * 20) < W - 16) g.fillText(mmss(m), X(m * 20), H - 7); }
-  g.globalAlpha = 1; for (const [k, col] of [['b', FCOL[R.foe]], ['a', FCOL[R.me]]]) { g.beginPath(); S.forEach((s, i) => (i ? g.lineTo(X(s.tick), Y(s[k])) : g.moveTo(X(s.tick), Y(s[k])))); g.strokeStyle = col; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke(); }
-  if (R.turn) { const x = X(R.turn.tick); g.fillStyle = COL.call; g.fillRect(x - 1, 0, 2, H - 22); g.textAlign = x > W - 60 ? 'right' : x < 60 ? 'left' : 'center'; g.font = `700 13px ${FONT}`; const tx = mmss(R.turn.tick / 20), w = g.measureText(tx).width + 12; const lx = Math.max(0, Math.min(W - w, x - w / 2)); g.fillRect(lx, 0, w, 20); g.fillStyle = COL.ink; g.textAlign = 'left'; g.fillText(tx, lx + 6, 14.5); }
+  const end = S[S.length - 1].tick, top = Math.max(300, ...S.map(s => Math.max(s.a, s.b))) * 1.12, X = k => 4 + k / end * (W - 52), Y = v => H - 24 - v / top * (H - 44);
+  g.fillStyle = '#17141a'; g.fillRect(0, 0, W, H - 22); g.font = `12px ${FONT}`; g.textAlign = 'center'; for (let m = 60; m * 20 < end; m += end > 8000 ? 120 : 60) { g.fillStyle = 'rgba(168,159,155,.25)'; g.fillRect(X(m * 20), 0, 1, H - 22); g.fillStyle = COL.dim; if (X(m * 20) < W - 16) g.fillText(mmss(m), X(m * 20), H - 7); }
+  const line = k => { g.beginPath(); S.forEach((s, i) => (i ? g.lineTo(X(s.tick), Y(s[k])) : g.moveTo(X(s.tick), Y(s[k])))); }; g.lineJoin = 'round';
+  // yours: filled, thick, named at its end. Theirs: thin and broken.
+  line('a'); g.lineTo(X(end), H - 22); g.lineTo(X(S[0].tick), H - 22); g.closePath(); g.globalAlpha = 0.16; g.fillStyle = FCOL[R.me]; g.fill(); g.globalAlpha = 1; line('b'); g.setLineDash([5, 5]); g.strokeStyle = FCOL[R.foe]; g.lineWidth = 1.8; g.stroke(); g.setLineDash([]); line('a'); g.strokeStyle = FCOL[R.me]; g.lineWidth = 4; g.stroke();
+  const L = S[S.length - 1]; let ya = Y(L.a), yb = Y(L.b); if (Math.abs(ya - yb) < 17) { const up = ya <= yb; ya = Math.max(10, Math.min(H - 46, (ya + yb) / 2 + (up ? -9 : 9))); yb = ya + (up ? 18 : -18); } g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = `700 14px ${FONT}`; g.fillStyle = FCOL[R.me]; g.fillText(t('result.you'), X(end) + 7, ya); g.font = `12px ${FONT}`; g.fillStyle = FCOL[R.foe]; g.fillText(t('hud.foe'), X(end) + 7, yb);
+  (R.facts || []).forEach((f, i) => { const x = Math.max(9, X(f.tick)); g.fillStyle = 'rgba(201,222,255,.55)'; g.fillRect(x - 0.5, 18, 1, H - 40); g.fillStyle = COL.call; g.fillRect(x - 9, 0, 18, 18); g.fillStyle = COL.ink; g.textAlign = 'center'; g.font = `700 12px ${FONT}`; g.fillText(i + 1, x, 9.5); });
 }

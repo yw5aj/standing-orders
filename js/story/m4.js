@@ -30,7 +30,7 @@ export default {
   players: [{ faction: 'wane', controller: 'human', team: 0 }, { faction: 'chord', controller: 'bot', team: 1, passive: true }],
   options: { tech: false, strike: true, endgame: false },
   start: {
-    tide: STILL, players: [{ money: { army: 120, expand: 260, tech: 0 }, charges: 0 }, { money: 0 }], relays: [{ p: 0, ...P(17, 23) }, { p: 0, ...P(28, 23) }],
+    tide: STILL, players: [{ money: { army: 120, expand: 260, tech: 0 }, charges: 0 }, { money: 0 }], flag: 'ada', relays: [{ p: 0, ...P(17, 23) }, { p: 0, ...P(28, 23) }],
     wells: [{ i: 3, p: 1, miners: 0 }, { i: 4, p: 1, miners: 0 }],
     squads: [
       at(0, 'thrower', 14, 20, { level: 2, tag: 'ada' }), at(0, 'hulk', 15, 25, { level: 2, tag: 'old' }), at(0, 'ferry', 11, 23, { level: 2, tag: 'ting' }),
@@ -38,7 +38,8 @@ export default {
       at(1, 'arbalest', 51, 8, { n: 4, stance: 'hold', tag: 'n1' }), at(1, 'arbalest', 51, 38, { n: 4, stance: 'hold', tag: 's1' }),
     ],
   },
-  goals: [{ id: 'north', key: 'story.m4.gNorth' }, { id: 'south', key: 'story.m4.gSouth' }],
+  goals: [{ id: 'north', key: 'story.m4.gNorth', at: P(50, 10) }, { id: 'south', key: 'story.m4.gSouth', at: P(50, 36) }],
+  names: { ada: 'ada', old: 'old', ting: 'ting', relief: 'nadia' }, foe: 'reef',
   triggers, lose: { any: [{ all: [{ at: sec(20) }, { fewer: [0, 1] }] }, { all: [longDay(18), not(done('both'))] }] },
   open: cards('open', [['fleet'], ['river'], ['dam']]), close: cards('close', [['city'], ['river'], ['wheat']]),
 };

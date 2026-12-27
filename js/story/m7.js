@@ -40,7 +40,7 @@ export default {
   players: [{ faction: 'ebb', controller: 'human', team: 0 }, { faction: 'wane', controller: 'bot', team: 1, passive: true }],
   options: { tech: false, strike: false, endgame: false, units5: false },
   start: {
-    tide: { phase: 'flood', ticksLeft: 900 }, players: [{ money: { army: 300, expand: 100, tech: 0 }, charges: 2 }, { money: 0 }], relays: [{ p: 0, ...P(17, 12) }, { p: 0, ...P(17, 34) }],
+    tide: { phase: 'flood', ticksLeft: 900 }, players: [{ money: { army: 300, expand: 100, tech: 0 }, charges: 2 }, { money: 0 }], flag: 'ting', relays: [{ p: 0, ...P(17, 12) }, { p: 0, ...P(17, 34) }],
     squads: [
       at(0, 'ferry', 12, 23, { level: 3, tag: 'ting' }),
       at(0, 'slinger', 32, 34, { n: 5, stance: 'hold', linked: false, sleep: true, tag: 's1' }), at(0, 'warden', 53, 11, { n: 5, stance: 'hold', linked: false, sleep: true, tag: 's2' }), at(0, 'caller', 75, 34, { n: 4, stance: 'hold', linked: false, sleep: true, tag: 's3' }),
@@ -48,7 +48,8 @@ export default {
       at(1, 'thrower', 74, 20, { n: 4, stance: 'hold', tag: 'k4' }), at(1, 'hulk', 73, 23, { n: 2, stance: 'hold', tag: 'k5' }),
     ],
   },
-  goals: [{ id: 'two', key: 'story.m7.gTwo' }, { id: 'three', key: 'story.m7.gThree' }, { id: 'plug', key: 'story.m7.gPlug' }],
+  goals: [{ id: 'two', key: 'story.m7.gTwo', at: [{ ...P(32, 34), off: '_h1' }, { ...P(53, 11), off: '_h2' }] }, { id: 'three', key: 'story.m7.gThree', at: P(75, 34), from: '_knot2' }, { id: 'plug', key: 'story.m7.gPlug', at: P(57, 23), from: '_tower' }],
+  names: { ting: 'ting', s1: 'sleepers', s2: 'sleepers', s3: 'sleepers', plug: 'plug' }, foe: 'harrow', hide: ['res'],
   triggers, lose: { any: [{ all: [dead('ting'), not(done('down'))] }, { all: [done('tower'), dead('plug')] }, { all: [{ any: pair.map(([a, b]) => dead(S[a], S[b])) }, not(done('knot2'))] }] },
   press: [{ id: 'tie', on: 'askTie', mode: 'hold', text: 'story.pressTie', ms: 1200 }],
   open: cards('open', [['rope'], ['dam'], ['rope']]), close: cards('close', [['rope'], ['dam'], ['river']]),

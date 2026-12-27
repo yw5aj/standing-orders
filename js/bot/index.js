@@ -18,7 +18,7 @@ const strOf = (s) => (UNITS[s.unit].power * LEVEL.power[s.level - 1] / 100) * (0
 // every: ticks between thoughts. delay: ticks from thought to touch. sloppy: chance to miss a good moment.
 export const LEVELS = {
   1: { every: 80, delay: 40, apm: 5, burst: 2, slots: 3, slots2: 3, idle: 0.5, sloppy: 0.85, raid: 0, bold: 1.7, strike: 0, upAt: 99999, expand: 0.4, counter: 0, tricks: false, from: 6600, late: -1200 },
-  2: { every: 44, delay: 26, apm: 9, burst: 3, slots: 3, slots2: 4, idle: 0.15, sloppy: 0.6, raid: 0.2, bold: 1.35, strike: 0.2, upAt: 6000, expand: 0.7, counter: 0.25, tricks: false, from: 4800, late: -200 },
+  2: { every: 54, delay: 28, apm: 7.5, burst: 2, slots: 3, slots2: 4, idle: 0.27, sloppy: 0.65, raid: 0.1, bold: 1.4, strike: 0.1, upAt: 99999, expand: 0.55, counter: 0.25, tricks: false, from: 5700, late: -350 },
   3: { every: 8, delay: 6, apm: 40, burst: 8, sloppy: 0, raid: 1, bold: 1, strike: 1, upAt: 0, expand: 1, counter: 1, tricks: true, from: 0 },
 };
 
@@ -32,7 +32,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
   const rate = (apm || L.apm) / 1200, no = new Set(off), can = (k) => !no.has(k) && !st.plain;
   let tokens = L.burst, last = -99, map = null, me, p, t, V;
   const pipe = [], foes = new Map(), jobs = new Map(), deaths = [], bad = new Map(), raided = new Map(), graves = [];
-  let army = { state: 'gather', target: null, since: 0, until: 0, ids: new Set(), stage: 0 }, raid = null, side = 0, lastFlag = 0, lastRelay = 0, opened = 0, lastSaw = 0;
+  let army = { state: 'gather', target: null, since: 0, until: 0, ids: new Set(), stage: 0 }, raid = null, side = 0, lastFlag = 0, lastRelay = 0, lastBeacon = 0, opened = 0, lastSaw = 0;
   let foeGuess = 0, mineIds = new Set(), mine, live, enemies, own, wells, theirs, home, foeHome, front, wish;
 
   // ------------------------------------------------------------ what we know
@@ -82,7 +82,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
   const job = (s) => { let j = jobs.get(s.id); if (!j) jobs.set(s.id, j = { sig: '', at: -999, role: '', hold: 0 }); return j; };
   function go(w, s, at, { mode = 'attack', claim, via, again = 300, id } = {}) {
     if (s.aboard || s.state === 'sling' || s.state === 'rout' || s.state === 'burn') return false;
-    if (!s.linked && (s.courier || t - job(s).at < 160)) return false;
+    if (!s.linked && t - job(s).at < 130) return false; // a boat is on its way: let it arrive before writing again
     if (s.pending > 1 || shut(s, at)) return false;
     const j = job(s), sig = (id || (Math.round(at.x / 700) + ',' + Math.round(at.y / 700))) + mode + (claim || '');
     if (j.sig === sig && (t - j.at < 60 || (s.order && t - j.at < again) || near(s, at, 2.2))) return false;
@@ -93,7 +93,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
     return true;
   }
   function back(w, s, why) {
-    if (s.aboard || s.state === 'retreat' || s.state === 'rout' || s.state === 'sling' || !s.linked) return false;
+    if (s.aboard || s.state === 'retreat' || s.state === 'rout' || s.state === 'sling' || s.asleep) return false;
     const j = job(s); if (j.sig === 'back' && t - j.at < 100) return false;
     want(w, { type: 'retreat', squad: s.id }, () => { j.sig = 'back'; j.at = t; j.hold = t + 160; j.why = why; });
     return true;
@@ -193,10 +193,12 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
       }
     }
     if (faction === 'chord') {
-      const nodes = own.filter((s) => s.linked && s.done && (s.kind === 'well' || s.kind === 'relay' || s.kind === 'core'));
+      const joined = new Set([home.id]); // on the cables, not merely in link
+      for (let grow = true; grow;) { grow = false; for (const l of V.lines) if (l.owner === p && !l.cut && joined.has(l.a) !== joined.has(l.b)) { joined.add(l.a); joined.add(l.b); grow = true; } }
+      const nodes = own.filter((s) => joined.has(s.id) && s.done && (s.kind === 'well' || s.kind === 'relay' || s.kind === 'core'));
       if (A[1].ready && !no.has('overload')) {
         let b = null, bn = 5; for (const n of nodes) { if (n.kind === 'core' || n.squad) continue; const k = them.filter((u) => near(u, n, 7.5)).length; if (k > bn) { bn = k; b = n; } }
-        if (b) want(91, { type: 'faction', slot: 1, target: b.id });
+        if (b && t - (bad.get('faction') || -99) > 60) want(91, { type: 'faction', slot: 1, target: b.id });
       }
       if (A[0].ready && !no.has('sling')) { // reinforce the node where it matters
         let b = null, bv = 0;
@@ -247,6 +249,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
     return best;
   }
   function wellsWanted() { const k = t < 1200 ? 0 : t < 3000 ? 1 : t < 5400 ? 2 : 3; return Math.max(1, Math.round(st.wells[k] * L.expand)); }
+  const them60 = (s) => foeStr(s, 10, null, 80) > 0 || t - (bad.get('repair') || -999) < 60;
   function money() {
     const P = me.purse, q = (lane) => me.queue.filter((x) => x.lane === lane).length;
     const held = own.filter((s) => s.kind === 'well').length, free = wells.filter((w) => w.owner < 0 && w.state !== 'burnt' && foeStr(w, 8) < 60);
@@ -258,14 +261,25 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
     if (lane !== me.priority && t - lastSaw > 100) want(lane === 'expand' && t < 1200 ? 99 : 64, { type: 'priority', lane }, () => { lastSaw = t; });
     if (forkOpen && P.tech >= TECH.cost[fork] && !q('tech')) { const c = TECH.forks[faction][fork], id = c.includes(st.tech[fork]) ? st.tech[fork] : c[Math.floor(rnd() * 2)]; want(68, { type: 'tech', fork, choice: id }); }
     if (!q('army')) {
-      if (slots < (t > 7200 ? L.slots2 : L.slots || 9) && slots < ECON.maxSquads || (!L.slots && slots < ECON.maxSquads)) { const u = pickUnit(); if (u && P.army >= UNITS[u].power && me.power + UNITS[u].power <= me.cap) want(danger ? 90 : 79, { type: 'buy', unit: u }, () => { opened++; }); }
+      if (slots < (t > 7200 ? L.slots2 : L.slots || 9) && slots < ECON.maxSquads || (!L.slots && slots < ECON.maxSquads)) { const u = pickUnit(); if (u && (me.troops === undefined ? P.army : me.troops) >= UNITS[u].power && me.power + UNITS[u].power <= me.cap) want(danger ? 90 : 79, { type: 'buy', unit: u }, () => { opened++; }); }
       const full = slots >= ECON.maxSquads || (me.power + 120 > me.cap && P.army > 140);
       if (full && t >= L.upAt && !no.has('upgrade')) {
         const s = live.filter((x) => x.linked && x.level < 3 && !x.aboard && x.n >= x.max * 0.6 && P.army >= ECON.upgrade[x.level - 1] + 25 && me.power + UNITS[x.unit].power / 2 <= me.cap).sort((a, b) => (Math.abs(answer(a.unit) - answer(b.unit)) > 0.5 ? answer(b.unit) - answer(a.unit) : 0) || a.level - b.level || (st.mix[b.unit] || 0) - (st.mix[a.unit] || 0) || a.id - b.id)[0];
         if (s) want(65, { type: 'upgrade', squad: s.id });
       }
+      if (me.late && me.late.on && level > 1 && t > 6000) { // nothing left to recruit: hulls back first, then levels beyond the cap
+        const k = me.late.pct / 100, h = live.filter((x) => x.linked && !x.aboard && x.state !== 'fight' && x.hp < x.hpMax * 0.7 && !them60(x)).map((x) => ({ x, c: Math.max(20, UNITS[x.unit].power * LEVEL.power[x.level - 1] / 100 * (1 - x.hp / x.hpMax)) * k + 4 })).filter((q) => P.army >= q.c).sort((a, b) => b.c - a.c)[0];
+        if (h) want(67, { type: 'repair', squad: h.x.id });
+        else if (k < 2.6) { const u = live.filter((x) => x.linked && x.level < 3 && x.n >= x.max * 0.7 && P.army >= me.late.level[x.level - 1] + 30).sort((a, b) => answer(b.unit) - answer(a.unit) || a.id - b.id)[0]; if (u) want(66, { type: 'upgrade', squad: u.id }); }
+      }
     }
     if (st.relayBurn && me.abilities[0].ready) { const x = own.filter((s) => s.kind === 'relay' && s.done).sort((a, b) => q2(a, home) - q2(b, home))[0]; if (x) want(75, { type: 'faction', slot: 0, target: x.id, choice: 'cash' }); }
+    // stranded out there: light a beacon on the spot, then the whole army hears us again
+    if (P.expand >= ECON.relay && level > 1 && !no.has('beacon') && t - lastBeacon > 260 && own.filter((s) => s.kind === 'relay' && !s.squad).length < ECON.relayMax && !st.turtle) {
+      const net = V.links.filter((l) => !l.flag), out = live.filter((s) => !s.aboard && s.state !== 'fight' && s.state !== 'rout' && s.state !== 'burn' && !net.some((l) => near(l, s, l.r / C - 1)) && dist(s, home) > 14 && dist(s, foeHome) > 12 && foeStr(s, 9, null, 100) < 40 && (job(s).role === 'army' || job(s).role === 'gate') && !(raid && (raid.f === s.id || raid.k === s.id)) && (faction !== 'chord' || net.some((l) => near(l, s, 18))));
+      const at = out.map((s) => ({ s, k: out.filter((q) => near(q, s, 7)).length })).sort((a, b) => b.k - a.k || a.s.id - b.s.id)[0];
+      if (at && (at.k > 1 || !at.s.linked)) want(77, { type: 'buildRelay', squad: at.s.id }, () => { lastBeacon = lastRelay = t; });
+    }
     // relays: a bridge to the next goal
     const mineR = own.filter((s) => s.kind === 'relay' && !s.squad).length, bare = mineR < 2 && !no.has('bare');
     const cost = ECON.relay + (!bare && held < wellsWanted() && free.length ? ECON.claim : 0);
@@ -330,7 +344,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
   }
   function lostOnes() { // a courier home for those who are being ground down out there
     if (level < 2 || no.has('lost') || st.flee <= 0 || t > END.start - 600) return;
-    for (const s of live) if (!s.linked && !s.courier && s.state === 'fight' && t - s.lastSeen.tick < 100 && s.hp < s.hpMax * 0.4) want(71, { type: 'retreat', squad: s.id }, () => { const j = job(s); j.sig = 'back'; j.at = t; });
+    for (const s of live) if (!s.linked && t - job(s).at > 130 && s.state === 'fight' && t - s.lastSeen.tick < 100 && s.hp < s.hpMax * 0.4) want(71, { type: 'retreat', squad: s.id }, () => { const j = job(s); j.sig = 'back'; j.at = t; });
   }
   function claims() {
     for (const s of mine) { const j = job(s); if (j.role === 'claim' && (!wells.some((w) => w.id === j.well && w.owner < 0) || t - j.at > 1200)) { j.role = ''; j.sig = ''; } }
@@ -343,7 +357,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
     for (const w of wells) {
       if (w.owner >= 0 || busy.has(w.id) || w.state === 'burnt') continue;
       const risk = Math.max(foeStr(w, 10, null, 500), grave(w, 11)); if (st.leash && dist(w, home) > 26) continue;
-      for (const s of live) { if (!free(s) || job(s).role === 'claim' || job(s).till > t || s.state === 'fight' || (!s.linked && s.courier) || s.cargo || shut(s, w)) continue; if (risk > strOf(s) * 0.8) continue; const v = -dist(s, w) * 1.0 - dist(w, home) * 0.9 + dist(w, foeHome) * 0.35 + (w.low ? 0 : 2) + (cls(s.unit) === 'fast' ? 5 : 0) - (raid === null && cls(s.unit) === 'special' ? 4 : 0); if (v > bv) { bv = v; best = { s, w }; } }
+      for (const s of live) { if (!free(s) || job(s).role === 'claim' || job(s).till > t || s.state === 'fight' || s.cargo || shut(s, w)) continue; if (risk > strOf(s) * 0.8) continue; const v = -dist(s, w) * 1.0 - dist(w, home) * 0.9 + dist(w, foeHome) * 0.35 + (w.low ? 0 : 2) + (cls(s.unit) === 'fast' ? 5 : 0) - (raid === null && cls(s.unit) === 'special' ? 4 : 0); if (v > bv) { bv = v; best = { s, w }; } }
     }
     if (best) { const { s, w } = best, j = job(s); if (go(83, s, w, { claim: w.id, id: 'cl' + w.id, again: 600 })) { j.role = 'claim'; j.well = w.id; j.wx = w.x; j.wy = w.y; j.at = t; } }
   }
@@ -370,7 +384,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
       else if (w.miners === 0 || t - raid.t1 > 260 || (S1.linked && foeStr(S1, 8, S1.unit, 40) > strOf(S1))) { if (S1.linked) back(84, S1, 'done'); else go(84, S1, front, { mode: 'move' }); raid = null; }
       return;
     }
-    if (!can('raids') || !L.raid || !st.raid || t < 1100 || rnd() > 0.06 * st.raid * L.raid || foeStr(home, 14) > 60) return;
+    if (!can('raids') || !L.raid || !st.raid || t < (pairOk ? 300 : 1100) || rnd() > 0.06 * st.raid * L.raid || foeStr(home, 14) > 60) return;
     const prey = theirs.filter((w) => w.miners > 0 && !w.timers.stop && t - (raided.get(w.id) || -9999) > 1300 && !(st.leash && dist(w, home) > 26)).map((w) => ({ w, v: 20 + (w.main >= 0 ? 8 : 0) - foeStr(w, 9, null, 400) * 0.25 - dist(w, front) * 0.35 - (near(w, foeHome, 9) ? 12 : 0) })).sort((a, b) => b.v - a.v)[0];
     if (!prey || prey.v < (pairOk ? -22 : 0)) return;
     if (pairOk) {
@@ -467,9 +481,9 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
     if (!me.flag || me.flag.on === false || me.flag.movingUntil || me.flag.silentUntil || !can('flag') || t - lastFlag < 500) return;
     if (raid && raid.f && raid.step > 0) return;
     const F = me.flag, on = F.squad || 0, now = on && mine.find((s) => s.id === on);
-    if (now && (now.hp < now.hpMax * 0.4 || (now.state === 'fight' && ourStr(now, 8) < foeStr(now, 8) * 0.8) || (raid && raid.s === on) || job(now).role === 'claim' || now.unit === 'ferry')) { want(77, { type: 'flag', squad: 0 }, () => { lastFlag = t; }); return; }
+    if (now && (now.hp < now.hpMax * 0.4 || (now.state === 'fight' && ourStr(now, 8) < foeStr(now, 8) * 0.8 && dist(now, home) > 12) || (raid && raid.s === on) || job(now).role === 'claim' || now.unit === 'ferry')) { want(77, { type: 'flag', squad: 0 }, () => { lastFlag = t; }); return; }
     if (on || level === 1 || t < 1200) return;
-    const s = live.filter((q) => q.linked && army.ids.has(q.id) && cls(q.unit) !== 'fast' && job(q).role === 'army' && q.hp > q.hpMax * 0.7 && dist(q, home) > 22 && q.state !== 'fight' && !q.aboard).sort((a, b) => (cls(b.unit) === 'ranged') - (cls(a.unit) === 'ranged') || b.hp - a.hp)[0];
+    const s = live.filter((q) => army.ids.has(q.id) && cls(q.unit) !== 'fast' && job(q).role === 'army' && q.hp > q.hpMax * 0.7 && dist(q, home) > 22 && q.state !== 'fight' && !q.aboard).sort((a, b) => (cls(b.unit) === 'ranged') - (cls(a.unit) === 'ranged') || b.hp - a.hp)[0];
     if (s && live.length >= 3 && (army.state === 'go' || dist(front, home) > 30)) want(63, { type: 'flag', squad: s.id }, () => { lastFlag = t; });
   }
 

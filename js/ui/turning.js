@@ -6,7 +6,7 @@ export class Recorder {
     const pw = [0, 0]; for (const s of view.squads) { const p = s.power ?? (s.hpMax ? (s.hp / s.hpMax) * 120 * (1 + (s.level - 1) * 0.5) : 0); pw[s.owner === this.me ? 0 : 1] += p; }
     let w = 0; for (const s of view.structures) if (s.kind === 'well') { if (s.owner === this.me) w++; }
     const lost = view.squads.filter(s => s.owner === this.me && !s.linked).length;
-    this.samples.push({ tick: view.tick, a: view.me.power ?? pw[0], b: foe ? foe() : pw[1], w, lost });
+    const F = foe ? foe() : null; this.samples.push({ tick: view.tick, a: view.me.power ?? pw[0], b: F ? F.power : pw[1], ia: view.me.income || 0, ib: F ? F.income || 0 : 0, w, lost });
   }
   tick(view, foe) {
     if (view.tick % 40 === 0) this.sample(view, foe);
@@ -63,4 +63,13 @@ export function turningPoint({ samples, events }, won, endTick) {
     if (b && b.d > 0.08) return { key: 'drift', tick: b.tick, side };
   }
   return null;
+}
+
+/** What actually happened, told of the side that lost: taps lost and since when, income gone, the worst fight. Up to three {key, vars}, ticks in t and t2. */
+export function facts({ log, samples, who, won, hit }) {
+  const side = won ? 1 - who : who, S = won ? 'Foe' : 'Mine', k = won ? 'ib' : 'ia', out = [];
+  const wells = log.filter(e => e.p === side && ((e.type === 'structLost' && e.kind === 'well' && e.how !== 'burned' && e.how !== 'burn') || e.type === 'minersKilled')); const seen = []; for (const e of wells) if (!seen.some(o => o.x === e.x && o.y === e.y)) seen.push(e); if (seen.length) out.push({ tick: seen[0].tick, key: 'fact.wells' + S, vars: { t: seen[0].tick, n: seen.length } });
+  let b = null; for (let i = 0; i < samples.length; i++) for (let j = i + 1; j < samples.length && samples[j].tick - samples[i].tick <= 1800; j++) { const d = samples[i][k] - samples[j][k]; if (d >= 1.5 && samples[j][k] < samples[i][k] * 0.7 && (!b || d > b.d + 0.01)) b = { d, i, j }; } if (b) out.push({ tick: samples[b.i].tick, key: 'fact.income' + S, vars: { t: samples[b.i].tick, t2: samples[b.j].tick, a: Math.round(samples[b.i][k] * 10) / 10, b: Math.round(samples[b.j][k] * 10) / 10 } });
+  const L = log.filter(e => e.type === 'squadLost' && e.p === side); let w = null; for (const e of L) { const n = L.filter(o => o.tick >= e.tick && o.tick < e.tick + 700).length; if (!w || n > w.n) w = { n, tick: e.tick, unit: e.unit }; } if (w) out.push({ tick: w.tick, key: 'fact.fight' + (w.n > 1 ? '' : 'One') + S, vars: { t: w.tick, n: w.n, unit: w.unit } });
+  out.sort((a, c) => a.tick - c.tick); const h = hit && hit[side]; return { list: out.slice(0, 3), last: h ? (h.kind === 'squad' ? { key: won ? 'fact.byMine' : 'fact.byFoe', unit: h.unit } : h.kind === 'drain' ? { key: 'fact.byDrain' } : h.kind === 'strike' ? { key: 'fact.byStrike' } : null) : null };
 }

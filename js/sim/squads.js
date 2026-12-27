@@ -6,12 +6,14 @@ import {
 } from './core.js';
 import { segDist2 } from './fx.js';
 import { field, steer, clear, snap, walk, NAV } from './nav.js';
-import { nearestConn, squadSees, ownEyes, seesCell } from './link.js';
+import { squadSees, ownEyes, seesCell } from './link.js';
 import { queueRebuild } from './economy.js';
 import { doCast, unboard } from './powers.js';
-import { apply } from './commands.js';
+import { apply, canDo } from './commands.js';
 import { hook, propOf, TOW } from './actors.js';
 
+const HOLD = D(2.5);                                       // a squad on hold steps this far from its place and no farther
+const leashOf = (g, sq) => (sq.stance === 'hold' ? HOLD : AI.leash[sq.stance] + (g.tick - sq.hurt < AI.sore ? AI.stretch : 0));
 export const smart = (g) => g.opt.units !== 'plain';
 const isMelee = (U) => U.range < D(2.5);
 
@@ -42,6 +44,7 @@ const cursed = (g, sq) => sq.order !== null && sq.order.type === 'burn';
 export function giveOrder(g, sq, o) {
   if (sq.rooted) uproot(g, sq);
   if (o && !o.auto) sq.keep = 0;
+  sq.dig = 0;
   sq.order = o; sq.manual = o && !o.auto ? g.tick + AI.manualLock : 0;
   sq.eng = false; sq.tac = 'none'; sq.home = null; sq.focus = 0; sq.tgtS = 0; sq.rest = 0; sq.wait = 0;
   sq.bestD = 1 << 28; sq.bestT = g.tick; sq.stall = 0;
@@ -54,7 +57,7 @@ export function uproot(g, sq) {
 export function homeOf(g, sq) { // the safest linked place close by
   let best = null, bd = Infinity;
   for (const s of g.structs) {
-    if (s.p !== sq.p || !s.done || !(s.conn || s.kind === 'core') || s.kind === 'tech') continue;
+    if (s.p !== sq.p || !s.done || !(s.net || s.kind === 'core') || s.kind === 'tech') continue;
     let v = dist(s.x, s.y, sq.x, sq.y);
     for (const e of g.squads) if (e.p !== sq.p && !e.inTr && squadSees(g, sq, e)) {
       if (d2(e.x, e.y, s.x, s.y) < D(8) * D(8)) v += D(16);
@@ -86,9 +89,16 @@ function finish(g, sq) {
   sq.order = null; sq.ax = end.x; sq.ay = end.y; sq.eng = false;
   if (dist(sq.x, sq.y, end.x, end.y) > D(3)) { sq.ax = sq.x; sq.ay = sq.y; }
   if (o.type === 'burn') { if (has(g, sq.p, 'whiteHot')) sq.hot = g.tick + TECH.fx.whiteHot.time; }
-  if (o.claim) apply(g, sq.p, { type: 'claim', well: o.claim, by: sq.id });
+  if (o.claim) { sq.dig = o.claim; dig(g, sq); }
   if (o.type === 'land') unboard(g, sq, end);
   if (o.type === 'cast') doCast(g, sq, o.cx, o.cy);
+}
+// Sent to take a well: once is not enough. An enemy near by or a full queue only delays it; the squad goes on trying while it stands there.
+function dig(g, sq) {
+  const c = { type: 'claim', well: sq.dig, by: sq.id }, w = structOf(g, sq.dig), r = w ? canDo(g, sq.p, c) : { ok: false, reason: 'noTarget' };
+  if (r.ok) { sq.dig = 0; apply(g, sq.p, c); return; }
+  if (r.reason !== 'enemyNear' && r.reason !== 'queueFull' && !(r.reason === 'noLink' && d2(sq.ax, sq.ay, w.x, w.y) < ECON.claimReach * ECON.claimReach)) { sq.dig = 0; return; }
+  if (sq.linked && r.reason !== 'noLink' && g.tick % 200 < 20) emit(g, 'claimWaits', { squad: sq.id, well: sq.dig, reason: r.reason, x: w.x, y: w.y }, sq.p);
 }
 function runOrder(g, sq) {
   const o = sq.order, t = g.tick;
@@ -167,7 +177,7 @@ function think(g, sq) {
   const range = rangeOf(g, sq), locked = o !== null && sq.manual > t;
   const reach = locked ? range + D(1.6) : Math.max(COMBAT.acquire, range + COMBAT.acquireExtra);
   // nobody walks home, or stands about, while being shot: the leash stretches as long as it hurts
-  const sore = t - sq.hurt < AI.sore, leash = AI.leash[sq.stance] + (sore && sq.stance !== 'hold' ? AI.stretch : 0);
+  const sore = t - sq.hurt < AI.sore, leash = leashOf(g, sq);
   sq.near.length = 0;
   let nd = 1e12, first = 0;
   for (const e of g.squads) {
@@ -337,7 +347,7 @@ function thinkUnit(g, sq, u, range, kind) {
     const q = snap(nav, kind, u.x + idiv(dx * D(2.5), l), u.y + idiv(dy * D(2.5), l), u.x, u.y);
     u.mx = q.x; u.my = q.y; u.mv = 1; return;
   }
-  const idle = sq.order === null, leash = AI.leash[sq.stance] + (t - sq.hurt < AI.sore && sq.stance !== 'hold' ? AI.stretch : 0);
+  const idle = sq.order === null, leash = leashOf(g, sq);
   const ox = idle ? sq.ax : sq.engX, oy = idle ? sq.ay : sq.engY;
   if (isMelee(U) || !smart(g)) {
     const stop = isMelee(U) ? range - 40 : idiv(range * 9, 10);
@@ -427,6 +437,7 @@ export function updateSquads(g) {
     runOrder(g, sq);
     if ((t + idx) % AI.squadEvery === 0) think(g, sq);
     if ((t + idx) % 20 === 0) mood(g, sq);
+    if (sq.dig && !sq.order && t % 20 === 0) dig(g, sq);
     fear(g, sq);
     const kind = navKind(g, sq), range = rangeOf(g, sq);
     if (sq.sling) continue;

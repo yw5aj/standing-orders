@@ -133,7 +133,7 @@ function spawn(g, q) {
 }
 function hush(g, sq) {
   if (g.players[sq.p].flag.sq === sq.id) putFlag(g, sq.p, 0);
-  sq.mute = true; sq.cour = null; sq.lostAt = g.tick; sq.linked = false; sq.reportAt = FOREVER;
+  sq.mute = true; sq.lostAt = g.tick; sq.linked = false; sq.reportAt = FOREVER;
   const k = sq.known; k.x = sq.x; k.y = sq.y; k.n = sq.units.length; k.hp = sq.units.reduce((a, u) => a + u.hp, 0); k.tick = g.tick; k.state = 'idle'; k.unc = 0;
   g.flights = g.flights.filter((f) => f.sq !== sq.id);
 }

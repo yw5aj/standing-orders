@@ -15,25 +15,23 @@ function sheet(w, h) {
 }
 const map = (id, w, h, k, o) => { k.frame(); return { id, w, h, terrain: k.t, wells: [], gates: [], centre: null, relays: [], techSites: [[P(3, 3), P(3, 5)], [P(w - 3, 3), P(w - 3, 5)]], sym: 'none', look: [], ...o }; };
 
-// m1, m8, m9: the gate. The dam stands across the river; the hinge is the low pocket on its south bank.
-function gate(id, wide) {
+// m1, m8: the gate. The dam stands across the river; the hinge is the low pocket on its south bank.
+function gate(id) {
   const w = 80, h = 44, k = sheet(w, h);
-  const a = wide ? 15 : 18, b = wide ? 24 : 22;
-  k.rect(1, a, 78, b, wide ? DEEP : LOW); if (!wide) k.rect(55, a, 78, b, DEEP);                   // before the gate opens the bed below the dam is dry
-  if (wide) { k.rect(10, a, 14, b, LOW); k.rect(29, a, 33, b, LOW); }
+  const a = 18, b = 22;
+  k.rect(1, a, 78, b, LOW); k.rect(55, a, 78, b, DEEP);                   // before the gate opens the bed below the dam is dry
   k.oval(33, 34, 7, 4, HIGH); k.rect(29, 39, 38, 40, CLIFF); k.rect(27, 30, 28, 32, CLIFF);      // crest above the bank
   k.oval(26, 9, 6, 4, HIGH); k.rect(20, 5, 22, 7, CLIFF);
-  k.rect(52, 1, 54, 42, CLIFF); k.rect(52, a, 54, b, wide ? DEEP : CLIFF);                         // the dam and its mouth
+  k.rect(52, 1, 54, 42, CLIFF); k.rect(52, a, 54, b, CLIFF);                         // the dam and its mouth
   k.rect(52, 7, 54, 10, LOW); k.rect(52, 34, 54, 37, LOW);                                       // two breaks where towers stood
-  if (wide) k.rect(35, b + 1, 38, 42, DEEP);                                                     // m9: a tongue of fire across the south bank
   k.rect(49, b + 1, 53, b + 5, LOW); k.rect(48, b + 5, 51, b + 5, CLIFF); k.rect(49, b + 1, 49, b + 1, CLIFF); // the hinge, open to the west
   k.box(73, 38, 4);
   return map(id, w, h, k, { starts: [P(7, 32), P(73, 38)], wells: [P(6, 38, { main: 0 })], relays: [], hinge: P(51.5, b + 3),
-    look: [{ kind: 'dam', x0: 52, y0: 1, x1: 54, y1: 42 }, { kind: 'gate', x: 53, y: (a + b) / 2 }, { kind: 'wreck', x: 28, y: 31 }] });
+    look: [{ kind: 'dam', x0: 52, y0: 1, x1: 54, y1: 42 }, { kind: 'gate', x: 53, y: (a + b) / 2 }, { kind: 'hinge', x: 51.5, y: b + 3 }, { kind: 'wreck', x: 28, y: 31 }] });
 }
 // m8: the same place from the other side. Nothing has moved except the attackers.
 function gateEast() {
-  const m = gate('gateEast', false), river = (x0, x1) => { for (let y = 18; y <= 22; y++) for (let x = x0; x <= x1; x++) m.terrain[y * m.w + x] = DEEP; }, i = (x, y) => y * m.w + x;
+  const m = gate('gateEast'), river = (x0, x1) => { for (let y = 18; y <= 22; y++) for (let x = x0; x <= x1; x++) m.terrain[y * m.w + x] = DEEP; }, i = (x, y) => y * m.w + x;
   river(1, 13); river(18, 32); river(37, 54);
   for (let y = 33; y < 43; y++) for (let x = 68; x < 79; x++) m.terrain[i(x, y)] = LOW;
   for (let y = 28; y <= 36; y++) for (let x = 2; x <= 11; x++) if (y === 28 || y === 36 || x === 2 || x === 11) m.terrain[i(x, y)] = CLIFF;
@@ -103,4 +101,20 @@ function lanes() {
   k.box(78, 6, 4);
   return map('lanes', w, h, k, { starts: [P(8, 23), P(78, 6)], look: [{ kind: 'sleepers', x: 32, y: 34, r: 3 }, { kind: 'sleepers', x: 53, y: 12, r: 3 }, { kind: 'sleepers', x: 75, y: 34, r: 3 }] });
 }
-export const MAPS = { gate: gate('gate', false), crown: crown(), swell: swell(), wall: wall(), disc: disc(), city: city(), lanes: lanes(), gateEast: gateEast(), gateWide: gate('gateWide', true) };
+// m9: the last approach. A long bank beside the river, from open space down to the gate; the flood comes in from the left edge.
+// Three stages: the picket (x 20-34), the tongue of fire (46-50), the gate (88-100). Four fords let Harrow's ships cross from the north bank.
+function lastRun() {
+  const w = 126, h = 44, k = sheet(w, h);
+  k.rect(1, 15, 124, 24, DEEP);
+  for (const x of [32, 41, 67, 83]) k.rect(x, 15, x + 4, 24, LOW);
+  k.oval(30, 36, 6, 3, HIGH); k.oval(62, 35, 7, 4, HIGH); k.oval(80, 30, 3, 3, HIGH);
+  k.rect(20, 39, 24, 41, CLIFF); k.rect(38, 37, 41, 40, CLIFF); k.rect(73, 36, 76, 39, CLIFF); k.rect(56, 25, 58, 26, CLIFF);
+  k.oval(26, 8, 6, 4, HIGH); k.oval(74, 8, 6, 4, HIGH); k.rect(54, 5, 57, 7, CLIFF); k.rect(92, 5, 94, 8, CLIFF);
+  k.rect(46, 25, 50, 42, DEEP);                                                                  // the tongue of fire
+  k.rect(101, 1, 103, 42, CLIFF); k.rect(101, 15, 103, 24, DEEP);                                // the dam and its mouth
+  k.rect(98, 25, 102, 29, LOW); k.rect(97, 29, 100, 29, CLIFF); k.rect(98, 25, 98, 25, CLIFF);   // the hinge
+  k.box(114, 10, 5); k.box(114, 34, 5);
+  return map('gateWide', w, h, k, { starts: [P(114, 10), P(114, 34)], hinge: P(100.5, 27),
+    look: [{ kind: 'dam', x0: 101, y0: 1, x1: 103, y1: 42 }, { kind: 'gate', x: 102, y: 19.5 }, { kind: 'hinge', x: 100.5, y: 27 }, { kind: 'wreck', x: 22, y: 40 }, { kind: 'wreck', x: 39.5, y: 38.5 }, { kind: 'wreck', x: 74.5, y: 37.5 }] });
+}
+export const MAPS = { gate: gate('gate'), crown: crown(), swell: swell(), wall: wall(), disc: disc(), city: city(), lanes: lanes(), gateEast: gateEast(), gateWide: lastRun() };

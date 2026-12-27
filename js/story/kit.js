@@ -23,6 +23,7 @@ export const not = (c) => ({ not: c });
 export const truce = (p, on = true) => ({ command: { p, type: 'ceasefire', on } });
 export const wave = (x0, y0, x1, y1, dx, dy, s, o = {}) => ({ wave: { x0: U(x0), y0: U(y0), x1: U(x1), y1: U(y1), dx: U(dx), dy: U(dy), ticks: sec(s), ...o } });
 export const ground = (to, ...rects) => ({ terrain: { rects, to } }); // 0 open, 2 wall, 3 fire
+export const show = (x, y, r, s, p = 0) => ({ reveal: { p, ...P(x, y), r: U(r), ticks: sec(s) } }); // never send the camera to the dark: light the place first
 export const timer = (id, s, key) => ({ timer: { id, ticks: sec(s), key } });
 export const STILL = { phase: 'flood', ticksLeft: 100000, live: false }; // no swell in this battle
 // one mission's vocabulary
@@ -41,6 +42,7 @@ export function book(id) {
       const last = i === lines.length - 1;
       triggers.push({ id: `${name}~${++n}`, if: done(start), delay: Math.max(1, sec(t)), do: last ? [...acts, flag('_' + name)] : acts });
     });
+    triggers.push({ id: `${name}.`, if: done(start), delay: Math.max(1, sec(Math.max(t, busy))), do: [flag(`_${name}.`)] }); // the last word has been read
     return done(name);
   };
   // nag(name, while, every seconds, who, key): says it again and again as long as the player has not done it

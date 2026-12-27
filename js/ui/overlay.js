@@ -10,7 +10,7 @@ export class Overlay {
   resize() { const d = this.d = Math.min(2, devicePixelRatio || 1); this.W = this.c.clientWidth; this.H = this.c.clientHeight; this.c.width = this.W * d; this.c.height = this.H * d; }
   clear() { this.g.setTransform(1, 0, 0, 1, 0, 0); this.g.clearRect(0, 0, this.c.width, this.c.height); }
 
-  frame({ session: s, r, aim, sel, alpha, now, hand, opts }) {
+  frame({ session: s, r, aim, sel, alpha, now, hand, goal, quiet }) {
     const g = this.g; this.clear(); g.setTransform(this.d, 0, 0, this.d, 0, 0); this.r = r; this.s = s;
     const v = s.view, w = (x, y) => r.worldToScreen(x, y);
     const nat = this.nat = r.native || {}; this.w = w; this.badges.length = 0; // nat: what the 3D view already draws
@@ -23,19 +23,36 @@ export class Overlay {
     list.sort((a, b) => a.y - b.y);
     if (!nat.badges) for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) { const a = list[j], b = list[i]; if (Math.abs(a.x - b.x) < 30 && Math.abs(a.y - b.y) < 34) b.x = a.x + (b.x >= a.x ? 31 : -31); }
     if (!nat.badges) for (const b of list) this.badge(b, sel, now); else for (const b of list) if (b.q.morale === 'rout') this.label(t('hud.rout'), b.x, b.y - 32, { size: 12, bar: COL.bad });
-    this.badges = list; this.flights(list, v); this.marks(v);
+    this.badges = list; if (!quiet) { this.names(list); this.flights(list, v, now); this.marks(v); if (goal && !aim) this.goal(goal, now); }
     if (aim) this.aim(aim, now);
     const hd = this.handEl ||= document.getElementById('hand'); if (hd && hd.hidden !== !hand) hd.hidden = !hand; if (hand) this.hand(hand, now, hd);
   }
 
+  /** The story's people by name. Plain white on a thin shadow, above the badge, never on top of one another. */
+  names(list) {
+    const g = this.g, used = []; g.font = `600 12px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3.5; g.strokeStyle = 'rgba(6,5,8,.85)'; g.lineJoin = 'round';
+    for (const b of list) { const n = b.q.owner === this.s.me || b.q.label ? this.s.nameOf(b.q) : ''; if (!n || b.x < 0 || b.x > this.W || b.y < 0 || b.y > this.H) continue; const w = g.measureText(n).width; let y = b.y - 31; while (used.some(u => Math.abs(u.x - b.x) < (u.w + w) / 2 + 4 && Math.abs(u.y - y) < 15)) y -= 15; used.push({ x: b.x, y, w }); g.strokeText(n, b.x, y); g.fillStyle = b.q.linked ? '#fff' : '#cfc5bf'; g.fillText(n, b.x, y); }
+  }
+  /** The open objective: a mark on the ground, or an arrow on the edge when it lies outside. */
+  goal(o, now) {
+    const g = this.g, p = this.w(o.x, o.y), x0 = 172, x1 = this.W - 206, y0 = 74, y1 = this.H - 84, k = (now / 1400) % 1;
+    if (p.x > x0 - 14 && p.x < x1 + 14 && p.y > 52 && p.y < this.H - 62) {
+      g.strokeStyle = COL.call; g.lineWidth = o.pulse ? 3 : 2; for (const r of o.pulse ? [k, (k + 0.5) % 1] : [k]) { g.globalAlpha = (1 - r) * (o.pulse ? 1 : 0.6); g.beginPath(); g.ellipse(p.x, p.y, 12 + r * (o.pulse ? 46 : 26), (12 + r * (o.pulse ? 46 : 26)) * 0.72, 0, 0, 7); g.stroke(); } g.globalAlpha = 1;
+      const y = p.y - 26 - Math.abs(Math.sin(now / 420)) * (o.pulse ? 9 : 4); g.beginPath(); g.moveTo(p.x, y + 14); g.lineTo(p.x - 9, y); g.lineTo(p.x + 9, y); g.closePath(); g.lineWidth = 3; g.strokeStyle = 'rgba(6,5,8,.85)'; g.stroke(); g.fillStyle = COL.call; g.fill(); return;
+    }
+    const cx = this.W / 2, cy = this.H / 2, dx = p.x - cx, dy = p.y - cy, u = Math.min(dx > 0 ? (x1 - cx) / dx : dx < 0 ? (x0 - cx) / dx : 1e9, dy > 0 ? (y1 - cy) / dy : dy < 0 ? (y0 - cy) / dy : 1e9), x = cx + dx * u, y = cy + dy * u;
+    g.save(); g.translate(x, y); g.rotate(Math.atan2(dy, dx)); g.translate(Math.sin(now / 300) * 3, 0); g.beginPath(); g.moveTo(15, 0); g.lineTo(-9, -11); g.lineTo(-4, 0); g.lineTo(-9, 11); g.closePath(); g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(6,5,8,.85)'; g.stroke(); g.fillStyle = COL.call; g.fill(); g.restore();
+  }
   /** Ways out and things to tow. */
   marks(v) {
     const M = v.mission; if (!M) return; for (const e of M.exits || []) { this.circle(e.x, e.y, e.r || 3 * C, 'rgba(201,222,255,.85)', 'rgba(201,222,255,.07)', [10, 7], 2); const p = this.w(e.x, e.y); if (p.x > 0 && p.x < this.W && p.y > 0 && p.y < this.H) this.label(t('hud.exit'), p.x, p.y, { size: 13, col: COL.call }); }
     for (const k of M.props || []) if (!k.by) this.circle(k.x, k.y, k.r || 1.5 * C, 'rgba(255,178,122,.9)', null, [4, 5], 2);
   }
   /** Orders on their way: how long until this squad hears you. The 3D view draws the ring; without it we do. */
-  flights(list, v) {
-    for (const o of v.orders || []) { const left = o.t1 - v.tick; if (left < 4) continue; if (!this.nat.lines && o.x0 !== undefined) this.circle(o.x0, o.y0, (v.tick - o.t0) * C, 'rgba(201,222,255,.8)', null, null, 2); }
+  flights(list, v, now) {
+    // out of contact the order goes by boat: a slower, broken ring
+    for (const q of v.squads) if (this.s.own(q) && q.courier) { const c = q.courier, u = Math.max(0, Math.min(1, (v.tick - c.t0) / Math.max(1, c.t1 - c.t0))); this.circle(c.x0, c.y0, Math.hypot(c.x - c.x0, c.y - c.y0) * u, 'rgba(201,222,255,.75)', null, [9, 9], 2); const b = list.find(x => x.q.id === q.id); if (b) this.label(t('hud.boat', { s: Math.max(1, Math.ceil((c.t1 - v.tick) / 20)) }), b.x, b.y + 40, { size: 12, col: COL.call }); }
+    for (const o of v.orders || []) { const left = o.t1 - v.tick; if (left < 4 || o.boat) continue; if (!this.nat.lines && o.x0 !== undefined) this.circle(o.x0, o.y0, (v.tick - o.t0) * C, 'rgba(201,222,255,.8)', null, null, 2); }
     const seen = new Set(); for (const b of list) if (this.s.own(b.q) && b.q.linked && !seen.has(b.q.id)) { seen.add(b.q.id); const o = this.s.flight(b.q.id); if (!o || o.t1 - v.tick < 14 || b.x < 0 || b.x > this.W || b.y < 0 || b.y > this.H) continue; this.label(t('hud.light', { s: Math.ceil((o.t1 - v.tick) / 20) }), b.x, b.y + 40, { size: 12, col: COL.call }); }
   }
   circle(x, y, rad, stroke, fill, dash, lw = 2) {

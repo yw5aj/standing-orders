@@ -1,9 +1,8 @@
 // Who can be reached and who sees what: link circles, Chord lines, couriers, reports, fog, sensors.
 import { LINK, LIGHT, SIGHT, LINE, UNITS, HEAT, SCOUT, MORALE, TECH, S, D } from './data.js';
-import { squadOf, structOf, emit, cellAt, highAt, isFlood, has, foe, sumHp, moraleHit, dist, d2, clamp, idiv, removeSquad } from './core.js';
+import { squadOf, structOf, emit, cellAt, highAt, isFlood, has, foe, sumHp, moraleHit, dist, d2, idiv, removeSquad } from './core.js';
 import { flagShip } from './light.js';
 import { segDist2 } from './fx.js';
-import { apply } from './commands.js';
 import { queueRebuild } from './economy.js';
 import { stateOf, moraleWord } from './squads.js';
 
@@ -20,9 +19,9 @@ export function relink(g) {
     if (pl.faction === 'ebb') pct = isFlood(g) ? LINK.flood : has(g, p, 'longReach') ? TECH.fx.longReach.linkEbb : LINK.ebb;
     const nodes = [];
     for (const s of g.structs) {
-      if (!isNode(s, p)) { if (s.p === p) { s.conn = false; s.lr = 0; } continue; }
+      if (!isNode(s, p)) { if (s.p === p) { s.conn = s.net = false; s.lr = 0; } continue; }
       s.lr = idiv(LINK.radius[pl.faction][s.kind] * pct, 100);
-      s.conn = s.kind === 'core'; nodes.push(s);
+      s.conn = s.kind === 'core' || (s.kind === 'well' && !chord); nodes.push(s); // a well you hold always reaches the core by itself
     }
     if (chord) relines(g, p, nodes);
     for (let grow = true; grow;) {
@@ -36,6 +35,8 @@ export function relink(g) {
         }
       }
     }
+    for (const s of nodes) s.net = s.conn || s.kind === 'well'; // conn = on the Reef's cables; net = its circle works
+    if (chord) for (let grow = true; grow;) { grow = false; for (const a of nodes) if (!a.net && nodes.some((b) => b.net && lineUp(g, a.id, b.id))) a.net = grow = true; }
     pl.wellsConn = 0;
     for (const s of nodes) if (s.kind === 'well' && s.conn) pl.wellsConn++;
     if (chord && before.length) {
@@ -114,14 +115,14 @@ export function updateLines(g) { // every 5 ticks: an enemy standing on a line s
 // at flood the river of The Ford swallows radio: no circle reaches from bank to bank (cables do)
 const parted = (g, ax, ay, bx, by) => { const b = g.map.bank; if (!b || !isFlood(g)) return false; const u = b[cellAt(g, ax, ay)], v = b[cellAt(g, bx, by)]; return u !== v && u > 0 && v > 0; };
 export function covered(g, p, x, y) {
-  for (const s of g.structs) if (s.p === p && s.conn && d2(s.x, s.y, x, y) <= s.lr * s.lr && !parted(g, s.x, s.y, x, y)) return true;
+  for (const s of g.structs) if (s.p === p && s.net && d2(s.x, s.y, x, y) <= s.lr * s.lr && !parted(g, s.x, s.y, x, y)) return true;
   const f = flagShip(g, p); // the flag squad carries a small circle of its own
   return !!f && !f.dead && d2(f.x, f.y, x, y) <= LIGHT.circle * LIGHT.circle && !parted(g, f.x, f.y, x, y);
 }
-export function nearestConn(g, p, x, y) {
-  let best = null, bd = 1e12;
-  for (const s of g.structs) if (s.p === p && s.conn) { const q = d2(s.x, s.y, x, y); if (q < bd) { bd = q; best = s; } }
-  return best;
+// would a beacon at x, y be part of the net
+export function joins(g, p, x, y) {
+  const pl = g.players[p], r = idiv(LINK.radius[pl.faction].relay * (pl.faction !== 'ebb' ? 100 : isFlood(g) ? LINK.flood : has(g, p, 'longReach') ? TECH.fx.longReach.linkEbb : LINK.ebb), 100);
+  return g.structs.some((s) => { if (s.p !== p || !s.net) return false; const m = pl.faction === 'chord' ? Math.max(LINE.span[s.kind], LINE.span.relay) : s.lr + r; return d2(s.x, s.y, x, y) <= m * m && (pl.faction === 'chord' || !parted(g, s.x, s.y, x, y)); });
 }
 
 export function report(g, sq) {
@@ -132,11 +133,10 @@ export function report(g, sq) {
 export function updateLink(g) {
   for (const sq of g.squads.slice()) {
     if (sq.dead) {
-      if (sq.cour && g.tick >= sq.cour.t1) { emit(g, 'courierLost', { squad: sq.id, x: sq.cour.x, y: sq.cour.y }, sq.p); sq.cour = null; }
       if (g.tick >= sq.notify) { emit(g, 'squadLost', { squad: sq.id, unit: sq.unit, x: sq.known.x, y: sq.known.y }, sq.p); queueRebuild(g, sq); removeSquad(g, sq); }
       continue;
     }
-    if (!g.opt.link && !sq.mute) { sq.linked = true; if (g.tick % 2 === 0) report(g, sq); courier(g, sq); continue; }
+    if (!g.opt.link && !sq.mute) { sq.linked = true; if (g.tick % 2 === 0) report(g, sq); continue; }
     if (sq.mute) { sq.linked = false; sq.cov = false; sq.reportAt = 1 << 30; continue; } // out of reach for good: the last word stands
     const inside = sq.sling || sq.ai ? true : covered(g, sq.p, sq.x, sq.y); sq.cov = inside;
     if (sq.linked) {
@@ -161,23 +161,7 @@ export function updateLink(g) {
         emit(g, 'report', { squad: sq.id, x: sq.x, y: sq.y, n: sq.units.length, state: sq.known.state }, sq.p);
       } else sq.known.unc = Math.min(LINK.uncertainMax, sq.known.unc + LINK.uncertainPerTick);
     }
-    courier(g, sq);
   }
-}
-export function sendCourier(g, sq, cmd) {
-  const from = nearestConn(g, sq.p, sq.known.x, sq.known.y) || { x: sq.known.x, y: sq.known.y };
-  const t = clamp(idiv(dist(from.x, from.y, sq.known.x, sq.known.y), LINK.courierSpeed), LINK.courierMin, LINK.courierMax);
-  sq.cour = { cmd, t0: g.tick, t1: g.tick + t, x0: from.x, y0: from.y, x: sq.known.x, y: sq.known.y };
-  emit(g, 'courierSent', { squad: sq.id, eta: t, x: sq.known.x, y: sq.known.y }, sq.p);
-}
-function courier(g, sq) {
-  const c = sq.cour;
-  if (!c || g.tick < c.t1) return;
-  sq.cour = null;
-  if (d2(sq.x, sq.y, c.x, c.y) > LINK.courierFind * LINK.courierFind) { emit(g, 'courierLost', { squad: sq.id, x: c.x, y: c.y }, sq.p); return; }
-  if (!sq.linked) { report(g, sq); sq.reportAt = g.tick + LINK.reportEvery; }
-  emit(g, 'courierHere', { squad: sq.id, x: sq.x, y: sq.y }, sq.p);
-  apply(g, sq.p, c.cmd, true);
 }
 
 // ---------------------------------------------------------------- sight

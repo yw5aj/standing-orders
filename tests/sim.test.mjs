@@ -133,17 +133,17 @@ test('link: lost after 1.5 s outside, orders by courier, reports, back after 0.5
   let ev = run(g, 700, [move(s, 40, 27)]); assert.ok(has(ev, 'linkLost', { squad: s.id })); assert.equal(s.linked, false);
   const v = view(g, 0).squads[0]; assert.equal(v.linked, false); assert.ok(v.lostTicks > 100); assert.equal(v.x, s.known.x); assert.ok(has(ev, 'report'));
   assert.ok(Math.abs(s.x - cell(40)) < 2 * C, 'the last order is still carried out');
-  ev = run(g, 1, [{ p: 0, type: 'retreat', squad: s.id }]); assert.ok(has(ev, 'courierSent')); assert.equal(s.order, null); assert.equal(canDo(g, 0, { type: 'stance', squad: s.id, stance: 'hold' }).reason, 'courierBusy');
-  const eta = s.cour.t1 - g.tick; assert.ok(eta >= LINK.courierMin - 2 && eta <= LINK.courierMax);
-  ev = run(g, eta + 2); assert.ok(has(ev, 'courierHere')); assert.equal(s.order.type, 'retreat');
+  const q = canDo(g, 0, { type: 'retreat', squad: s.id }); assert.ok(q.ok && q.boat); assert.ok(q.eta >= 40 && q.eta <= 120);
+  ev = run(g, 1, [{ p: 0, type: 'retreat', squad: s.id }]); assert.ok(has(ev, 'orderSent', { boat: true, eta: q.eta })); assert.equal(s.order, null); assert.ok(canDo(g, 0, { type: 'stance', squad: s.id, stance: 'hold' }).ok, 'never busy'); assert.equal(view(g, 0).squads[0].courier.t1, g.tick + q.eta);
+  ev = run(g, q.eta - 1); assert.equal(s.order, null); ev = run(g, 1); assert.ok(has(ev, 'orderHere', { boat: true })); assert.equal(s.order.type, 'retreat');
   ev = run(g, 900); assert.ok(has(ev, 'linkBack', { squad: s.id })); assert.equal(s.linked, true);
 });
 
-test('link: a courier that finds nobody is lost; a squad that dies out of link is only missed at the next report', () => {
-  const g = mk('wane', 'chord', [at(0, 'hulk', 40, 27, { linked: false }), at(1, 'piler', 86, 40)]), s = mine(g); run(g, 5);
-  s.known.x = cell(70); assert.ok(has(run(g, 200, [{ p: 0, type: 'retreat', squad: s.id }]), 'courierLost'));
-  for (const u of s.units) u.dmg = 1e6; let ev = run(g, 1); assert.ok(!view(g, 0).events.some((e) => e.type === 'squadLost')); assert.equal(view(g, 0).squads.filter((q) => q.owner === 0).length, 1);
-  ev = run(g, LINK.reportEvery + 2); assert.ok(has(ev, 'squadLost', { squad: s.id })); assert.equal(view(g, 0).squads.filter((q) => q.owner === 0).length, 0);
+test('link: the boat always finds the squad, a newer order replaces the one under way; a squad that died out there is only missed at the next report, or when the boat arrives', () => {
+  const g = mk('wane', 'chord', [at(0, 'hulk', 40, 27, { linked: false }), at(1, 'piler', 86, 40)]), s = mine(g); run(g, 5); s.known.x = cell(70);
+  run(g, 1, [move(s, 60, 27)]); run(g, 30); const ev0 = run(g, 1, [{ p: 0, type: 'stance', squad: s.id, stance: 'preserve' }, move(s, 44, 27)]); assert.equal(ev0.filter((e) => e.type === 'orderSent').length, 2); assert.equal(g.flights.length, 2, 'one move and one stance'); run(g, 121); assert.equal(s.stance, 'preserve'); assert.ok(Math.abs(s.x - cell(44)) < 4 * C && s.x > cell(41), 'the second place, not the first');
+  run(g, 1, [{ p: 0, type: 'retreat', squad: s.id }]); for (const u of s.units) u.dmg = 1e6; let ev = run(g, 1); assert.ok(!view(g, 0).events.some((e) => e.type === 'squadLost')); assert.equal(view(g, 0).squads.filter((q) => q.owner === 0).length, 1); assert.ok(canDo(g, 0, move(s, 60, 27)).ok, 'nobody at home knows'); s.notify = g.tick + 200;
+  ev = run(g, 122); assert.ok(has(ev, 'courierLost')); ev = run(g, LINK.reportEvery + 2); assert.ok(has(ev, 'squadLost', { squad: s.id })); assert.equal(view(g, 0).squads.filter((q) => q.owner === 0).length, 0);
 });
 
 test('link: shooting a relay turns off everybody behind it', () => {
