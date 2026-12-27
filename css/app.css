@@ -200,3 +200,6 @@ html[lang=en] .cards .say{line-height:1.42;font-size:clamp(19px,5.3vh,28px)}
 .pressfree .press{left:auto;right:206px;margin:0;bottom:66px;width:112px;height:112px}.pressfree .press .in b{font-size:15px}.lefty .pressfree .press{right:auto;left:206px}
 .tab{min-width:44px}.tight .tab{padding:0 9px}
 .scene .radio,.pressing .radio{width:fit-content;background:rgba(8,7,10,.66);padding:7px 18px 8px}
+.gap{margin-left:auto}.purse+.gap{margin-left:0}
+.cards{background:none}.cards .bg{transition:opacity .9s}.cards .bg.gone{opacity:0}
+.drawered .radio{bottom:250px}.cards .say{text-shadow:0 1px 3px rgba(6,5,8,.95),0 0 16px rgba(6,5,8,.95),0 0 30px rgba(6,5,8,.8)}
