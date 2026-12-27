@@ -26,9 +26,9 @@ export const LEVELS = {
 // quota: mass it allows itself beyond what the others have. trust: how it reads the band (0 = the early end, 1 = the late end).
 // steal: how much it prefers what others are pulling to what lies about. shy: how much stronger it must be to stay in a fight. stand: at what share of its grip it makes the last stand.
 export const PERSONAS = {
-  greedy: { floor: 80, save: 25, quota: 99, trust: 0.8, bold: 1.2, from: 130, spite: 0.2, steal: 0, stand: 0.45 },   // builds first, and is dangerous late
-  careful: { floor: 150, save: 90, quota: 8, trust: 0.15, bold: 1, from: 75, spite: 0, steal: 0.2, stand: 0.6 },     // believes the early end of the band, throws stars out, finishes in good time
-  thief: { floor: 100, save: 45, quota: 10, trust: 0.5, bold: 0.95, from: 45, spite: 0.6, steal: 1, stand: 0.5 },    // lets others do the pulling and comes when the star is nearly in
+  greedy: { go: 40, nerve: 0.7, floor: 80, save: 25, quota: 99, trust: 0.8, bold: 1.2, from: 130, spite: 0.2, steal: 0, stand: 0.45 },   // builds first, and is dangerous late
+  careful: { go: 75, nerve: 1, floor: 150, save: 90, quota: 8, trust: 0.15, bold: 1, from: 75, spite: 0, steal: 0.2, stand: 0.6 },     // believes the early end of the band, throws stars out, finishes in good time
+  thief: { go: 55, nerve: 0.85, floor: 100, save: 45, quota: 10, trust: 0.5, bold: 0.95, from: 45, spite: 0.6, steal: 1, stand: 0.5 },    // lets others do the pulling and comes when the star is nearly in
 };
 // One idea each, for testing the rules. None may win more than 55 % against the four above.
 export const NASTY = {
@@ -178,6 +178,11 @@ export class Mind {
     // the last stand: while there are still stars to burn and somebody close enough to be hit by it
     if (me.canStand && !this.no.has('stand')) { const share = this.home.grip / this.home.gripMax, f = this.foeAt(this.home, 8, 120), o = this.ourAt(this.home, 9), line = this.level === 1 ? 0.25 : P.stand || 0.5; if (f > 150 && f > o * 1.2 && (share < line || this.home.slip) && this.mass >= 8) this.want(97, { type: 'stand' }); }
     if (this.v.canLeave && !me.leaveAt && this.level > 1 && !P.spite && !P.home && this.home.grip < this.home.gripMax * 0.35 && this.power < this.foePower() * 0.35 && !this.no.has('leave')) this.want(91, { type: 'leave', on: true });
+    // the band is closing and this will not be won in time: go while one still can, twenty seconds before nobody can. The other one has won then, but there is a record
+    if (this.v.canLeave && !me.leaveAt && this.level > 1 && !P.home && !this.no.has('leave') && r) {
+      const w = this.power / Math.max(1, this.foePower(r.owner)), g = (this.home.grip / this.home.gripMax) / Math.max(0.05, r.grip / r.gripMax), worse = w * Math.sqrt(g) < (P.nerve || 0.85);
+      if (worse && this.left < (P.go || 50) && this.left > 8 && !(r.grip < r.gripMax * 0.25)) this.want(92, { type: 'leave', on: true });
+    }
   }
   // how much we want to end it now: 0 not yet, 1 everything goes
   urge() { const { t, P, L } = this; if (P.home) return 0; if (t < sec(Math.max(P.from, L.from))) return 0; if (P.rush || (this.left < 200 && this.level > 1) || this.open()) return 1; return 0.5; }
