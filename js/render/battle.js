@@ -49,10 +49,10 @@ export class Battle {
       const c = own ? [0, 1, 2].map(i => mix(st.lampC[i], col[i], .75 * k)) : null, plain = nl++ >= maxL, e = R * big * 1.62, o = { seed: r.seed, spin: r.spin, vis: dim * mix(.25, 1, st.bodies.light(x, z, st.L)), hold: [...col, own && this.fac[s.by] === 'slow' ? .35 * k : 0] };
       if (s.kind === 'neutron') { st.body('neutron', x, 0, z, R * .30 * big, { ...o, heat: s.stale ? .25 : own ? .75 : .45, bend: 0 }); st.bend(x, 0, z, R * 1.35 * big, { k: 1.1 * dim, c: c || [.55, .7, 1.1], plain }); } else { st.body(s.kind === 'iron' ? 'black' : s.kind, x, 0, z, R * big, o); st.bend(x, 0, z, e, { k: (own ? 1.25 : .85) * dim, c, plain }); }
       if (s.state === 'winched') { // the rope: this one falls in, something else has to go out
-        const h = core.get(s.by), a = h ? Math.atan2(h.y / C - z, h.x / C - x) : 0, ca = Math.cos(a), sa = Math.sin(a); st.marks.d(DK.arc, x, z, e * 1.22, col, 1, s.progMax ? s.prog / s.progMax : 0);
+        const h = core.get(s.by), a = h ? Math.atan2(h.y / C - z, h.x / C - x) : 0, ca = Math.cos(a), sa = Math.sin(a); st.marks.d(DK.arc, x, z, e * 1.38, col, 1, s.progMax ? s.prog / s.progMax : 0);
         for (const q of v.squads) if (q.state === 'winch' && q.owner === s.by && Math.hypot(q.x / C - x, q.y / C - z) < 5) { const g = this.recs.get(q.id); for (const p of g ? g.ships.slice(0, 3) : []) { const d = Math.hypot(p.x - x, p.z - z) || 1; st.rope([p.x, .25, p.z], [x + (p.x - x) / d * R * .9, .1, z + (p.z - z) / d * R * .9], col, .75, .11); } }
         st.marks.b(BK.trail, [x + ca * e, 0, z + sa * e], [x + ca * (e + 2.6), 0, z + sa * (e + 2.6)], .10, col, .8, { p: 1, q: 0, min: 1.2 }); st.marks.b(BK.trail, [x - ca * e, 0, z - sa * e], [x - ca * (e + 7), 0, z - sa * (e + 7)], .05, [.5, .52, .6], .6, { p: 1, q: 0, min: 1 }); }
-      if (s.state === 'fling') { const p = s.progMax ? s.prog / s.progMax : .5, h = core.get(s.by); st.marks.d(DK.arc, x, z, e * 1.22, 0xffeccb, .9, p); if (h) st.rope([h.x / C, 0, h.y / C], [x, 0, z], 0xffeccb, .5 + p * .6, .12, 1 + p * 3); }
+      if (s.state === 'fling') { const p = s.progMax ? s.prog / s.progMax : .5, h = core.get(s.by); st.marks.d(DK.arc, x, z, e * 1.38, 0xffeccb, .9, p); if (h) st.rope([h.x / C, 0, h.y / C], [x, 0, z], 0xffeccb, .5 + p * .6, .12, 1 + p * 3); }
     }
   }
 
@@ -62,9 +62,9 @@ export class Battle {
       if (f === 'man') { st.body('white', x, -.35, z, R * .62, { seed: .31, spin: t * .03 }); st.ship('man_core', x, .05, z, R * .78, t * .04, { team: col, glow: 1, vis: 1 }); }
       else if (f === 'fall') { st.body('neutron', x, 0, z, R * .22, { heat: 1, spin: t, bend: 0 }); for (let i = 0; i < 5; i++) { const a = t * .5 + i * TAU / 5, q = R * (1.05 + .12 * Math.sin(t + i)); st.ship('fall_needle', x + Math.cos(a) * q, .1, z + Math.sin(a) * q, .4, a + Math.PI / 2, { team: col, seed: i, vis: 1 }); } }
       else { st.body('white', x, 0, z, R * .72, { seed: .62, spin: t * .03, hold: [...col, .55 + .45 * Math.sin(t * 1.1) ** 2] }); for (let i = 0; i < 7; i++) { const a = i * TAU / 7 + t * .03, q = R * (1.25 + .25 * H1(i)), P = [x + Math.cos(a) * q, .3 * H1(i, 2), z + Math.sin(a) * q]; st.mote(...P, .16, col, .4, t * .1, H1(i, 5)); st.thread([x, 0, z], P, col, .6, (t * .35 + i * .13) % 1.6, .08); } }
-      st.bend(x, 0, z, R * 1.62, { k: 1.8, c: col.map((q, i) => mix(st.lampC[i], q, .6)) }); st.marks.d(DK.arc, x, z, R * 1.95, col, .35 + .65 * g, g); if (g < .995) st.marks.d(DK.ring, x, z, R * 1.95, col, .4); this.labels.push({ key: 'grip', core: c.id, owner: c.owner, value: g, ...this.cam.toScreen(x, 0, z + R * 2) });
+      st.bend(x, 0, z, R * 1.62, { k: 1.8, c: col.map((q, i) => mix(st.lampC[i], q, .6)) }); st.marks.d(DK.arc, x, z, R * 2.3, col, .35 + .65 * g, g); if (g < .995) st.marks.d(DK.ring, x, z, R * 2.3, col, .4); this.labels.push({ key: 'grip', core: c.id, owner: c.owner, value: g, ...this.cam.toScreen(x, 0, z + R * 2.4) });
       for (const h of c.hooks || []) { const s = v.squads.find(q => q.id === h.squad), hc = this.col(h.owner); if (!s) continue; const a = Math.atan2(s.y / C - z, s.x / C - x), p = [x + Math.cos(a) * R * .9, .1, z + Math.sin(a) * R * .9], q = [s.x / C, .3, s.y / C]; if (h.on) { st.rope(q, p, hc, 1.2, .16, 2.2); st.marks.g(SK.glow, ...p, .8, hc, .9); } else { const k = h.progMax ? h.prog / h.progMax : .5; st.marks.b(BK.dash, q, [mix(q[0], p[0], k), .2, mix(q[2], p[2], k)], .06, hc, .9, { min: 1 }); } }
-      if (c.leaveAt) { const k = clamp(1 - (c.leaveAt - v.tick) / 400, 0, 1); st.marks.d(DK.arc, x, z, R * 2.5, 0xffeccb, .9, k); }
+      if (c.leaveAt) { const k = clamp(1 - (c.leaveAt - v.tick) / 400, 0, 1); st.marks.d(DK.arc, x, z, R * 2.7, 0xffeccb, .9, k); }
     }
   }
 
@@ -132,7 +132,7 @@ export class Battle {
     if (p.aim && p.aim.x !== undefined) { const a = p.aim; if (a.range && a.from) M.d(DK.dash, a.from.x / C, a.from.y / C, a.range / C, 0xdfe6f0, .6); M.d(DK.danger, a.x / C, a.y / C, (a.r || 1.2 * C) / C, a.ok === false ? off : a.hex ?? 0xffffff, 1, .5); }
     if (p.target) M.d(DK.select, p.target.x / C, p.target.y / C, (p.target.r || 1.6 * C) / C, m(p.target.matchup), 1); if (p.star !== undefined && p.star !== null) { const s = (v.stars || []).find(o => o.id === p.star); if (s) M.d(DK.select, s.x / C, s.y / C, s.r / C * 2.1, 0xffffff, 1); }
     if (p.ping) { const k = (v.tick - (p.ping.t0 ?? v.tick)) / 14; if (k <= 1) M.d(DK.shock, p.ping.x / C, p.ping.y / C, 1.8, p.ping.color || 0xffffff, 1, clamp(k, 0, 1)); }
-    for (const id of sel(p)) { const s = v.squads.find(o => o.id === id), g = this.recs.get(id); if (!s || !g) continue; M.d(DK.select, g.x, g.z, (g.rad || 1.5) + .15, 0xffffff, .85); if (p.range !== false && RANGE[s.unit]) M.d(DK.dash, g.x, g.z, RANGE[s.unit] + .5, this.hex(s.owner), .38); if (s.order && s.order.x !== undefined && !(p.lines && p.lines.length)) M.b(BK.dash, [g.x, .05, g.z], [s.order.x / C, .05, s.order.y / C], .05, this.hex(s.owner), .7, { ...O, min: 1 }); }
+    for (const id of sel(p)) { const s = v.squads.find(o => o.id === id), g = this.recs.get(id); if (!s || !g) continue; M.d(DK.select, g.x, g.z, (g.rad || 1.5) + .15, 0xffffff, .42); if (p.range !== false && RANGE[s.unit]) M.d(DK.dash, g.x, g.z, RANGE[s.unit] + .5, this.hex(s.owner), .38); if (s.order && s.order.x !== undefined && !(p.lines && p.lines.length)) M.b(BK.dash, [g.x, .05, g.z], [s.order.x / C, .05, s.order.y / C], .05, this.hex(s.owner), .7, { ...O, min: 1 }); }
   }
 
   // ---------------------------------------------------------------- events
