@@ -36,8 +36,12 @@ export const CORE = {
 export const SLIP = { r: D(10), odds: 3, after: S(6), times: 3 };
 // The last stand, once a match, open below `grip` percent: all one's stars are let go at once. For every `mass` of them a squad stands up, everybody strikes harder for `time`, all hooks are torn off, and the stars going out hit every besieger within `blowR` with `blow` for each mass.
 export const STAND = { grip: 70, mass: 4, most: 6, blow: 8, blowMax: 200, blowR: D(7), dmg: 140, time: S(25), free: S(8) };
+// The pledge, once a match: from `from` pulled mass on, one star of `mass` or more. It keeps its room and its grip, pays nothing any more and can never be thrown out; it is torn off last, and with it the road is lost.
+// double: an order to go carries a second standing order. twin: two thoughts at once, circles of `circle` at most. again: thrown again right after a landing, once in `again` for a squad
+export const PLEDGE = { from: 12, mass: 4, roads: { man: ['double'], slow: ['twin'], fall: ['again'] }, circle: D(6), again: S(20) };
 export const LEAVE = { from: S(300), time: S(20), again: S(10) };
-export const REPAIR = { calm: S(8), core: D(8), near: D(5), pct: 12, home: 1 }; // home: this many thousandths more for each mass pulled in // thousandths of full health per s
+// refit: hurt squads in the circle of their own core get new ships for money, by themselves: thousandths of a full squad per s, at `price` percent of what they cost new; `siege` percent as fast while a foe stands within 10 cells of the core
+export const REPAIR = { refit: 60, price: 50, siege: 33, calm: S(8), core: D(8), near: D(5), pct: 12, home: 1 }; // home: this many thousandths more for each mass pulled in // thousandths of full health per s
 export const MATCHUP = 125;               // fast > far > heavy > fast
 export const BEATS = { fast: 'far', far: 'heavy', heavy: 'fast', special: '', flag: '' };
 
@@ -53,10 +57,10 @@ export const UNITS = {
   bulk: u('slow', 'heavy', 'bulk', { cost: 130, n: 2, hp: 430, dmg: 34, cd: 28, range: D(3.5), speed: V(2.1), time: S(13) }),
   spine: u('slow', 'far', 'spine', { cost: 110, n: 3, hp: 145, dmg: 30, cd: 44, range: D(5.5), speed: V(2.4), time: S(11) }),
   root: u('slow', 'special', 'root', { cost: 100, n: 1, hp: 560, dmg: 14, cd: 24, range: D(4), speed: V(2.4), time: S(10) }),
-  shard: u('fall', 'fast', 'shard', { cost: 85, n: 7, hp: 68, dmg: 7, cd: 21, range: D(3), speed: V(1), time: S(8), blast: 133 }),
-  stone: u('fall', 'heavy', 'stone', { cost: 130, n: 3, hp: 260, dmg: 18, cd: 25, range: D(3.5), speed: V(1), time: S(13), blast: 168 }),
-  needle: u('fall', 'far', 'needle', { cost: 110, n: 3, hp: 135, dmg: 26, cd: 40, range: D(5.5), speed: V(1), time: S(11), blast: 150 }),
-  anchor: u('fall', 'special', 'anchor', { cost: 100, n: 1, hp: 480, dmg: 12, cd: 24, range: D(4), speed: V(1), time: S(10), blast: 84 }),
+  shard: u('fall', 'fast', 'shard', { cost: 85, n: 7, hp: 68, dmg: 7, cd: 21, range: D(3), speed: V(1), time: S(8), blast: 200 }),
+  stone: u('fall', 'heavy', 'stone', { cost: 130, n: 3, hp: 260, dmg: 18, cd: 25, range: D(3.5), speed: V(1), time: S(13), blast: 252 }),
+  needle: u('fall', 'far', 'needle', { cost: 110, n: 3, hp: 135, dmg: 26, cd: 40, range: D(5.5), speed: V(1), time: S(11), blast: 225 }),
+  anchor: u('fall', 'special', 'anchor', { cost: 100, n: 1, hp: 480, dmg: 12, cd: 24, range: D(4), speed: V(1), time: S(10), blast: 126 }),
 };
 export const ROSTER = {
   man: ['picket', 'frigate', 'lancer', 'tug'], slow: ['mote', 'bulk', 'spine', 'root'], fall: ['shard', 'stone', 'needle', 'anchor'],
@@ -74,9 +78,10 @@ export const LAMP = { near: D(9), r: D(14), time: S(60), cd: S(90), need: 2, ran
 export const FLAG = { board: S(3), silent: S(3) };
 // act 'hold' = stay behind: the squads in the circle become a part of their own, on purpose. It guards the place against everybody but the Slow, obeys nobody, still takes room in the army,
 // and cannot be taken back before `stay` is over
-export const MIND = { stay: S(60), link: D(8), root: D(14), cut: S(12), weak: S(8), back: S(5), backR: D(6), sync: 3, syncDmg: 130, strike: 27, strikeReach: D(3), strikeR: D(2.5), strikeCd: S(12), close: S(6), closeArmour: 60, slowR: D(4), slowPct: 65 }; // strike: tenths of a volley
+// share: percent of a landing's blow that a squad takes which is tied to two others of its own
+export const MIND = { share: 50, stay: S(60), link: D(8), root: D(14), cut: S(12), weak: S(4), back: S(5), backR: D(6), sync: 3, syncDmg: 130, strike: 27, strikeReach: D(3), strikeR: D(2.5), strikeCd: S(12), close: S(6), closeArmour: 60, slowR: D(4), slowPct: 65 }; // strike: tenths of a volley
 // reach: no throw goes further. From core to core it takes a stop on the way, in sight, at the start of a match
 // feed: the Falling live on what drops: landing beside a dead star (or at home) gives back this many percent of full health, twice that at a heavy one; less after a short fall
 export const THROW = { min: V(4), max: V(8), reach: D(52), minTicks: S(2.5), maxTicks: S(12), rest: S(5), r: D(3), full: S(5), wind: S(1), more: [100, 150, 200], feed: 10, feedR: D(4), holdT: S(8), holdR: D(4), g: 170000, soft: D(2) * D(2) };
-export const UNIT_FX = { screen: 1, armour: 2, slowed: 4, pincer: 8, thinking: 16, lit: 32, sync: 64, stand: 128 };
+export const UNIT_FX = { screen: 1, armour: 2, slowed: 4, pincer: 8, thinking: 16, lit: 32, sync: 64, stand: 128, refit: 256 };
 export const STALE = S(15);

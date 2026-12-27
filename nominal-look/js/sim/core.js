@@ -29,7 +29,7 @@ export function driftAll(g) {
   for (const c of g.cores) at(c);
   for (const z of g.zones) at(z);
   for (const z of g.thoughts) at(z);
-  for (const pl of g.players) { at(pl.rally); at(pl.mid); if (pl.rallyNext) at(pl.rallyNext.at); if (pl.will) { at(pl.will); pl.will.tx = f(pl.will.tx); pl.will.ty = f(pl.will.ty); } for (const q of pl.pulled) if (q.at) { q.tx = f(q.tx); q.ty = f(q.ty); } }
+  for (const pl of g.players) { at(pl.rally); at(pl.mid); if (pl.rallyNext) at(pl.rallyNext.at); for (const w of [pl.will, pl.will2]) if (w) { at(w); w.tx = f(w.tx); w.ty = f(w.ty); } for (const q of pl.pulled) if (q.at) { q.tx = f(q.tx); q.ty = f(q.ty); } }
   for (const q of g.flights) if (q.cmd.x !== undefined && q.cmd.type === 'move') at(q.cmd);
 }
 // ---- events. how: a player number = told at once; 'at' = by light to whoever looks there; 'all' = bright, by light to everybody
@@ -49,7 +49,7 @@ export const hpMaxOf = (s) => UNITS[s.unit].hp * UNITS[s.unit].n;
 export function spawnSquad(g, p, unit, x, y, o = {}) {
   const U = UNITS[unit], own = g.players[p], id = own ? ++own.seq * 4 + p : ++g.seq * 4 + 3, dx = -x, dy = -y;
   const s = { id, p, unit, n: o.n || U.n, hp: (o.n || U.n) * U.hp, x, y, face: face32(dx, dy), ord: null, then: 'fight', home: { x, y }, st: 'idle', tgt: 0, cd: 0, abAt: 0, star: 0,
-    screen: 0, pin: 0, side: 0, ax: 0, ay: 0, met: [], sync: 0, close: 0, slow: 0, held: 0, hurtT: -1000, hurtBy: -1, cutT: 0, backT: 0, trig: 0, chargeAt: 0, care: true, sick: false, fly: null, moved: 0, dead: false, keep: false };
+    screen: 0, pin: 0, side: 0, ax: 0, ay: 0, met: [], sync: 0, close: 0, slow: 0, held: 0, hurtT: -1000, hurtBy: -1, cutT: 0, backT: 0, trig: 0, then2: '', hp0: 0, againAt: 0, chargeAt: 0, care: true, sick: false, bid: false, fly: null, moved: 0, dead: false, keep: false };
   if (o.then) s.then = o.then;
   g.squads.push(s); g._sq.set(id, s);
   return s;
@@ -82,7 +82,8 @@ export function kill(g, s, by = -1, quiet = false) {
 export const linesOf = (pl) => WINCH.lines.filter((m) => massOf(pl) >= m).length;
 export const massOf = (pl) => pl.pulled.reduce((a, q) => a + q.mass, 0);
 export const powerOf = (g, p) => { let a = 0; for (const s of g.squads) if (s.p === p && !s.dead) { const U = UNITS[s.unit]; a += idiv(U.cost * s.hp, U.hp * U.n); } return a; };
-export const costOf = (g, p) => { let a = 0; for (const s of g.squads) if ((s.p === p || (s.p === STRAY && s.from === p)) && !s.dead && s.unit !== 'flagship') a += UNITS[s.unit].cost; for (const q of g.players[p].queue) a += UNITS[q.unit].cost; return a; };
+export const liveCost = (unit, n) => idiv(UNITS[unit].cost * n, UNITS[unit].n); // only ships that live take room
+export const costOf = (g, p) => { let a = 0; for (const s of g.squads) if ((s.p === p || (s.p === STRAY && s.from === p)) && !s.dead && s.unit !== 'flagship') a += liveCost(s.unit, s.n); for (const q of g.players[p].queue) a += UNITS[q.unit].cost; return a; };
 export function thin(t) { // percent of the grip that is left at this time
   const T = CORE.thin, P = CORE.thinTo; let i = T.length - 1; // any number of steps
   if (t <= T[0]) return P[0]; if (t >= T[i]) return P[i];

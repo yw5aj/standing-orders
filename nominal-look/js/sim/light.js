@@ -46,11 +46,15 @@ export function trailAt(g, id, k, eye) {
   const j = (k - 1 & LONG - 1) * W, d = gap(o, eye), was = Math.sqrt((a[j] - eye.x) ** 2 + (a[j + 1] - eye.y) ** 2), f = Math.max(0, Math.min(256, Math.floor(256 * ((g.tick - k) * LIGHT - d) / Math.max(1, LIGHT + d - was))));
   o.x = a[j] + Math.round((o.x - a[j]) * f / 256); o.y = a[j + 1] + Math.round((o.y - a[j + 1]) * f / 256); return o;
 }
-export function glide(g) { // every tick: what a player has in sight moves on to the newest light
+export function wander(g) { // before anybody looks
   for (const pl of g.players) {
     if (pl.faction === 'slow') { // the middle of a body does not leap when a limb is lost: it wanders there, at half the speed of light at most, so that nobody ever sees time run backwards
       const m = middle(g, pl), at = pl.mid || (pl.mid = { x: m.x, y: m.y }), d = gap(m, at), k = d > LIGHT / 2 ? LIGHT / 2 / d : 1; at.x += Math.round((m.x - at.x) * k); at.y += Math.round((m.y - at.y) * k);
     }
+  }
+}
+export function glide(g) { // every tick: what a player has in sight moves on to the newest light
+  for (const pl of g.players) {
     const eye = eyeOf(g, pl.i), k = pl.know;
     for (const id in k.squads) { const q = k.squads[id]; if (!q.vis) continue; const n = newest(g, +id, q.t - 1, eye); if (n < 0) continue; const p = trailAt(g, +id, n, eye); q.t = n; q.x = p.x; q.y = p.y; q.hp = p.v; q.n = p.n; q.face = p.face; }
     for (const w of g.stars) { const m = k.seen[w.id]; if (!m || !m.vis || k.in[w.id]) continue; const n = newest(g, w.id, m.t - 1, eye); if (n < 0) continue; const p = trailAt(g, w.id, n, eye); m.t = n; m.x = p.x; m.y = p.y; m.prog = p.v; }
@@ -59,10 +63,10 @@ export function glide(g) { // every tick: what a player has in sight moves on to
 export function record(g, t = g.tick) {
   for (const s of g.squads) {
     if (s.dead) { if (!s.gone) { s.gone = true; put(g, s.id, { t, x: s.x, y: s.y, dead: true, p: s.p, m: maskAt(g, s.x, s.y, s.p) }); } continue; }
-    const fury = g.players[s.p] && g.players[s.p].fury > g.tick; const fx = (fury ? 128 : 0) | (s.screen > g.tick ? 1 : 0) | (s.close > g.tick ? 2 : 0) | (s.slow > g.tick || s.held > g.tick ? 4 : 0) | (s.pin > g.tick ? 8 : 0) | (s.think ? 16 : 0) | (lit(g, s) ? 32 : 0) | (s.sync > g.tick ? 64 : 0);
+    const fury = g.players[s.p] && g.players[s.p].fury > g.tick; const fx = (fury ? 128 : 0) | (s.screen > g.tick ? 1 : 0) | (s.close > g.tick ? 2 : 0) | (s.slow > g.tick || s.held > g.tick ? 4 : 0) | (s.pin > g.tick ? 8 : 0) | (s.think ? 16 : 0) | (lit(g, s) ? 32 : 0) | (s.sync > g.tick ? 64 : 0) | (s.fit > g.tick ? 256 : 0);
     const c = s.fly || s.x * s.x + s.y * s.y < LAMP.near * LAMP.near ? 7 : 0; // whoever falls glows, and under the lamp everybody sees you
     put(g, s.id, { t, p: s.p, unit: s.unit, n: s.n, hp: s.hp, x: s.x, y: s.y, face: s.face, st: s.fly ? 'fly' : s.st, fx, fly: s.fly ? { vx: s.fly.vx, vy: s.fly.vy, t0: s.fly.t0, t1: s.fly.t1 } : null, m: maskAt(g, s.x, s.y, s.p) | (s.from !== undefined && s.p === 3 ? 0 : 0) | (s.lent !== undefined ? 1 << s.lent : 0) | c,
-      ord: s.ord ? { type: s.ord.type, x: s.ord.x, y: s.ord.y, star: s.ord.star || 0 } : null, then: s.then, star: s.star, abAt: s.abAt, chargeAt: s.chargeAt, landAt: s.landAt, care: s.care, cutT: s.cutT });
+      ord: s.ord ? { type: s.ord.type, x: s.ord.x, y: s.ord.y, star: s.ord.star || 0 } : null, then: s.then, star: s.star, abAt: s.abAt, chargeAt: s.chargeAt, landAt: s.landAt, care: s.care, cutT: s.cutT, then2: s.then2, againAt: s.againAt });
   }
   for (const s of g.stars) {
     if (s.st === 'gone') { if (!s.told) { s.told = true; put(g, s.id, { t, x: s.x, y: s.y, st: 'gone', m: 7 }); } continue; }
@@ -83,7 +87,7 @@ export function look(g) { // what each player has seen by now; only this writes 
   for (const pl of g.players) {
     const eye = eyeOf(g, pl.i), k = pl.know, bit = 1 << pl.i;
     for (const w of g.stars) { if (k.in[w.id]) continue; const s = seenAt(g, w.id, eye); if (k.seen[w.id]) k.seen[w.id].vis = !!(s && s.m & bit && s.st !== 'gone'); if (s && s.m & bit && s.st !== 'gone') { const m = k.seen[w.id] || (k.seen[w.id] = { t: -1, prog: 0, vis: true }); if (s.st === 'falling') { m.tx = s.tx; m.ty = s.ty; } if (s.t > (m.at || -999)) { m.at = s.t; m.st = s.st; m.by = s.by; m.on = !!s.on; } if (s.t < m.t) continue; m.t = s.t; m.x = s.x; m.y = s.y; m.prog = s.prog || 0; } }
-    for (const s of g.squads) { const a = seenAt(g, s.id, eye); if (!a) continue; const vis = !!(a.m & bit), old = k.squads[s.id]; if (a.dead && vis) { delete k.squads[s.id]; continue; } if (vis) { const ahead = old && old.vis && old.t > a.t && reached(g, old, eye, old.t); k.squads[s.id] = { ...a, vis: true }; if (ahead) { const q = k.squads[s.id]; q.t = old.t; q.x = old.x; q.y = old.y; q.hp = old.hp; q.n = old.n; q.face = old.face; } } else if (old) { old.vis = false; if (g.tick - old.t > GHOST) delete k.squads[s.id]; } }
+    for (const s of g.squads) { const a = seenAt(g, s.id, eye); if (!a) continue; const vis = !!(a.m & bit), old = k.squads[s.id]; if (a.dead && vis) { delete k.squads[s.id]; continue; } if (vis) { const ahead = old && old.vis && old.t > a.t && reached(g, old, eye, old.t - 1); k.squads[s.id] = { ...a, vis: true }; if (ahead) { const q = k.squads[s.id]; q.t = old.t; q.x = old.x; q.y = old.y; q.hp = old.hp; q.n = old.n; q.face = old.face; } } else if (old) { old.vis = false; if (g.tick - old.t > GHOST) delete k.squads[s.id]; } }
     for (const id in k.sent) { const m = k.seen[id], q = k.sent[id]; if (!m || k.in[id] || (m.by === pl.i && m.on && m.t >= q.t) || (g.tick - q.t > 200 && !g.flights.some((f) => f.p === pl.i && f.cmd.star === +id) && !(k.squads[q.sq] && k.squads[q.sq].ord && k.squads[q.sq].ord.star === +id))) delete k.sent[id]; }
     pl.rings = pl.rings.filter((r) => { const s = k.squads[r.squad]; const q = squadOf(g, r.squad); return s && ((q && q.far && g.tick < r.t0 + q.far) || !reached(g, r, s, r.t0)); });
   }
@@ -106,11 +110,14 @@ function learn(g, p, e) { // what a player now knows for good, and what is paid 
   if (e.type === 'cutOff' && e.owner === p) k.apart[e.squad] = e.unit; if ((e.type === 'tookBack' && e.owner === p) || e.type === 'apartLost') delete k.apart[e.squad]; // they still take room in the army, seen or not
   if (e.type === 'stand') { k.stood[e.owner] = 1; pl.fresh = true; }
   if (e.type === 'coreOut') { k.log.push({ t: e.tick, dm: -e.mass }); k.out[e.owner] = 1; k.stars[e.owner] = []; if (e.owner === p) pl.flings = {}; pl.fresh = true; }
+  if (e.type === 'pledge') k.pledge[e.star] = e.owner; if (e.type === 'road') { k.road = e.road; k.sworn = 1; }
+  if ((e.type === 'starTorn' || e.type === 'starOut') && k.pledge[e.star] !== undefined) { delete k.pledge[e.star]; if (e.owner === p) k.road = ''; }
   if (e.type === 'truce') k.truce[e.owner] = e.on ? 1 : 0;
   if (e.type === 'reward' && e.to === p) pl.money += e.pay;
 }
 function soon(g, pl, dm) { const G = pl.guess; if (!G) return; const rest = Math.max(0, G.at - g.tick), m = Math.max(1, G.mass); pl.sooner = Math.max(0, pl.sooner + Math.round(rest * (dm > 0 ? 1 - Math.sqrt(m / (m + dm)) : Math.sqrt(m / Math.max(1, m + dm)) * -1 + 1))); } // out of his own guess, never out of the true door
 export function ownMass(g, p) { const k = g.players[p].know, L = k.stars[p]; let n = 0; for (let i = 0; i < L.length; i++) n = (n * 31 + L[i]) | 0; if (k._key !== n || k._len !== L.length) { k._key = n; k._len = L.length; k._mass = massOfIds(g, L); } return k._mass; }
+export const pledgedMass = (g, p) => { const k = g.players[p].know; let a = 0; for (const id in k.pledge) if (k.pledge[id] === p) a += starOf(g, id).mass; return a; };
 export const massOfIds = (g, L) => { let a = 0; for (const id of L) a += starOf(g, id).mass; return a; }; // of what he knows to have
 // ---- orders
 export function etaTo(g, p, s, eye = null) { // to where he believes the squad to be

@@ -1,6 +1,6 @@
 // What a squad does by itself, every tick: see, decide by its standing order, march, shoot.
-import { AUTO, SCREEN, STAND, UNITS, C, ORDER, CORE, WINCH, REPAIR, MIND, STRAY, THROW, LAMP, D, S, BEATS } from './data.js';
-import { squadOf, starOf, near, hostile, emit, hurt, hpMaxOf, massOf, dist, d2, idiv, face32, fac } from './core.js';
+import { ECON, AUTO, SCREEN, STAND, UNITS, C, ORDER, CORE, WINCH, REPAIR, MIND, STRAY, THROW, LAMP, D, S, BEATS } from './data.js';
+import { costOf, squadOf, starOf, near, hostile, emit, hurt, hpMaxOf, massOf, dist, d2, idiv, face32, fac } from './core.js';
 import { eyeOf } from './light.js';
 import { giveBack } from './stars.js';
 import { aim, launch, skyOf } from './throw.js';
@@ -60,6 +60,11 @@ function standing(g, s, t) { // the standing order goes off
   if (s.then === 'back') { const e = eyeOf(g, s.p), dx = e.x - s.x, dy = e.y - s.y, d = Math.max(1, dist(e.x, e.y, s.x, s.y)); const run = Math.min(d, ORDER.back); s.ord = { type: 'back', x: s.x + idiv(dx * run, d), y: s.y + idiv(dy * run, d) }; }
   if (s.then === 'hold') s.ord = { type: 'hold', x: s.x, y: s.y };
 }
+// a second standing order (the road `double`) takes over when the first is done: back and ignore when they have got there, the others when half of what the squad had is gone
+function second(g, s) {
+  s.then = s.then2; s.then2 = ''; s.trig = 0; s.met = []; s.home = { x: s.x, y: s.y }; s.ord = null; emit(g, 'standing', { squad: s.id, then: s.then, second: true, target: s.tgt, x: s.x, y: s.y }, { p: s.p });
+  if (s.then === 'back' || s.then === 'hold') { const then = s.then; standing(g, s, { id: s.tgt }); s.then = then; }
+}
 export function hookCore(g, s) { for (const c of g.cores) if (!c.out && hostile(g, s.p, c.p) && near(c, s, CORE.hookR)) return c; return null; }
 export function updateSquads(g) {
   const t = g.tick;
@@ -68,6 +73,7 @@ export function updateSquads(g) {
     if (s.asleep) { s.st = 'idle'; continue; }
     if (s.unit === 'frigate' && s.p < 3 && t >= s.abAt && t - s.hurtT < 5 && s.hp * 100 < hpMaxOf(s) * AUTO.screen) screenUp(g, s);
     if (s.care && t % 10 === s.id % 10 && s.p < 3 && !s.ai) care(g, s);
+    if (s.then2 && s.then !== 'back' && s.then !== 'ignore' && s.hp * 2 < s.hp0 && !(s.ord && s.ord.type === 'back')) second(g, s);
     const U = UNITS[s.unit], slow = U.faction === 'slow', o = s.ord;
     if (s.met.length && (t + s.id) % 5 === 0) s.met = s.met.filter((id) => { const q = squadOf(g, id); return q && enemy(g, s, q) && near(q, s, contact(g, s) + D(1)); });
     if ((t + s.id) % 5 === 0 || (s.tgt && (!squadOf(g, s.tgt) || squadOf(g, s.tgt).dead))) { const e = foes(g, s, s.unit === 'needle' || U.cls === 'far' ? Math.max(U.sight, rangeOf(g, s)) : U.sight); s.tgt = e ? e.id : 0; if (!e && s.trig && t - s.trig > 40) s.trig = 0; }
@@ -75,7 +81,7 @@ export function updateSquads(g) {
     s.st = 'idle';
     if (s.close > t) { if (o && o.type === 'close') { if (step(g, s, o.x, o.y, 130)) s.ord = null; s.st = 'move'; } continue; }
     if (o && o.type === 'close') s.ord = null;
-    if (o && o.type === 'back') { s.st = 'back'; if (step(g, s, o.x, o.y, 110)) { s.ord = null; s.home = { x: s.x, y: s.y }; s.trig = t; } continue; }
+    if (o && o.type === 'back') { s.st = 'back'; if (step(g, s, o.x, o.y, 110)) { s.ord = null; s.home = { x: s.x, y: s.y }; s.trig = t; if (s.then2 && s.then === 'back' && !s.sick) second(g, s); } continue; }
     if (o && o.type === 'winch') {
       const w = starOf(g, o.star), q = w && w.sq && w.sq !== s.id ? squadOf(g, w.sq) : null;
       if (!w || (w.st !== 'free' && w.st !== 'winched') || (q && !hostile(g, s.p, q.p))) { // somebody was quicker: go there all the same, and hold the place
@@ -106,7 +112,7 @@ export function updateSquads(g) {
         const reach = ORDER.chase; // the leash moves on with the march: from where it saw them
         if (dist(e.x, e.y, s.home.x, s.home.y) <= reach + rangeOf(g, s)) { attack(g, s, e); continue; }
       }
-      s.st = 'move'; if (step(g, s, o.x, o.y)) { s.ord = o.stay ? { type: 'hold', x: s.x, y: s.y } : null; s.home = { x: s.x, y: s.y }; s.trig = 0; if (!wary(s)) s.met = []; }
+      s.st = 'move'; if (step(g, s, o.x, o.y)) { s.ord = o.stay ? { type: 'hold', x: s.x, y: s.y } : null; s.home = { x: s.x, y: s.y }; s.trig = 0; if (!wary(s)) s.met = []; if (s.then2 && s.then === 'ignore') second(g, s); }
       continue;
     }
     if (o && o.type === 'hold') { s.st = 'hold'; if (e) { const d = dist(s.x, s.y, e.x, e.y), r = rangeOf(g, s); if (d <= r) fire(g, s, e); else if (dist(o.x, o.y, e.x, e.y) <= r + ORDER.holdR && !s.keep) step(g, s, e.x, e.y); else if (!near(s, o, 40)) step(g, s, o.x, o.y); } else if (!near(s, o, 40)) step(g, s, o.x, o.y); continue; }
@@ -143,9 +149,14 @@ function apart(g) { // nobody stands in one point
   for (let i = 0; i < L.length; i++) { const a = L[i]; if (a.dead || a.fly) continue; for (let j = i + 1; j < L.length; j++) { const b = L[j]; if (b.dead || b.fly) continue; const dx = b.x - a.x, dy = b.y - a.y; if (dx > R || dx < -R || dy > R || dy < -R) continue; const d = dx * dx + dy * dy; if (d >= R * R) continue; const q = Math.sqrt(d) || 1, f = Math.min(12, (R - q) / 6), ux = d ? dx / q : (a.id & 1 ? 1 : -1), uy = d ? dy / q : 0; const mx = Math.round(ux * f), my = Math.round(uy * f); if (!a.star && a.st !== 'winch') { a.x -= mx; a.y -= my; } if (!b.star && b.st !== 'winch') { b.x += mx; b.y += my; } } }
 }
 export function screenUp(g, s) { s.screen = g.tick + SCREEN.time; s.abAt = g.tick + SCREEN.cd; emit(g, 'screen', { squad: s.id, owner: s.p, x: s.x, y: s.y }); }
+function homeward(g, s, c) { // the Falling throw themselves home, with a stop on the way if it is too far for one throw
+  const pl = g.players[s.p], R = Math.max(1, Math.sqrt(c.x * c.x + c.y * c.y)), x = c.x - c.x / R * D(3) + (s.id % 5 - 2) * 300, y = c.y - c.y / R * D(3) + (s.id % 3 - 1) * 400, d = dist(s.x, s.y, x, y), k = Math.min(1, (THROW.reach - D(2)) / Math.max(1, d)), a = aim(skyOf(g, pl, s.id, s), { squad: s.id, x: Math.round(s.x + (x - s.x) * k), y: Math.round(s.y + (y - s.y) * k) });
+  if (!a) return; if (s.ord && s.ord.paid) { giveBack(g, s, s.ord.paid, s.p); s.ord.paid = 0; } if (!s.sick) emit(g, 'standing', { squad: s.id, then: 'care', target: s.tgt, x: s.x, y: s.y }, { p: s.p }); s.sick = true; launch(g, s, a);
+}
 function care(g, s) { // the hurt go home by themselves and come back when they are well
-  const c = g.cores[s.p], U = UNITS[s.unit]; if (c.out || U.faction === 'fall' || U.cls === 'flag' || near(c, s, CORE.home)) { if (s.sick && s.hp * 100 >= hpMaxOf(s) * AUTO.well) { s.sick = false; if (!s.ord) toRally(g, s); } return; }
-  if (s.sick || s.keep || s.hp * 100 >= hpMaxOf(s) * AUTO.low || (s.ord && s.ord.type === 'winch' && !s.tgt)) return;
+  const c = g.cores[s.p], U = UNITS[s.unit]; if (s.hp * 100 >= hpMaxOf(s) * AUTO.well) s.bid = false; if (c.out || U.cls === 'flag' || near(c, s, CORE.home)) { if (s.sick && s.hp * 100 >= hpMaxOf(s) * AUTO.well) { s.sick = false; if (!s.ord) toRally(g, s); } return; }
+  if (U.faction === 'fall') { if (!s.bid && !s.keep && (s.sick || s.hp * 100 < hpMaxOf(s) * AUTO.low) && !(s.ord && s.ord.type === 'winch' && !s.tgt) && (s.landAt || -999) + THROW.rest <= g.tick) homeward(g, s, c); return; }
+  if (s.bid || s.sick || s.keep || s.hp * 100 >= hpMaxOf(s) * AUTO.low || (s.ord && s.ord.type === 'winch' && !s.tgt)) return;
   if (s.ord && s.ord.paid) { giveBack(g, s, s.ord.paid, s.p); s.ord.paid = 0; } s.sick = true; s.star = 0; const R = Math.max(1, Math.sqrt(c.x * c.x + c.y * c.y)); s.ord = { type: 'back', x: Math.round(c.x - c.x / R * D(3) + (s.id % 5 - 2) * 300), y: Math.round(c.y - c.y / R * D(3) + (s.id % 3 - 1) * 400) }; emit(g, 'standing', { squad: s.id, then: 'care', target: s.tgt, x: s.x, y: s.y }, { p: s.p });
 }
 export function toRally(g, s) { // where new and mended squads gather
@@ -162,7 +173,11 @@ export function repair(g) { // once a second
     const M = hpMaxOf(s); if (s.dead || s.fly || s.hp >= M || g.tick - s.hurtT < REPAIR.calm) continue;
     const c = g.cores[s.p]; let ok = c && !c.out && near(c, s, REPAIR.core); const pct = REPAIR.pct + (ok ? REPAIR.home * massOf(g.players[s.p]) : 0);
     if (!ok) for (const q of g.squads) if (q.p === s.p && !q.dead && !q.fly && q !== s && (q.unit === 'tug' || q.unit === 'root') && near(q, s, REPAIR.near)) { ok = true; break; }
-    if (!ok) continue;
-    s.hp = Math.min(M, s.hp + idiv(M * pct, 1000)); s.n = Math.min(UNITS[s.unit].n, idiv(s.hp + UNITS[s.unit].hp - 1, UNITS[s.unit].hp));
+    if (!ok) continue; let add = idiv(M * pct, 1000); const pl = g.players[s.p], U = UNITS[s.unit];
+    if (g.opt.buy && pl && !pl.gone && near(c, s, REPAIR.core)) { // new ships for money, as long as there is room for them
+      const k = idiv(REPAIR.refit * (c.siege ? REPAIR.siege : 100), 100), more = Math.min(idiv(M * k, 1000), M - s.hp - add), n = idiv(s.hp + add + more + U.hp - 1, U.hp) - s.n, bill = more > 0 ? Math.ceil(U.cost * REPAIR.price * more / M) : 0;
+      if (more > 0 && pl.money >= bill && (n <= 0 || s.unit === 'flagship' || costOf(g, s.p) + idiv(U.cost * n, U.n) <= ECON.cap + pl.capPlus + WINCH.cap * massOf(pl))) { pl.money -= bill; add += more; s.fit = g.tick + 25; }
+    }
+    s.hp = Math.min(M, s.hp + add); s.n = Math.min(UNITS[s.unit].n, idiv(s.hp + UNITS[s.unit].hp - 1, UNITS[s.unit].hp));
   }
 }
