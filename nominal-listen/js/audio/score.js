@@ -92,7 +92,7 @@ export const SETS = { title, man, slow, fall, tone };
 export const LAST = ['slow/bed', 'fall/bed'];
 
 // ---------------------------------------------------------------- one-off pieces
-const once = (bpm, beats, notes, o = {}) => ({ bpm, beats, loop: false, wet: 0.55, notes, ...o });
+const once = (bpm, beats, notes, o = {}) => ({ bpm, beats, loop: false, rate: 12000, wet: 0.55, notes, ...o });
 const swell = (t, c, len, v, o = {}) => c.map((m, k) => N('reed', t, m, len, v * (k ? 0.85 : 1), { swell: 0.4, dark: 1500, pan: k * 0.4 - 0.5, send: 0.45, ...o }));
 export const PIECES = {
   // 一切正常. A key goes down, four notes, the key comes up. Every mission begins with it; the outpost hears the same recording, slower.

@@ -9,6 +9,7 @@
 //   audio.scene('title'|'match'|'win'|'lose'|'outside'|'silence', {faction, mission});  // optional: setMood starts a match and gameOver ends it by themselves
 //   audio.report({day, outside});           // 一切正常. Inside it is always the same recording. outside: as the outpost hears it, sent on that day (3100.5 is allowed):
 //                                           // lower and slower by js/sim/fall.js; a new one fades the one before. -> {day, stretch, seconds} or null (it never arrives)
+//   audio.report({day, lifted: true});      // the last one, brought back up by an instrument: thin, but one can tell who it is
 //   audio.outside([[seconds, day]...]);     // the whole ending in one call, default times in OUTSIDE below; gives back the plan, so that the cards can follow it
 //   audio.letter({day});                    // Luo Ying's greeting, written on her day `day`: it arrives inside a little sharp and a little fast
 //   audio.cue(name);                        // any piece or effect by name: 'crossings' (the chart after the last mission), 'lamp' (the outpost lights one), 'dark' (it does not)
@@ -52,7 +53,7 @@ const rule = n => RULE[n] || RULE[n.split('.')[0]] || { pr: 5, gap: 0.25 };
 const MAX_VOICES = 18;
 // What a scene needs. Interface first; a faction's own sounds only when that faction is on the field; story sounds only in their mission.
 const OWN = { man: ['shot.man', 'ack.man', 'flag', 'standing', 'screen', 'lamp'], slow: ['shot.slow', 'ack.slow', 'slow.'], fall: ['shot.fall', 'ack.fall', 'sling'] };
-const TONE = 'm/tone/tone', ENDS = ['win', 'lose', 'after'], LATE = ['core.out', 'grip', 'hook', 'leave', 'star.fling', 'star.out', 'squadLost', 'lamp'], STORY_FX = ['air'], owned = Object.values(OWN).flat();
+const TONE = 'm/tone/tone', ENDS = ['win', 'lose'], LATE = ['core.out', 'grip', 'hook', 'leave', 'star.fling', 'star.out', 'squadLost', 'lamp'], STORY_FX = ['air'], owned = Object.values(OWN).flat();
 const starts = (n, list) => list.some(p => n.startsWith(p));
 const effectsOf = f => Object.keys(EFFECTS).filter(n => (f === 'ui' ? n.startsWith('ui.') : f === 'base' ? !n.startsWith('ui.') && !starts(n, owned) && !starts(n, STORY_FX) : starts(n, OWN[f] || [])));
 
@@ -62,13 +63,13 @@ const LONE = { title: 1 }; // sets that are one piece going round
 const FORM = { man: ['theme', '', 'theme2', 'none', 'theme', ''], slow: ['theme', '', 'theme', 'none'], fall: ['theme', 'none', 'theme', ''] };
 
 /** Layer levels in dB (absent = silent) for one moment of a match. Exported for the test tool. */
-export function mix({ faction, state, pass = 0, last = false }) {
+export function mix({ faction, state, pass = 0, fight = 0, last = false }) {
   const S = { calm: 0, tension: 1, battle: 2, fury: 3 }[state], song = FORM[faction][pass % FORM[faction].length], m = {};
   if (S || song !== 'none') m.bed = [0, -2, -7, -9][S];
   if (S < 2 && song && song !== 'none') m[song] = [0, -1][S];
   if (faction === 'man' && S === 0 && !song) m.kettle = 0;
   if (S === 1) m.tension = 0;
-  if (S >= 2) { m.battle = 0; if (S === 3) m.fury = 0; if (faction === 'man') { if (pass % 3 !== 2) m.lead = S === 3 ? 1 : 0; } else if (song === 'theme') m.theme = -2; }
+  if (S >= 2) { m.battle = 0; if (S === 3) m.fury = 0; if (faction === 'man') { if (fight % 3 !== 2) m.lead = S === 3 ? 1 : 0; } else if (song === 'theme') m.theme = -2; }
   if (last) for (const n of LAST) m[n] = [-2, -2, -5, -5][S]; // the last mission: all three are here
   return m;
 }
@@ -110,7 +111,7 @@ export function createAudio(opts = {}) {
   function prepare(set) {
     if (!SETS[set] || set === 'tone') return Promise.resolve();
     const names = stemsOf(set).map(n => keyOf(set, n)), held = cur ? stemsOf(cur.set).map(n => keyOf(cur.set, n)) : []; // one set in memory; the player may have changed their mind on the setup screen
-    drop(k => names.includes(k) || held.includes(k) || k === TONE || (k[0] === 'p' && (k === 'p/report' || k === 'p/' + mission || ENDS.includes(k.slice(2)) || [...pieces].some(p => k === 'p/' + p.n))));
+    drop(k => names.includes(k) || held.includes(k) || k === TONE || (k[0] === 'p' && (k === 'p/report' || k === 'p/' + mission || (!mission && ENDS.includes(k.slice(2))) || [...pieces].some(p => k === 'p/' + p.n))));
     const fx = OWN[set] ? [load(effectsOf(set), 6), load(effectsOf('base'), 7)] : [];
     return Promise.all([...names.map((n, i) => want(n, i < 2 ? 3 + i : 10 + i)), ...fx]);
   }
@@ -199,20 +200,21 @@ export function createAudio(opts = {}) {
   function hush(secs, tau = 0.6) { if (!G) return; const t = now(); hushed = secs === true ? Infinity : t + secs; glide(G.set.gain, 0, t, tau); if (secs !== true) G.set.gain.setTargetAtTime(1, t + secs, 1.2); }
   function wake(tau = 1.5) { if (!G) return; hushed = 0; glide(G.set.gain, 1, now(), tau); }
   function stopPieces(tau = 0.05) { const t = now(); for (const p of pieces) { glide(p.g.gain, 0, t, tau); try { p.s.stop(t + tau * 7); } catch (e) { /* ended */ } } pieces.clear(); }
-  function playOnce(n, { gain = 1, at = 0, loop = false, rate = 1 } = {}) {
+  function playOnce(n, { gain = 1, at = 0, loop = false, rate = 1, narrow = false } = {}) {
     if (!PIECES[n] || !G) return null; const b = bank.get('p/' + n), asked = now(); if (!b) { want('p/' + n, 1).then(q => { if (q && !dead && now() - asked < 1.2) playOnce(n, { gain, loop, rate }); }); return null; }
-    const s = ctx.createBufferSource(), g = ctx.createGain(), p = { s, g, n }; s.buffer = b; s.loop = loop; s.playbackRate.value = rate; g.gain.value = db(TRIM['p/' + n] ?? 0) * gain; s.connect(g).connect(G.piece); s.start(Math.max(now(), at)); s.onended = () => { pieces.delete(p); g.disconnect(); }; pieces.add(p); log?.push([+now().toFixed(3), 'piece:' + n, gain, 0]); return p;
+    const s = ctx.createBufferSource(), g = ctx.createGain(), p = { s, g, n }; s.buffer = b; s.loop = loop; s.playbackRate.value = rate; g.gain.value = db(TRIM['p/' + n] ?? 0) * gain; if (narrow) { const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 760; f.Q.value = 2.2; s.connect(f).connect(g).connect(G.piece); } else s.connect(g).connect(G.piece); s.start(Math.max(now(), at)); s.onended = () => { pieces.delete(p); g.disconnect(); }; pieces.add(p); log?.push([+now().toFixed(3), 'piece:' + n, gain, 0]); return p;
   }
-  const later = (n, o, patience = 6) => { const asked = now(); return want('p/' + n, 1).then(b => { if (b && !dead && G && now() - asked < patience) return playOnce(n, o); return null; }); };
+  const later = (n, o, patience = 6) => { const asked = now(), v = view_; return want('p/' + n, 1).then(b => { if (b && !dead && G && v === view_ && now() - asked < patience) return playOnce(n, o); return null; }); };
   /** 一切正常, inside. Always the same recording. */
-  function report({ day = 0, outside: out = false } = {}) {
+  function report({ day = 0, outside: out = false, lifted = false } = {}) {
+    if (lifted) { hush(6); later('report', { gain: 0.6, narrow: true }); return { day, stretch: 1, seconds: 5 }; }
     if (!out) { if (G && now() - reported > 8) { reported = now(); later('report', {}); } return { day, stretch: 1, seconds: 5 }; }
     const o = outward(body, Math.round(day * 1000)); if (!o) return null; const k = o.stretch / 1000; far(now(), k); return { day, stretch: k, seconds: 5 * k };
   }
   let reported = -99, distant = [], view_ = 0;
   /** one report as the outpost hears it, at time t. It gets fainter as well as lower: fewer turns a second, and each of them weaker. */
   function far(t, k) {
-    const v = view_; want('p/report', 1).then(b => { if (!b || dead || !G || v !== view_) return; t = Math.max(t, now()); const s = ctx.createBufferSource(), g = ctx.createGain(), p = { s, g, n: 'report' }; s.buffer = b; s.playbackRate.value = 1 / k; g.gain.value = db(TRIM['p/report'] ?? 0) * k ** -0.3; s.connect(g).connect(G.piece); for (const q of distant) if (q.t < t) q.g.gain.setTargetAtTime(0, t - 0.6, 0.5); s.start(t); s.stop(t + Math.min(5.5 * k, 60)); s.onended = () => { pieces.delete(p); g.disconnect(); }; pieces.add(p); distant = [...distant.filter(q => q.t > t - 60), { g, t }]; });
+    const v = view_; want('p/report', 1).then(b => { if (!b || dead || !G || v !== view_) return; t = Math.max(t, now()); const s = ctx.createBufferSource(), g = ctx.createGain(), p = { s, g, n: 'report' }; s.buffer = b; s.playbackRate.value = 1 / k; g.gain.value = db(TRIM['p/report'] ?? 0) * k ** -0.3; let q = s; if (k > 1.5) for (let i = 0; i < 2; i++) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(20, 4200 / k); q = q.connect(f); } /* played this slowly a buffer sprouts mirror images; they are not part of what was sent */ q.connect(g).connect(G.piece); for (const q of distant) if (q.t < t) q.g.gain.setTargetAtTime(0, t - 0.6, 0.5); s.start(t); s.stop(t + Math.min(5.5 * k, 60)); s.onended = () => { pieces.delete(p); g.disconnect(); }; pieces.add(p); distant = [...distant.filter(q => q.t > t - 60), { g, t }]; });
   }
   /** The view from one light year out: reports and the held note go down together, and there is no moment at which they stop. */
   function outside(list = OUTSIDE) {
@@ -224,12 +226,12 @@ export function createAudio(opts = {}) {
   const strange = t => { const b = bank.get('s/air'); if (!b) return null; return () => { const s = ctx.createBufferSource(), g = ctx.createGain(), p = { s, g, n: 'air' }; s.buffer = b; g.gain.value = db(TRIM['s/air'] ?? 0); s.connect(g).connect(G.piece); s.start(Math.max(t, now())); s.onended = () => { pieces.delete(p); g.disconnect(); }; pieces.add(p); }; };
   function letter({ day = 0 } = {}) { const o = inward(body, Math.round(day * 1000)); if (!o) return null; later('letter', { rate: 1000 / o.stretch }); return { day, arrive: o.arrive / 1000, stretch: o.stretch / 1000 }; }
   /** A mission begins: the report, then its own piece, then the match music comes up from under it. */
-  function open(id) { if (!G) return; const n = openingOf(id); hush(n ? 5.4 + PIECES[n].beats * 60 / PIECES[n].bpm * 0.9 : 14, 0.05); report(); if (n) { const at = now() + 5.6; later(n, { at }); } }
+  function open(id) { if (!G) return; const n = openingOf(id); hush(n ? 5.4 + PIECES[n].beats * 60 / PIECES[n].bpm * 0.9 : 14, 0.05); report(); if (n) { later(n, { at: now() + 5.6 }).then(p => { if (p) p.s.addEventListener?.('ended', () => bank.delete('p/' + n)); }); } }
   let startBy = 0;
   /** the first tick tells which mission this is, so the music waits for it (or 0.4 s) */
   function ensure() { const set = mood.faction; if (want_ !== 'match' || !set || ended || !G || (cur && cur.set === set)) return; startSet(set); }
   function startSet(set) {
-    if (!G || (cur && cur.set === set)) return; stopMusic(1.2); stopPieces(0.6); wake(0.05);
+    if (!G || !SETS[set] || (cur && cur.set === set)) return; stopMusic(1.2); stopPieces(0.6); wake(0.05);
     const d = SETS[set]; cur = { set, d, bar: d.bar * 60 / d.bpm, t0: 0, stems: {} };
     prepare(set); if (LONE[set]) { toneStep = -1; toneTo({ step: 0, level: -3 }); } else toneNow(); if (mission && !LONE[set]) open(mission); update();
   }
@@ -263,7 +265,7 @@ export function createAudio(opts = {}) {
     const rising = up[s] > up[mood.state]; if (s !== mood.state) { mood.state = s; mood.since = t; cur.fast = rising; }
     const bar = cur.bar, next = k => cur.t0 + Math.max(0, Math.ceil((t + 0.05 - cur.t0) / (bar * k)) * bar * k);
     const themeLen = (cur.d.stems.theme?.beats ?? 32) * 60 / cur.d.bpm, pass = Math.floor((next(1) - cur.t0 + 0.6) / themeLen);
-    const m = mix({ faction: cur.set, state: mood.state, pass: Math.max(0, pass), last: mission === 'm9' }); for (const n of Object.keys(cur.stems)) m[n] ??= null;
+    const m = mix({ faction: cur.set, state: mood.state, pass: Math.max(0, pass), fight: Math.floor(Math.max(0, t - mood.since) / themeLen), /* a fight opens with the tune, and after two rounds it holds its breath for one */ last: mission === 'm9' }); for (const n of Object.keys(cur.stems)) m[n] ??= null;
     for (const [n, lv] of Object.entries(m)) {
       const st = cur.stems[n], want = lv === null ? null : lv; if (st ? st.level === want : want === null) continue;
       const leaving = want === null, sung = n === 'theme' || n === 'theme2' || n === 'lead', k = leaving && !cur.fast && !sung ? 2 : 1;
@@ -273,7 +275,7 @@ export function createAudio(opts = {}) {
   }
   function playPiece(n) { stopMusic(0.8); stopPieces(0.5); wake(0.05); want_ = n; want('p/' + n, 0).then(b => { if (b && G && want_ === n) playOnce(n, { at: now() + 0.4, loop: PIECES[n].loop !== false }); }); }
   function scene(n, o = {}) {
-    view_++;     if (n === 'match') { newMatch(); if (o.faction) mood.faction = o.faction; mission = o.mission ?? null; want_ = 'match'; ended = false; if (mood.faction) { if (cur) stopMusic(0.6); startSet(mood.faction); } }
+    view_++; if (n === 'match') { newMatch(); if (o.faction) mood.faction = o.faction; mission = o.mission ?? null; want_ = 'match'; ended = false; if (mood.faction) { if (cur) stopMusic(0.6); startSet(mood.faction); } }
     else if (n === 'title') { want_ = 'title'; ended = false; mission = null; mood.faction = null; startSet('title'); }
     else if (n === 'outside' || n === 'noRecord') outside(n === 'outside' ? OUTSIDE : BRIEF);
     else if (n === 'win' || n === 'lose') { if (ended && (want_ === n || want_ === 'after' || want_ === 'outside')) return; ended = true; if (mission === 'm9') outside(); else playPiece(n === 'win' && mission ? 'after' : n); }
@@ -297,7 +299,7 @@ export function createAudio(opts = {}) {
   function onEvents(events, view, camera) {
     if (camera) cam = camera; if (!view) return; const tick = view.tick ?? 0, id = view.mission?.id ?? null;
     if (tick < lastTick) { newMatch(); ended = false; if (mood.faction) want_ = 'match'; }
-    if (id !== mission) { mission = id; ended = false; toneStep = -1; for (const n of id ? [openingOf(id), 'report', 'after'] : []) if (n) want('p/' + n, n === 'after' ? 41 : 1); if (cur && want_ === 'match' && id) open(id); }
+    if (id !== mission) { mission = id; ended = false; toneStep = -1; for (const n of id ? [openingOf(id), 'report'] : []) if (n) want('p/' + n, 1); if (cur && want_ === 'match' && id) open(id); }
     ensure();
     const there = (view.players || []).map(p => p.faction).join(); if (there !== foes) { foes = there; for (const f of new Set(there.split(','))) if (OWN[f]) load(effectsOf(f), 6); load(effectsOf('base'), 7); if (!id) { want('p/win', 42); want('p/lose', 43); want('p/report', 44); } } if (tick === lastTick) { update(); return; }
     const dt = Math.max(0, Math.min(40, tick - Math.max(0, lastTick))), cool = Math.exp(-dt / (TPS * 5)); lastTick = tick; mood.tick = tick; mood.heat *= cool; for (const f of mood.fronts) f.h *= cool; mood.fronts = mood.fronts.filter(f => f.h > 0.02); if (want_ === 'match' && !ended && cur) toneNow();
