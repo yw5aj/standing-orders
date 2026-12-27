@@ -1,6 +1,6 @@
 // m1 Open the Gate. Teaches: drag, light, ability, the hinge, and the one long press.
 import { MAPS } from './maps.js';
-import { book, STILL, at, near, go, dead, flag, done, not, anyNear, P, sec, cast, wave, ground, hunt, longDay, show, timer } from './kit.js';
+import { book, STILL, at, near, go, dead, flag, done, not, anyNear, P, sec, cast, wave, ground, hunt, longDay, show, timer, truce } from './kit.js';
 const { triggers, say, T, talk, nag, after, cards, beacon } = book('m1');
 const H = [50.5, 25], HER = { ...P(...H), look: true }, HOLD = 75;
 
@@ -26,6 +26,8 @@ talk('side', done('lash'), [[7, show(35, 15, 6, 12), { spawn: [at(1, 'piler', 35
 T('guard', { all: [done('side'), dead('guard1', 'guard2', 'd1', 'd2')] }, [{ goal: 'clear' }, beacon(46, 27)]);
 talk('hinge', done('guard'), [[1, 'ada', 'needHard'], [3, 'man', 'hardest'], [2, '', 'tHinge', { vars: { point: 'squad:six' }, ...P(...H), look: true }]]);
 triggers.push({ id: 'mend', if: { all: [{ at: 40 }, not({ flag: 'askHold' })] }, repeat: 40, do: [{ heal: { p: 0, pct: 5 } }] });
+// Ada has more than one ship
+[1, 2].forEach((n) => after('back' + n, { all: [{ at: 40 }, dead('ada'), not({ flag: 'askHold' }), ...(n === 2 ? [done('back1')] : [])] }, 4, [{ spawn: at(0, 'thrower', 12, 30, { level: 2, tag: 'ada' }) }, n === 1 ? say('ada', 'newShip1') : say('ada', 'newShip2')]));
 nag('nagHinge', { all: [done('hinge'), not({ flag: 'in' })] }, 20, '', 'tHinge', { vars: { point: 'squad:six' } });
 T('in', { all: [done('hinge'), near('six', ...H, 2.2)] }, [flag('in'), { goal: 'hinge' }, go('six', [H], 'move')]);
 talk('open', done('in'), [
@@ -42,12 +44,12 @@ T('kept', { timer: 'gate' }, [{ goal: 'keep' }, { timerOff: 'gate' }, flag('kept
 after('late', done('kept'), 30, [flag('late')]);
 T('beaten', { all: [done('kept'), inPlace, { any: [beaten, { flag: 'late' }] }] }, []);
 talk('ask', done('beaten'), [
-  [0.2, go('six', [H], 'move')],
+  [0.2, truce(1), go('six', [H], 'move'), go('ada', [[44, 28]], 'move')],
   [1.5, show(58, 9, 7, 9), show(58, 36, 7, 9), say('ada', 'more', { ...P(57, 9), look: true }), { spawn: [at(1, 'piler', 60, 8, { tag: 'z1', ai: null }), at(1, 'bell', 63, 9, { tag: 'z2', ai: null }), at(1, 'arbalest', 62, 35, { tag: 'z3', ai: null }), at(1, 'piler', 60, 36, { tag: 'z4', ai: null })] }],
   [3.5, 'ada', 'cutoff', HER], [4, 'ada', 'someone', HER], [3.5, 'man', 'already', HER], [2.5, flag('askHold'), say('', 'tHold', { vars: { point: 'squad:six' }, ...HER })],
 ]);
 nag('nagHold', { all: [done('ask'), not({ flag: 'hold' })] }, 15, '', 'tHold');
-after('fall', done('ask'), 45, [...hunt('z1', 'z2', 'z3', 'z4'), go('z1', [[46, 12], [35, 20], [49, 25]]), go('z2', [[46, 12], [35, 20], [44, 27]]), go('z3', [[46, 34], [47, 27]]), go('z4', [[46, 34], [49, 25]])]);
+after('fall', done('ask'), 60, [truce(1, false), ...hunt('z1', 'z2', 'z3', 'z4'), go('z1', [[46, 12], [35, 20], [49, 25]]), go('z2', [[46, 12], [35, 20], [44, 27]]), go('z3', [[46, 34], [47, 27]]), go('z4', [[46, 34], [49, 25]])]);
 talk('held', { flag: 'hold' }, [[0.1, { keep: 'six' }], [0.7, say('man', 'until', { ms: 2600 }), wave(35, 22, 46.5, 34, -13, 0, 1.4, { p: 0 })], [1.5, ground(3, [37, 23, 47, 33]), { mute: 'six' }], [0.4, flag('six', 'grey')], [2.4, { goal: 'hold' }, { win: 0, reason: 'held' }]]);
 
 export default {

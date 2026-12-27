@@ -202,6 +202,7 @@ export function factionCast(g, p, c) {
     }
     case 'sling': {
       const sq = squadOf(g, c.squad), way = slingWay(g, p, sq, c.target);
+      if (!way) { st.at = t; emit(g, 'rejected', { command: 'faction', cmd: 'faction', reason: 'noLine', squad: c.squad }, p); break; } // the order came by boat and the line is gone
       if (sq.rooted) uproot(g, sq);
       let len = 0; const pts = [{ x: sq.x, y: sq.y }, ...way.pts]; const at = [0];
       for (let i = 1; i < pts.length; i++) { len += dist(pts[i].x, pts[i].y, pts[i - 1].x, pts[i - 1].y); at.push(len); }

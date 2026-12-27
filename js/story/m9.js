@@ -6,7 +6,7 @@ const H = [100.5, 27], HER = { ...P(...H), look: true }, FOES = ['h1', 'h2', 'h3
 
 // ---- the flood. It comes in from the left edge, four cells at a time, and never lets anybody out of its sight:
 // it hurries when the fleet is far ahead and holds its breath when the fleet is in trouble. At the gate it keeps to the clock on the screen.
-const LEFT = 90, STEP = 4;
+const LEFT = 80, STEP = 4;
 const reach = (q) => { let x = 0; for (let c = 4; c < 104; c += 4) if (q.near('you', c * 256, 32 * 256, 9 * 256)) x = c; return x; };
 triggers.push({ id: 'flood', if: { all: [{ at: sec(38) }, not({ flag: 'reached' })] }, repeat: 10, do: (q) => {
   const F = q.flags, x = F.front || 0; if (q.tick < (F.next || 0)) return [];
@@ -20,7 +20,7 @@ T('wave', { all: [{ timer: 'wave' }, not({ flag: 'reached' })] }, [{ win: 1, rea
 // ---- one: the picket
 talk('start', { at: 20 }, [[0.1, 'harrow', 'warn', { ...P(26, 31) }], [3.5, 'harrow', 'fire'], [3.5, '', 'tYou', { vars: { point: 'squad:you' } }]]);
 T('seen', { all: [done('start'), { flag: 'front' }] }, [say('ting', 'clock', { ...P(3, 30), look: true })]);
-triggers.push({ id: 'crew', if: { at: 40 }, repeat: 40, do: [{ heal: { tag: 'you', pct: 9 } }, { heal: { p: 0, pct: 2 } }] }); // everybody mends what can be mended under way
+triggers.push({ id: 'crew', if: { at: 40 }, repeat: 40, do: [{ heal: { tag: 'you', pct: 12 } }, { heal: { tag: 'ada', pct: 10 } }, { heal: { p: 0, pct: 2 } }] }); // everybody mends what can be mended under way
 T('first', dead('h1', 'h2', 'h3'), [say('harrow', 'she'), flag('stage', 2)]);
 talk('second', { any: [done('first'), near('you', 34, 31, 5)] }, [
   [7, show(43, 14, 8, 14), { spawn: [at(1, 'thrower', 43, 9, { level: 2, tag: 'k1' }), at(1, 'tinder', 45, 10, { level: 2, tag: 'k2' })] }, go('k1', [[43, 19], [40, 29]]), go('k2', [[43, 19], [34, 30]]), say('ada', 'ford', { ...P(43, 18) })],
@@ -41,9 +41,9 @@ talk('rear', done('crest'), [
 // ---- three: the gate. The clock comes up; the last ones stand right in front of her, and then Harrow comes himself.
 T('last', { all: [done('rear'), { any: [near('you', 80, 31, 9), anyNear(0, 84, 30, 5), dead('k3', 'k4')] }] }, [flag('stage', 4), (q) => flag('lastAt', q.tick), timer('wave', LEFT, 'story.m9.timer'), show(94, 29, 9, 12),
   { spawn: [at(1, 'tinder', 90, 27, { tag: 'y3' }), at(1, 'thrower', 90, 34, { n: 5, stance: 'hold', tag: 'y4' }), at(1, 'hulk', 94, 28, { level: 2, stance: 'hold', tag: 'y1' }), at(1, 'thrower', 95, 33, { level: 2, stance: 'hold', tag: 'y2' })] }, { spawn: [at(0, 'piler', 74, 31, { level: 2, tag: 'al3', ai: { mode: 'hunt' } }), at(0, 'arbalest', 72, 32, { level: 2, tag: 'al4', ai: { mode: 'hunt' } })] }, say('ada', 'more', { ...P(93, 29) })]);
-after('last2', done('last'), 16, [{ spawn: [at(1, 'hulk', 86, 10, { n: 5, tag: 'y5' })] }, go('y5', [[85, 19], [90, 29]]), show(86, 14, 7, 10)]);
-after('daily', done('last2'), 5, [say('harrow', 'daily')]);
-T('way', { all: [done('last2'), dead('y1', 'y2', 'y4')] }, [{ spawn: [at(1, 'hulk', 85, 11, { level: 2, tag: 'z1' }), at(1, 'thrower', 84, 9, { level: 2, tag: 'z2' }), at(1, 'tinder', 87, 10, { tag: 'z3' })] }, go('z1', [[85, 19], [88, 28]]), go('z2', [[85, 19], [87, 30]]), go('z3', [[85, 19], [92, 28]]),
+after('last2', done('last'), 16, [{ spawn: [at(1, 'hulk', 86, 10, { level: 2, tag: 'y5' })] }, go('y5', [[85, 19], [90, 29]]), show(86, 14, 7, 10)]);
+after('daily', done('last2'), 1.5, [say('harrow', 'daily')]);
+T('way', { all: [done('last2'), dead('y1', 'y2', 'y4', 'y5')] }, [{ spawn: [at(1, 'hulk', 85, 11, { level: 2, tag: 'z1' }), at(1, 'thrower', 84, 9, { level: 2, tag: 'z2' }), at(1, 'tinder', 87, 10, { tag: 'z3' })] }, go('z1', [[85, 19], [88, 28]]), go('z2', [[85, 19], [87, 30]]), go('z3', [[85, 19], [92, 28]]),
   say('ting', 'way', { vars: { point: 'squad:you' }, ...P(...H) })]);
 // nobody can hear her yet, so her ships are not on the field until somebody is there to hear
 T('voice', { all: [done('last'), near('you', ...H, 13)] }, [show(...H, 7, 200), { spawn: at(0, 'hulk', ...H, { level: 2, keep: true, mute: true, linked: false, stance: 'hold', tag: 'six' }) }, say('palm', 'hers', HER)]);
@@ -61,7 +61,7 @@ triggers.push({ id: 'asks', if: { all: [{ event: { type: 'answered', id: 'hold_d
 T('asks1', { all: [{ flag: 'hold_down' }, not({ flag: '_asks' })] }, [say('man', 'until', { ms: 2600, vars: { stay: true } })]);
 // she lets go: engines, the ships come out of the hinge, the gate begins to fall. Six seconds without a word.
 talk('today', { flag: 'hold' }, [[0.1, 'you', 'today', { kind: 'player' }], [4, 'man', 'copy'],
-  [4, say('man', 'letGo', HER), { goal: 'today' }], [2.2, { release: 'six' }, flag('sixOut'), go('six', [[95, 28], [88, 30]], 'move')], [2, flag('gateFalls'), ground(2, [101, 15, 103, 18])], [1.6, ground(2, [101, 19, 103, 21])], [1.6, ground(2, [101, 22, 103, 24])], [1.6, { win: 0, reason: 'home' }]]);
+  [4, say('man', 'letGo', HER), { goal: 'today' }], [3.8, { release: 'six' }, flag('sixOut'), go('six', [[95, 28], [88, 30]], 'move')], [2, flag('gateFalls'), ground(2, [101, 15, 103, 18])], [1.6, ground(2, [101, 19, 103, 21])], [1.6, ground(2, [101, 22, 103, 24])], [1.6, { win: 0, reason: 'home' }]]);
 
 export default {
   id: 'm9', map: MAPS.gateWide, teach: true, hud: ['unit', 'slow', 'flag'], hide: ['res'], six: 'grey',

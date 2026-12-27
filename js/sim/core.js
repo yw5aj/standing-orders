@@ -151,7 +151,6 @@ export const triangle = (a, b) => {
   const beats = { fast: 'ranged', ranged: 'heavy', heavy: 'fast' };
   return beats[a] === b ? 1 : beats[b] === a ? -1 : 0;
 };
-const DUG = 35;
 // percent bonus and cut for one squad hitting another
 export function matchup(g, a, b, ua, ub) {
   const A = UNITS[a.unit], B = UNITS[b.unit], pa = g.players[a.p];
@@ -162,9 +161,10 @@ export function matchup(g, a, b, ua, ub) {
   const ha = highAt(g, ua.x, ua.y), hb = highAt(g, ub.x, ub.y);
   if (ha && !hb) up += COMBAT.highGround;
   if (g._nav.cover[cellAt(g, ub.x, ub.y)] && d2(ua.x, ua.y, ub.x, ub.y) > COMBAT.coverMinDist * COMBAT.coverMinDist) down += COMBAT.cover;
-  if (b.stance === 'hold' && !b.order && d2(ua.x, ua.y, ub.x, ub.y) > (B.range + 640) * (B.range + 640)) down += DUG; // told to hold and shot from where it may not go: dug in
   up += attackBonus(g, a, ua, pa);
   down += defence(g, b);
+  // the long-pressed order: wedged in where it stands, it can hardly be hurt from beyond its own reach. Come and get it.
+  if (b.keep && !b.order && d2(ua.x, ua.y, ub.x, ub.y) > (B.range + 640) * (B.range + 640)) return [Math.min(up, COMBAT.maxBonus), 90];
   return [Math.min(up, COMBAT.maxBonus), Math.min(down, COMBAT.maxCut)];
 }
 export function attackBonus(g, a, ua, pa) {

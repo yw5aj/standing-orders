@@ -6,6 +6,7 @@ const OURS = ['ada', 'old', 'fire'], home = (t) => near(t, 9, 25, 12);
 
 talk('start', { at: 20 }, [[0.1, 'reef', 'old'], [3.5, 'ada', 'again'], [3, 'ada', 'wayIn', { ...P(38, 36), look: true }], [3.5, '', 'tInner', { vars: { point: 'pt' }, ...P(38, 36) }]]);
 const down = (i) => ({ all: [{ at: 40 }, not({ well: [i, 1] })] });
+triggers.push({ id: 'mend', if: { at: 40 }, repeat: 40, do: { heal: { tag: 'ada', pct: 8 } } });
 T('t1', down(0), [say('reef', 'old2'), { goal: 'south' }, beacon(21, 40), beacon(30, 38), flag('fell1')]);
 T('t2', down(1), [say('palm', 'badly'), { goal: 'north' }]);
 nag('nagSouth', { all: [done('t2'), not(done('t1'))] }, 8, 'ada', 'southStill', { ...P(30, 42) });

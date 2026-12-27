@@ -13,7 +13,8 @@ T('south', dead('bs'), [beacon(48, 36), say('reef', 'oneDown2')]);
 T('door', { any: [done('north'), done('south')] }, []);
 T('all3', { all: [done('north'), done('south'), done('mid')] }, [{ goal: 'door' }, say('reef', 'quiet')]);
 talk('after', done('door'), [[4, flag('hud_f0'), say('', 'tSling', { vars: { point: 'f0' } })], [7, { spawn: [at(1, 'tinder', 30, 26, { tag: 'f1', n: 8 })] }, go('f1', [[46, 28]]), say('reef', 'drill')]]);
-T('mid', dead('ada'), [beacon(47, 31)]);
+// if Ada was left somewhere far from the gate in m1, there is no middle battery to silence
+T('mid', { any: [dead('ada'), { all: [{ at: 40 }, not(near('ada', 44, 27, 14))] }] }, [beacon(47, 31)]);
 T('hail', { all: [done('all3'), near('palm', ...H, 6)] }, [truce(0), truce(1), { spawn: at(1, 'hulk', ...H, { level: 3, stance: 'hold', keep: true, tag: 'six' }) }, { goal: 'hail' }]);
 nag('nagNear', { all: [done('all3'), not(done('hail'))] }, 20, '', 'tNear', { vars: { point: 'squad:palm' }, ...P(...H) });
 talk('ask', done('hail'), [
@@ -25,7 +26,7 @@ talk('ask', done('hail'), [
 after('ten', done('ask'), 10, [truce(1, false), truce(0, false), { remove: 'six' }, { spawn: [at(1, 'hulk', 32, 27, { n: 5, tag: 'g1' }), at(1, 'thrower', 30, 29, { n: 4, tag: 'g2' }), at(1, 'tinder', 12, 14, { n: 5, tag: 'g3' })] }, go('g1', [[46, 29]]), go('g2', [[43, 30]]), go('g3', [[46, 11]])]);
 // they come out by the clock, one break and then the other, as they were taught
 [['dn', 14, 8, [[30, 12], [47, 10]]], ['ds', 14, 36, [[30, 38], [47, 36]]]].forEach(([t, x, y, path], i) => triggers.push({ id: 'drill' + i, if: { all: [done('after'), not(done('hail'))] }, repeat: 1500, times: 4, delay: 100 + i * 700, do: [{ spawn: at(1, i ? 'thrower' : 'hulk', x, y, { n: 4, tag: t }) }, go(t, path)] }));
-nag('nagCarry', done('ask'), 25, 'reef', 'carry');
+nag('nagCarry', { all: [done('ask'), not(done('back'))] }, 25, 'reef', 'carry');
 T('back', { all: [done('ask'), near('palm', 66, 28, 8)] }, [{ goal: 'back' }]);
 T('mute', { all: [{ at: 20 }, dead('palm')] }, [{ win: 1, reason: 'mute' }]);
 talk('end', done('back'), [[0.5, 'reef', 'heard'], [4, 'palm', 'question'], [4, { win: 0, reason: 'asked' }]]);
