@@ -163,6 +163,6 @@ export function repair(g) { // once a second
     const c = g.cores[s.p]; let ok = c && !c.out && near(c, s, REPAIR.core); const pct = REPAIR.pct + (ok ? REPAIR.home * massOf(g.players[s.p]) : 0);
     if (!ok) for (const q of g.squads) if (q.p === s.p && !q.dead && !q.fly && q !== s && (q.unit === 'tug' || q.unit === 'root') && near(q, s, REPAIR.near)) { ok = true; break; }
     if (!ok) continue;
-    s.hp = Math.min(M, s.hp + idiv(M * pct, 1000)); s.n = Math.min(UNITS[s.unit].n, idiv(s.hp + UNITS[s.unit].hp - 1, UNITS[s.unit].hp));
+    const pl = g.players[s.p], bill = idiv(UNITS[s.unit].cost * REPAIR.refit * REPAIR.price, 1000), pay = pl && c && !c.out && near(c, s, REPAIR.core) && pl.money >= bill; if (pay) pl.money -= bill; s.hp = Math.min(M, s.hp + idiv(M * (pct + (pay ? REPAIR.refit : 0)), 1000)); s.n = Math.min(UNITS[s.unit].n, idiv(s.hp + UNITS[s.unit].hp - 1, UNITS[s.unit].hp));
   }
 }
