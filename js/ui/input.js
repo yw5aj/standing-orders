@@ -21,7 +21,7 @@ export class Input {
   near(list, p, f, rad) { let b = null, bd = rad; for (const o of list) if (f(o)) { const q = this.app.r.worldToScreen(o.x, o.y), d = dist(p, q); if (d < bd) { bd = d; b = o; } } return b && { o: b, d: bd }; }
   squadAt(p, f, rad = GRAB) { let b = null, bd = rad; for (const k of this.app.overlay.badges) if (f(k.q)) { const d = Math.min(dist(p, k) + 8, dist(p, { x: k.bx, y: k.by })) - (this.sel.includes(k.q.id) ? 9 : 0); if (d < bd) { bd = d; b = k.q; } } return b && { o: b, d: bd }; }
   /** A star on the field; one still falling is found where it will land. */
-  starAt(p, rad = GRAB) { return this.near(this.s.view.stars.map(o => (o.state === 'falling' ? { ...o, x: o.tx, y: o.ty } : o)), p, o => o.state === 'free' || o.state === 'winched' || o.state === 'falling', rad); }
+  starAt(p, rad = GRAB) { return this.near(this.s.view.stars.flatMap(o => (o.state === 'falling' ? [{ ...o, x: o.tx, y: o.ty }, o] : [o])) /* one still in flight, too: it means the place where it will lie */, p, o => o.state === 'free' || o.state === 'winched' || o.state === 'falling', rad); }
 
   // ---------------------------------------------------------------- pointers
   down(e) {
@@ -41,7 +41,7 @@ export class Input {
   grab(P) {
     const s = this.s, p = P.p, star = this.starAt(p), core = s.core(), R = this.ring, inRing = R && dist(this.app.r.screenToWorld(p.x, p.y), this.ringAt()) < R.r * 1.05;
     const sq = this.squadAt(p, q => s.own(q)), c = core && !core.out && this.near([core], p, () => true, 38); if (inRing) { P.ring = true; P.kind = 'thing'; return; }
-    if (sq) P.squad = sq.o.id; if (star && !(sq && sq.d + 6 < star.d)) P.star = star.o.id;
+    if (sq) P.squad = sq.o.id; if (star && !(sq && sq.d + 6 < star.d)) P.star = star.o.id; else if (star && star.d < 22) P.over = star.o.id; /* a squad passing over a star: dragged it is the squad, held it is the star */
     const own = core && !core.out && this.near(s.view.stars, p, o => o.state === 'core' && o.by === s.me, 24), k = own && (!c || own.d < c.d) ? own : c;
     if (k && !(sq && sq.d < k.d) && !(star && star.d < k.d)) { P.core = core.id; P.pick = own ? own.o.id : null; P.squad = P.star = undefined; }
     if (P.squad !== undefined || P.star !== undefined || P.core !== undefined) P.kind = 'thing';
@@ -69,7 +69,7 @@ export class Input {
   }
   /** The button for all, dragged: an order to everybody, or the whole body and a place. */
   /** Everybody who is free to go: a squad that holds a rope stays with its star (it can still be sent by itself). */
-  free() { const L = this.s.mine().filter(q => q.unit !== 'flagship'), F = L.filter(q => q.state !== 'winch' && !(q.order && q.order.type === 'winch')); return F.length ? F : L; }
+  free() { const L = this.s.mine().filter(q => q.unit !== 'flagship'), F = L.filter(q => !(q.far > 0) /* a year away: called by itself or not at all */ && q.state !== 'winch' && !(q.order && q.order.type === 'winch')); return F.length ? F : L; }
   everybody(P) { const L = this.free(); if (!L.length || !this.s.live) return; this.app.hud.closeCard(); this.main = P; if (this.s.faction === 'slow') { this.ringAll(); this.aim = { kind: 'will', pt: P.p }; return; } this.select(L.map(q => q.id)); this.whole = true; this.aim = { kind: 'order', lead: L[0].id, pt: P.p }; }
   /** Down the strip with one finger: everybody it passes comes along; leave the strip sideways and it is an order. */
   swipe(P) {
@@ -188,6 +188,7 @@ export class Input {
   // ---------------------------------------------------------------- holds, and the view following the hand
   hold(P, now) {
     const s = this.s, ms = now - P.t0, a = this.main === P ? this.aim : null; if ((P.moved && !(a && a.lever)) || !s.live || P.ring || (this.main && !a)) return;
+    if (P.star === undefined && P.over !== undefined) { const o = s.star(P.over), b = o && s.can({ type: 'winch', star: o.id }); if (o && !(b.reason === 'busy' && o.by === s.me)) P.star = P.over; P.over = undefined; }
     if (P.star !== undefined && !s.hides('winch')) {
       if (!a) { if (ms < 160) return; const st = s.star(P.star); if (!st || (st.state !== 'free' && st.state !== 'winched')) return; const c = s.can({ type: 'winch', star: P.star }); if (c.reason === 'busy' && st.by === s.me) return; this.main = P; this.aim = { kind: 'pull', star: P.star, pt: P.p, p0: P.p0, info: s.pullInfo(P.star), k: 0, by: c.squad, bad: c.ok ? null : c.reason, cancel: true }; this.app.hud.closeCard(); return; }
       if (a.kind === 'pull') { a.k = clamp((ms - 160) / (HOLD.pull - 160), 0, 1); if (a.k >= 1 && !a.full) { a.full = a.lever = true; if (!a.bad) { this.buzz(20); this.app.sound('select'); } } } return;
@@ -207,7 +208,7 @@ export class Input {
     const s = this.s; if (!s || s.paused) return; const now = performance.now(), st = this.app.size(); if (this.sel.some(id => !s.squad(id))) this.select(this.sel.filter(id => s.squad(id))); if (this.ring && !s.squad(this.ring.squad)) this.ring = null; if (this.aim && !s.live) this.abort();
     for (const P of [...this.ptrs.values()]) if (P.kind === 'thing' && !P.dead) this.hold(P, now);
     let dx = 0, dy = 0; const sp = 0.62 * dt, a = this.aim, K = this.keys;
-    if (a && a.pt && this.main && (a.kind === 'order' && !a.wheel || a.kind === 'will') && !a.mini) { const m = 30; if (a.pt.y < 18) dy = sp; if (a.pt.y > st.h - 18) dy = -sp; if (a.pt.x < m) dx = sp; if (a.pt.x > st.w - m) dx = -sp; }
+    if (a && a.pt && this.main && (a.kind === 'order' && !a.wheel || a.kind === 'will') && !a.mini && !a.star && !a.foe && !a.core && !a.fall) { const m = 30, edge = a.pt.y < 18 || a.pt.y > st.h - 18 || a.pt.x < m || a.pt.x > st.w - m; if (!edge) a.edge = 0; else a.edge ||= now; if (edge && now - a.edge > 400) { /* only after a rest at the edge, and never away from a thing already under the finger */ if (a.pt.y < 18) dy = sp; if (a.pt.y > st.h - 18) dy = -sp; if (a.pt.x < m) dx = sp; if (a.pt.x > st.w - m) dx = -sp; } }
     if (a && a.kind === 'throw' && a.end) { const e = this.app.r.worldToScreen(a.end.x, a.end.y), f = v => clamp(v * 0.006, -1.1, 1.1) * dt, l = 200, rr = st.w - 230, tp = 90, b = st.h - 120; if (e.x < l) dx = f(l - e.x); if (e.x > rr) dx = f(rr - e.x); if (e.y < tp) dy = f(tp - e.y); if (e.y > b) dy = f(b - e.y); } // the view goes where the throw goes
     if (K.has('ArrowLeft')) dx = sp; if (K.has('ArrowRight')) dx = -sp; if (K.has('ArrowUp')) dy = sp; if (K.has('ArrowDown')) dy = -sp; if (dx || dy) this.app.pan(dx, dy); this.refresh();
   }

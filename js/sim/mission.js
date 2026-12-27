@@ -5,6 +5,7 @@
            sum (base mass), clock: ticks (how far the field has already shrunk), still:true (no drift), day: tenths of a day at tick 0, fall:true (oneWay and asks from the campaign's one clock, fall.js),
            flags, timers:[TIMER], flag: tag, deny:[command types], may:[command types of another people the hero may use]
    SQUAD   { p, unit, x, y, tag, n, hpPct, then, order: COMMAND without squad, ai: AI, asleep, keep }     unit may be of any people. p:3 = the stray part
+           far: ticks = every order to it takes that long, whatever the distance on the glass, and the UI leaves it out of "all"; wild:true = it fights other peoples' wild squads, cease-fire or not. ACTION wild:{tag, on}
    AI      { mode:'guard' } stays | { mode:'path', path:[{x,y}..], loop } | { mode:'hunt' } nearest enemy | { mode:'core', p } goes for that core | { mode:'follow', tag }      obeys nobody but triggers
    TIMER   { id, ticks, key }
    TRIGGER { id, if, do, delay, repeat, times, until }
@@ -52,7 +53,7 @@ function spawn(g, q) {
   const s = spawnSquad(g, q.p, q.unit, q.x, q.y, { n: q.n, then: q.then });
   if (q.hpPct) { s.hp = idiv(s.hp * q.hpPct, 100); s.n = Math.max(1, Math.ceil(s.hp / UNITS[s.unit].hp)); }
   if (q.tag) { g.mission.tags[q.tag] = s.id; s.tag = q.tag; }
-  if (q.ai) s.ai = copy(q.ai); if (q.asleep) s.asleep = true; if (q.keep) { s.ord = { type: 'hold', x: s.x, y: s.y }; s.keep = true; } if (q.from !== undefined) s.from = q.from;
+  if (q.ai) s.ai = copy(q.ai); if (q.asleep) s.asleep = true; if (q.far) s.far = q.far; if (q.wild) s.wild = true; if (q.keep) { s.ord = { type: 'hold', x: s.x, y: s.y }; s.keep = true; } if (q.from !== undefined) s.from = q.from;
   if (q.order) apply(g, q.p, { ...resolve(g, q.order), squad: s.id }, true);
   if (q.unit === 'flagship' && q.p < 3) g.players[q.p].flag.sq = s.id;
   return s;
@@ -91,6 +92,7 @@ function act(g, a) {
   for (const o of list(a.order)) each(o.tag, (s) => { const { tag, ...c } = o; apply(g, s.p === STRAY ? 0 : s.p, { ...resolve(g, c), squad: s.id }, true); });
   for (const c of list(a.command)) apply(g, c.p, resolve(g, c), true);
   for (const q of list(a.ai)) each(q.tag, (s) => { const { tag, ...o } = q; s.ai = o.mode ? copy(o) : null; if (!s.ai) s.ord = null; });
+  for (const q of list(a.wild)) each(q.tag, (s) => { s.wild = q.on !== false; s.trig = 0; });
   each(a.wake, (s) => { s.asleep = false; }); each(a.remove, (s) => { s.dead = true; s.fly = null; g.anyDead = true; }); each(a.kill, (s) => kill(g, s));
   if (a.give) each(a.give[0], (s) => { s.p = a.give[1]; s.ord = null; s.star = 0; s.cutT = 0; });
   for (const q of list(a.lend)) for (const s of some(g, q)) { const to = q.to === undefined ? (q.tag !== undefined && q.p !== undefined ? q.p : 0) : q.to; s.lent = q.off || to < 0 ? undefined : to; }

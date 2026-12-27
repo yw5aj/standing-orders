@@ -119,7 +119,7 @@ export function record(S, { upTo, fresh, onNone } = {}) {
 }
 /** The end of a mission: what happened in one line, the next line of the table, on. */
 export function epilogue(S, R) {
-  const a = S.app, m = R.mission, no = a.missionNo(m), next = R.won ? a.nextMission(m) : null, line = (!R.won && R.reason && a.mText(m, 'lost_' + R.reason, true)) || a.mText(m, R.won ? 'won' : 'lost', true) || a.mText(m, 'title');
+  const a = S.app, m = R.mission, no = a.missionNo(m), next = R.won ? a.nextMission(m) : null, own = R.won && (m.wonKey || []).find(w => [w.if].flat().every(f => (R.flags || {})[f])), line = (own && t(own.key)) || (!R.won && R.reason && a.mText(m, 'lost_' + R.reason, true)) || a.mText(m, R.won ? 'won' : 'lost', true) || a.mText(m, 'title');
   return h('div.scr.cam.cm-epi', null, h('div.l', null, h('h1', { text: line }), h('div.btns', null, next ? S.b('go', t('result.goOn'), () => a.startMission(next)) : !R.won ? S.b('go', t('result.again'), () => a.restart()) : null, S.b('sec', t('result.title'), () => a.toTitle()))), R.won ? record(S, { upTo: no, fresh: true }).el : null);
 }
 /** The page signed long ago, laid over what is there. No word, no sound; a tap puts it away. */

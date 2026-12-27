@@ -105,3 +105,60 @@ The best one so far: I nearly threw it away twice.
 **Money**: 1429 at the end. In the opening worse: 425 of 500 used at the start, cheapest squad 85: **nothing can be bought for the first 14 s although 100 lie there.**
 **The enemy**: 0 stars until 1:55, 2 mass in the whole match. A level 2 Mankind that does not pull is not an opponent. The last stand came late and small.
 **Again?** Yes, this is the people I would play first, with a better enemy. The one change: a forward ear (an anchor at rest hears for the others within 20 cells), so the siege is skill and not post.
+
+## 5. Three-way: man (me) v slow v fall, level 2, seed 9, snapshot b77628e: **won at 7:58, about 25 s before the door**. Sum 56 : 0 : 0. The Falling flung at about 5:10 (by me), the Slow at 7:58.
+**This is the game.** Everything that is a promise in 1 v 1 happened here.
+**Timeline**
+- 0:38 my picket pulls a heavy star at the lamp; shard and stone land on it together. Dead. First time in five matches that somebody came for me.
+- 1:33 my five and the Slow's five meet over the same star, and the Falling lands on both. Two frigates, a root and the motes gone in one breath. Best chaos of the day.
+- 1:58 the star, nine tenths pulled, lies there alone; one frigate runs for it. Greedy, right.
+- 2:12 three pickets to the Falling's home, a gamble on it being weak. It was not; the Slow arrived there at the same moment. Regret, then laughter.
+- 3:45 to 5:10 siege of the Falling while the Slow stands behind me. Won the siege, lost the flagship.
+- 3:41 my own order pulled three hooks off its core (misread 1). A minute lost.
+- 4:58 the Slow's whole army is in the south, so five squads go round the north to its empty home. **The decision I am proudest of.** Hooks on at 5:22.
+- 5:48 it had 50 mass, and its last stand put about ten new squads on my five. All dead. It then stood with some sixteen squads and no star, and I with 2500 money and no room in the army.
+- 6:05 door in 2:11, stars of 8, 12 and 14 lying about. Each means army now and door sooner. **Here, for the first time, the lever of the game was in my hand and I weighed it.** Took 8 and 12.
+- 7:13 threw my own 12 out, to win time and in its direction. It flew into the middle of its army 15 s later, just as mine arrived. White. Seven left of sixteen.
+- 7:30 everybody to the core, "slipping", clock at 0:32. Won.
+**No decision over 15 s**: none.
+**Misread orders**
+1. **The view slides under an order let go near the edge** (input.js: 18 px at the bottom and top, 30 px at the sides). The core lay at the lower edge; "All" was dropped on it, the view moved on for a few frames, the target slid 4 to 5 cells behind it, and the army walked off with three hooks on. At 0:01 the same at the right side: a picket for the heavy star stopped short of it.
+2. A star still falling is drawn like a star; twice I sent a squad to the flying body (`move` to an empty place). The clock circle is the target and it stands elsewhere.
+3. Holding a star while a hurt squad flies over it: the squad got `retreat`.
+4. Flag asked for while the flag was still at home, 4 to 7 s: unclear each time whether it had been heard.
+**Could not read**
+- How much time a fling wins. I paid 120 and lost 180 room in the army on a guess.
+- Badges with "x3", "x5", "x9": good, I could count at last. Which of them are hurt: no.
+- The core that is flung: one word "flung" in the corner. My biggest success of the match passed without a picture (I was looking elsewhere, and nothing called me).
+- The plates still cover the core at the top right, exactly where the last siege was.
+- "The three heaviest pulls" names 4, 8, 8 of the others; my 12 at 6:30, which I remember, is not there.
+- "Victory" on this snapshot is in another typeface than before (font file without these letters?).
+**Fixed, seen here**: the army number is honest; buttons have fixed places; "All" leaves the haulers; "Hold a squad: it falls back." came at the right second; a plain move out of a fight is obeyed.
+**Light delay**: yes, all the time, and good: 1 to 5 s. Losing the flagship makes everything 5 s late and is punishment enough.
+**Falling stars**: the motor of the match. **Door**: yes, from 3 minutes on.
+**Money**: 2830 at the end. Still the worst idle thing in the game.
+**Again?** At once.
+
+---
+# Verdict
+I won all five. My thinking time was free and I aimed the sling in slow motion, so read the results as "a very careful player", not as balance; one match per pairing says nothing about balance either.
+**Is it fun?** The three-way: yes, without a "but". 1 v 1: good for three minutes, then it ends before the game's own idea begins. It is beautiful throughout.
+- **Mankind**: the complete one; sending men where I cannot hear them and being let down or saved by what I told them is real play.
+- **The Slow**: strong and elegant, but it plays like an army with a lasso; the price of thinking big never bit.
+- **The Falling**: the best hands of the three and the best single moments, spoiled by a blind siege 7 s away and by short throws that are refused.
+
+# The ten biggest problems
+| | Problem | Owner |
+|---|---|---|
+| 1 | In 1 v 1 the door does not matter: over at 2:37 to 4:49 with 3 to 5:30 min left. In the three-way it is the best thing in the game. Longer 1 v 1, or a much earlier door there | rules |
+| 2 | Money is dead at the army cap: 918 to 2830 idle in every match. Fling could be the way to spend it, if it told what it buys | rules |
+| 3 | 1 v 1 bots at level 2 do not frighten: no attack on my home or haulers, Mankind pulled 2 mass in 3:43 | bots |
+| 4 | An order let go near the edge of the screen goes somewhere else, because the view is still sliding | interface |
+| 5 | Falling: near throws refused as "Too far" with a clean preview | rules (preview: interface) |
+| 6 | Falling: siege of a far core is waiting for post, no forward ear | rules |
+| 7 | The teacher moves the view in the middle of a fight | interface |
+| 8 | A star in flight looks like a star one can send a squad to | picture, interface |
+| 9 | Plates cover the fight: enemy core at the top right and under the build plates, my own squads under ten cards | interface |
+| 10 | The last stand grows with mass (10 squads at 50): superb at 10 to 20, at 50 it wipes out a siege that was won cleanly, without warning. Say what is coming, or cap it at 6 | rules |
+
+**The one change that would make me press "again" in 1 v 1**: let the third one in. Give 1 v 1 what the three-way has: more heavy stars falling in the middle, and a door near enough that the seventh star is a question.

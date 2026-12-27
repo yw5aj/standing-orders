@@ -30,6 +30,9 @@ Home: grip dial + light ring at half (while letting go: grip dial + countdown). 
 Line = work done, dots = still to do; it never looks closed before it is. Own colour, a bright head and a tail: somebody is pulling now. Grey, no head, no tail: that much is done and nobody is pulling (a star let go, or a heavy one that comes half pulled). No dial: untouched. A rival's star whose crew this eye cannot see stays drawn as pulled.
 The Slow in a crowd: less glow so bodies can be counted, one dashed ring for foes standing together, hurt squads shine and think more dimly.
 
+## In flight, and out
+A star still falling in: a dim body with a grey trail, no ring; the interface's clock circle is the bright thing. A home flung out (`coreOut`): two rings of light in the loser's colour run over the field and pass the eye, and the place on the screen, about a second after it is told; gone after 7 s.
+
 ## Films: `cinema(name, t, opts)`
 | name | length | what |
 |---|---|---|

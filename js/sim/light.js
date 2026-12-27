@@ -54,7 +54,7 @@ export function look(g) { // what each player has seen by now; only this writes 
     for (const w of g.stars) { if (k.in[w.id]) continue; const s = seenAt(g, w.id, eye); if (s && s.m & bit && s.st !== 'gone') { const m = k.seen[w.id] || (k.seen[w.id] = { t: -1, prog: 0 }); if (s.t < m.t) continue; m.t = s.t; if (s.st === 'falling') { m.tx = s.tx; m.ty = s.ty; } m.x = s.x; m.y = s.y; m.st = s.st; m.by = s.by; m.on = !!s.on; m.prog = s.prog || 0; } }
     for (const s of g.squads) { const a = seenAt(g, s.id, eye); if (!a) continue; const vis = !!(a.m & bit), old = k.squads[s.id]; if (a.dead && vis) { delete k.squads[s.id]; continue; } if (vis) k.squads[s.id] = { ...a, vis: true }; else if (old) { old.vis = false; if (g.tick - old.t > GHOST) delete k.squads[s.id]; } }
     for (const id in k.sent) { const m = k.seen[id], q = k.sent[id]; if (!m || k.in[id] || (m.by === pl.i && m.on && m.t >= q.t) || (g.tick - q.t > 200 && !g.flights.some((f) => f.p === pl.i && f.cmd.star === +id) && !(k.squads[q.sq] && k.squads[q.sq].ord && k.squads[q.sq].ord.star === +id))) delete k.sent[id]; }
-    pl.rings = pl.rings.filter((r) => { const s = k.squads[r.squad]; return s && !reached(g, r, s, r.t0); });
+    pl.rings = pl.rings.filter((r) => { const s = k.squads[r.squad]; const q = squadOf(g, r.squad); return s && ((q && q.far && g.tick < r.t0 + q.far) || !reached(g, r, s, r.t0)); });
   }
 }
 export function deliverEvents(g) {
@@ -84,7 +84,8 @@ export const massOfIds = (g, L) => { let a = 0; for (const id of L) a += starOf(
 // ---- orders
 export function etaTo(g, p, s, eye = null) { // to where he believes the squad to be
   const pl = g.players[p]; if (!g.opt.light) return 0; const at = pl.know.squads[s.id] || s, wait = pl.flag.silent > g.tick ? pl.flag.silent - g.tick : 0;
-  let e = delay(eye || eyeOf(g, p), at) + wait; for (const r of pl.rings) if (r.squad === s.id) e = Math.max(e, r.t0 + delay(r, at) - g.tick);
+  let e = Math.max(s.far || 0, delay(eye || eyeOf(g, p), at)) + wait; // far: a mission's outermost, days away, whatever the glass shows. Never quicker than light
+  for (const r of pl.rings) if (r.squad === s.id) e = Math.max(e, r.t0 + delay(r, at) - g.tick);
   return e;
 }
 export function sendOrder(g, s, cmd, p = s.p) {
@@ -97,7 +98,7 @@ export function updateFlights(g, deliver, lost) {
   const held = new Set(), rest = [], now = [];
   for (const f of g.flights) {
     const s = squadOf(g, f.sq); if (!s || s.dead || (s.p !== f.p && s.lent !== f.p)) { lost(g, f, s); continue; }
-    if (held.has(f.sq) || s.fly || (g.opt.light && (g.tick < f.t0 || !reached(g, s, f, f.t0)))) { held.add(f.sq); rest.push(f); } else now.push([s, f]);
+    if (held.has(f.sq) || s.fly || (g.opt.light && (g.tick < f.t0 || (s.far && g.tick < f.t0 + s.far) || !reached(g, s, f, f.t0)))) { held.add(f.sq); rest.push(f); } else now.push([s, f]);
   }
   g.flights = rest;
   for (const [s, f] of now) { if (g.tick > f.t0 + 1) emit(g, 'orderHere', { id: f.id, squad: s.id, kind: f.cmd.type, x: s.x, y: s.y }, { p: f.p }); deliver(g, s, f.cmd); }
