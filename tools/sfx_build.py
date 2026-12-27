@@ -50,7 +50,7 @@ def bus(layers, sec, dark=0, drive=1.6, mid=.8, beats=None):
     """sum; weight for a phone (the 180-1000 Hz of the same recording, driven hard, laid under it); then one soft ceiling over everything"""
     beats = [b + dark for b in (beats or [0])]; drive = 1 + (drive - 1) * .6; n = int(sec * SR); x = np.zeros(n)
     for o, y in layers: o += int(dark / 1000 * SR); m = min(len(y), n - o); x[o:o + m] += y[:m]
-    x += .9 * signal.sosfilt(signal.butter(1, 1500, 'high', fs=SR, output='sos'), x) # film of the sixties is dull above 2 kHz; lift what is there
+    x += 1.7 * signal.sosfilt(signal.butter(1, 1500, 'high', fs=SR, output='sos'), x) # film of the sixties is dull above 2 kHz; lift what is there
     u = np.arange(n) / SR; env = np.ones(n)
     for h in beats: env += 1.5 * np.where(u >= h / 1000, np.exp(-(u - h / 1000).clip(0) / .055), 0) # each blow stands in front of its own roar
     x *= env
@@ -75,15 +75,15 @@ def _(i): return bus([layer(HARD, .1, .7, -7 - i % 3, -1), boom(THUD, i, .5, -7,
 @event('death', 5)
 def _(i): return bus([crack(i, 1), boom(MID, i, 1.2, 0, 0, dec=14), boom(MID, i + 3, .8, -7, -3, dec=10, lp=260), layer(FOLEY, pick(FO, i), .8, -3, -9, 30, hp=250, a=4), *bits(i, .8, -2, -15, 220)], 1.5, drive=2.2)
 @event('death.heavy', 5)
-def _(i): return bus([crack(i + 2, 2, 0, -2), boom(BIG, i, 1.9, -2, 0, dec=9), boom(BIG, i + 4, 1.4, -12, -2, dec=6, lp=220), boom(MID, i + 5, 1.3, -3, -1, 150, dec=10), crack(i + 5, -3, 150, -4), layer(FOLEY, pick(FO, i + 2), 1, -7, -8, 40, a=4), tear(i, 1.1, -5, -13, 200), *bits(i + 1, 1.2, -5, -14, 380)], 2.4, 60, 2.4, beats=[0, 150])
+def _(i): return bus([crack(i + 2, 2, 0, -2), boom(BIG, i, 1.9, -2, 0, dec=9), boom(BIG, i + 4, 1.4, -12, 5, dec=6, lp=130), boom(MID, i + 5, 1.3, -3, -1, 150, dec=10), crack(i + 5, -3, 150, -4), layer(FOLEY, pick(FO, i + 2), 1, -7, -8, 40, a=4), tear(i, 1.1, -5, -13, 200), *bits(i + 1, 1.2, -5, -14, 380)], 2.4, 60, 2.4, beats=[0, 150])
 @event('squadLost', 5)
-def _(i): return bus([crack(i + 1, 3, 0, -1), boom(BIG, i + 5, 2.4, -3, 0, dec=6), boom(MID, i + 1, 1.6, 0, 0, 130, dec=8), crack(i + 6, -1, 130), boom(BIG, i + 2, 1.8, -12, -1, 0, dec=5, lp=220), layer(HARD, .1, .9, -9, -6, 135), tear(i + 2, 1.5, -7, -11, 260), *bits(i, 1.6, -4, -12, 420), layer(BUILD, 3.2, 1.6, -5, -13, 500, a=8)], 3, 60, 2.5, beats=[0, 130])
+def _(i): return bus([crack(i + 1, 3, 0, -1), boom(BIG, i + 5, 2.4, -3, 0, dec=6), boom(MID, i + 1, 1.6, 0, 0, 130, dec=8), crack(i + 6, -1, 130), boom(BIG, i + 2, 1.8, -12, 6, 0, dec=5, lp=130), layer(HARD, .1, .9, -9, -6, 135), tear(i + 2, 1.5, -7, -11, 260), *bits(i, 1.6, -4, -12, 420), layer(BUILD, 3.2, 1.6, -5, -13, 500, a=8)], 3, 60, 2.5, beats=[0, 130])
 @event('sling.land', 5)
-def _(i): return bus([crack(i + 3, 1, 0, -5), boom(MID, i + 4, 1.4, -5, 0, dec=11), layer(STONE, pick(ST, i), 1.2, -7, 1), boom(BIG, i, 1.2, -12, -2, dec=8, lp=240), layer(ROCKS, pick(RO, i), 1.2, -3, -9, 160, a=10)], 1.9, drive=2.3)
+def _(i): return bus([crack(i + 3, 1, 0, -5), boom(MID, i + 4, 1.4, -5, 0, dec=11), layer(STONE, pick(ST, i), 1.2, -7, 1), boom(BIG, i, 1.2, -12, 5, dec=8, lp=130), layer(ROCKS, pick(RO, i), 1.2, -3, -9, 160, a=10)], 1.9, drive=2.3)
 @event('sling.two', 5)
-def _(i): return bus([crack(i, 0, 0, -4), boom(MID, i, 1.2, -4, -2, dec=12), layer(STONE, pick(ST, i), 1.1, -6, -1), crack(i + 4, 2, 90, -5), boom(BIG, i + 3, 1.8, -5, 0, 90, dec=7), layer(STONE, pick(ST, i + 1), 1.2, -10, 0, 90), boom(BIG, i + 6, 1.5, -12, -1, 90, dec=6, lp=220), layer(ROCKS, pick(RO, i + 1), 1.5, -4, -8, 260, a=12)], 2.4, 60, 2.5, beats=[0, 90])
+def _(i): return bus([crack(i, 0, 0, -4), boom(MID, i, 1.2, -4, -2, dec=12), layer(STONE, pick(ST, i), 1.1, -6, -1), crack(i + 4, 2, 90, -5), boom(BIG, i + 3, 1.8, -5, 0, 90, dec=7), layer(STONE, pick(ST, i + 1), 1.2, -10, 0, 90), boom(BIG, i + 6, 1.5, -12, 6, 90, dec=6, lp=130), layer(ROCKS, pick(RO, i + 1), 1.5, -4, -8, 260, a=12)], 2.4, 60, 2.5, beats=[0, 90])
 @event('sling.many', 4)
-def _(i): return bus([crack(i, 0, 0, -3), boom(MID, i + 2, 1, -3, -4, dec=14), crack(i + 3, 0, 70, -5), boom(MID, i + 6, 1.2, -5, -3, 70, dec=12), crack(i + 6, 3, 150, -7), boom(BIG, i + 1, 2.8, -7, 0, 150, dec=4), boom(LONG, i, 3, -12, 1, 150, dec=4, lp=260), layer(STONE, pick(ST, i), 1.4, -12, -1, 152), layer(SLIDE, .7 + i * 5, 2.8, -5, -7, 260, a=40, loose=True), layer(BOULD, pick([7.1, 11.8, 21.3, 27.8], i), 2.6, -5, -5, 420, a=20), layer(FOLEY, pick(FO, i), 1.2, -10, -9, 200, a=5)], 3.8, 80, 2.8, beats=[0, 70, 150])
+def _(i): return bus([crack(i, 0, 0, -3), boom(MID, i + 2, 1, -3, -4, dec=14), crack(i + 3, 0, 70, -5), boom(MID, i + 6, 1.2, -5, -3, 70, dec=12), crack(i + 6, 3, 150, -7), boom(BIG, i + 1, 2.8, -7, 0, 150, dec=4), boom(LONG, i, 3, -12, 8, 150, dec=4, lp=130), layer(STONE, pick(ST, i), 1.4, -12, -1, 152), layer(SLIDE, .7 + i * 5, 2.8, -5, -7, 260, a=40, loose=True), layer(BOULD, pick([7.1, 11.8, 21.3, 27.8], i), 2.6, -5, -5, 420, a=20), layer(FOLEY, pick(FO, i), 1.2, -10, -9, 200, a=5)], 3.8, 80, 2.8, beats=[0, 70, 150])
 @event('star.hit', 4)
 def _(i): return bus([crack(i + 5, 1, 0, -6), boom(BIG, i + 7, 1.8, -5, 0, dec=8), layer(STONE, pick(ST, i + 2), 1.3, -9, 1), layer(HARD, .1, .8, -10, -5, 10), layer(ROCKS, pick(RO, i + 2), 1.4, -4, -8, 200, a=10)], 2.2, drive=2.4)
 @event('star.fell', 3)
@@ -95,7 +95,7 @@ def _(i): return bus([crack(i + 2, 2, 0, -6), boom(BIG, i + 2, 2.4, -6, 0, dec=5
 @event('core.stand', 3)
 def _(i): return bus([crack(i + 4, 2, 0, -4), boom(BIG, i + 4, 3, -5, 0, dec=4), boom(LONG, i + 1, 3.2, -8, 1, 30, dec=4), boom(MID, i + 7, 1.6, 0, -4, 60, dec=8), layer(SLIDE, 5 + 6 * i, 3, -2, -8, 150, a=120, loose=True)], 3.6, 80, 2.5)
 @event('core.out', 4)
-def _(i): return bus([crack(i, 4, 0, -4), crack(i + 5, 2, 6, -9), boom(BIG, i, 4, -5, 1, dec=2), boom(BIG, i + 5, 3.4, -12, 1, dec=3, lp=260), layer(HARD, .1, 1.2, -9, -2, 3), crack(i + 3, 0, 340, -6), boom(BIG, i + 2, 4, -4, 1, 340, dec=2), boom(LONG, i, 6, -7, 1, 340, dec=2), crack(i + 8, -4, 820, -8), boom(BIG, i + 7, 4, -9, 0, 820, dec=2), layer(GIRD, pick(GO, i), 3, -9, -4, 260, hp=110, a=20), layer(LONGC, 4 + 8 * i, 4.6, -5, -8, 600, a=200, loose=True), layer(SLIDE, 1 + 6 * i, 5, -7, -9, 1200, a=400, loose=True), *bits(i, 1.6, -7, -11, 900)], 6.8, 80, 3, beats=[0, 340, 820])
+def _(i): return bus([crack(i, 4, 0, -4), crack(i + 5, 2, 6, -9), boom(BIG, i, 4, -5, 1, dec=2), boom(BIG, i + 5, 3.4, -12, 8, dec=3, lp=130), layer(HARD, .1, 1.2, -9, -2, 3), crack(i + 3, 0, 340, -6), boom(BIG, i + 2, 4, -4, 1, 340, dec=2), boom(LONG, i, 6, -7, 1, 340, dec=2), crack(i + 8, -4, 820, -8), boom(BIG, i + 7, 4, -9, 0, 820, dec=2), layer(GIRD, pick(GO, i), 3, -9, -4, 260, hp=110, a=20), layer(LONGC, 4 + 8 * i, 4.6, -5, -8, 600, a=200, loose=True), layer(SLIDE, 1 + 6 * i, 5, -7, -9, 1200, a=400, loose=True), *bits(i, 1.6, -7, -11, 900)], 6.8, 80, 3, beats=[0, 340, 820])
 # --- weapons
 def man(i, st, sec, big): return bus([crack(i, 0, 0, st), layer(*pick(GUN, i), sec, st, 0 if big else -3, dec=16), layer(*pick(THUD, i), sec * .7, st - 3, -3, dec=20), layer(CLOSE if i % 2 else SLAM, None, .3, -2 - i, -11, 60, a=2)], sec + .1, drive=2)
 def ice(i, st, sec, thump): return bus([layer(*pick(IC, i), sec, st, 0, dec=14), layer(GLASS, pick(GL, i), sec * .6, st - 4, -5, 4, hp=250, dec=20), layer(*pick(THUD, i + 2), sec * .6, st - 3, thump, dec=30)], sec + .1, drive=1.8)
