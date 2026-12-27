@@ -47,6 +47,12 @@ export function man(m) {
   }
   const idleTugs = team.filter((s) => s.unit === 'tug'); team = team.filter((s) => s.unit !== 'tug');
   if (idleTugs.length && team.length && L.lead) go(42, idleTugs, toward(mid(team), home, 4), 'back', 'mend' + (t / 300 | 0)); // nothing to pull: mend
+  // --- one army, not a string of squads: whoever is far behind waits near home until there are enough to go after the others
+  if (team.length > 2 && !P.home && !P.rush && L.lead && !m.no.has('mass')) {
+    let core = null, bv = 0; for (const s of team) { const k = m.ourAt(s, 9); if (k > bv) { bv = k; core = s; } }
+    const main = team.filter((s) => near(s, core, 9)), rest = team.filter((s) => !main.includes(s)), sum = (l) => l.reduce((a, s) => a + worth(s), 0), mc = mid(main);
+    if (rest.length && main.length && m.left > 60) { const enough = sum(rest) > Math.max(220, sum(main) * 0.4), at = near(mid(rest), mc, 13) || enough ? mc : toward(home, mc, Math.min(10, dist(home, mc))); go(61, rest.filter((s) => s.state !== 'fight'), at, 'fight', (enough ? 'after' : 'wait') + (t / 240 | 0), 200); team = main; }
+  }
   // --- the rest together: the squad at one of their ropes, or the core
   if (team.length && !P.home) {
     const c = mid(team), my = team.reduce((a, s) => a + worth(s), 0), u = m.urge(), big = m.foeAt(c, 13, 170); let b = null, bv = 0;

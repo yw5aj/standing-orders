@@ -26,7 +26,8 @@ test('what was chosen earlier is felt later', () => {
 });
 test('m9 keeps the clock: door, rim, answer, end, and nothing shows the door', () => {
   const m = missions.find((q) => q.id === 'm9'), r = play(m, plans.m9()), at = (k) => r.said.find((e) => e[2].endsWith('.' + k))[0];
-  assert.ok(Math.abs(at('gone') - 599.7) < 0.3, `answer at ${at('gone')}`); assert.ok(Math.abs(r.seconds - 601.3) < 0.3);
+  assert.ok(Math.abs(r.seconds - at('gone') - 3) < 0.15, `the answer stands ${r.seconds - at('gone')} s`); assert.ok(Math.abs(r.seconds - 602.4) < 0.3 && r.g.day0 / 10 + r.seconds * 0.6 < 3248, 'still day 3247');
+  const l = play(m, plans.m9('o_leave')); assert.ok(Math.abs(l.seconds - l.said.find((e) => e[2].endsWith('.days'))[0] - 1.6) < 0.15);
   const near = r.said.filter((e) => Math.abs(e[0] - 558.5) < 0.6).map((e) => e[2]); assert.deepEqual(near.filter((k) => !k.endsWith('.report')), []);
   assert.ok(!play(m, plans.m9(null)).keys.some((k) => ['gone', 'days', 'loose'].includes(k)));
 });
@@ -47,6 +48,7 @@ for (const id of ['m6', 'm7', 'm8', 'm9']) test(`${id}: wins, and says the right
   for (const F0 of FULL ? S : [S[0], S[S.length - 1]]) { const F = { ...F0 }; for (const k of m.keepFlags || []) delete F[k]; const r = play(m, PLANS[id](), { flags: F }); assert.equal(r.winner, 0, JSON.stringify(F)); for (const k in NEEDS[id]) assert.equal(r.keys.includes(k), !!NEEDS[id][k](F), `${k} ${JSON.stringify(F)}`); }
 });
 test('m8: throwing as fast as the game asks to does not lose it', () => { const m = missions.find((q) => q.id === 'm8'); let next = 30; const r = play(m, (v, s) => { const q = s >= next && v.mission.flags.sum >= 970 && v.me.pulled.find((w) => !w.fling); if (!q) return []; next = s + 14; return [{ p: 0, type: 'fling', star: q.id, x: -6656, y: 10240 }]; }); assert.equal(r.winner, 0, `ended ${r.seconds} s`); });
+test('m9: whoever gives no order loses the core, whoever fights holds it', () => { const m = missions.find((q) => q.id === 'm9'); assert.equal(play(m, () => []).winner, 1); assert.ok(m.again.every((t) => t < 12000)); });
 test('m4: the hint about the threads comes twice at most, the second time in other words', () => { const k = play(missions.find((q) => q.id === 'm4'), () => []).keys.filter((q) => /^tCut/.test(q)); assert.deepEqual(k, ['tCut', 'tCut2']); });
 
 // m6 -> m7: whichever order he hangs on the Seventh Boats, they carry it out themselves, the lines name it, and a change of mind comes too late by distance, not by refusal

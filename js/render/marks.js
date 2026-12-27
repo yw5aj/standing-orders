@@ -35,7 +35,7 @@ void main(){ float r = length(vP), k = floor(fC.x + 0.5), px = max(length(vec2(d
   else if(k < 5.5){ float g = smoothstep(0.80, 0.70, abs(fract(an/1.5708 + 0.5) - 0.5)*2.0); a = ln(r - 1.0, px, w*1.6)*(0.25 + 0.75*g) + exp(-abs(r - 1.0)*R*6.0)*0.06; }
   else if(k < 6.5){ float h = smoothstep(0.42, 0.5, abs(fract((vP.x + vP.y)*R*0.7 + uTime*0.04) - 0.5)); a = step(r, 1.0)*h*0.03*smoothstep(0.0, 0.6, r) + ln(r - 1.0, px, w)*0.55; }
   else if(k < 7.5){ a = ln(r - 1.0, px, w*1.6) + step(r, 1.0)*0.018 + ln(r - pr, px, w*1.2)*0.8; }
-  else if(k < 8.5){ float d = r - pr; a = (exp(-d*d*220.0)*1.0 + step(r, pr)*0.02)*(1.0 - pr)*(1.0 - pr); }
+  else if(k < 8.5){ float d = r - pr; float wd = max(220.0, R*R*11.0)*(d > 0.0 ? 4.0 : 0.6); a = (exp(-d*d*wd)*1.0 + step(r, pr)*0.02)*(1.0 - pr)*(1.0 - pr); }
   else if(k < 9.5){ a = ln(r - 1.0, px, w*1.5) + exp(-abs(r - 1.0)*R*6.0)*0.05; }
   else { float g = step(0.5, fract(an/6.28318*12.0)); a = ln(r - 1.0, px, w*1.5)*g + exp(-abs(r - 1.0)*R*6.0)*0.04; }
   a *= smoothstep(1.095, 1.05, r)*fB.a; o = vec4(outc(c*a), dk); }`;
@@ -53,7 +53,7 @@ void main(){ float r = length(vP), k = floor(fC.x + 0.5), a = 0.0; vec3 c = fB.r
   else if(k < 5.5){ float px = 1.5/fS; a = 1.0 - smoothstep(0.50 - px, 0.50 + px, r); float g = (r - 0.525)/(0.012 + px); o = vec4(outc(c*exp(-g*g)*fB.a), max(a, 0.0)); return; }
   else if(k > 8.5){ // a flash: a hard point and torn, uneven rays; no soft ball
     float an = atan(vP.y, vP.x)/6.28318, n1 = textureLod(uTile, vec2(an*2.0 + fC.y, 0.13 + fC.y), 0.0).b, n2 = textureLod(uTile, vec2(an*7.0 + fC.y*3.0, 0.61), 0.0).g; float L = 0.05 + 0.60*pow(n1, 2.5) + 0.45*pow(n2, 5.0); float ray = exp(-r*2.6/L)*(0.25 + 1.3*pow(n2, 2.0)); a = 0.0035/(r*r + 0.0016) - 0.0035 + ray*1.1 + exp(-r*r*16.0)*0.10; a *= edge; c = mix(c*c, c, clamp(1.2 - r*3.0, 0.0, 1.0)); }
-  else if(k > 7.5){ float an = atan(vP.y, vP.x)/6.28318, sd = fract(fB.a*7.31 + fS*0.0 + fC.w), n = textureLod(uTile, vec2(an*2.0 + sd, 0.3 + sd), 0.0).g, n2 = textureLod(uTile, vec2(an*5.0 - sd, 0.8), 0.0).b; float R = max(fC.y, 0.02)*(0.84 + 0.22*n), px = 1.0/fS, g = (r - R)/(0.006 + px), in1 = r < R ? pow(r/R, 9.0)*0.10 : 0.0; a = (exp(-g*g)*0.8 + in1)*pow(n2, 2.2)*2.0*(1.0 - fC.z)*(1.0 - fC.z)*smoothstep(0.99, 0.94, r); }
+  else if(k > 7.5){ float an = atan(vP.y, vP.x)/6.28318, n = textureLod(uTile, vec2(an*2.0 + fC.w, 0.8), 6.0).b; float R = max(fC.y, 0.02), px = 1.2/fS, d = r - R; a = (d > 0.0 ? exp(-d*d/(px*px)) : exp(d*30.0))*(0.35 + 0.9*n)*0.42*(1.0 - fC.z)*(1.0 - fC.z)*smoothstep(0.99, 0.94, r); }   // gas, one thin breath of it
   else if(k > 6.5){ float an = atan(vP.y, vP.x) - fC.y, ca = cos(an), t = r/0.86 - 1.0, to = pow(0.5 + 0.5*ca, 5.0), ag = pow(0.5 - 0.5*ca, 9.0), px = 1.2/fS, g = (t - 0.03*to + 0.04*ag)/((0.008 + 0.02*to)*(1.0 - fC.z) + px*(1.0 - 0.35*fC.z)); a = exp(-g*g)*(0.16 + 1.9*to + 0.75*ag) + exp(-abs(t)*18.0)*to*0.25; a *= smoothstep(0.995, 0.93, r); }
   else { a = exp(-abs(vP.x)*34.0)*exp(-vP.y*vP.y*2.6)*edge; }
   a *= fB.a; o = vec4(outc(c*a), 0.0); }`;
