@@ -95,3 +95,20 @@ Chrome stops a hidden tab, so every "nothing happened" was checked. The times in
 - The last choice, 让它们撞 / 错开: a player who remembers "申请点灯，老大老二都量好了" gets a shock. Who does not, sees two balls and guesses; one word of the lamp in the question would help.
 - 让它们撞: a small lamp, "灯，1.00。十七人，都在。", and then three dots begin to move towards it. The best last picture imaginable. Do not touch it.
 - m9 cannot be lost: a player who only bought ships and never gave an order held it for ten minutes (at 6 x speed).
+
+# Replay of the fixes (commit 670f1571, 14:25 to 14:45)
+| | seen |
+|---|---|
+| m6 | The flagship leaves at once. The Seventh Boats stay at their post. `deal_yes` from m3 brings 铅坠's line about the east star. Played to 1:40. |
+| m7 | The card of the Seventh Boats says 328s, 全队 leaves them where they are, an order to them gets "一百天走到。再九十七天，咱们才看得见。" The shot is now a real one ("2265 号到 … 2261 号开的火"). Hits are named and the third is announced. 8 s of silence instead of 67. Watched at 6 x with squads that could not die, so not a fair play. |
+| m1 | Won first time, 4:02. The wheel opens at a drag of 50 px. |
+| m2 | Numbers top right are there, the berth has its ring. Then played without a hand at 6 x and lost at about 2:50; "旗舰挨打了" comes in time. |
+| m3 | Signature, bargain and "差的那颗，我写在东边" work. Not played to the end. Pulling a star an enemy holds: changed in squads.js (goes, drives him off, pulls), not seen by touch. |
+| m4 | Won first time, 3:57 (part of it at 6 x). It ends with its own card, not with the end of the game. |
+
+Still open there:
+1. **m2, the berth**: the ring lies 16 px from the badge of the flagship, and an order under 24 px is thrown away without a word (`input.js` refresh, `dist(a.pt, a.p0) < 24`). Dragging the badge into the ring, as told, does nothing; it worked from the ship itself.
+2. m1, 1:10: the camera goes to the escorts and stays there; the player's own squads and the next tug are then under the strip on the left.
+3. m1: the top petal of the wheel (迎战, the one that is wanted) lies under "有颗星正被拖走" when the squad is near the upper edge.
+4. m4: when the camera goes to 余, its core comes to lie under the buy buttons.
+5. The first line of m1's hint, "那颗星", shows no star until the hand appears 14 s later.

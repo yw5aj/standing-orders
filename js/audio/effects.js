@@ -40,7 +40,7 @@ add('shot.slow.fast', slowShot(74, 0.2, 0.8)); add('shot.slow.heavy', slowShot(5
 add('shot.fall.fast', fallShot(69, 0.24, 0.8)); add('shot.fall.heavy', fallShot(50, 0.42, 1.2)); add('shot.fall.far', fallShot(62, 0.32, 1)); add('shot.fall.special', fallShot(57, 0.3, 0.8));
 
 // --- destruction. Beats in ms, shared with the picture: see BEATS. Dark = nothing at all, and the music goes with it.
-export const BEATS = { hit: [0], death: [0], 'death.heavy': [60, 210], squadLost: [60, 190], 'sling.land': [0], 'sling.two': [60, 150], 'sling.many': [80, 150, 230], 'slow.cut': [0, 70, 130, 180, 240], 'star.torn': [70, 260], 'star.fell': [0], 'core.out': [80, 420, 900], 'core.stand': [80] };
+export const BEATS = { hit: [0], death: [0], 'death.heavy': [60, 210], squadLost: [60, 190], 'sling.land': [0], 'star.hit': [0], 'sling.two': [60, 150], 'sling.many': [80, 150, 230], 'slow.cut': [0, 70, 130, 180, 240], 'star.torn': [70, 260], 'star.fell': [0], 'core.out': [80, 420, 900], 'core.stand': [80] };
 const five = (name, make) => add(name, make, 5), F = [560, 620, 505, 590, 535], M5 = [64, 61, 67, 59, 65]; // no two of a kind in a row
 five('hit', i => ({ len: 0.2, wet: 0.12, seed: 100 + i, drive: 1.4, make: k => { k.crack(0, 0.3, { f: 1600 + 200 * i }); k.punch(0, 0.8, 0.08, { f: F[i] * 1.25 }); k.hull(0.004, 72 + i * 2, 0.1, 0.35, {}); } }));
 five('hull', i => ({ len: 1.1, wet: 0.35, seed: 110 + i, drive: 1.5, make: k => { k.crack(0, 0.7, { f: 1700 }); k.sub(0, 0.6, 0.3); k.punch(0, 0.85, 0.17, { f: F[i] }); k.hull(0.004, [50, 53, 48, 52, 47][i], 0.6, 0.9, {}); k.hull(0.01, [69, 67, 72, 65, 70][i], 0.4, 0.9, {}); k.torn(0.05, 0.4, 0.5, { m: M5[i] - 4 }); } })); // one's own plates
