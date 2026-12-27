@@ -14,8 +14,8 @@ triggers.push({ id: 'meal2', if: { since: ['meal~', sec(105)] }, do: dinner(16) 
 talk('short', { at: sec(44) }, [[0, 'largo', 'short'], [0.5, 'feng', 'quick']]);
 talk('thousand', { since: ['meal~', sec(38)] }, [[0, 'ruta', 'thousand'], [0.5, 'feng', 'somebody']]);
 // the Seventh Boats
-talk('seven', { since: ['thousand~', sec(16)] }, [[0, 'ding', 'far'], [0.5, 'feng', 'hang'], [0.4, flag('hang'), say('', 'tHang', { vars: { point: 'squad:seven', then: 'fight' }, ...P(38, -22), look: true })]]);
-nag('nagHang', all(done('seven.'), not(done('hung'))), 12, '', 'tHang', { vars: { point: 'squad:seven', then: 'fight' }, ...P(38, -22) });
+talk('seven', { since: ['thousand~', sec(16)] }, [[0, 'ding', 'far', { ...P(38, -22), look: true }], [0.4, flag('hang'), say('', 'tHang', { vars: { point: 'squad:seven', then: true }, ...P(38, -22) })]]);
+nag('nagHang', all(done('seven.'), not(done('hung'))), 12, '', 'tHang', { vars: { point: 'squad:seven', then: true }, ...P(38, -22) }); // how to hang one, never which: it has to be his own
 const PICKS = ['fight', 'hold', 'surround', 'back']; // whichever he hangs, and the last one counts: m7 lives by it
 PICKS.forEach((k) => triggers.push({ id: 'eng_' + k, if: all({ flag: 'hang' }, { standing: ['seven', k] }), repeat: 20, do: PICKS.map((o) => flag('eng_' + o, o === k ? 1 : 0)) }));
 T('hung', all({ flag: 'hang' }, any(...PICKS.map((k) => ({ standing: ['seven', k] })))), [{ goal: 'hang' }, flag('engage'), say('ding', 'hung')]);
@@ -64,5 +64,5 @@ export default {
   goals: [{ id: 'lamp', key: key('gLamp') }, { id: 'hang', key: key('gHang'), from: 'hang' }, { id: 'hold', key: key('gHold'), from: 'holding' }],
   triggers, lose: any(dead('flag'), { out: 0 }, { at: sec(1000) }),
   open: [{ kind: 'report', day: 1804, oneWay: 278 }, story('open1', { scene: 'lamp' }), story('letter', { kind: 'letter', by: key('letterBy'), day: 1450 }), { kind: 'ledger', page: 'm6', edge: true }],
-  close: [story('close1', { scene: 'fall' })],
+  close: [...PICKS.map((k) => story('file_' + k, { if: 'eng_' + k, who: 'ruta', scene: 'ship' })), story('close1', { scene: 'fall' })],
 };

@@ -28,6 +28,7 @@ export class Input {
     const g = e.target.closest && e.target.closest('[data-g]'); if (!g || !this.s || this.s.paused || this.s.over()) return; if (e.button > 0) { if (e.button === 2) this.abort(); return; }
     e.preventDefault(); const p = this.app.toStage(e), kind = g.dataset.g, now = performance.now(), P = { id: e.pointerId, kind, el: g, p, p0: p, trail: [{ ...p, t: now }], t0: now, moved: false }; this.app.moved();
     if (kind !== 'mini' && this.main) { this.abort(); this.app.sound('cancel'); this.app.know('cancel'); return; } // a second finger while the first is aiming: call it off
+    if (kind === 'map' && this.app.hud.onDeck(p)) return; // steel, not sky
     if (kind === 'map') {
       const other = [...this.ptrs.values()].filter(q => q.kind === 'map' || q.kind === 'thing');
       if (other.length === 1) { this.ptrs.set(P.id, P); this.capture(e); other[0].kind = 'map'; other[0].moved = P.moved = true; this.pinch = { a: other[0], b: P, d: dist(other[0].p, p), z: this.app.r.camera.zoom, m: this.mid(other[0], P) }; return; } if (other.length > 1) return;
@@ -73,8 +74,8 @@ export class Input {
   everybody(P) { const L = this.free(); if (!L.length || !this.s.live) return; this.app.hud.closeCard(); this.main = P; if (this.s.faction === 'slow') { this.ringAll(); this.aim = { kind: 'will', pt: P.p }; return; } this.select(L.map(q => q.id)); this.whole = true; this.aim = { kind: 'order', lead: L[0].id, pt: P.p }; }
   /** Down the strip with one finger: everybody it passes comes along; leave the strip sideways and it is an order. */
   swipe(P) {
-    const z = this.app.hud.stripRect(); if (!z || this.s.faction !== 'man') { P.out = true; return; } const inside = this.app.lefty ? P.p.x > z.x - 10 : P.p.x < z.x + z.w + 10;
-    if (inside) { const ids = this.app.hud.cardsBetween(P.p0.y, P.p.y, P.p0.x); if (ids.length > P.group.length) { P.swept = ids; this.select(ids); } return; }
+    const z = this.app.hud.stripRect(); if (!z || this.s.faction !== 'man') { P.out = true; return; } const inside = this.app.hud.L ? this.app.hud.onDeck(P.p) : this.app.lefty ? P.p.x > z.x - 10 : P.p.x < z.x + z.w + 10;
+    if (inside) { const ids = this.app.hud.cardsBetween(P.p0.y, P.p.y, P.p0.x, P.p.x); if (ids.length > P.group.length) { P.swept = ids; this.select(ids); } return; }
     P.out = true; if (!P.swept && !P.group.some(id => this.sel.includes(id))) this.select(P.group); if (!this.s.live) return; this.main = P; this.aim = { kind: 'order', lead: this.sel.includes(P.squad) ? P.squad : this.sel[0], pt: P.p }; this.app.hud.closeCard();
   }
 
@@ -210,7 +211,7 @@ export class Input {
     const s = this.s; if (!s || s.paused) return; const now = performance.now(), st = this.app.size(); if (this.sel.some(id => !s.squad(id))) this.select(this.sel.filter(id => s.squad(id))); if (this.ring && !s.squad(this.ring.squad)) this.ring = null; if (this.aim && !s.live) this.abort();
     for (const P of [...this.ptrs.values()]) if (P.kind === 'thing' && !P.dead) this.hold(P, now);
     let dx = 0, dy = 0; const sp = 0.62 * dt, a = this.aim, K = this.keys;
-    if (a && a.pt && this.main && (a.kind === 'order' && !a.wheel || a.kind === 'will') && !a.mini && !a.star && !a.foe && !a.core && !a.fall) { const m = 30, edge = a.pt.y < 18 || a.pt.y > st.h - 18 || a.pt.x < m || a.pt.x > st.w - m; if (!edge) a.edge = 0; else a.edge ||= now; if (edge && now - a.edge > 400) { /* only after a rest at the edge, and never away from a thing already under the finger */ if (a.pt.y < 18) dy = sp; if (a.pt.y > st.h - 18) dy = -sp; if (a.pt.x < m) dx = sp; if (a.pt.x > st.w - m) dx = -sp; } }
+    if (a && a.pt && this.main && (a.kind === 'order' && !a.wheel || a.kind === 'will') && !a.mini && !a.star && !a.foe && !a.core && !a.fall) { const m = 30, floor = this.app.hud.L ? this.app.hud.L.lip(a.pt.x) - 16 : st.h - 18, edge = a.pt.y < 18 || a.pt.y > floor || a.pt.x < m || a.pt.x > st.w - m; if (!edge) a.edge = 0; else a.edge ||= now; if (edge && now - a.edge > 400) { /* only after a rest at the edge, and never away from a thing already under the finger */ if (a.pt.y < 18) dy = sp; if (a.pt.y > floor) dy = -sp; if (a.pt.x < m) dx = sp; if (a.pt.x > st.w - m) dx = -sp; } }
     if (a && a.kind === 'throw' && a.end) { const e = this.app.r.worldToScreen(a.end.x, a.end.y), f = v => clamp(v * 0.006, -1.1, 1.1) * dt, l = 200, rr = st.w - 230, tp = 90, b = st.h - 120; if (e.x < l) dx = f(l - e.x); if (e.x > rr) dx = f(rr - e.x); if (e.y < tp) dy = f(tp - e.y); if (e.y > b) dy = f(b - e.y); } // the view goes where the throw goes
     if (K.has('ArrowLeft')) dx = sp; if (K.has('ArrowRight')) dx = -sp; if (K.has('ArrowUp')) dy = sp; if (K.has('ArrowDown')) dy = -sp; if (dx || dy) this.app.pan(dx, dy); this.refresh();
   }

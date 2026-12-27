@@ -1,7 +1,7 @@
 // What one player may legally know. Bots, HUD and renderer see the match only through this.
-import { SLIP, STAND, ARRIVE, UNITS, STAR, ECON, WINCH, LEAVE, CORE, DOOR, STALE, LIGHT, FIELD, SCREEN, MIND, THROW, D } from './data.js';
+import { SLIP, STAND, PLEDGE, ARRIVE, UNITS, STAR, ECON, WINCH, LEAVE, CORE, DOOR, STALE, LIGHT, FIELD, SCREEN, MIND, THROW, D } from './data.js';
 import { squadOf, starOf, near, radiusAt, carry, idiv, dist } from './core.js';
-import { eyeOf, newest, trailAt, seenAt, delay, etaTo, ownMass, massOfIds } from './light.js';
+import { pledgedMass, eyeOf, newest, trailAt, seenAt, delay, etaTo, ownMass, massOfIds } from './light.js';
 import { doorFrom } from './arrive.js';
 import { rate, standOf, lineCount, linesKnown } from './stars.js';
 import { linksOf } from './slow.js';
@@ -9,7 +9,7 @@ import { usedBy } from './commands.js';
 import { missionView, ringsView } from './mission.js';
 
 export const capOf = (g, p) => ECON.cap + g.players[p].capPlus + WINCH.cap * ownMass(g, p);
-export const incomeOf = (g, p) => ECON.income + g.players[p].incomePlus + WINCH.income * ownMass(g, p); // hundredths per second
+export const incomeOf = (g, p) => ECON.income + g.players[p].incomePlus + WINCH.income * (ownMass(g, p) - pledgedMass(g, p)); // hundredths per second
 export const DAY = 0.3; // tenths of a day per tick
 
 // ---- the honest guess. Called every 10 ticks by the sim, so that it is the same however often one looks
@@ -54,7 +54,7 @@ export function view(g, p) {
     const base = { id: w.id, kind: w.kind, mass: w.mass, r: STAR[w.kind].r, progMax: w.max, roped: w.roped > 0 };
     if (k.in[w.id]) {
       const o = k.stars.findIndex((L) => L.includes(w.id)), a = now(g, w.id, seenAt(g, w.id, eye), eye);
-      if (o >= 0) { const c = now(g, g.cores[o].id, seenAt(g, g.cores[o].id, eye), eye) || g.cores[o], q = ringPlace(k.stars[o].indexOf(w.id), t); stars.push({ ...base, x: c.x + q.x, y: c.y + q.y, slot: k.stars[o].indexOf(w.id), state: 'core', by: o, prog: w.max, age: 0, stale: false, visible: true }); } else if (a && a.st === 'fling') { stars.push({ ...base, x: a.x, y: a.y, state: 'fling', by: a.by, prog: 0, age: t - a.t, stale: false, visible: true }); flying.push({ id: w.id, owner: a.by, unit: 'star', n: 1, x: a.x, y: a.y, vx: a.vx * 16, vy: a.vy * 16, age: t - a.t }); }
+      if (o >= 0) { const c = now(g, g.cores[o].id, seenAt(g, g.cores[o].id, eye), eye) || g.cores[o], q = ringPlace(k.stars[o].indexOf(w.id), t); stars.push({ ...base, x: c.x + q.x, y: c.y + q.y, slot: k.stars[o].indexOf(w.id), state: 'core', by: o, pledged: k.pledge[w.id] === o, prog: w.max, age: 0, stale: false, visible: true }); } else if (a && a.st === 'fling') { stars.push({ ...base, x: a.x, y: a.y, state: 'fling', by: a.by, prog: 0, age: t - a.t, stale: false, visible: true }); flying.push({ id: w.id, owner: a.by, unit: 'star', n: 1, x: a.x, y: a.y, vx: a.vx * 16, vy: a.vy * 16, age: t - a.t }); }
       continue;
     }
     const m = k.seen[w.id]; if (!m) continue; const live = t - m.t <= Math.ceil(dist(eye.x, eye.y, m.x, m.y) / LIGHT) + 12, pos = live ? m : ghostOf(g, m, t), won = m.st === 'winched', high = m.st === 'falling', L = w.land && high ? { land: w.land, tx: m.tx, ty: m.ty } : w.land ? { land: w.land } : null;
@@ -63,15 +63,15 @@ export function view(g, p) {
   for (const c of g.cores) { if (k.out[c.p]) continue; const a = now(g, c.id, seenAt(g, c.id, eye), eye) || { t, x: c.x, y: c.y, grip: c.grip, max: c.max, hooks: c.hooks, leaveAt: 0 }; cores.push({ id: c.id, owner: c.p, x: a.x, y: a.y, grip: Math.max(1, idiv(a.grip, 20)), gripMax: idiv(a.max, 20), r: CORE.r, hooks: a.hooks.map((h) => ({ squad: h.squad, owner: h.owner, prog: h.prog, progMax: CORE.hookTime, on: h.on })), age: t - a.t, slip: !!a.slip, out: false, leaveAt: a.leaveAt || 0 }); }
   const lit = (z, t0) => near(z, eye, (t - t0) * LIGHT + 1), into = (z) => sight.some((e) => near(e, z, e.r)), zones = [];
   for (const z of g.zones) if (z.owner === p || (lit(z, z.t0) && (z.kind === 'lamp' || into(z)))) zones.push({ id: z.id, kind: z.kind, x: z.x, y: z.y, r: z.r, t0: z.t0, t1: z.t1, owner: z.owner });
-  for (const q of g.players) if (q.will && (q.i === p || (lit(q.will, q.will.t0) && into(q.will)))) zones.push(thought(q.will, q.i));
+  for (const q of g.players) for (const w of [q.will, q.will2]) if (w && (q.i === p || (lit(w, w.t0) && into(w)))) zones.push(thought(w, q.i));
   for (const z of g.thoughts) if (z.p !== p && lit(z, z.t0) && !lit(z, z.end) && into(z)) zones.push(thought(z, z.p)); // it is over, but nobody has seen that here
   const G = pl.guess, one = g.fall ? g.oneWay : Math.ceil(radiusAt(t + g.clock) / LIGHT);
   const me = {
     id: p, faction: pl.faction, money: idiv(pl.money, 100), income: incomeOf(g, p) / 100, power, used: usedBy(g, p), cap: capOf(g, p), queue: pl.queue.map((q) => ({ unit: q.unit, ticksLeft: q.at ? Math.max(0, q.at - t) : UNITS[q.unit].time, on: !!q.at })),
-    pulled: k.stars[p].map((id) => { const w = starOf(g, id); return { id, kind: w.kind, mass: w.mass, fling: pl.flings[id] ? Math.max(1, pl.flings[id] - t) : 0 }; }), lines: { used: lineCount(g, p), max: linesKnown(g, p) }, sooner: pl.sooner,
+    pulled: k.stars[p].map((id) => { const w = starOf(g, id); return { id, kind: w.kind, mass: w.mass, fling: pl.flings[id] ? Math.max(1, pl.flings[id] - t) : 0, pledged: k.pledge[id] === p }; }), lines: { used: lineCount(g, p), max: linesKnown(g, p) }, sooner: pl.sooner,
     flag: pl.faction === 'man' ? { squad: pl.flag.sq || null, x: eye.x, y: eye.y, movingUntil: pl.flag.at, to: pl.flag.at ? (pl.flag.to > 0 ? pl.flag.to : null) : undefined, silentUntil: pl.flag.silent > t ? pl.flag.silent : 0 } : null,
     ear: pl.faction === 'fall' ? { squad: pl.flag.sq || null, x: eye.x, y: eye.y, movingUntil: pl.flag.at, to: pl.flag.at && pl.flag.to > 0 ? pl.flag.to : null, silentUntil: pl.flag.silent > t ? pl.flag.silent : 0 } : null,
-    will: pl.will ? { x: pl.will.x, y: pl.will.y, r: pl.will.r, act: pl.will.act, tx: pl.will.tx, ty: pl.will.ty, t0: pl.will.t0, t1: pl.will.t1, n: pl.will.ids.length } : null, lampAt: pl.lampAt, leaveAt: pl.leaveAt, rally: (pl.rallyNext ? pl.rallyNext.at : pl.rally) && { ...(pl.rallyNext ? pl.rallyNext.at : pl.rally) }, escort: pl.escort, care: pl.care, stood: pl.stood, standN: standOf(ownMass(g, p)), canStand: !pl.stood && !k.out[p] && g.opt.stand !== false && home.grip * 100 <= home.max * STAND.grip, out: !!k.out[p], ceasefire: pl.ceasefire,
+    will: willView(pl.will), will2: willView(pl.will2), pledge: { star: Object.keys(k.pledge).map(Number).find((id) => k.pledge[id] === p) || 0, road: k.road, next: pl.pledgeNext ? pl.pledgeNext.star : 0, roads: g.opt.pledge === false ? [] : PLEDGE.roads[pl.faction], used: !!k.sworn, from: PLEDGE.from, mass: PLEDGE.mass }, lampAt: pl.lampAt, leaveAt: pl.leaveAt, rally: (pl.rallyNext ? pl.rallyNext.at : pl.rally) && { ...(pl.rallyNext ? pl.rallyNext.at : pl.rally) }, escort: pl.escort, care: pl.care, stood: pl.stood, standN: standOf(ownMass(g, p) - pledgedMass(g, p)), canStand: !pl.stood && !k.out[p] && g.opt.stand !== false && home.grip * 100 <= home.max * STAND.grip, out: !!k.out[p], ceasefire: pl.ceasefire,
     core: { id: p + 1, x: home.x, y: home.y, grip: Math.max(0, idiv(home.grip, 20)), gripMax: idiv(home.max, 20) },
   };
   return {
@@ -83,6 +83,7 @@ export function view(g, p) {
     canLeave: g.opt.leave !== false && t >= LEAVE.from && !k.out[p], events: g.inbox[p].slice(), mission: g.mission ? missionView(g, p) : null, result: g.over && g.over.told[p] ? JSON.parse(JSON.stringify(g.over.result)) : null,
   };
 }
+const willView = (w) => (w ? { x: w.x, y: w.y, r: w.r, act: w.act, tx: w.tx, ty: w.ty, t0: w.t0, t1: w.t1, n: w.ids.length } : null);
 const thought = (z, p) => ({ id: 900000 + z.n * 4 + p, kind: 'thought', x: z.x, y: z.y, r: z.r, t0: z.t0, t1: z.t1, owner: p });
 function ringPlace(i, t) { // the stars one has, going round one's core: eight to a ring
   const n = i % 8, a = (n / 8 + (i >> 3) / 16) * 2 * Math.PI + t / 1600, r = 590 + (i >> 3) * 230; return { x: Math.round(Math.cos(a) * r), y: Math.round(Math.sin(a) * r) };
@@ -91,8 +92,8 @@ function squadView(g, pl, s, q, own, vis, eye) {
   const t = g.tick, U = UNITS[q.unit], pos = vis ? q : ghostOf(g, q, t);
   const o = { id: s.id, owner: q.p, unit: q.unit, n: q.n, max: U.n, hp: Math.max(0, q.hp), hpMax: U.n * U.hp, x: pos.x, y: pos.y, face: q.face, state: q.st, age: vis ? t - q.t : 0, seen: q.t, visible: vis, fx: q.fx, tag: s.tag || null };
   if (own) {
-    const fr = s.unit === 'frigate', f = U.faction, at = fr ? q.abAt : f === 'slow' ? q.chargeAt : f === 'fall' ? (q.landAt || -999) + THROW.rest : 0;
-    Object.assign(o, { order: q.ord ? { ...q.ord, then: q.then } : null, then: q.then, far: s.far || 0, care: q.care, pending: pl.rings.filter((r) => r.squad === s.id).length, cd: Math.max(0, at - t), cdMax: fr ? SCREEN.cd : f === 'slow' ? MIND.strikeCd : THROW.rest, star: q.star, flag: pl.flag.sq === s.id, cutIn: q.cutT ? Math.max(1, MIND.cut - q.cutT) : 0, eta: etaTo(g, pl.i, s, eye), ally: !!s.ai, lent: s.lent === pl.i });
+    const fr = s.unit === 'frigate', f = U.faction, at = fr ? q.abAt : f === 'slow' ? q.chargeAt : f === 'fall' ? (pl.know.road === 'again' && (q.againAt || 0) <= t ? 0 : (q.landAt || -999) + THROW.rest) : 0;
+    Object.assign(o, { order: q.ord ? { ...q.ord, then: q.then, then2: q.then2 || null } : null, then: q.then, then2: q.then2 || null, far: s.far || 0, care: q.care, pending: pl.rings.filter((r) => r.squad === s.id).length, cd: Math.max(0, at - t), cdMax: fr ? SCREEN.cd : f === 'slow' ? MIND.strikeCd : THROW.rest, star: q.star, flag: pl.flag.sq === s.id, cutIn: q.cutT ? Math.max(1, MIND.cut - q.cutT) : 0, eta: etaTo(g, pl.i, s, eye), ally: !!s.ai, lent: s.lent === pl.i });
   }
   return o;
 }

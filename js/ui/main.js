@@ -11,6 +11,7 @@ import { icon, h } from './dom.js';
 import * as Camp from './campaign.js';
 import { isEnding } from './ending.js';
 import { FCOL } from './theme.js';
+import { deckOn } from './skin.js';
 import { setupWorker } from './offline.js';
 import { reliableTaps } from './taps.js';
 import { Tips } from './tips.js';
@@ -34,7 +35,7 @@ export class App {
     const vw = innerWidth, vh = innerHeight, touch = matchMedia('(pointer:coarse)').matches; this.rot = vh > vw * 1.05 && (touch || vw < 700); this.W = this.rot ? vh : vw; this.H = this.rot ? vw : vh; this.vw = vw;
     const s = this.stage.style; s.width = this.W + 'px'; s.height = this.H + 'px'; s.setProperty('--vh', this.H + 'px'); s.transform = this.rot ? `translateX(${vw}px) rotate(90deg)` : 'none'; const C = this.stage.classList; C.toggle('short', this.H < 385 || this.W < 800); C.toggle('lefty', settings.lefty); C.toggle('zh', settings.lang === 'zh');
     const rot = $('rot'); rot.hidden = !this.rot || this.rotSeen; if (!rot.hidden) { rot.replaceChildren(h('span', { text: t('app.rotate') }), h('button', { type: 'button', 'aria-label': t('hud.close'), on: { click: () => { this.rotSeen = true; rot.hidden = true; } } }, icon('closex', 18))); this.rotT ||= setTimeout(() => { this.rotSeen = true; rot.hidden = true; }, 9000); }
-    if (this.r) this.r.resize(this.W, this.H); if (this.overlay) this.overlay.resize(); if (this.hud && this.session) this.hud.touch();
+    if (this.r) this.r.resize(this.W, this.H); if (this.hud && this.session) this.hud.place(); if (this.overlay) this.overlay.resize(); if (this.hud && this.session) this.hud.touch();
   }
   toStage(e) { return this.rot ? { x: e.clientY, y: this.vw - e.clientX } : { x: e.clientX, y: e.clientY }; }
   rectOf(el) { const r = el.getBoundingClientRect(); return this.rot ? { x: r.top, y: this.vw - r.right, w: r.height, h: r.width } : { x: r.left, y: r.top, w: r.width, h: r.height }; }
@@ -42,7 +43,7 @@ export class App {
   // ---------------------------------------------------------------- camera
   camTo(p) { this.follow = null; this.r.camera.jumpTo(p.x, p.y, true); }
   /** Bring a place into view: into the free window between the plates, not under one. exact: a view remembered. */
-  jump(p, exact) { const c = this.r.camera; if (!exact && this.input) { const k = this.input.scale(c); p = { x: p.x + (this.W / 2 - (150 + this.W - (this.session.faction === 'man' ? 262 : 215)) / 2) / k.x * (this.lefty ? -1 : 1), y: p.y - 16 / k.y }; } this.follow = { x: p.x, y: p.y, fx: c.x, fy: c.y, t: performance.now() }; }
+  jump(p, exact) { const c = this.r.camera; if (!exact && this.input && !this.hud.L) { const k = this.input.scale(c); p = { x: p.x + (this.W / 2 - (150 + this.W - (this.session.faction === 'man' ? 262 : 215)) / 2) / k.x * (this.lefty ? -1 : 1), y: p.y - 16 / k.y }; } this.follow = { x: p.x, y: p.y, fx: c.x, fy: c.y, t: performance.now() }; }
   moved() { this.follow = null; this.movedAt = performance.now(); }
   pan(dx, dy) { this.follow = null; this.r.camera.panBy(dx, dy); }
   zoomTo(z, at) { this.follow = null; const c = this.r.camera, a = this.r.screenToWorld(at.x, at.y); c.zoom = Math.max(c.minZoom ?? 0.4, Math.min(c.maxZoom ?? 2.2, z)); if (c.update) c.update(); const b = this.r.screenToWorld(at.x, at.y); c.jumpTo(c.x + a.x - b.x, c.y + a.y - b.y, true); }
@@ -116,10 +117,10 @@ export class App {
   }
   /** The opening view: home and the first stars lie in the window between the plates, nothing useful under a button. */
   homeView(s) {
-    const c = s.core() || s.mine()[0] || { x: 0, y: 0 }, z = this.r.camera, d = o => Math.hypot(o.x - c.x, o.y - c.y), L = [c, ...s.mine().slice(0, 6), ...s.view.stars.filter(o => o.state === 'free').sort((a, b) => d(a) - d(b)).slice(0, 3)]; L.push(...s.view.squads.filter(q => s.cfg.mission && q.visible !== false && !s.own(q) && d(q) < 26 * 256).slice(0, 4)); /* others near him are in the first picture, too */ z.zoom = 1; z.jumpTo(c.x * 0.78, c.y * 0.78, true); const win = { x0: 150, x1: this.W - (s.faction === 'man' ? 262 : 215), y0: 88, y1: this.H - (s.faction === 'fall' ? 78 : 44) }, S = new Set(s.mine());
+    const c = s.core() || s.mine()[0] || { x: 0, y: 0 }, z = this.r.camera, d = o => Math.hypot(o.x - c.x, o.y - c.y), L = [c, ...s.mine().slice(0, 6), ...s.view.stars.filter(o => o.state === 'free').sort((a, b) => d(a) - d(b)).slice(0, 3)]; L.push(...s.view.squads.filter(q => s.cfg.mission && q.visible !== false && !s.own(q) && d(q) < 26 * 256).slice(0, 4)); /* others near him are in the first picture, too */ z.zoom = 1; z.jumpTo(c.x * 0.78, c.y * 0.78, true); const win = this.hud && this.hud.L ? { ...this.hud.L.free, y0: this.hud.L.free.y0 + 26 } : { x0: 150, x1: this.W - (s.faction === 'man' ? 262 : 215), y0: 88, y1: this.H - (s.faction === 'fall' ? 78 : 44) }, S = new Set(s.mine());
     for (let i = 0; i < 6; i++) { const P = L.map(o => this.r.worldToScreen(o.x, o.y)), X = P.map(p => p.x), Y = P.flatMap((p, i) => (S.has(L[i]) ? [p.y, p.y - 38] : [p.y])) /* a squad is held by its emblem, above it */, x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), k = Math.min(1, (win.x1 - win.x0) / Math.max(1, x1 - x0), (win.y1 - win.y0) / Math.max(1, y1 - y0)); if (k < 0.98) { z.zoom = Math.max(0.6, z.zoom * k); z.update && z.update(); continue; } this.r.camera.panBy((win.x0 + win.x1) / 2 - (x0 + x1) / 2, (win.y0 + win.y1) / 2 - (y0 + y1) / 2); }
   }
-  end() { stayAwake(false); this.glLost = 0; if (this.input) this.input.dispose(); this.input = null; this.session = null; this.teach = null; this.radioQ = []; const H = $('hud'); H.hidden = true; H.replaceChildren(); if (this.overlay) this.overlay.clear(); }
+  end() { stayAwake(false); if (this.hud) this.hud.leave(); this.glLost = 0; if (this.input) this.input.dispose(); this.input = null; this.session = null; this.teach = null; this.radioQ = []; const H = $('hud'); H.hidden = true; H.replaceChildren(); if (this.overlay) this.overlay.clear(); }
   toTitle() { if (this.session) forget(); this.end(); this.scene('title'); this.screens.show('title'); }
   /** The phone may sleep over a menu, not over a match, a film or the ending. */
   light() { const s = this.session; stayAwake(s ? !s.paused : !!this.hush || ['cards', 'ending', 'outside'].includes(this.screens.cur)); }

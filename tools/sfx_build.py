@@ -62,7 +62,7 @@ V = {}
 def event(name, n):
     def deco(f): V[name] = (n, f); return f
     return deco
-FO = [.1, .9, 3.4, 4.5, 9.0, 16.1]; GO = [5.7, 8.5, 10.1, 12.3, 16.8, 21.4, 23.0]; FA = [1.4, 2.6, 3.1, 3.8, 4.9]; ST = [.2, 2.6, 6.7]; RO = [6.4, 10.2, 16.8, 19.3, 40.6, 43.1]; GL = [.4, 3.3, 6.4, 8.9, 11.2, 17.4, 19.8, 23.1]; IC = [(ICE1, .4), (ICE2, .02), (PANE, 5.1), (PANE, 4.7), (PANE, .02)] # the second blow of ICE2 rings on a note; left out
+FO = [.1, .9, 3.4, 4.5, 9.0, 16.1]; GO = [5.7, 8.5, 10.1, 12.3, 16.8, 21.4, 23.0]; FA = [1.4, 2.6, 3.1, 3.8, 4.9]; ST = [.2, 6.7]; RO = [6.4, 10.2, 16.8, 19.3, 40.6, 43.1]; GL = [.4, 3.3, 11.2, 8.9, 17.4, 19.8, 23.1]; IC = [(ICE1, .4), (ICE2, .02), (PANE, 5.1), (PANE, 4.7), (PANE, .02)] # the second blow of ICE2 rings on a note; left out
 crack = lambda i, db=0, at=0, st=0, sec=.16: layer(*pick(CRACK, i), sec, st + 1, db + 4, at, hp=350, dec=60, a=.1)
 def boom(L, i, sec, st, db, at=0, dec=0, **o): return layer(*pick(L, i), sec, st, db, at, dec=dec, a=1, **o)
 def tear(i, sec, st, db, at): return layer(GIRD, pick(GO, i), sec, st, db, at, hp=160, a=15, dec=6)
