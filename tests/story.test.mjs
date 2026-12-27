@@ -10,7 +10,7 @@ for (const m of missions) {
     walk(m); for (const k of keys) for (const d of [i18n.zh, i18n.en]) assert.ok(typeof text(k, d) === 'string', k);
   });
   test(`${m.id}: played with sense it is won, the same way twice`, () => {
-    const r = play(m, PLANS[m.id]()); assert.equal(r.winner, 0, `ended ${r.seconds} s`); assert.ok(r.bad.length < 60, 'too much refused');
+    const r = play(m, PLANS[m.id]()); assert.equal(r.winner, 0, `ended ${r.seconds} s`); assert.ok(r.bad.length < 5, `refused after all: ${JSON.stringify(r.bad)}`);
     assert.equal(play(m, PLANS[m.id]()).hash, r.hash, 'the same twice');
   });
   test(`${m.id}: left alone it ends`, () => { const r = play(m, () => []); assert.notEqual(r.winner, null); });

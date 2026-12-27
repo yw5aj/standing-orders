@@ -103,7 +103,7 @@ export class Mind {
   }
   starValue(s, from) { // mass now, the way there, who else is there
     const P = this.P, c = Math.sqrt(s.x * s.x + s.y * s.y) / C; if (P.centre && s.mass < 8) return -INF;
-    return s.mass * 3.2 - dist(s, from) * 0.75 - dist(s, this.home) * 0.25 - this.foeAt(s, 8) * 0.12 - this.grave(s, 8) * 0.12 + (s.prog && s.by !== this.p ? 6 : 0) + (P.centre ? 20 - c * 0.2 : 0);
+    return s.mass * 3.2 - dist(s, from) * 0.75 - dist(s, this.home) * 0.25 - this.foeAt(s, 8) * 0.12 - this.grave(s, 8) * 0.12 + (s.prog && s.by !== this.p ? 6 : 0) + (P.centre ? 20 - c * 0.2 : 0) + (s.mass >= 8 && this.t < sec(45) && this.L.lead ? 16 : 0); // the race for the roped ones in the middle
   }
   // the best star for one of these squads. reach: how far a squad may go for it
   pickStar(list, reach = 99) {

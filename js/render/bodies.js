@@ -48,7 +48,7 @@ void main(){ hit(); float seed = fB.x, heat = fB.z, vis = fB.w; vec4 M = texture
 const LAMP = TOP + /* glsl */`
 void main(){ hit(); float t = uTime*0.010, k = fB.z; vec3 q1 = vec3(Q.x*cos(t) - Q.z*sin(t), Q.y, Q.x*sin(t) + Q.z*cos(t)); vec4 M = texture(uNo, q1), F = texture(uCf, normalize(Q + (M.xyz - 0.5)*0.12)), G = texture(uNo, normalize(q1.zxy + (M.gbr - 0.5)*0.35));
   float gran = smoothstep(0.0, 0.45, F.w)*0.55 + 0.45*G.b*1.5; float spot = smoothstep(0.42, 0.30, texture(uNo, Q.yzx*vec3(1.0,1.0,1.0)).r); float fac = smoothstep(0.55, 0.75, G.g)*0.7; float T0 = (0.62 + 0.34*gran + fac*0.4)*(1.0 - 0.66*spot); float limb = 0.24 + 0.76*pow(mu, 0.62);
-  float v0 = T0*limb; vec3 c = uLampC*vec3(3.0,2.1,1.7)*pow(v0, 1.6) + (uLampC*0.6 + vec3(0.30,0.16,0.06))*pow(max(v0, 0.0), 6.0); float e = max(k, 0.0); c = mix(ember(0.55*T0*limb), c*e, smoothstep(0.02, 0.5, e)); c += shiftc(vec3(0.0), 0.0); c = uBlue < 0.0 ? shiftc(c, uBlue) : c; o = vec4(outc(c)*cov, cov); }`;
+  float v0 = T0*limb; vec3 c = uLampC*vec3(3.0,1.75,1.5)*pow(v0, 1.7) + (uLampC*0.6 + vec3(0.22,0.095,0.03))*pow(max(v0, 0.0), 6.0); float e = max(k, 0.0); c = mix(ember(0.55*T0*limb), c*e, smoothstep(0.02, 0.5, e)); c += shiftc(vec3(0.0), 0.0); c = uBlue < 0.0 ? shiftc(c, uBlue) : c; o = vec4(outc(c)*cov, cov); }`;
 // A neutron star is drawn after the light has been bent: it is what bends it.
 const NEUTRON = TOP + /* glsl */`
 void main(){ hit(); float heat = fB.z; vec4 M = texture(uNo, Q); float cap = smoothstep(0.72, 0.97, abs(Q.y)), gr = smoothstep(0.35, 0.7, M.g); float limb = 0.55 + 0.45*mu;

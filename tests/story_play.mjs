@@ -1,5 +1,5 @@
 // Plays missions by script, through view() and ordinary commands only.
-import { createGame, step, view, hash, aim } from '../js/sim/index.js';
+import { createGame, step, view, hash, aim, canDo } from '../js/sim/index.js';
 import zh from '../js/story/text.zh.js';
 export const text = (k, d = zh) => k.split('.').reduce((o, q) => o && o[q], d);
 export const order = (v, tag, x, y, then) => (v.mission.tags[tag] ? [{ p: 0, type: 'move', squad: v.mission.tags[tag], x: Math.round(x * 256), y: Math.round(y * 256), ...(then ? { then } : {}) }] : []);
@@ -12,7 +12,7 @@ export function play(m, script, { max = 21000, log = false, seed = 3, flags = {}
       else if (log && ['squadLost', 'starIn', 'starOut', 'standing', 'rejected', 'goalDone', 'ask', 'cutOff', 'tookBack', 'land'].includes(e.type)) console.log('     ', s, e.type, JSON.stringify({ ...e, type: undefined, tick: undefined, x: undefined, y: undefined }));
       if (e.type === 'rejected') bad.push([s, e.cmd, e.reason]);
     }
-    q = script(v, g.tick / 20, g) || [];
+    q = (script(v, g.tick / 20, g) || []).filter((c) => canDo(g, 0, c).ok); // like the UI: what cannot be done is not sent
   }
   const out = { g, said, bad, winner: g.result ? g.result.winner : null, seconds: g.tick / 20, hash: hash(g), keys: said.map((e) => e[2].split('.').pop()) };
   if (log) console.log('END', out.seconds, 'winner', out.winner, JSON.stringify(g.mission.flags)); return out;

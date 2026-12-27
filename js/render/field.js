@@ -9,7 +9,7 @@ in vec3 vW; out vec4 o; uniform sampler2D uTile; uniform float uDust, uFill;
 void main(){ vec2 d = vW.xz - uLamp.xz; float r = length(d) + 0.01, a = atan(d.y, d.x)/6.28318530718; float I = uLamp.w/(1.0 + r*r/(uLampR*uLampR*0.55)); 
   // no smoke, no threads: only a few very wide, very dim shoals. The grain of the field is in the points above it.
   float s1 = texture(uTile, vW.xz*0.0062 - d/r*uTime*0.0004 + 0.3).r, s2 = texture(uTile, vW.xz*0.0151 + 0.62).a; float dens = 0.05 + 0.55*pow(s1, 2.2)*(0.35 + 0.65*s2);
-  vec3 c = (coldLight()*0.9 + uLampC*0.35*exp(-r*0.16))*I*dens*0.011*uDust;
+  vec3 c = (coldLight()*0.9 + uLampC*0.22*exp(-r*0.16))*min(I, 3.0)*dens*0.0075*uDust;
   o = vec4(uTM > 0.5 ? outc(c)*0.9 : c, 0.0); }`;
 const SV = HEAD + /* glsl */`
 in vec4 position;
@@ -19,7 +19,7 @@ void main(){ float far = uMode; vec2 L = uLamp.xz; float sp = uSpeed*(0.6 + 0.8*
   float hz = h11(aS.w*917.0); if(far > 0.5 && uBall > 0.0){ r = uR*pow(u, uBall); float cz = aS.w*2.0 - 1.0; p = uLamp.xyz + r*vec3(sqrt(1.0 - cz*cz)*vec2(cos(a), sin(a)), cz).xzy; } else p.y = far > 0.5 ? -mix(9.0, uDeep, aS.w) : mix(-1.4, 7.0, aS.w*aS.w); gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.0); float D = max(gl_Position.w, 0.1);
   float edge = smoothstep(0.0, 0.02, u)*smoothstep(1.0, 0.90, u); vec3 l = uLamp.xyz - p; float I = lampAt(p);
   if(far > 0.5){ float big = pow(hz, 9.0); float sz = mix(0.050, 0.40, big)*(0.7 + 0.6*aS.z)*uSmall; vSz = clamp(sz/(uPx*D), 1.6, uCap*uRes.y/720.0); float fade = min(1.0, sz/(uPx*D)/1.6); fade *= fade; float h = 0.30 + 0.55*pow(h11(aS.x*331.0 + aS.w*77.0), 2.0); vC.rgb = mix(shiftc(ember(h)*0.42 + uLampC*I*0.16, uBlue), (vec3(0.105,0.112,0.128)*h*(0.55 + 1.2*max(uBlue, 0.0)) + coldLight()*I*0.22)*(1.0 + 2.2*max(uBlue, 0.0)) + uLampC*I*0.05, uCold)*(0.25 + 0.75*fade)*edge*uGain; vC.a = 1.0; }
-  else { float big = step(0.965, hz), sz = mix(mix(0.020, 0.046, hz*hz), mix(0.07, 0.15, h11(aS.x*77.0)), big); vSz = clamp(sz/(uPx*D), 1.35, 9.0*min(uRes.x, uRes.y)/720.0); float fade = min(1.0, sz/(uPx*D)/1.35); float sh = 0.5 + 0.5*sin(p.x*0.21 + 1.7*sin(p.z*0.13 + 0.6)) ; sh *= 0.5 + 0.5*sin(p.z*0.27 + 2.1*sin(p.x*0.09)); fade *= mix(0.30*(0.18 + 1.25*sh), 0.13, big); vC.rgb = (coldLight()*I*0.75 + uLampC*I*0.16 + uAmb*0.8)*fade*edge*(0.35 + 0.9*aS.z)*uGain; vC.a = 0.0; }
+  else { float big = step(0.965, hz), sz = mix(mix(0.020, 0.046, hz*hz), mix(0.07, 0.15, h11(aS.x*77.0)), big); vSz = clamp(sz/(uPx*D), 1.35, 9.0*min(uRes.x, uRes.y)/720.0); float fade = min(1.0, sz/(uPx*D)/1.35); float sh = 0.5 + 0.5*sin(p.x*0.21 + 1.7*sin(p.z*0.13 + 0.6)) ; sh *= 0.5 + 0.5*sin(p.z*0.27 + 2.1*sin(p.x*0.09)); fade *= mix(0.15*(0.10 + 1.35*sh), 0.050, big); vC.rgb = (vec3(0.95,0.90,0.84)*coldLight()*min(I, 2.5)*0.75 + uLampC*min(I, 2.5)*0.20 + uAmb*0.8)*fade*edge*(0.35 + 0.9*aS.z)*uGain; vC.a = 0.0; }
   vec4 v = projectionMatrix*viewMatrix*vec4(uLamp.xyz, 1.0); vec2 s = v.xy/max(v.w, 0.1) - gl_Position.xy/D; vL = normalize(vec2(s.x*uRes.x/uRes.y, s.y) + 1e-4); gl_PointSize = min(vSz + 1.0, 64.0); if(edge <= 0.0 || aS.x > 2.0) gl_Position = vec4(9.0, 9.0, 9.0, 1.0); }`;
 const SF = FHEAD + /* glsl */`
 in vec4 vC; flat in vec2 vL; flat in float vSz; out vec4 o; void main(){ vec2 p = (gl_PointCoord*2.0 - 1.0)*vec2(1.0,-1.0)*(vSz + 1.0)/vSz; float r = length(p), a; vec3 c = vC.rgb;

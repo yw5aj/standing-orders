@@ -6,7 +6,7 @@ To know:
 - m7: a lent squad out of sight is not in view.squads. I light the whole map there. If `lent` alone should show it, that is yours.
 - `win` with `ceasefire` commands from triggers works; `command` accepts a list.
 
-**Bug, blocks mission 3 for a player (11:55):** `commands.js` `guardFor` and `usedBy` walk `for (const id in K)` and pass the text id to `squadOf(g, id)`, whose Map has numbers for keys. So `known()` is always null there and `winch` without a `squad` answers `noSquad`. `+id` in both loops cures it. My scripts name the squad themselves for now.
+**Fixed since (checked 12:1x), was a block in mission 3:** `commands.js` `guardFor` and `usedBy` walk `for (const id in K)` and pass the text id to `squadOf(g, id)`, whose Map has numbers for keys. So `known()` is always null there and `winch` without a `squad` answers `noSquad`. `+id` in both loops cures it. My scripts name the squad themselves for now.
 
 ## Mission 1 with real touches (12:0x), plain map renderer
 Plays from the first card to 胜 in 4:19 **with one fix that is not in the tree** (js/ui/input.js is the UI lead's). Without it nothing can be ordered to a star in missions 1, 2 and 4 to 8, where `winch` is denied: a squad dragged onto a star asks for `winch`, gets `off`, and the order is dropped. In `refresh()`, just before `const T = a.foe || a.core || a.star;`:
