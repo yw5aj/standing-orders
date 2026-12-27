@@ -132,8 +132,9 @@ export function out(g, p, how, by) {
   for (const w of g.stars) if (w.by === p) { if (w.st === 'core') w.st = 'gone'; else if (w.st === 'winched') { w.sq = 0; w.by = -1; w.pay = 0; w.prog = w.roped; w.st = 'free'; } }
   pl.queue = []; drop(g, p); g.flights = g.flights.filter((f) => f.p !== p);
 }
+export const standOf = (m) => Math.max(1, Math.min(STAND.most, idiv(m, STAND.mass))); // so many squads stand up for this mass
 export function stand(g, p) { // everything on one throw
-  const pl = g.players[p], c = g.cores[p], m = massOf(pl), before = sumOf(g), R = Math.max(1, dist(c.x, c.y, 0, 0)), n = Math.max(1, Math.min(STAND.most, idiv(m, STAND.mass)));
+  const pl = g.players[p], c = g.cores[p], m = massOf(pl), before = sumOf(g), R = Math.max(1, dist(c.x, c.y, 0, 0)), n = standOf(m);
   for (const h of c.hooks) { const s = squadOf(g, h.squad); if (s) s.hookWait = g.tick + STAND.free; if (h.on) emit(g, 'hookOff', { core: c.id, squad: h.squad, owner: h.owner, x: c.x, y: c.y }); } c.hooks = []; c.slipT = 0; // the stars going out tear every rope along
   pl.stood = g.tick; pl.fury = g.tick + STAND.time;
   for (const q of pl.pulled) { const w = starOf(g, q.id); w.st = 'fling'; w.x = c.x; w.y = c.y; w.vx = idiv(c.x * FLING.speed, R); w.vy = idiv(c.y * FLING.speed, R); w.hitList = []; w.tx = c.x * 2; w.ty = c.y * 2; emit(g, 'starOut', { star: q.id, owner: p, mass: q.mass, dm: -q.mass, x: c.x, y: c.y }, 'all'); }

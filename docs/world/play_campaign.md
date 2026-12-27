@@ -62,3 +62,27 @@ Won first time, 7:36, one squad of Largo's lost and one half hit. Lent squads co
 - The goal has a count (22) that is drawn nowhere. That three hits lose the mission is said nowhere.
 - The epilogue says "二十二颗，一个人也没砸着" after a squad was destroyed by one.
 - **The next one tonight?** Yes, though one wants to sit still for a minute first.
+
+# m8 末班
+Won first time, 2:55. The Outpost's ship and Rest were on (flags `ship`, `rest_free`).
+- **First understanding**: 0:19, "长按自己的一颗星，甩出去". The plate under the finger ("往外拖，甩出 8 / 收入 −2/秒") makes it safe to try. First loss: 0:35, a lancer, with the first throw.
+- **Nothing to decide over 20 s**: none while throwing; 1:55 to 2:54 is a hold in which the raids never got near the core.
+- **Beats**: "食堂在哪边？" "左边。" / "那颗星。以前。是我的。" "我也是。" / the three cards 969, "扔出去的，他们都伸手接了。我们也接了。", "今天，1000。" The tester stopped and put the hands down. "末班电报就剩一格。发哪句？" is the best choice in the game.
+- **Unclear**: "甩出 8" takes 3 off the sum. A squad vanishes with every throw and nobody says why until "少了两队" at 1:21. Energy goes to 2700 with nothing on sale: the number has no use here.
+- **Does not fit**: 鲁塔 says "969。请守住" while the big number shows 967; the card afterwards says 969, the screen ended on 961.
+- **Covered**: the big number and its line lie over squads; the two-line plate at 1:08 lies over the core, which is the thing to press.
+- **Next one tonight?** Yes, with a bad feeling. Exactly right.
+
+# m9 一切正常 and the ending
+10:01 of play. Core never in danger; the tester bought 8 squads and pulled 5 stars.
+- **First understanding**: 0:01, "杯里的水平了。开始。" and one goal. First loss: about 4:15, a picket.
+- **Nothing to decide**: 1:44 to 7:20 is mostly watching: a wave every 19 s that dies on the wall, one line every 80 s, energy up to 7700 and the cap full at 1:50. The lines are superb; the hands are idle for five minutes.
+- **The order slot** (甩 / 放假 / 松手): clear, no pressure, and the choice hurts. "放假" gets "是。几天？" and black 1.6 s later. It could not be better.
+- **Black screen**: 2.0 s. Right. One thinks the phone has died, and then the heading comes.
+- **The outpost log**: understood at once, without knowing physics: the same "一切正常", longer and redder every time. "放快三十八倍，是丁未。一切正常。" is the summit.
+- **Too fast** (without a touch): "念了三十八分钟。" 3.0 s, "放快三十八倍，是丁未。一切正常。" 3.0 s, "3222 号的没有来。" 3.0 s, "里头要是有人以为自己走了，他也还在里头。" 3.7 s and then it is gone for good. The last one is the hardest sentence of all: 7 s. The other three want 4.5 s.
+- **The record**: eight times 胜, then 无记录. The hand-drawn line under it says "tap". The signed page: 3221 ± 50, signed by the player in m3. It hits. The footnote about 1.14 and 11.4 pulls the eye away from 3221 at the one moment it matters.
+- **After it** (ship called): "丁未问我们几点吃饭。我回了。" "去的那五个，没有信。" Then 0.00 and "十二人，都在。" for 13.5 s, of which the last 4 are an empty grey plate: it is a lid closing, but it reads as a card that failed to load.
+- **The title afterwards**: no lamp. Seen, and right.
+- **"按住一队，它就往回撤。"** comes in m8 at 2:08 and in m9 at 1:56: a beginner's hint in the middle of the last two missions. Off from m7 on.
+- Whole ending from black to title: 2:00. Not a second too long.

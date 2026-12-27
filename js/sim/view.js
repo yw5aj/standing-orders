@@ -1,9 +1,9 @@
 // What one player may legally know. Bots, HUD and renderer see the match only through this.
 import { SLIP, STAND, ARRIVE, UNITS, STAR, ECON, WINCH, LEAVE, CORE, DOOR, STALE, LIGHT, FIELD, SCREEN, MIND, THROW, D } from './data.js';
 import { squadOf, starOf, near, radiusAt, carry, idiv, dist } from './core.js';
-import { eyeOf, seenAt, delay, etaTo, ownMass, massOfIds } from './light.js';
+import { eyeOf, newest, trailAt, seenAt, delay, etaTo, ownMass, massOfIds } from './light.js';
 import { doorFrom } from './arrive.js';
-import { rate, lineCount, linesKnown } from './stars.js';
+import { rate, standOf, lineCount, linesKnown } from './stars.js';
 import { linksOf } from './slow.js';
 import { usedBy } from './commands.js';
 import { missionView, ringsView } from './mission.js';
@@ -39,6 +39,8 @@ export function updateGuess(g, all) {
 }
 export const ghostOf = (g, m, t) => (g.still ? { x: m.x, y: m.y } : { x: carry(m.x, m.t + g.clock, t + g.clock), y: carry(m.y, m.t + g.clock, t + g.clock) });
 
+// a picture of a thrown star or a core, moved on to the newest light
+const now = (g, id, a, eye) => { const n = a && !a.out ? newest(g, id, a.t, eye) : -1; if (n < 0) return a; const q = trailAt(g, id, n); return { ...a, t: n, x: q.x, y: q.y, ...(a.grip === undefined ? null : { grip: q.v }) }; };
 export function view(g, p) {
   const pl = g.players[p], t = g.tick, eye = eyeOf(g, p), k = pl.know, squads = [], flying = [], stars = [], cores = [], sight = []; let power = 0;
   for (const id in k.squads) {
@@ -46,19 +48,19 @@ export function view(g, p) {
     if (own) { const U = UNITS[q.unit]; if (q.p === p) power += idiv(U.cost * q.hp, U.hp * U.n); sight.push({ x: q.x, y: q.y, r: q.st === 'fly' ? D(4) : U.sight }); }
     if (q.st === 'fly' && vis) flying.push(flyView(g, s, q, own)); if (q.st !== 'fly' || own) squads.push(squadView(g, pl, s, q, own, vis, eye));
   }
-  const home = seenAt(g, g.cores[p].id, eye) || g.cores[p]; if (!k.out[p]) sight.push({ x: home.x, y: home.y, r: CORE.sight });
+  const home = now(g, g.cores[p].id, seenAt(g, g.cores[p].id, eye), eye) || g.cores[p]; if (!k.out[p]) sight.push({ x: home.x, y: home.y, r: CORE.sight });
   for (const z of g.zones) if (z.kind === 'lamp' && near(z, eye, Math.max(0, t - z.t0) * LIGHT)) sight.push({ x: z.x, y: z.y, r: z.r }); for (const e of pl.reveal) if (e.until > t) sight.push({ x: e.x, y: e.y, r: e.r });
   for (const w of g.stars) {
     const base = { id: w.id, kind: w.kind, mass: w.mass, r: STAR[w.kind].r, progMax: w.max, roped: w.roped > 0 };
     if (k.in[w.id]) {
-      const o = k.stars.findIndex((L) => L.includes(w.id)), a = seenAt(g, w.id, eye);
-      if (o >= 0) { const c = seenAt(g, g.cores[o].id, eye) || g.cores[o], q = ringPlace(k.stars[o].indexOf(w.id), t); stars.push({ ...base, x: c.x + q.x, y: c.y + q.y, slot: k.stars[o].indexOf(w.id), state: 'core', by: o, prog: w.max, age: 0, stale: false, visible: true }); } else if (a && a.st === 'fling') { stars.push({ ...base, x: a.x, y: a.y, state: 'fling', by: a.by, prog: 0, age: t - a.t, stale: false, visible: true }); flying.push({ id: w.id, owner: a.by, unit: 'star', n: 1, x: a.x, y: a.y, vx: a.vx * 16, vy: a.vy * 16, age: t - a.t }); }
+      const o = k.stars.findIndex((L) => L.includes(w.id)), a = now(g, w.id, seenAt(g, w.id, eye), eye);
+      if (o >= 0) { const c = now(g, g.cores[o].id, seenAt(g, g.cores[o].id, eye), eye) || g.cores[o], q = ringPlace(k.stars[o].indexOf(w.id), t); stars.push({ ...base, x: c.x + q.x, y: c.y + q.y, slot: k.stars[o].indexOf(w.id), state: 'core', by: o, prog: w.max, age: 0, stale: false, visible: true }); } else if (a && a.st === 'fling') { stars.push({ ...base, x: a.x, y: a.y, state: 'fling', by: a.by, prog: 0, age: t - a.t, stale: false, visible: true }); flying.push({ id: w.id, owner: a.by, unit: 'star', n: 1, x: a.x, y: a.y, vx: a.vx * 16, vy: a.vy * 16, age: t - a.t }); }
       continue;
     }
     const m = k.seen[w.id]; if (!m) continue; const live = t - m.t <= Math.ceil(dist(eye.x, eye.y, m.x, m.y) / LIGHT) + 12, pos = live ? m : ghostOf(g, m, t), won = m.st === 'winched', high = m.st === 'falling', L = w.land && high ? { land: w.land, tx: m.tx, ty: m.ty } : w.land ? { land: w.land } : null;
     stars.push({ ...base, x: pos.x, y: pos.y, ...L, state: high ? 'falling' : won ? 'winched' : 'free', by: won ? m.by : -1, prog: m.prog, age: live ? t - m.t : 0, stale: t - m.t > STALE, visible: live, seen: m.t, sent: !!k.sent[w.id] });
   }
-  for (const c of g.cores) { if (k.out[c.p]) continue; const a = seenAt(g, c.id, eye) || { t, x: c.x, y: c.y, grip: c.grip, max: c.max, hooks: c.hooks, leaveAt: 0 }; cores.push({ id: c.id, owner: c.p, x: a.x, y: a.y, grip: Math.max(1, idiv(a.grip, 20)), gripMax: idiv(a.max, 20), r: CORE.r, hooks: a.hooks.map((h) => ({ squad: h.squad, owner: h.owner, prog: h.prog, progMax: CORE.hookTime, on: h.on })), age: t - a.t, slip: !!a.slip, out: false, leaveAt: a.leaveAt || 0 }); }
+  for (const c of g.cores) { if (k.out[c.p]) continue; const a = now(g, c.id, seenAt(g, c.id, eye), eye) || { t, x: c.x, y: c.y, grip: c.grip, max: c.max, hooks: c.hooks, leaveAt: 0 }; cores.push({ id: c.id, owner: c.p, x: a.x, y: a.y, grip: Math.max(1, idiv(a.grip, 20)), gripMax: idiv(a.max, 20), r: CORE.r, hooks: a.hooks.map((h) => ({ squad: h.squad, owner: h.owner, prog: h.prog, progMax: CORE.hookTime, on: h.on })), age: t - a.t, slip: !!a.slip, out: false, leaveAt: a.leaveAt || 0 }); }
   const lit = (z, t0) => near(z, eye, (t - t0) * LIGHT + 1), into = (z) => sight.some((e) => near(e, z, e.r)), zones = [];
   for (const z of g.zones) if (z.owner === p || (lit(z, z.t0) && (z.kind === 'lamp' || into(z)))) zones.push({ id: z.id, kind: z.kind, x: z.x, y: z.y, r: z.r, t0: z.t0, t1: z.t1, owner: z.owner });
   for (const q of g.players) if (q.will && (q.i === p || (lit(q.will, q.will.t0) && into(q.will)))) zones.push(thought(q.will, q.i));
@@ -68,7 +70,8 @@ export function view(g, p) {
     id: p, faction: pl.faction, money: idiv(pl.money, 100), income: incomeOf(g, p) / 100, power, used: usedBy(g, p), cap: capOf(g, p), queue: pl.queue.map((q) => ({ unit: q.unit, ticksLeft: q.at ? Math.max(0, q.at - t) : UNITS[q.unit].time, on: !!q.at })),
     pulled: k.stars[p].map((id) => { const w = starOf(g, id); return { id, kind: w.kind, mass: w.mass, fling: pl.flings[id] ? Math.max(1, pl.flings[id] - t) : 0 }; }), lines: { used: lineCount(g, p), max: linesKnown(g, p) }, sooner: pl.sooner,
     flag: pl.faction === 'man' ? { squad: pl.flag.sq || null, x: eye.x, y: eye.y, movingUntil: pl.flag.at, to: pl.flag.at ? (pl.flag.to > 0 ? pl.flag.to : null) : undefined, silentUntil: pl.flag.silent > t ? pl.flag.silent : 0 } : null,
-    will: pl.will ? { x: pl.will.x, y: pl.will.y, r: pl.will.r, act: pl.will.act, tx: pl.will.tx, ty: pl.will.ty, t0: pl.will.t0, t1: pl.will.t1, n: pl.will.ids.length } : null, lampAt: pl.lampAt, leaveAt: pl.leaveAt, rally: (pl.rallyNext ? pl.rallyNext.at : pl.rally) && { ...(pl.rallyNext ? pl.rallyNext.at : pl.rally) }, escort: pl.escort, care: pl.care, stood: pl.stood, canStand: !pl.stood && !k.out[p] && g.opt.stand !== false && home.grip * 100 <= home.max * STAND.grip, out: !!k.out[p], ceasefire: pl.ceasefire,
+    ear: pl.faction === 'fall' ? { squad: pl.flag.sq || null, x: eye.x, y: eye.y, movingUntil: pl.flag.at, to: pl.flag.at && pl.flag.to > 0 ? pl.flag.to : null, silentUntil: pl.flag.silent > t ? pl.flag.silent : 0 } : null,
+    will: pl.will ? { x: pl.will.x, y: pl.will.y, r: pl.will.r, act: pl.will.act, tx: pl.will.tx, ty: pl.will.ty, t0: pl.will.t0, t1: pl.will.t1, n: pl.will.ids.length } : null, lampAt: pl.lampAt, leaveAt: pl.leaveAt, rally: (pl.rallyNext ? pl.rallyNext.at : pl.rally) && { ...(pl.rallyNext ? pl.rallyNext.at : pl.rally) }, escort: pl.escort, care: pl.care, stood: pl.stood, standN: standOf(ownMass(g, p)), canStand: !pl.stood && !k.out[p] && g.opt.stand !== false && home.grip * 100 <= home.max * STAND.grip, out: !!k.out[p], ceasefire: pl.ceasefire,
     core: { id: p + 1, x: home.x, y: home.y, grip: Math.max(0, idiv(home.grip, 20)), gripMax: idiv(home.max, 20) },
   };
   return {
