@@ -3,7 +3,7 @@
 import { book, P, U, at, sec, star, flag, done, not, all, any, near, dead, go, hunt, truce, ring, timer } from './kit.js';
 const { triggers, say, T, talk, nag, story, key } = book('m1');
 const HOME = [-14, 0], RING = 260, FAR = 14 + 48; // the ring needs RING seconds from home to the far rim
-const STARS = [[17, -6], [14, 12], [24, 4], [26, -17], [29, 16], [5, -18]].map((q) => ['neutron', ...q]);
+const STARS = [[17, -6], [13, 8], [24, 3], [26, -14], [28, 11], [5, -13]].map((q) => ['neutron', ...q]);
 const TUGS = [ // [tag, where it waits, which stars it goes for, in this order]
   ['tug1', 38, -8, [0, 5, 2, 3, 1, 4]],
   ['tug2', 38, 9, [1, 2, 4, 0, 5, 3]],
@@ -42,12 +42,12 @@ talk('gave', all({ flag: 'gave' }, done('yes.')), [[0.2, 'marit', 'horn'], [0.4,
 talk('sink', all(done('start.'), { at: sec(38) }), [[0, 'ruta', 'sink'], [0.5, 'feng', 'lighter']]);
 // the escorts have guns
 const E1 = ['esc1', 'esc2'];
-talk('guards', { at: sec(62) }, [[0, { spawn: [at(2, 'picket', 44, 1, { tag: 'esc1', n: 3 }), at(2, 'frigate', 44, 6, { tag: 'esc2', n: 1 })] }, { ai: E1.map((tag) => ({ tag, mode: 'path', path: [P(24, 4), P(14, 6), P(-10, 0)] })) }, say('feng', 'guards', { ...P(40, 0), look: true })]]);
+talk('guards', { at: sec(62) }, [[0, { spawn: [at(2, 'picket', 44, 1, { tag: 'esc1', n: 3 }), at(2, 'frigate', 44, 6, { tag: 'esc2', n: 1 })] }, { ai: E1.map((tag) => ({ tag, mode: 'path', path: [P(24, 3), P(13, 6), P(-10, 0)] })) }, say('feng', 'guards', { ...P(40, 0), look: true })]]);
 // the far squad: Seventh Boats at the neutron star, four seconds away
-talk('then', { at: sec(92) }, [[0, 'ding', 'tThen', { kind: 'caption', vars: { point: 'squad:seven', then: true }, ...P(26, -17), look: true }]]);
+talk('then', { at: sec(92) }, [[0, 'ding', 'tThen', { kind: 'caption', vars: { point: 'squad:seven', then: true }, ...P(26, -14), look: true }]]);
 T('told', all(done('then'), { event: { type: 'orderSent', tag: 'seven' } }), [say('ding', 'set')]);
-nag('nagThen', all(done('then.'), not(done('told')), not({ at: sec(125) })), 11, '', 'tThen', { vars: { point: 'squad:seven', then: true }, ...P(26, -17) });
-T('raid', { at: sec(122) }, [{ spawn: [at(2, 'picket', 43, -20, { tag: 'esc3', n: 5 })] }, { ai: { tag: 'esc3', mode: 'path', path: [P(27, -17)], loop: true } }]);
+nag('nagThen', all(done('then.'), not(done('told')), not({ at: sec(125) })), 11, '', 'tThen', { vars: { point: 'squad:seven', then: true }, ...P(26, -14) });
+T('raid', { at: sec(122) }, [{ spawn: [at(2, 'picket', 43, -20, { tag: 'esc3', n: 5 })] }, { ai: { tag: 'esc3', mode: 'path', path: [P(27, -14)], loop: true } }]);
 T('fired', all(done('told'), { event: { type: 'standing', tag: 'seven' } }), [say('ruta', 'fired')]);
 talk('mine', all({ at: sec(150) }, done('guards.')), [[0, 'feng', 'mine'], [0.6, 'ding', 'ask']]);
 T('last', { at: sec(185) }, [{ spawn: [at(2, 'picket', 44, 12, { tag: 'esc4', n: 4 }), at(2, 'lancer', 45, 9, { tag: 'esc5', n: 2 })] }, hunt('esc4', 'esc5')]);
@@ -70,10 +70,10 @@ export default {
   options: { door: false, buy: false, leave: false, thin: false },
   start: {
     still: true, day: 0, fall: true, deny: ['winch', 'fling', 'ignite', 'leave', 'buy', 'ceasefire'], flags: { lost: 0 }, flag: 'flag',
-    players: [{ money: 0 }, { money: 9999 }, { money: 0 }],
+    players: [{ money: 0, cap: 100 }, { money: 9999 }, { money: 0 }],
     squads: [
-      at(0, 'flagship', -11, 0, { tag: 'flag', then: 'hold' }), at(0, 'picket', 10, -20, { tag: 'marit' }), at(0, 'frigate', -5, 5, { tag: 'first' }), at(0, 'lancer', -6, -4, { tag: 'second' }),
-      at(0, 'picket', 24, -18, { tag: 'seven', then: 'back' }),
+      at(0, 'flagship', -11, 0, { tag: 'flag', then: 'hold' }), at(0, 'picket', 11, -18, { tag: 'marit' }), at(0, 'frigate', -5, 5, { tag: 'first' }), at(0, 'lancer', -6, -4, { tag: 'second' }),
+      at(0, 'picket', 24, -15, { tag: 'seven', then: 'back' }),
       ...TUGS.map(([tag, x, y]) => at(1, 'tug', x, y, { tag })),
     ],
   },
