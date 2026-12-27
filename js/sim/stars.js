@@ -11,8 +11,10 @@ export function rate(g, m2) { const k = m2 * 1000 + g.m0; let r = cache.get(k); 
 export const ticksFor = (g, prog, mass) => Math.ceil((FULL - prog) / rate(g, Math.round(mass * 2)));
 
 export function lineCount(g, p) { // ropes he knows to hold, and those he has sent for
-  const k = g.players[p].know; let n = Object.keys(k.sent).length; for (const id in k.seen) if (!k.in[id] && !k.sent[id] && k.seen[id].by === p && k.seen[id].on) n++; return n;
+  const k = g.players[p].know; let n = Object.keys(k.sent).length; for (const id in k.seen) if (!k.in[id] && !k.sent[id] && k.seen[id].by === p && k.seen[id].on && roped(g, p, +id)) n++; return n;
 }
+// is a squad of his at that star, as far as he knows? One that he saw leave has left no rope behind, however old the picture of the star
+export function roped(g, p, id) { const K = g.players[p].know.squads; for (const q in K) if (K[q].p === p && (K[q].star === id || (K[q].ord && K[q].ord.star === id))) return true; return false; }
 export const linesKnown = (g, p) => WINCH.lines.filter((m) => ownMass(g, p) >= m).length;
 export function giveBack(g, s, paid, p) { if (paid) emit(g, 'reward', { amount: idiv(paid, 100), pay: paid, why: 'back', x: s.x, y: s.y, to: p }, { p }); } // energy that was sent for a star and not needed
 export function letGo(g, w, why) { const p = w.by; w.sq = 0; w.idle = g.tick; emit(g, 'winchStop', { star: w.id, owner: p, why, x: w.x, y: w.y }); }
