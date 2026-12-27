@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>一切正常 · 听音台 / All Nominal audio bench</title>
+<style>
+body{margin:0 auto;padding:16px 16px 72px;max-width:960px;background:#050607;color:#e8e6e1;font:16px/1.5 system-ui,"Noto Sans SC",sans-serif}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 8px;color:#a9b0b4;font-weight:600}p{margin:4px 0;color:#a9b0b4}
+.r{display:flex;flex-wrap:wrap;gap:8px}button{min-height:44px;padding:0 14px;background:#101518;border:1px solid #34424a;border-radius:8px;color:#e8e6e1;font:inherit;cursor:pointer;text-align:left}
+button.on{background:#5a2a1a;border-color:#ff8a4c}label{display:flex;gap:10px;align-items:center;margin:6px 0}input[type=range]{flex:1;min-width:0;height:36px;accent-color:#ff8a4c}output{min-width:3.5em;text-align:right;font-variant-numeric:tabular-nums}
+#s{position:fixed;left:0;right:0;bottom:0;background:#0a0e10;padding:8px 16px;font-size:13px;color:#a9b0b4}details summary{min-height:44px;display:flex;align-items:center;color:#a9b0b4;cursor:pointer}
+</style></head><body>
+<h1>听音台 <small>Audio bench</small></h1><p>点一下就响。第一次点要等一两秒。戴耳机听一遍，再用手机喇叭听一遍。 Tap to listen; the first tap takes a second or two.</p>
+<h2>主要的曲子 The score</h2><div class="r" id="scenes"></div>
+<h2>局势 How the match stands <small>（先点一个种族 choose a people first）</small></h2><div class="r" id="moods"></div>
+<h2>单听一层 One layer alone</h2><div class="r" id="layers"></div>
+<h2>那一个长音 The one held note <small>（九关降一个八度 an octave in nine missions）</small></h2><div class="r" id="tone"></div>
+<h2>九关开场 The nine openings</h2><div class="r" id="story"></div>
+<h2>从一光年外听 Heard from one light year out <small>（剧透 spoilers）</small></h2><div class="r" id="far"></div>
+<h2>一道命令 An order</h2><div class="r" id="order"></div>
+<h2>战场 In a match</h2><div class="r" id="acts"></div>
+<h2>界面 Interface</h2><div class="r" id="ui"></div>
+<label>音乐 Music<input type="range" id="vm" min="0" max="1" step="0.05" value="0.75"></label><label>音效 Effects<input type="range" id="vs" min="0" max="1" step="0.05" value="0.9"></label>
+<details><summary>全部音效 All effects</summary><div class="r" id="fx"></div></details><div id="s">—</div>
+<script type="module">
+import { createAudio, mix, OUTSIDE } from '../js/audio/index.js';
+import * as score from '../js/audio/score.js';
+import * as effects from '../js/audio/effects.js';
+import { TRIM } from '../js/audio/levels.js';
+window.SO = { createAudio, mix, score, effects, TRIM };
+const $ = i => document.getElementById(i), cam = { x: 0, y: 0, zoom: 1, halfW: 5000 }, wait = s => new Promise(r => setTimeout(r, s * 1000));
+let a = null, tick = 0, run = 0, faction = null, mission = null, level = 0, burn = 0, solo = null;
+const UNITS = { man: ['picket', 'frigate', 'lancer'], slow: ['mote', 'bulk', 'spine'], fall: ['shard', 'stone', 'needle'] }, FOE = { man: 'slow', slow: 'fall', fall: 'man' };
+const view = () => ({ tick, me: { id: 0, faction }, players: [{ faction }, { faction: FOE[faction] }], squads: [], mission: mission ? { id: mission } : null });
+const step = ev => a.onEvents(ev, view(), cam), fire = (...ev) => { tick++; step(ev); };
+/** a fight at one or two places, thirty cells apart */
+function brawl() { const ev = [], u = UNITS[Math.random() < 0.5 ? faction : FOE[faction]], side = burn > 1 && Math.random() < 0.5 ? 1 : -1, x = burn > 1 ? side * 3800 : 0; if (Math.random() < 0.35) ev.push({ type: 'shot', unit: u[Math.random() * 3 | 0], owner: 1, x: x + Math.random() * 1500, y: Math.random() * 1500, x1: x, y1: 0 }); if (Math.random() < 0.012) ev.push({ type: 'death', owner: 1, x, y: 0 }); return ev; }
+const audio = () => { if (!a) { a = window.demo = createAudio(); a.scene('silence'); a.setVolume({ music: +$('vm').value, sfx: +$('vs').value }); a.unlock(); setInterval(() => { if (faction) { tick++; step(burn ? brawl() : []); if (tick % 10 === 0) a.setMood({ intensity: level, faction }); } }, 50); } return a; };
+const btn = (box, text, f) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => { audio(); f(b); }; $(box).append(b); return b; };
+const only = on => { for (const box of ['scenes', 'layers', 'tone', 'story', 'far']) for (const x of $(box).children) x.classList.toggle('on', x === on); };
+const hushSolo = () => { if (solo) { const { c, s } = solo; solo = null; try { s.stop(); } catch (e) { /* done */ } c.close(); } };
+function halt(n = 'silence') { run++; hushSolo(); faction = null; mission = null; level = burn = 0; a.scene(n); return run; }
+function match(f, m = null) { halt(); faction = f; mission = m; tick = 0; a.scene('match', { faction: f, mission: m }); a.setMood({ intensity: 0, faction: f }); step([]); return run; }
+const ready = async k => { for (let i = 0; i < 160 && (k ? !a.bank.has(k) : a.ready.waiting); i++) await wait(0.05); };
+/** one buffer by itself, at the level it has in the game */
+async function alone(key, rate = 1, loop = true, lamp = 0) { hushSolo(); const { renderPiece, drain } = await import('../js/audio/kit.js'), { recipe } = await import('../js/audio/recipes.js'), c = new AudioContext(), r = drain(renderPiece(recipe(key))), b = c.createBuffer(r.data.length, r.data[0].length, r.rate); r.data.forEach((d, i) => b.copyToChannel(d, i)); const g = c.createGain(); g.gain.value = 1.1 * 10 ** ((TRIM[key] ?? 0) / 20) * (lamp ? 1.8 : 1); g.connect(c.destination); const s = c.createBufferSource(); s.buffer = b; s.loop = loop; s.playbackRate.value = rate; s.connect(g); s.start(); if (lamp) { const h = c.createBufferSource(), q = c.createGain(); h.buffer = b; h.loop = true; h.playbackRate.value = 2 * lamp; q.gain.value = 0.25; h.connect(q).connect(g); h.start(0, 5); } solo = { c, s }; }
+
+btn('scenes', '标题 Title', b => { halt('title'); only(b); });
+for (const [t, n] of [['人类 · 四十瓦 Mankind', 'man'], ['迟 · 一个和弦 The Slow', 'slow'], ['垂 · 三道弧线 The Falling', 'fall']]) btn('scenes', t, b => { match(n); only(b); });
+for (const [t, n] of [['胜 Victory', 'win'], ['败 Defeat', 'lose']]) btn('scenes', t, b => { halt(n); only(b); });
+btn('scenes', '停 Stop', () => { halt(); only(null); });
+const need = f => { if (!faction || (f && faction !== f)) match(f ?? 'man'); };
+for (const [t, v, n] of [['平静 Calm', 0, 0], ['紧张 Tense', 0.4, 0], ['交战 Battle', 0.9, 1], ['两线都在打 Two fronts', 1, 2]]) btn('moods', t, () => { need(); level = v; burn = n; }); // quietens only after 12 s, as in a match
+btn('moods', '跳到第 5 分钟 To minute 5', () => { need(); tick = Math.max(tick, 6000); });
+for (const [f, set] of [['人 Man', 'man'], ['迟 Slow', 'slow'], ['垂 Fall', 'fall']]) for (const n of Object.keys(score.SETS[set].stems)) btn('layers', `${f} · ${n}`, async b => { halt(); only(b); await wait(0.3); alone(`m/${set}/${n}`); });
+score.SINK.forEach((s, i) => btn('tone', `${i + 1}`, async b => { halt(); only(b); alone('m/tone/tone', 2 ** (s / 12), true, 2 ** (score.LAMP[i] / 12)); }));
+const NAMES = ['松手 Let go', '旧光 Old light', '那张表 The table', '切 The cut', '雨 Rain', '抢中央 The middle', '停火 Ceasefire', '期限 The date', '一切正常 All nominal'];
+NAMES.forEach((t, i) => btn('story', `${i + 1} · ${t}`, b => { match('man', `m${i + 1}`); only(b); }));
+btn('far', '报数，在里面听 The report, inside', b => { halt(); only(b); a.report({}); });
+for (const d of [2886, 3100, 3160, 3200, 3215, 3219]) btn('far', `第 ${d} 天的报数 Day ${d}`, b => { halt(); only(b); a.report({ day: d, outside: true }); });
+btn('far', '整个结局，约 75 秒 The whole ending', b => { halt(); only(b); a.outside(OUTSIDE); });
+btn('far', '无记录 No record', b => { halt('noRecord'); only(b); });
+btn('far', '骆英来信 A letter from outside', b => { halt(); only(b); a.letter({ day: 2900 }); });
+btn('far', '最后三趟光 Three crossings', b => { halt(); only(b); a.cue('crossings'); });
+btn('far', '外岗点灯 They light a lamp', b => { halt(); only(b); a.cue('lamp'); });
+btn('far', '不点 They do not', b => { halt(); only(b); a.cue('dark'); });
+for (const s of [1, 3, 6]) btn('order', `光走 ${s} 秒 ${s} s of light`, async () => { need(); await ready('s/ack.man.go~2'); const f = faction; fire({ type: 'orderSent', id: 1, squad: 1, eta: s * 20, owner: 0 }); await wait(s); if (faction !== f) return; fire({ type: 'orderHere', id: 1, squad: 1, owner: 0, x: 3000, y: 0 }); a.ack(UNITS[f][1], 'go', { x: 3000, y: 0 }); });
+btn('order', '预令自己响了 A standing order goes off', async () => { need('man'); await ready('s/standing'); fire({ type: 'standing', squad: 1, owner: 0, x: 2500, y: 0 }); });
+const ACTS = [['绞索吃劲 The winch strains', 'winch.start'], ['星收进来了 A star comes in', 'star.in'], ['甩出一颗星 A star flung out', 'star.fling'], ['两星相撞，点灯 Two stars, a lamp', 'lamp.on'], ['出手 A sling lets go', 'sling.release'], ['落地 One lands', 'sling.land'], ['三发同到 Three land together', 'sling.many'], ['迟在想 The Slow thinks', 'slow.think'], ['迟同时动手 It acts, everywhere', 'slow.act'], ['迟被切开 It is cut', 'slow.cut'], ['被钩住 A hook takes hold', 'hook.on'], ['脚下松动 The ground gives', 'grip.low'], ['打在自己船上 A blow on your hull', 'hull'], ['船毁 A ship dies', 'death'], ['一队没了 A squad is lost', 'squadLost'], ['旗舰没了 The flagship is lost', 'flag.lost'], ['一族被甩出去 A whole people flung out', 'core.out']];
+const sound = async n => { for (let i = 0; i < 60 && !a.play(n); i++) await wait(0.05); };
+for (const [t, n] of ACTS) btn('acts', t, () => sound(n));
+for (const [t, n] of [['点 Tap', 'tap'], ['选中 Select', 'select'], ['下令 Order', 'order'], ['确认、购买 Confirm, buy', 'confirm'], ['撤回 Pull back', 'back'], ['不行 Refused', 'deny'], ['打开 Open', 'open'], ['关上 Close', 'close'], ['慢下来 Slow on', 'focusOn'], ['恢复 Slow off', 'focusOff']]) btn('ui', t, async () => { await ready('s/ui.' + n); a.ui(n); });
+for (const n of Object.keys(effects.VARIANTS)) btn('fx', n, () => sound(n));
+$('vm').oninput = e => audio().setVolume({ music: +e.target.value }); $('vs').oninput = e => audio().setVolume({ sfx: +e.target.value });
+setInterval(() => { if (!a) return; const r = a.ready; $('s').textContent = `已合成 ${r.bank}，排队 ${r.waiting}，用时 ${(r.cpu / 1000).toFixed(1)} 秒 · ${r.set || '—'} ${faction ? `${r.state} ${tick / 1200 | 0}:${String((tick / 20 | 0) % 60).padStart(2, '0')}` : ''} · ${[...Object.entries(r.stems).filter(x => x[1] !== null).map(x => x[0]), ...r.pieces].join(' + ')}${r.hushed ? ' · 音乐让开 hushed' : ''}`; }, 300);
+</script></body></html>
