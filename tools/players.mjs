@@ -26,7 +26,7 @@ export function player({ style = 'normal', seed = 1, every = 12 } = {}) {
     if (wantsStar && (army.length > (t < S(60) ? 0 : 1) || f !== 'man')) {
       let best = null, bs = 1e9; for (const w of v.stars) {
         if (w.state !== 'free' && w.state !== 'winched') continue; if (w.sent || (w.by === me.id && all.some((s) => s.star === w.id))) continue; if (me.money < w.mass * 10 && !(w.kind === 'neutron' && w.by < 0)) continue;
-        const near = army.slice().sort((a, b) => dist(a, w) - dist(b, w))[0]; if (!near) break; if (f !== 'man' && dist(near, w) > (f === 'slow' ? D(11.5) : D(3.6))) continue; if (dist(w, core) > dist(w, foe) * 1.1 && st.pull < 5) continue;
+        const near = army.slice().sort((a, b) => dist(a, w) - dist(b, w))[0]; if (!near) break; if (f !== 'man' && dist(near, w) > (f === 'slow' ? D(19) : D(3.6))) continue; if (dist(w, core) > dist(w, foe) * 1.1 && st.pull < 5) continue;
         const danger = eny.filter((e) => e.visible && dist(e, w) < D(9)).length, sc = -(w.mass * 55) / (dist(near, w) / 700 + (w.progMax - w.prog) / 2000 + 3) + dist(w, core) / 256 * (t < S(90) ? 0.03 : 0.08) + danger * 3; if (sc < bs) { bs = sc; best = { w, near }; }
       }
       if (best) { const tug = mine.find((s) => s.unit === 'tug' && !s.star && !s.pending), q = tug && dist(tug, best.w) < D(16) ? tug : best.near; out.push({ type: 'winch', star: best.w.id, squad: q.id }); last['q' + q.id] = t; army = army.filter((s) => s !== q); }

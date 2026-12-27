@@ -1,5 +1,5 @@
 // Orders of the players: what is legal, what it costs, and what it does when its light arrives.
-import { UNITS, ROSTER, THEN, ACTS, WINCH, FLING, ECON, LEAVE, LAMP, FLAG, SCREEN, THROW, MIND, STRAY, D, S } from './data.js';
+import { UNITS, ROSTER, THEN, ACTS, WINCH, FLING, ECON, LEAVE, LAMP, FLAG, SCREEN, THROW, STRAY, D, S } from './data.js';
 import { squadOf, starOf, emit, idiv, dist } from './core.js';
 import { etaTo, sendOrder, eyeOf, delay, gap } from './light.js';
 import { lineCount, linesKnown, letGo, giveBack } from './stars.js';
@@ -12,7 +12,7 @@ const num = (...v) => v.every((x) => Number.isFinite(x) && Math.abs(x) < 1e6);
 const ONLY = { move: 'man', retreat: 'man', ability: 'man', flag: 'man', ignite: 'man', will: 'slow', unwill: 'slow', launch: 'fall' };
 // Everything here is decided from what the player knows, never from the truth: a refusal must not tell him more than light has.
 const known = (g, p, id) => { const k = g.players[p].know.squads[id]; return k && squadOf(g, id) && (k.p === p || squadOf(g, id).lent === p) ? k : null; };
-const reachOf = (f) => (f === 'man' ? 1e9 : f === 'slow' ? MIND.link : WINCH.near); // the Slow and the Falling pull only what they stand at
+const reachOf = (f) => (f === 'man' ? 1e9 : f === 'slow' ? WINCH.reach : WINCH.near); // the Slow and the Falling pull only what they stand at
 function guardFor(g, p, c) { // which squad goes to that star
   if (c.squad) return known(g, p, c.squad) ? c.squad : 0; const pl = g.players[p], w = pl.know.seen[c.star], K = pl.know.squads;
   let best = 0, bs = Infinity; const reach = reachOf(pl.faction);

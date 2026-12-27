@@ -1,5 +1,5 @@
 // The simulation of All Nominal. Integers, no DOM, no clock: the same seed and commands give the same bits everywhere.
-import { FACTIONS, UNITS, STAR, CORE, DOOR, ECON, START, FIELD, D } from './data.js';
+import { FACTIONS, UNITS, STAR, CORE, DOOR, ECON, START, START_AT, FIELD, D } from './data.js';
 import { getMap, MAPS, SKIRMISH_MAPS } from './maps.js';
 import { seedRng, rnd, hashState } from './fx.js';
 import { spawnSquad, driftAll, emit, powerOf, massOf, idiv } from './core.js';
@@ -37,7 +37,7 @@ export function createGame({ seed = 1, map, players, options = {}, mission = nul
   scatter(g, m).forEach(g.addStar);
   if (!mission || !mission.start || mission.start.standard) g.players.forEach((pl) => {
     const c = g.cores[pl.i], L = START[pl.faction], R = Math.sqrt(c.x * c.x + c.y * c.y), ux = -c.x / R, uy = -c.y / R;
-    L.forEach((u, k) => { const a = D(3.4), b = D((k - (L.length - 1) / 2) * 2.4), s = spawnSquad(g, pl.i, u, Math.round(c.x + ux * a - uy * b), Math.round(c.y + uy * a + ux * b)); if (u === 'flagship') { pl.flag.sq = s.id; s.then = 'hold'; } });
+    L.forEach((u, k) => { const a = START_AT[pl.faction], b = D((k - (L.length - 1) / 2) * 2.4), s = spawnSquad(g, pl.i, u, Math.round(c.x + ux * a - uy * b), Math.round(c.y + uy * a + ux * b)); if (u === 'flagship') { pl.flag.sq = s.id; s.then = 'hold'; } });
   });
   g.finish = (w, reason) => finish(g, w, reason);
   if (mission) setupMission(g, mission);
