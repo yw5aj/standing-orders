@@ -76,7 +76,7 @@ export class Hud {
     const k = G.map(g => g.L.map(q => q.id).join('+')).join();
     if (k !== this.sk) {
       this.sk = k; this.order = G.map(g => g.L[0].id); for (const id of [...this.cards.keys()]) if (!this.order.includes(id)) this.cards.delete(id); sty(this.e.strip, '--rows', G.length || 1);
-      for (const g of G) { const id = g.L[0].id; let c = this.cards.get(id); if (!c) { c = { hp: h('span.hp'), st: h('i.st'), ag: h('i.ag'), n: h('i.xn'), bars: [] }; c.el = h('button.sq', { type: 'button', 'data-g': 'card', 'data-id': id, 'aria-label': t('unit.' + g.unit) }, icon(g.unit, 22), c.hp, c.st, c.ag, c.n); this.cards.set(id, c); } c.ids = g.L.map(q => q.id); txt(c.n, g.L.length > 1 ? '×' + g.L.length : ''); if (c.bars.length !== g.L.length) { c.bars = g.L.map(() => h('u')); c.hp.replaceChildren(...c.bars.map(u => h('s', null, u))); } }
+      for (const g of G) { const id = g.L[0].id; let c = this.cards.get(id); if (!c) { c = { hp: h('span.hp'), st: h('i.st'), ag: h('i.ag'), n: h('i.xn'), bars: [] }; c.el = h('button.sq', { type: 'button', 'data-g': 'card', 'data-id': id, 'aria-label': t('unit.' + g.unit) }, icon(g.unit, 22), c.hp, c.st, c.ag, c.n); this.cards.set(id, c); } c.ids = g.L.map(q => q.id); txt(c.n, g.L.length > 1 ? '×' + g.L.length : ''); cls(c.el, 'grp', g.L.length > 1); if (c.bars.length !== g.L.length) { c.bars = g.L.map(() => h('u')); c.hp.replaceChildren(...c.bars.map(u => h('s', null, u))); } }
       this.e.strip.replaceChildren(...this.order.map(id => this.cards.get(id).el));
     }
     for (const g of G) {
@@ -128,7 +128,7 @@ export class Hud {
   /** A small plate beside what was tapped; closes by itself. */
   openCard(kids, at, ms) {
     this.closeCard(); const e = h('div.card', null, kids.filter(Boolean)); this.root.append(e); const st = this.app.size(), w = e.offsetWidth, hh = e.offsetHeight; let p = { x: (st.w - w) / 2, y: 64 };
-    if (at) p = beside(at, { w, h: hh }, st, [...this.root.querySelectorAll('.strip,.all,.buy,.mapbox,.res,.sum,.cm-num,.cm-q')].filter(k => k.offsetWidth).map(k => this.app.rectOf(k)));
+    if (at) p = beside(at, { w, h: hh }, st, [...this.root.querySelectorAll('.strip,.all,.buy,.mapbox,.res,.sum,.cm-num,.cm-q')].filter(k => k.offsetWidth && !k.closest('.away')).map(k => this.app.rectOf(k)));
     e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; this.card = { e, until: ms ? performance.now() + ms : 0 };
   }
   /** A thing on the field as the finger sees it: middle and radius on the screen. */
