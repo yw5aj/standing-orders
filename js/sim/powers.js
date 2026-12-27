@@ -240,7 +240,7 @@ export function slingWay(g, p, sq, target) {
   const from = new Map([[start.id, null]]), queue = [start.id];
   while (queue.length && !from.has(goal.id)) {
     const a = queue.shift();
-    for (const l of g.lines) if (l.p === p && l.down <= g.tick && (l.a === a || l.b === a)) { const b = l.a === a ? l.b : l.a; if (!from.has(b)) { from.set(b, { a, l: l.id }); queue.push(b); } }
+    for (const l of g.lines) if (l.p === p && l.down <= g.tick && (l.a === a || l.b === a)) { const b = l.a === a ? l.b : l.a; if (!from.has(b) && structOf(g, b)) { from.set(b, { a, l: l.id }); queue.push(b); } }
   }
   if (!from.has(goal.id)) return null;
   const pts = [], lines = [];

@@ -2,11 +2,13 @@
 // ring of light that leaves the flag at 1 cell per tick (20 cells/s); the squad obeys when the ring touches it.
 // Orders already given are never overtaken by later ones. A squad out of link is told by boat: the same way at the same
 // speed plus 2 s, 6 s at most. It always goes and always arrives; a newer order of the same sort takes its place.
-import { LIGHT, FACTION_ABILITIES, S } from './data.js';
-import { squadOf, structOf, emit, dist, idiv } from './core.js';
+import { LIGHT, FACTION_ABILITIES, S, D } from './data.js';
+import { squadOf, structOf, emit, dist, idiv, asleep } from './core.js';
 
 export const BOAT = { extra: S(2), max: S(6) };
 export const SILENT = S(3); // no order leaves for this long after the flagship died; those given meanwhile wait and then go
+
+export const FLAG_R = D(8); // everybody this close to the flagship is in contact: you are standing there
 
 export const newFlag = () => ({ sq: 0, to: 0, at: 0, silent: 0 }); // to: 0 = not moving, -1 = to the core, else squad id
 export const flagShip = (g, p) => { const id = g.opt.light ? g.players[p].flag.sq : 0; return id ? squadOf(g, id) : null; };
@@ -64,7 +66,8 @@ export function updateFlights(g, deliver) {
     const sq = squadOf(g, f.sq);
     if (!sq) { if (f.cmd.paid) refund(g, f); continue; }
     const run = g.tick - f.t0, there = f.boat ? g.tick >= f.boat : !g.opt.light || run >= LIGHT.max || dist(f.x, f.y, sq.x, sq.y) <= run * LIGHT.speed;
-    if (held.has(f.sq) || !there) { held.add(f.sq); rest.push(f); } else now.push(f);
+    if (held.has(f.sq) || !there || (asleep(g, sq) && !sq.dead)) // whatever arrives while they sleep lies there until they wake
+      { held.add(f.sq); rest.push(f); } else now.push(f);
   }
   g.flights = rest;
   for (const f of now) {
@@ -101,7 +104,7 @@ export function updateFlag(g) {
 }
 export function flagView(g, p) {
   const f = g.players[p].flag, o = flagPos(g, p);
-  return { squad: f.sq || null, x: o.x, y: o.y, movingUntil: f.at, silentUntil: f.silent > g.tick ? f.silent : 0, to: f.at ? (f.to > 0 ? f.to : null) : undefined, r: f.sq ? LIGHT.circle : 0, on: !!g.opt.light };
+  return { squad: f.sq || null, x: o.x, y: o.y, movingUntil: f.at, silentUntil: f.silent > g.tick ? f.silent : 0, to: f.at ? (f.to > 0 ? f.to : null) : undefined, r: f.sq ? FLAG_R : 0, on: !!g.opt.light };
 }
 export function ordersView(g, p) {
   const last = new Map(), out = [];

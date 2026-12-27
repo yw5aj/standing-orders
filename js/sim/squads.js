@@ -13,7 +13,8 @@ import { apply, canDo } from './commands.js';
 import { hook, propOf, TOW } from './actors.js';
 
 const HOLD = D(2.5);                                       // a squad on hold steps this far from its place and no farther
-const leashOf = (g, sq) => (sq.stance === 'hold' ? HOLD : AI.leash[sq.stance] + (g.tick - sq.hurt < AI.sore ? AI.stretch : 0));
+const STAY = D(4);                                         // called back: the squad stays there until the next order
+const leashOf = (g, sq) => (sq.stance === 'hold' ? HOLD : sq.stay ? STAY : AI.leash[sq.stance] + (g.tick - sq.hurt < AI.sore ? AI.stretch : 0));
 export const smart = (g) => g.opt.units !== 'plain';
 const isMelee = (U) => U.range < D(2.5);
 
@@ -44,9 +45,9 @@ const cursed = (g, sq) => sq.order !== null && sq.order.type === 'burn';
 export function giveOrder(g, sq, o) {
   if (sq.rooted) uproot(g, sq);
   if (o && !o.auto) sq.keep = 0;
-  sq.dig = 0;
+  sq.dig = 0; sq.stay = false;
   sq.order = o; sq.manual = o && !o.auto ? g.tick + AI.manualLock : 0;
-  sq.eng = false; sq.tac = 'none'; sq.home = null; sq.focus = 0; sq.tgtS = 0; sq.rest = 0; sq.wait = 0;
+  sq.eng = false; sq.tac = 'none'; sq.home = null; sq.focus = o && o.mark ? o.mark : 0; sq.tgtS = 0; sq.rest = 0; sq.wait = 0;
   sq.bestD = 1 << 28; sq.bestT = g.tick; sq.stall = 0;
 }
 export function uproot(g, sq) {
@@ -89,6 +90,7 @@ function finish(g, sq) {
   sq.order = null; sq.ax = end.x; sq.ay = end.y; sq.eng = false;
   if (dist(sq.x, sq.y, end.x, end.y) > D(3)) { sq.ax = sq.x; sq.ay = sq.y; }
   if (o.type === 'burn') { if (has(g, sq.p, 'whiteHot')) sq.hot = g.tick + TECH.fx.whiteHot.time; }
+  if (o.type === 'retreat' && !o.auto) sq.stay = true;
   if (o.claim) { sq.dig = o.claim; dig(g, sq); }
   if (o.type === 'land') unboard(g, sq, end);
   if (o.type === 'cast') doCast(g, sq, o.cx, o.cy);
@@ -173,6 +175,9 @@ function think(g, sq) {
   // nobody stands in a river that has turned to fire
   if (!o && smart(g) && !sq.rooted && !UNITS[sq.unit].hover && inFire(g, sq.ax, sq.ay)) { const q = dryCell(g, navKind(g, sq), sq.ax, sq.ay); sq.ax = q.x; sq.ay = q.y; }
 
+  // a named target far down the road is not a fight yet: keep the road until it is near
+  const T = sq.focus ? structOf(g, sq.focus) || squadOf(g, sq.focus) : null;
+  const hot = !!T && (!o || !o.path || (o.i === o.path.length - 1 && d2(T.x, T.y, sq.x, sq.y) < D(12) * D(12)));
   // contacts
   const range = rangeOf(g, sq), locked = o !== null && sq.manual > t;
   const reach = locked ? range + D(1.6) : Math.max(COMBAT.acquire, range + COMBAT.acquireExtra);
@@ -183,7 +188,7 @@ function think(g, sq) {
   for (const e of g.squads) {
     if (e.p === sq.p || e.dead || e.inTr || !squadSees(g, sq, e)) continue;
     const q = d2(e.x, e.y, sq.x, sq.y);
-    if (e.id !== sq.focus) {
+    if (e.id !== sq.focus || !hot) {
       if (q > reach * reach) continue;
       if (!o && d2(e.x, e.y, sq.ax, sq.ay) > (leash + range) * (leash + range)) continue;
     }
@@ -204,10 +209,10 @@ function think(g, sq) {
 
   // structures
   sq.tgtS = 0;
-  const wall = pickStruct(g, sq, range, leash);
+  const wall = pickStruct(g, sq, range, leash, hot);
   let go = sq.near.length > 0;
   if (go && t < sq.rest && !sore && nd > (range + D(1.5)) * (range + D(1.5)) && !sq.focus) go = false;
-  if (wall && (!go || (U.cls === 'siege' && !sq.focus) || sq.focus === wall.id)) sq.tgtS = wall.id;
+  if (wall && (!go || (U.cls === 'siege' && !sq.focus) || (hot && sq.focus === wall.id))) sq.tgtS = wall.id;
   if (!go && !sq.tgtS) { sq.eng = false; sq.tac = 'none'; }
   else {
     if (!sq.eng) { sq.eng = true; sq.engX = sq.x; sq.engY = sq.y; sq.engT = t; }
@@ -236,13 +241,13 @@ function drift(g, sq) { // out of contact, no order
   if (sq.order || sq.linked || sq.stance !== 'preserve' || !smart(g)) return;
   if (g.tick - sq.lostAt > AI.preserveWait) { const h = homeOf(g, sq); if (d2(h.x, h.y, sq.x, sq.y) > D(3) * D(3)) giveOrder(g, sq, { type: 'retreat', path: [h], i: 0, auto: true }); }
 }
-function pickStruct(g, sq, range, leash) {
+function pickStruct(g, sq, range, leash, hot) {
   const o = sq.order, last = !o || o.i === o.path.length - 1, reach = last ? D(8) : D(5);
   let best = null, bd = 1e12;
   for (const s of g.structs) {
     if (s.p !== foe(sq.p) || s.kind === 'gate' || s.kind === 'centre') continue;
     const q = d2(s.x, s.y, sq.x, sq.y);
-    if (s.id === sq.focus) return s;
+    if (s.id === sq.focus && hot) return s;
     if (q > reach * reach || q >= bd) continue;
     if (!o && d2(s.x, s.y, sq.ax, sq.ay) > (leash + range) * (leash + range)) continue;
     if (sq.linked ? !g.players[sq.p].memS[s.id] : !ownEyes(g, sq, s.x, s.y)) continue;
@@ -337,7 +342,14 @@ function thinkUnit(g, sq, u, range, kind) {
   u.tk = u.tk0;
   const w = pickTarget(g, sq, u, range);
   const st = sq.tgtS ? structOf(g, sq.tgtS) : null;
-  if (st && (!w || st.id === sq.focus || U.cls === 'siege')) { againstStruct(g, sq, u, st, range, kind); return; }
+  if (st && (!w || st.id === sq.focus || U.cls === 'siege')) {
+    againstStruct(g, sq, u, st, range, kind);
+    if (w && U.cls !== 'siege' && (u.mv || t - sq.stung < AI.sore) && d2(u.x, u.y, w.x, w.y) <= range * range) { u.tk = 1; u.tg = w.id; } // answers from where it stands, never goes after them
+    return;
+  }
+  if (sq.focus && (!w || w._q.id !== sq.focus) && (sq.order || structOf(g, sq.focus))) { // on the way to a named target: shoot in passing
+    march(g, sq, u, kind); if (w && d2(u.x, u.y, w.x, w.y) <= range * range) { u.tk = 1; u.tg = w.id; } else u.tk = 0; return;
+  }
   if (!w) { u.tk = 0; u.mv = 0; march(g, sq, u, kind); return; }
   u.tk = 1; u.tg = w.id;
   const m = isqrt(d2(u.x, u.y, w.x, w.y));
@@ -470,7 +482,23 @@ export function speedPct(g, sq) {
   if (U.speed <= 0) v = 0;
   return v;
 }
+// One march, one pace: the slowest sets it, and whoever is ahead by more than three cells of road eases off.
+// Not in the middle of a burning ford: there it is everybody for himself.
+function paces(g) {
+  const by = new Map();
+  for (const sq of g.squads) {
+    sq.pace = 0; const o = sq.order;
+    if (!o || !o.group || sq.dead || sq.inTr || sq.eng || busy(g, sq) || inFire(g, sq.x, sq.y) || (o.type !== 'attack' && o.type !== 'move')) continue;
+    const k = o.group * 2 + sq.p; if (!by.has(k)) by.set(k, []); by.get(k).push(sq);
+  }
+  for (const list of by.values()) if (list.length > 1) for (const sq of list) {
+    const mates = list.filter((q) => d2(q.x, q.y, sq.x, sq.y) < D(20) * D(20)); let v = 9999, far = 0;
+    for (const q of mates) { v = Math.min(v, idiv(UNITS[q.unit].speed * speedPct(g, q), 100)); far = Math.max(far, q.md); }
+    sq.pace = sq.md && sq.md + 60 < far ? idiv(v * 6, 10) : v;
+  }
+}
 export function move(g) {
+  paces(g);
   const t = g.tick, nav = g._nav, w = nav.w, ter = g.map.terrain;
   const head = g._head || (g._head = new Int16Array(nav.n)), list = g._list || (g._list = []), next = g._next || (g._next = []);
   const P = g._prof; if (P) P.start('move');
@@ -484,7 +512,7 @@ export function move(g) {
     const U = UNITS[sq.unit], pct = speedPct(g, sq), kind = navKind(g, sq);
     const ebb = U.faction === 'ebb';
     const quick = has(g, sq.p, 'undertow') ? TECH.fx.undertow.speed : TIDE.fastEbb;
-    const base = idiv(U.speed * pct, 100), pack = sq.units.length > 3 && !sq.eng, dashing = sq.dash > t;
+    const base = Math.min(idiv(U.speed * pct, 100), sq.pace || 9999), pack = sq.units.length > 3 && !sq.eng, dashing = sq.dash > t;
     const adrift = busy(g, sq), keeps = (sq.stance === 'hold' && !sq.order) || asleep(g, sq);
     if (flow && !sq.order && !keeps && !sq.rooted && !sq.sling) { // an idle squad is carried off, place and all
       const c = cellAt(g, sq.ax, sq.ay), ax = sq.ax + flow.x[c], ay = sq.ay + flow.y[c];
@@ -588,10 +616,12 @@ export function shoot(g) {
   for (const st of g.structs) turret(g, st);
   if (P) P.stop('combat');
 }
+// The core hurts, but its guns fall silent with its hull: half the fire is left at the end. A second wave meets less than the first.
+export const coreFire = (hp, max) => idiv(STRUCT.core.dmg * (50 + idiv(50 * Math.max(0, hp), max)), 100);
 function turret(g, st) {
   const over = st.over > g.tick, core = st.kind === 'core';
   if ((!over && !core) || st.cd > g.tick || st.p < 0 || g.players[st.p].ceasefire) return;
-  const T = core && !over ? STRUCT.core : { range: FACTION_ABILITIES.chord[1].range, dmg: FACTION_ABILITIES.chord[1].dmg, cd: FACTION_ABILITIES.chord[1].every };
+  const T = core && !over ? { range: STRUCT.core.range, cd: STRUCT.core.cd, dmg: coreFire(st.hp, st.hpMax) } : { range: FACTION_ABILITIES.chord[1].range, dmg: FACTION_ABILITIES.chord[1].dmg, cd: FACTION_ABILITIES.chord[1].every };
   let best = null, bd = T.range * T.range;
   for (const sq of g.squads) {
     if (sq.p === st.p || sq.dead || sq.inTr) continue;

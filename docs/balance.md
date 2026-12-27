@@ -1,3 +1,6 @@
+# RULES CHANGED AGAIN 27 Dec 07:00 (sim owner; details in INTERFACES, fifth pass). Win rates measured before are stale
+Flag circle 5 -> 8 cells and always in contact; attack moves onto buildings no longer chase; moves in one tick march as a group at the slowest pace; core fire falls to half with its hull; a retreated squad stays put.
+
 # RULES CHANGED 27 Dec 05:30 (sim owner). Bots must learn this; every win rate below this box is from before it
 - Openings (js/sim/openings.js, skirmish only): Swell ferry 1 + caller 1; Wheatport hulk level 2 with the flag already aboard + thrower 1; Reef arbalest 1 + glider 1 and its third beacon (map.relays, own third place) already growing. Money (ECON.start) is unchanged. `players:[{squads:[ids]}]` still replaces the opening.
 - Orders to squads out of link always go (boat, 2 to 6 s, newer replaces older of the same sort). No courierBusy.

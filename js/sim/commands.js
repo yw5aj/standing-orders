@@ -13,6 +13,7 @@ const no = (reason) => ({ ok: false, reason });
 const YES = { ok: true };
 const SQUAD_CMDS = new Set(['move', 'retreat', 'stance', 'focusFire', 'ability', 'load', 'land', 'pickup', 'tideOrder', 'keep', 'tow', 'untow']);
 const ALL_OK = new Set(['move', 'retreat', 'stance', 'focusFire', 'tideOrder', 'keep']);
+const ON_WAKING = new Set(['move', 'retreat', 'stance', 'focusFire', 'keep', 'tideOrder']); // a sleeping squad takes these down and carries them out when it wakes
 const TIDE_OK = new Set(['move', 'retreat', 'stance', 'ability', 'land', 'load', 'pickup', 'focusFire']);
 const LANE_OF = { buy: 'army', upgrade: 'army', repair: 'army', claim: 'expand', buildRelay: 'expand', tech: 'tech' };
 const isInt = (v) => typeof v === 'number' && Number.isInteger(v);
@@ -60,7 +61,7 @@ export function canDo(g, p, c, fromQueue = false) { // c.by is set only by the s
     if (sq.linked && c.type !== 'stance' && c.type !== 'tideOrder' && sq.order && sq.order.type === 'burn') return no('burning');
   }
   const known = !sq || sq.linked;
-  if (sq && known && asleep(g, sq)) return no('asleep');
+  if (sq && known && asleep(g, sq) && !ON_WAKING.has(c.type)) return no('asleep');
   switch (c.type) {
     case 'move': {
       if (!Array.isArray(c.path) || !c.path.length || c.path.length > 12 || !c.path.every((q) => isPt(g, q))) return no('bad');
@@ -69,6 +70,8 @@ export function canDo(g, p, c, fromQueue = false) { // c.by is set only by the s
         if (pl.faction !== 'wane') return no('wrongFaction');
         const e = c.path[c.path.length - 1]; if (known && dist(sq.x, sq.y, e.x, e.y) < BURN.minDist) return no('tooNear');
       }
+      if (c.group !== undefined && !isInt(c.group)) return no('bad');
+      if (c.target !== undefined && !isInt(c.target)) return no('bad');
       if (c.claim !== undefined) { const w = structOf(g, c.claim); if (!w || w.kind !== 'well') return no('noTarget'); }
       if (!known) return YES;
       if (sq.inTr) return no('cargo');
@@ -291,7 +294,7 @@ function canFaction(g, p, c) {
     }
     case 'overload': {
       const s = structOf(g, c.target);
-      if (!s || s.p !== p || !s.done || !s.conn || (s.kind !== 'well' && s.kind !== 'relay')) return no('noTarget');
+      if (!s || s.p !== p || !s.done || !s.net || (s.kind !== 'well' && s.kind !== 'relay')) return no('noTarget');
       return s.over > t ? no('cooldown') : YES;
     }
   }
@@ -306,13 +309,13 @@ export function perform(g, p, c) {
     case 'move': {
       const kind = navKind(g, sq); let fx = sq.x, fy = sq.y;
       const path = c.path.map((q) => { const r = snap(g._nav, kind, q.x, q.y, fx, fy); return r; });
-      giveOrder(g, sq, { type: c.mode || 'attack', path, i: 0, claim: c.claim || 0 }); break;
+      giveOrder(g, sq, { type: c.mode || 'attack', path, i: 0, claim: c.claim || 0, group: c.group || 0, mark: c.target || 0 }); break;
     }
     case 'retreat': giveOrder(g, sq, { type: 'retreat', path: [homeOf(g, sq)], i: 0 }); break;
     case 'stance': sq.stance = c.stance; sq.keep = 0; if (sq.tac === 'break') { sq.tac = 'none'; sq.home = null; } break;
     case 'focusFire': {
       const e = squadOf(g, c.target) || structOf(g, c.target), m = pl.mem[c.target], at = m && !seesCell(g, p, e.x, e.y) ? m : e;
-      giveOrder(g, sq, { type: 'attack', path: [snap(g._nav, navKind(g, sq), at.x, at.y, sq.x, sq.y)], i: 0 }); sq.focus = c.target; break;
+      giveOrder(g, sq, { type: 'attack', path: [snap(g._nav, navKind(g, sq), at.x, at.y, sq.x, sq.y)], i: 0, mark: c.target }); sq.focus = c.target; break;
     }
     case 'ability': {
       const A = ABILITIES[UNITS[sq.unit].ability];
@@ -401,6 +404,17 @@ export function apply(g, p, c, carried = false) {
   if (r.queued) { g.players[p].queue[LANE_OF[c.type]].push(freeze(c)); emit(g, 'queued', { command: c.type }, p); return; }
   perform(g, p, c);
 }
+// Moves given in one breath to places close together are one march: the same number, one pace, one arrival.
+export function group(g, cmds) {
+  for (const p of [0, 1]) {
+    const m = cmds.filter((c) => c && c.p === p && c.type === 'move' && c.mode !== 'burn' && c.group === undefined && Array.isArray(c.path) && c.path.length && isPt(g, c.path[c.path.length - 1]));
+    const end = (c) => c.path[c.path.length - 1], n = m.some((c) => c.squad === 'all') ? 2 : new Set(m.map((c) => c.squad)).size;
+    if (n < 2) continue;
+    const a = end(m[0]), set = m.filter((c) => { const e = end(c); return d2(e.x, e.y, a.x, a.y) <= D(12) * D(12); });
+    if (set.length > 1 || set[0].squad === 'all') cmds = cmds.map((c) => (set.includes(c) ? { ...c, group: g.tick } : c));
+  }
+  return cmds;
+}
 // what only an outside voice (player or bot) is refused: squads that are somebody else's to command, or out of reach for good
 export function door(g, p, c) {
   if (!c) return '';
@@ -410,6 +424,14 @@ export function door(g, p, c) {
 }
 // what a player means: a squad sent to a free well is sent to take it, however the finger got there
 export function intend(g, p, c) {
+  if (c.type === 'faction' && c.target === undefined && isPt(g, c)) { // dropped beside the node: the nearest one that will do
+    const F = FACTION_ABILITIES[g.players[p].faction][c.slot]; if (!F || (F.aim !== 'node' && F.aim !== 'structure')) return c;
+    let best = null, bd = D(4) * D(4); for (const s of g.structs) if (s.p === p && canDo(g, p, { ...c, target: s.id }).ok) { const q = d2(s.x, s.y, c.x, c.y); if (q <= bd) { bd = q; best = s.id; } }
+    return best === null ? c : { ...c, target: best };
+  }
+  if (c.type === 'move' && c.mode !== 'move' && c.mode !== 'burn' && c.target === undefined && Array.isArray(c.path) && c.path.length) { // dropped on an enemy building: that is the target
+    const e = c.path[c.path.length - 1]; if (isPt(g, e)) { let best = 0, bd = D(2.5) * D(2.5); for (const s of g.structs) if (s.p === foe(p) && s.kind !== 'gate' && s.kind !== 'centre' && (s.kind === 'core' || g.players[p].memS[s.id])) { const q = d2(s.x, s.y, e.x, e.y); if (q <= bd) { bd = q; best = s.id; } } if (best) return { ...c, target: best }; }
+  }
   if (c.type !== 'move' || c.claim !== undefined || c.mode === 'move' || !Array.isArray(c.path) || !c.path.length) return c;
   const e = c.path[c.path.length - 1]; if (!isPt(g, e)) return c;
   let best = 0, bd = D(3) * D(3);

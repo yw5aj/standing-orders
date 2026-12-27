@@ -102,15 +102,15 @@ function lanes() {
   return map('lanes', w, h, k, { starts: [P(8, 23), P(78, 6)], look: [{ kind: 'sleepers', x: 32, y: 34, r: 3 }, { kind: 'sleepers', x: 53, y: 12, r: 3 }, { kind: 'sleepers', x: 75, y: 34, r: 3 }] });
 }
 // m9: the last approach. A long bank beside the river, from open space down to the gate; the flood comes in from the left edge.
-// Three stages: the picket (x 20-34), the tongue of fire (46-50), the gate (88-100). Four fords let Harrow's ships cross from the north bank.
+// Three stages: the picket (x 20-34), the tongue of fire (46-50), the gate (88-100). Fords let Harrow's ships cross from the north bank.
 function lastRun() {
   const w = 126, h = 44, k = sheet(w, h);
   k.rect(1, 15, 124, 24, DEEP);
-  for (const x of [32, 41, 67, 83]) k.rect(x, 15, x + 4, 24, LOW);
+  for (const x of [67, 83]) k.rect(x, 15, x + 4, 24, LOW);
   k.oval(30, 36, 6, 3, HIGH); k.oval(62, 35, 7, 4, HIGH); k.oval(80, 30, 3, 3, HIGH);
   k.rect(20, 39, 24, 41, CLIFF); k.rect(38, 37, 41, 40, CLIFF); k.rect(73, 36, 76, 39, CLIFF); k.rect(56, 25, 58, 26, CLIFF);
   k.oval(26, 8, 6, 4, HIGH); k.oval(74, 8, 6, 4, HIGH); k.rect(54, 5, 57, 7, CLIFF); k.rect(92, 5, 94, 8, CLIFF);
-  k.rect(46, 25, 50, 42, DEEP);                                                                  // the tongue of fire
+  k.rect(46, 1, 50, 14, DEEP); k.rect(46, 25, 50, 42, DEEP);                                                                  // the tongue of fire
   k.rect(101, 1, 103, 42, CLIFF); k.rect(101, 15, 103, 24, DEEP);                                // the dam and its mouth
   k.rect(98, 25, 102, 29, LOW); k.rect(97, 29, 100, 29, CLIFF); k.rect(98, 25, 98, 25, CLIFF);   // the hinge
   k.box(114, 10, 5); k.box(114, 34, 5);

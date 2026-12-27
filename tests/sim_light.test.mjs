@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, step, view, hash, canDo } from '../js/sim/index.js';
 import { LIGHT, C, S } from '../js/sim/data.js';
+import { FLAG_R } from '../js/sim/light.js';
 import { playMatch } from '../tools/match.mjs';
 const pt = (x, y) => ({ x: Math.round(x * C), y: Math.round(y * C) });
 const at = (p, unit, x, y, o = {}) => ({ p, unit, ...pt(x, y), ...o });
@@ -33,7 +34,7 @@ test('light: abilities, transports, retreat and the fall back order travel too; 
 });
 test('flag: 3 s to board, acts at once, small link circle, orders leave from it; lost with the squad, silent for 3 s: orders given meanwhile wait, then go', () => {
   const g = mk([at(0, 'warden', 60, 27), at(0, 'slinger', 63, 27)], 'wane', 'ebb', { link: true }); const [a, b] = g.squads; a.linked = true;
-  run(g, 1, [{ p: 0, type: 'flag', squad: a.id }]); let v = view(g, 0).me.flag; assert.deepEqual([v.squad, v.to, v.movingUntil], [null, a.id, g.tick + LIGHT.board]); run(g, LIGHT.board); v = view(g, 0); assert.equal(v.me.flag.squad, a.id); assert.ok(v.links.some((l) => l.flag && l.r === LIGHT.circle));
+  run(g, 1, [{ p: 0, type: 'flag', squad: a.id }]); let v = view(g, 0).me.flag; assert.deepEqual([v.squad, v.to, v.movingUntil], [null, a.id, g.tick + LIGHT.board]); run(g, LIGHT.board); v = view(g, 0); assert.equal(v.me.flag.squad, a.id); assert.ok(v.links.some((l) => l.flag && l.r === FLAG_R));
   run(g, 20); assert.ok(a.linked && b.linked, 'both inside the small circle'); run(g, 1, [move(a, 64, 27), move(b, 66, 27)]); assert.ok(a.order); assert.equal(b.order, null); run(g, 5); assert.ok(b.order);
   for (const u of a.units) u.dmg = 1e6; const ev = run(g, 1); assert.ok(has(ev, 'flagLost', { squad: a.id })); v = view(g, 0).me.flag; assert.equal(v.squad, null); assert.equal(v.silentUntil, g.tick + S(3)); assert.equal(v.x, 8 * C);
   const wait = canDo(g, 0, move(b, 60, 27)); assert.ok(wait.ok && wait.eta > S(3)); assert.equal(canDo(g, 0, { type: 'strike', ...pt(50, 27) }).reason, 'silent'); assert.ok(canDo(g, 0, { type: 'priority', lane: 'tech' }).ok);

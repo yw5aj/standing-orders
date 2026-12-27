@@ -23,7 +23,7 @@ after('noSling', done('whole'), 20, []);
 T('go2', { any: [{ all: [{ any: [done('slung'), done('noSling')] }, done('w1'), done('w2'), dead('a1', 'a2')] }, { at: sec(170) }] }, []);
 talk('second', done('go2'), [
   [1, show(22, 9, 8, 12), { spawn: [at(1, 'hulk', 16, 8, { tag: 'b1' }), at(1, 'thrower', 11, 10, { tag: 'b2', n: 5 })] }, go('b1', [[24, 8], [41, 8]]), go('b2', [[24, 9], [38, 9]]), say('reef', 'oneSide', { ...P(24, 9) })],
-  [26, { spawn: [at(1, 'tinder', 13, 38, { tag: 'b3', n: 8 }), at(1, 'thrower', 12, 40, { tag: 'b4', n: 5 })] }, go('b3', [[24, 37], [41, 36]]), go('b4', [[24, 37], [38, 37]]), say('reef', 'twoSides', { ...P(24, 37) })],
+  [26, { spawn: [at(1, 'tinder', 13, 38, { tag: 'b3', n: 8 }), at(1, 'thrower', 12, 40, { tag: 'b4', n: 5 })] }, go('b3', [[24, 37], [41, 36]]), go('b4', [[24, 37], [38, 37]]), flag('hud_slow'), say('reef', 'twoSides', { ...P(24, 37) })],
 ]);
 // the last wave: four squads. They keep their ranks full until the player throws them, so the tap always has something to lift
 const FLEET = ['m1', 'm2', 'm3', 'm4'], ALL = [...FLEET, 'b1', 'b2', 'b3', 'b4', 'a1', 'a2'];
@@ -35,7 +35,7 @@ talk('third', { any: [{ all: [done('second'), dead('b1', 'b2', 'b3', 'b4')] }, {
 after('tired', done('second'), 80, [flag('tired')]);
 const within = (t) => near(t, 41, 22, 7.8);
 // the button comes when they are really under the tower, not before
-T('reach', { all: [done('third'), { any: [{ all: FLEET.map(within) }, { all: [{ since: ['third~2', sec(24)] }, { any: FLEET.map(within) }] }] }] }, [flag('hud_f1'), say('', 'tOver', { vars: { point: 'f1' }, ...P(41, 22) })]);
+T('reach', { all: [done('third'), { any: [{ all: FLEET.map(within) }, { all: [{ since: ['third~2', sec(24)] }, { any: FLEET.map(within) }] }] }] }, [flag('hud_f1'), say('', 'tOver', { vars: { point: 'f1' }, ...P(41, 22) })], { or: [['third', 45]] });
 triggers.push({ id: 'ranks', if: { all: [done('third'), not(done('over'))] }, repeat: 20, do: FLEET.map((tag) => ({ heal: { tag, pct: 25 } })) });
 triggers.push({ id: 'stands', if: { all: [done('third'), not(mine(0))] }, repeat: 5, do: { well: [0, 0] } }); // the middle tower holds until that tap
 nag('nagOver', { all: [done('reach'), not(done('over'))] }, 14, '', 'tOver', { vars: { point: 'f1' } });

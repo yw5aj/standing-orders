@@ -11,7 +11,7 @@ SITES.forEach((_, i) => T('b' + i, { all: [{ at: 40 }, not({ well: [i, 1] })] },
 // two of the five hang on one strand: when either falls, the other goes with it. The last one does not defend itself.
 T('pairA', done('b2'), [{ ruin: { ...P(61, 33), r: 512, p: 1 } }]); T('pairB', done('b3'), [{ ruin: { ...P(57, 12), r: 512, p: 1 } }]);
 T('pair', { all: [done('b2'), done('b3')] }, [say('ting', 'pair', { ...P(59, 22) })]);
-T('quiet', { all: [done('pair'), { any: CREW.map((t) => near(t, 69, 22, 10)) }] }, [say('ting', 'noFight', { ...P(69, 22) })]);
+T('quiet', { all: [0, 1, 2, 3].map((i) => done('b' + i)).concat({ any: CREW.map((t) => near(t, 69, 22, 10)) }) }, [say('ting', 'noFight', { ...P(69, 22) })]);
 after('rope0', done('b0'), 8, [beacon(43, 10)]); after('rope1', done('b1'), 8, [beacon(44, 31)]);
 // n of the five towers are down
 const count = (n) => { const out = [], pick = (from, left, got) => { if (!left) { out.push({ all: got.map((i) => done('b' + i)) }); return; } for (let i = from; i <= 5 - left; i++) pick(i + 1, left - 1, [...got, i]); }; pick(0, n, []); return { any: out }; };
@@ -24,15 +24,16 @@ T('four', { all: [0, 1, 2, 3, 4].map((i) => done('b' + i)) }, [{ goal: 'all' }])
 // whoever was lost is replaced once by the next in line on the rope
 const KIT = { shield: 'warden', mirror: 'slinger', eddy: 'caller', ferry: 'ferry' };
 const more = (q) => CREW.filter((t) => !q.alive(t) && !q.flags['new_' + t]).flatMap((t, i) => [flag('new_' + t), { spawn: at(0, KIT[t], 13, 19 + i * 3, { level: 2, tag: t }) }]);
-triggers.push({ id: 'sleep', if: EBB, repeat: 40, do: [truce(1), { sleep: { p: 0 } }, { heal: { p: 0, pct: 60 } }, (q) => ({ tide: q.flags._ebb1 ? 200 : 520 })] });
+triggers.push({ id: 'sleep', if: EBB, repeat: 40, do: [truce(1), { sleep: { p: 0 } }, { heal: { p: 0, pct: 60 } }, (q) => ({ tide: q.flags._ebb1 ? 160 : 300 })] });
 triggers.push({ id: 'wake', if: FLOOD, repeat: 40, do: [truce(1, false), { wake: { p: 0 } }, more] });
 // the first time already a pillar walks up to the sleepers, stands among them, and goes away again
 talk('ebb1', EBB, [
   [0.5, 'ting', 'asleep1'],
-  [2.5, { spawn: [at(1, 'piler', 44, 22, { tag: 'watch', n: 5, ai: null })] }, (q) => { const [x, y] = [...SITES.map(([a, b]) => [a - 4, b]), [22, 22]].find(([a, b]) => CREW.some((t) => q.near(t, a * 256, b * 256, 8 * 256))) || [30, 22]; return go('watch', [[x, y]], 'move'); }],
-  [7, 'ting', 'stands'], [5.5, 'ting', 'leaves'], [4.5, 'ting', 'easiest'], [0.5, go('watch', [[66, 22]], 'move')],
+  [1, (q) => { const [x, y] = [...SITES.map(([a, b]) => [a - 4, b]), [22, 22]].find(([a, b]) => CREW.some((t) => q.near(t, a * 256, b * 256, 8 * 256))) || [30, 22]; return [{ spawn: at(1, 'piler', x + 7, y, { tag: 'watch', n: 5, ai: null }) }, go('watch', [[x, y]], 'move')]; }],
+  [3.3, 'ting', 'stands'], [4, 'ting', 'leaves'], [0.5, go('watch', [[66, 22]], 'move')],
 ]);
 T('flood1', { all: [done('ebb1'), FLOOD] }, [say('ting', 'wake')]);
+after('easy', done('flood1'), 4, [say('ting', 'easiest')]);
 after('answer1', done('flood1'), 6, [{ spawn: [at(1, 'glider', 72, 27, { tag: 'r1', n: 5 })] }, go('r1', [[50, 28], [36, 30]])]);
 talk('ebb2', { all: [done('flood1'), EBB] }, [[0.5, 'ting', 'asleep2']]);
 T('flood2', { all: [done('ebb2'), FLOOD] }, []);

@@ -3,12 +3,12 @@ import { FACTIONS, UNITS, ROSTER, ECON, FACTION_ABILITIES, FOCUS, SIGHT, HEAT, T
 import { getMap, MAPS, SKIRMISH_MAPS } from './maps.js';
 import { makeNav } from './nav.js';
 import { seedRng, hashState } from './fx.js';
-import { newStruct, spawnSquad, emit, structOf } from './core.js';
+import { newStruct, spawnSquad, emit, structOf, asleep } from './core.js';
 import { updateSquads, move, shoot, resolve } from './squads.js';
 import { relink, updateLines, updateLink, updateFog, updateHeat } from './link.js';
 import { updateZones, updateSlings } from './powers.js';
 import { updateEconomy, updateBuild, updateScouts, updateEnd } from './economy.js';
-import { apply, canDo as can, deliver, door, intend } from './commands.js';
+import { apply, canDo as can, deliver, door, intend, group } from './commands.js';
 import { newFlag, updateFlag, updateFlights, addressee, etaFor } from './light.js';
 import { openGame } from './openings.js';
 import { updateActors } from './actors.js';
@@ -86,7 +86,7 @@ export function step(g, commands) {
   g.events = [];
   if (g.result) return g;
   const t = ++g.tick, P = g._prof;
-  if (commands) for (const c of commands) if (c && (c.p === 0 || c.p === 1)) {
+  if (commands) for (const c of group(g, commands)) if (c && (c.p === 0 || c.p === 1)) {
     const shut = door(g, c.p, c);
     if (shut) emit(g, 'rejected', { command: c.type, cmd: c.type, reason: shut, squad: c.squad === undefined || c.squad === null ? -1 : c.squad }, c.p);
     else apply(g, c.p, intend(g, c.p, clean(c)));
@@ -131,9 +131,12 @@ export function hash(g) {
 const clean = (c) => { if (!c || c.by === undefined) return c; const { by, ...rest } = c; return rest; }; // 'by' is the sim's own mark
 export function canDo(g, p, c) { // ok answers to a squad order also carry eta: ticks until the light gets there
   const shut = c && g.players[p] && door(g, p, c); if (shut) return { ok: false, reason: shut };
-  const r = can(g, p, clean(c));
+  if (c && g.players[p]) c = intend(g, p, clean(c));
+  const r = can(g, p, c);
   if (!r.ok || !c || c.squad === 'all') return r;
-  const sq = addressee(g, p, c); if (!sq || (sq.linked && !g.opt.light)) return r;
+  const sq = addressee(g, p, c); if (!sq) return r;
+  if (sq.linked && asleep(g, sq)) return { ...r, eta: etaFor(g, p, sq, c), waits: true }; // carried out on waking
+  if (sq.linked && !g.opt.light) return r;
   return sq.linked ? { ...r, eta: etaFor(g, p, sq, c) } : { ...r, eta: etaFor(g, p, sq, c), boat: true };
 }
 export { view, getMap, MAPS, SKIRMISH_MAPS, structOf };

@@ -23,7 +23,9 @@ T('came', { any: [['ada', 'tom'], ['ada', 'nadia'], ['tom', 'nadia']].map((q) =>
 // Harrow is in the wheat. Who hears it first is up to the player, and Harrow notices.
 T('field', { all: [you(34, 23, 5), not(talking)] }, [say('harrow', 'h1')]);
 T('told', { all: [{ flag: '_field' }, not(CAPTAINS)] }, [flag('told')]);
-talk('harrow', done('field'), [[4, 'harrow', 'h2'], [4.5, 'harrow', 'h3'], [4, 'harrow', 'never'], [4, 'harrow', 'h4'], [4, (q) => (q.flags.told ? say('harrow', 'told') : say('harrow', 'hid'))], [3.5, { goal: 'harrow' }, (q) => (q.flags._came ? [say('harrow', 'clock1'), timer('port', 90, 'story.m6.timer')] : [say('harrow', 'clock'), timer('port', 150, 'story.m6.timer'), flag('long')])]]);
+talk('harrow', done('field'), [[4, 'harrow', 'h2'], [4.5, 'harrow', 'h3'], [4, 'harrow', 'never'], [4, 'harrow', 'h4'], [4, (q) => (q.flags.told ? say('harrow', 'told') : say('harrow', 'hid'))], [3.5, { goal: 'harrow' }, (q) => (q.flags._came ? say('harrow', 'clock1') : [say('harrow', 'clock'), flag('long')])]]);
+T('port1', { all: [done('harrow'), not({ flag: 'long' })] }, [timer('port', 90, 'story.m6.timer')]);
+T('port2', { all: [done('harrow'), { flag: 'long' }] }, [timer('port', 150, 'story.m6.timer')]);
 // an old captain cannot say it for you
 nag('notYou', { all: [done('start'), not(done('field')), not(talking), anyNear(0, 34, 23, 5), not(you(34, 23, 5))] }, 3, '', 'tSelf', { vars: { point: 'squad:you' } });
 after('minute', { all: [done('harrow'), { flag: 'long' }] }, 90, [say('harrow', 'minute')]);
@@ -31,8 +33,9 @@ T('shut', { timer: 'port' }, []);
 T('late', { all: [{ any: [done('shut'), longDay(25)] }, not(done('mouth'))] }, [{ win: 1, reason: 'shut' }]);
 T('lead', { all: [{ since: ['harrow~', 1] }, done('harrow'), not(talking), { any: [done('came'), { since: ['harrow~', sec(40)] }] }] }, [say('', 'tLead', { vars: { point: 'pt' }, ...P(57, 21) })]);
 T('empty', { all: [done('harrow'), not(done('came')), you(60, 21, 5)] }, [say('harrow', 'nobody')]);
+T('atMouth', { all: [done('harrow'), done('came'), you(58, 21, 5)] }, []);
 T('mouth', { all: [done('harrow'), done('came'), you(58, 21, 5), ...[['ada', 'gun'], ['tom', 'dock'], ['nadia', 'relief']].map(([who, ship]) => ({ any: [not(done(who)), near(ship, 57, 21, 9)] }))] }, [{ timerOff: 'port' },
-  { spawn: [at(1, 'hulk', 63, 13, { level: 3, stance: 'hold' }), at(1, 'thrower', 66, 16, { level: 3, stance: 'hold' }), at(1, 'thrower', 66, 26, { level: 3, stance: 'hold' }), at(1, 'hulk', 64, 30, { level: 3, stance: 'hold' })] }]);
+  { spawn: [at(1, 'hulk', 63, 13, { level: 3, stance: 'hold' }), at(1, 'thrower', 66, 16, { level: 3, stance: 'hold' }), at(1, 'thrower', 66, 26, { level: 3, stance: 'hold' }), at(1, 'hulk', 64, 30, { level: 3, stance: 'hold' })] }], { or: [['atMouth', 10]] });
 // and then you sail between them yourself
 talk('pass', done('mouth'), [[1, '', 'line2'], [4, 'harrow', 'pass', { ...P(68, 21) }]]);
 T('through', { all: [done('pass'), { any: [you(68, 21, 2.5), { since: ['mouth', sec(90)] }] }] }, [{ goal: 'out' }]);
