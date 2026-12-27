@@ -28,7 +28,9 @@ void main(){ float r = length(vP), k = floor(fC.x + 0.5), px = max(length(vec2(d
   if(k < 0.5){ a = ln(r - 1.0, px, w) + (pr > 0.5 ? 0.0 : exp(-abs(r - 1.0)*R*5.0)*0.05); }
   else if(k < 1.5){ float n = floor(R*6.0); a = ln(r - 1.0, px, w)*smoothstep(0.30, 0.36, abs(fract(an/6.28318*n + uTime*0.05) - 0.5)*2.0 - 0.1)*0.9; }
   else if(k < 2.5){ float d = (1.0 - r)*R; float dir = 1.0; if(fC.z > -8.0){ float da = abs(mod(an - fC.z + 3.14159, 6.28318) - 3.14159); dir = 0.30 + 0.70*exp(-da*da*2.4); } a = d > -px*R ? (smoothstep(-px*R, 0.0, d)*(exp(-d*4.5)*0.16 + exp(-d*1.4)*0.014) + ln(r - 1.0, px, w*1.25)*1.0) : 0.0; a *= dir; }
-  else if(k < 3.5){ float t = mod(an + 1.5708 + 6.28318, 6.28318)/6.28318; float b = ln(r - 0.985, px, w*1.2), tk = abs(fract(t*12.0 + 0.5) - 0.5)/12.0*6.28318*r, len = max(px*uDp*5.0, 0.0); float ti = (1.0 - smoothstep(px*w*0.7, px*w*1.5, tk))*step(0.985 - len, r)*step(r, 0.985); a = max(b, ti*0.8)*(t < pr ? 0.85 : 0.13); }
+  else if(k < 3.5){ float t = mod(an + 1.5708 + 6.28318, 6.28318)/6.28318; float b = ln(r - 0.985, px, w*1.2), tk = abs(fract(t*12.0 + 0.5) - 0.5)/12.0*6.28318*r, len = max(px*uDp*5.0, 0.0); float ti = (1.0 - smoothstep(px*w*0.7, px*w*1.5, tk))*step(0.985 - len, r)*step(r, 0.985); a = max(b, ti*0.8)*(t < pr ? 0.85 : 0.13);
+    if(fC.z > -1.0){ float dt = abs(fract(t*48.0) - 0.5)/48.0*6.28318*r, dot = (1.0 - smoothstep(px*w*0.8, px*w*1.6, dt))*ln(r - 0.985, px, w*1.2); a = t < pr ? max(b, ti*0.8)*0.85 : dot*0.60;   // a star's work: done = a line, still to do = dots; never looks closed before it is
+      float he = length(vec2((t - pr)*6.28318*r, r - 0.985)); if(fC.z > 0.5) a = max(a, 1.0 - smoothstep(px*w*2.6, px*w*3.8, he)); } }
   else if(k < 4.5){ a = pow(max(0.0, 1.0 - r), 1.6); }
   else if(k < 5.5){ float g = smoothstep(0.80, 0.70, abs(fract(an/1.5708 + 0.5) - 0.5)*2.0); a = ln(r - 1.0, px, w*1.6)*(0.25 + 0.75*g) + exp(-abs(r - 1.0)*R*6.0)*0.06; }
   else if(k < 6.5){ float h = smoothstep(0.42, 0.5, abs(fract((vP.x + vP.y)*R*0.7 + uTime*0.04) - 0.5)); a = step(r, 1.0)*h*0.03*smoothstep(0.0, 0.6, r) + ln(r - 1.0, px, w)*0.55; }
