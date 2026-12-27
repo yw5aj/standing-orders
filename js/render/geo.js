@@ -1,0 +1,76 @@
+// Tiny modelling kit: builds one merged, flat-shaded, non-indexed geometry with per-vertex
+// colour, material (team mask / emissive / gloss) and animation channel. Forward is +X, up is +Y.
+import * as T from '../../vendor/three.module.js';
+import { lin } from './palette.js';
+
+export const ANIM = { none: 0, leg: 1, spin: 2, wheel: 3, recoil: 4, sway: 5, hinge: 6, pendulum: 7, flame: 8, bob: 9, pump: 10, saw: 11, oar: 12, gyro: 13, door: 14, blink: 15 };
+const _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _s = new T.Vector3();
+
+export class Kit {
+  constructor() { this.pos = []; this.nor = []; this.col = []; this.mat = []; this.ani = []; this.base = _identity(); this.st = { c: 0xffffff, team: 0, em: 0, gl: 0, a: 0, ph: 0, pv: [0, 0, 0] }; }
+  /** Set the current surface and animation; unspecified fields reset to defaults. */
+  set(o) { this.st = { c: 0xffffff, team: 0, em: 0, gl: 0, a: 0, ph: 0, pv: [0, 0, 0], ...o }; return this; }
+  /** Add a three geometry with position p, euler r, scale s; opt overrides surface for this piece. */
+  add(g, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], opt) {
+    const st = opt ? { c: 0xffffff, team: 0, em: 0, gl: 0, a: 0, ph: 0, pv: [0, 0, 0], ...opt } : this.st;
+    if (typeof s === 'number') s = [s, s, s];
+    _m.compose(_p.set(...p), _q.setFromEuler(_e.set(...r)), _s.set(...s));
+    const ng = g.index ? g.toNonIndexed() : g.clone();
+    ng.applyMatrix4(_m);
+    const a = ng.attributes.position.array, c = lin(st.c), flip = s[0] * s[1] * s[2] < 0;
+    for (let i = 0; i < a.length; i += 9) {
+      const o = flip ? [0, 6, 3] : [0, 3, 6];
+      const [i0, i1, i2] = o.map(k => i + k);
+      const ux = a[i1] - a[i0], uy = a[i1 + 1] - a[i0 + 1], uz = a[i1 + 2] - a[i0 + 2], vx = a[i2] - a[i0], vy = a[i2 + 1] - a[i0 + 1], vz = a[i2 + 2] - a[i0 + 2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz);
+      if (l < 1e-9) continue;
+      nx /= l; ny /= l; nz /= l;
+      for (const k of [i0, i1, i2]) {
+        this.pos.push(a[k], a[k + 1], a[k + 2]); this.nor.push(nx, ny, nz);
+        // cheap baked occlusion: low and downward faces are darker
+        const ao = (0.62 + 0.38 * Math.min(1, Math.max(0, a[k + 1] * 1.4 + 0.25))) * (0.8 + 0.2 * (ny * 0.5 + 0.5));
+        this.col.push(c[0] * ao, c[1] * ao, c[2] * ao); this.mat.push(st.team, st.em, st.gl);
+        this.ani.push(st.pv[0], st.pv[1], st.pv[2], st.a + Math.min(0.998, Math.max(0, st.ph)));
+      }
+    }
+    ng.dispose(); if (g !== ng) g.dispose();
+    return this;
+  }
+  box(w, h, d, p, r, opt) { return this.add(new T.BoxGeometry(w, h, d), p, r, 1, opt); }
+  /** Box whose top is scaled: a wedge or a tapered hull plate. */
+  taper(w, h, d, tw, td, p, r, opt, shift = 0) {
+    const g = new T.BoxGeometry(w, h, d), a = g.attributes.position;
+    for (let i = 0; i < a.count; i++) if (a.getY(i) > 0) { a.setX(i, a.getX(i) * tw + shift); a.setZ(i, a.getZ(i) * td); }
+    return this.add(g, p, r, 1, opt);
+  }
+  cyl(rt, rb, h, n, p, r, opt, open = false) { return this.add(new T.CylinderGeometry(rt, rb, h, n, 1, open), p, r, 1, opt); }
+  cone(rad, h, n, p, r, opt) { return this.add(new T.ConeGeometry(rad, h, n), p, r, 1, opt); }
+  ball(rad, p, s = 1, r = [0, 0, 0], opt, d = 1) { return this.add(new T.IcosahedronGeometry(rad, d), p, r, s, opt); }
+  dome(rad, p, s = 1, r = [0, 0, 0], opt, wseg = 10, hseg = 4, th = Math.PI / 2) { return this.add(new T.SphereGeometry(rad, wseg, hseg, 0, Math.PI * 2, 0, th), p, r, s, opt); }
+  ring(rad, tube, p, r, opt, seg = 20, arc = Math.PI * 2, ts = 4) { return this.add(new T.TorusGeometry(rad, tube, ts, seg, arc), p, r, 1, opt); }
+  /** Straight strut between two points. */
+  bar(a, b, w, opt, n = 4, w2 = w) {
+    const d = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length();
+    const g = new T.CylinderGeometry(w2, w, L, n); _q.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize());
+    g.applyQuaternion(_q); return this.add(g, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], [0, 0, 0], 1, opt);
+  }
+  /** Tapering bent rib through points. */
+  rib(pts, w0, w1, opt, n = 4) { for (let i = 0; i < pts.length - 1; i++) { const k = i / (pts.length - 1), k2 = (i + 1) / (pts.length - 1); this.bar(pts[i], pts[i + 1], w0 + (w1 - w0) * k, opt, n, w0 + (w1 - w0) * k2); } return this; }
+  /** Surface from a grid function f(u,v)->[x,y,z], double sided with thickness-free back faces. */
+  sheet(f, nu, nv, opt, two = true) {
+    const v = []; const q = (i, j) => f(i / nu, j / nv);
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+      const a = q(i, j), b = q(i + 1, j), c = q(i + 1, j + 1), d = q(i, j + 1);
+      v.push(...a, ...b, ...c, ...a, ...c, ...d); if (two) v.push(...a, ...c, ...b, ...a, ...d, ...c);
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); return this.add(g, [0, 0, 0], [0, 0, 0], 1, opt);
+  }
+  build() {
+    const g = new T.InstancedBufferGeometry();
+    const f = (n, a, k) => g.setAttribute(n, new T.BufferAttribute(new Float32Array(a), k));
+    f('position', this.pos, 3); f('normal', this.nor, 3); f('aCol', this.col, 3); f('aMat', this.mat, 3); f('aAnim', this.ani, 4);
+    g.userData.tris = this.pos.length / 9; return g;
+  }
+}
+function _identity() { return new T.Matrix4(); }
+export const TAU = Math.PI * 2, PI = Math.PI;

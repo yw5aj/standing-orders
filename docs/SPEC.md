@@ -32,3 +32,12 @@ Test switch in options: units = plain / stance-driven (default) / full auto. Lin
 - Sim: 20 steps/s, integer only (1/256 cell), no Math.random/Date/float trig, seeded RNG, iteration by id, state hash. Runs in Node with no DOM. Render interpolates and must never write sim state.
 - Text only through i18n keys; zh and en written natively; English can be 1.8x longer, layouts must cope.
 - Tests: node --test in tests/. Balance runs in worker_threads, 2 cores available. Browser checks: one headless Chromium at a time, close it when done, never kill processes you did not start.
+
+## Bodies and voices (three factions are all human, three thousand years apart; at first sight the player should doubt it)
+- Ebb: low, broad, sealed, no faces, crawling ice gear, moves in pulses like breathing; acknowledges by knocking through ice.
+- Wane: the only ones shaped like us, upright, patched from ship plates, visibly losing parts; clipped worn radio tones.
+- Chord: long-limbed, weightless-born, hanging from lines, hardly touching the ground, moving in linked groups; plucked chords from several units at once.
+Silhouette, gait and rhythm carry this, not colour. Voices have no words. (Whether the story hides that they are human is the owner's call, still open.)
+
+## Working rules for every agent
+Work already on disk is yours to continue: read it first, a last write may be partial. Publish usable pieces early. Do not commit; the lead commits. 2 CPUs, no GPU: one headless Chrome at a time (/usr/bin/google-chrome through Python playwright, flags --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist), close it when done. Never kill processes you did not start. Final reply under 300 words with measured facts and honest weak points.
