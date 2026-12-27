@@ -56,6 +56,7 @@ const NAMES = ['松手 Let go', '旧光 Old light', '那张表 The table', '切 
 NAMES.forEach((t, i) => btn('story', `${i + 1} · ${t}`, b => { match('man', `m${i + 1}`); only(b); }));
 btn('far', '报数，在里面听 The report, inside', b => { halt(); only(b); a.report({}); });
 for (const d of [2886, 3100, 3160, 3200, 3215, 3219]) btn('far', `第 ${d} 天的报数 Day ${d}`, b => { halt(); only(b); a.report({ day: d, outside: true }); });
+btn('far', '最后一份，仪器提回来 The last one, lifted by an instrument', b => { halt(); only(b); a.report({ lifted: true }); });
 btn('far', '整个结局，约 75 秒 The whole ending', b => { halt(); only(b); a.outside(OUTSIDE); });
 btn('far', '无记录 No record', b => { halt('noRecord'); only(b); });
 btn('far', '骆英来信 A letter from outside', b => { halt(); only(b); a.letter({ day: 2900 }); });

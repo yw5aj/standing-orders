@@ -5,7 +5,7 @@ import { lin } from './palette.js';
 
 export const BK = { line: 0, winch: 1, thread: 2, trail: 3, dash: 4, order: 5 };
 export const DK = { ring: 0, dash: 1, wave: 2, arc: 3, disc: 4, select: 5, unsure: 6, danger: 7, shock: 8, hold: 9, foe: 10 };
-export const SK = { glow: 0, corona: 1, spark: 2, splash: 3, flash: 4, hole: 5, beam: 6 };
+export const SK = { glow: 0, corona: 1, spark: 2, splash: 3, flash: 4, hole: 5, beam: 6, halo: 7 };
 const BV = HEAD + /* glsl */`
 in vec3 position; in vec4 iA, iB, iC, iD; uniform mat4 viewMatrix, projectionMatrix; out vec2 vP; out float vLen; flat out vec4 fC; flat out vec4 fD; flat out float fK;
 void main(){ float x = position.x*0.5 + 0.5; vec3 p = mix(iA.xyz, iB.xyz, x), d = iB.xyz - iA.xyz; float L = length(d); vec3 v = uCam - p; float D = length(v); vec3 s = cross(d/max(L, 1e-4), v/D); float sl = length(s); s = sl > 1e-3 ? s/sl : vec3(0.0); float w0 = iA.w*mix(1.0, iD.z, x), w = max(w0, iD.w*uPx*D); vP = vec2(x, position.y); vLen = x*L; fC = iC; fC.a *= min(1.0, 0.35 + 0.65*w0/w); fD = iD; fK = iB.w; gl_Position = projectionMatrix*viewMatrix*vec4(p + s*position.y*w, 1.0); }`;
@@ -49,6 +49,7 @@ void main(){ float r = length(vP), k = floor(fC.x + 0.5), a = 0.0; vec3 c = fB.r
   else if(k < 3.5){ float p = fC.y, an = atan(vP.y, vP.x); float ray = pow(texture(uTile, vec2(an*0.3183 + fC.z, r*0.25 - p*0.2)).g, 3.0)*1.6; float d = r - p*0.9; a = exp(-r*r*mix(60.0, 9.0, p))*(1.0 - p)*2.2 + exp(-d*d*260.0)*(1.0 - p)*0.8 + ray*exp(-r*5.0)*(1.0 - p)*(1.0 - p)*smoothstep(p + 0.25, p, r)*0.8; a *= edge; }
   else if(k < 4.5){ a = exp(-r*r*26.0)*1.4 + exp(-abs(vP.y)*46.0)*exp(-vP.x*vP.x*6.0)*0.8; a *= edge; }
   else if(k < 5.5){ float px = 1.5/fS; a = 1.0 - smoothstep(0.50 - px, 0.50 + px, r); float g = (r - 0.525)/(0.012 + px); o = vec4(outc(c*exp(-g*g)*fB.a), max(a, 0.0)); return; }
+  else if(k > 6.5){ float an = atan(vP.y, vP.x) - fC.y, ca = cos(an), t = r/0.86 - 1.0, to = pow(0.5 + 0.5*ca, 5.0), ag = pow(0.5 - 0.5*ca, 9.0), px = 1.2/fS, g = (t - 0.03*to + 0.04*ag)/(0.008 + 0.02*to + px); a = exp(-g*g)*(0.16 + 1.9*to + 0.75*ag) + exp(-abs(t)*18.0)*to*0.25; }
   else { a = exp(-abs(vP.x)*34.0)*exp(-vP.y*vP.y*2.6)*edge; }
   a *= fB.a; o = vec4(outc(c*a), 0.0); }`;
 

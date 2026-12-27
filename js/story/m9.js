@@ -1,92 +1,52 @@
-// m9 The Same Order. Everything in the game at once, to bring one person within reach of another. It ends when a finger lifts.
-import { MAPS } from './maps.js';
-import { book, at, near, anyNear, past, go, dead, flag, done, not, P, sec, truce, STILL, ground, timer, calm, hunt, show, wave } from './kit.js';
-const { triggers, say, T, talk, nag, after, cards } = book('m9');
-const H = [100.5, 27], HER = { ...P(...H), look: true }, FOES = ['h1', 'h2', 'h3', 'k1', 'k2', 'c1', 'c2', 'c3', 'k3', 'k4', 'y1', 'y2', 'y3', 'y4', 'y5', 'z1', 'z2', 'z3'];
+// m9 All Nominal. One clock, 601 seconds, day 2886 to the end. The door closes at 3221.605. Nothing in here may show it, and nothing does:
+// the timed order leaves at 22:31 because of the hook at the rim (say 'nine'), and that is all anybody says about it.
+import { book, P, U, at, sec, flag, done, all, any, not, dead, mend, choose } from './kit.js';
+const { triggers, say, T, talk, story, key } = book('m9');
+const DAY0 = 28865, tickOf = (day) => Math.round((day * 10 - DAY0) / 0.3); // 0.03 days a tick
+export const SEND = tickOf(3221.605), RIM = tickOf(3239.626), BACK = tickOf(3246.336), END = tickOf(3247.299);
+const T_ = (day, id, acts) => triggers.push({ id, if: { at: tickOf(day) }, do: acts });
+const letter = (day, id, k, k12) => { triggers.push({ id, if: all({ at: tickOf(day) }, not({ flag: 'ship' })), do: say('', k, { kind: 'letter', ms: 8000 }) }, { id: id + '12', if: all({ at: tickOf(day) }, { flag: 'ship' }), do: say('', k12, { kind: 'letter', ms: 8000 }) }); };
 
-// ---- the flood. It comes in from the left edge, four cells at a time, and never lets anybody out of its sight:
-// it hurries when the fleet is far ahead and holds its breath when the fleet is in trouble. At the gate it keeps to the clock on the screen.
-const LEFT = 80, STEP = 4;
-const reach = (q) => { let x = 0; for (let c = 4; c < 104; c += 4) if (q.near('you', c * 256, 32 * 256, 9 * 256)) x = c; return x; };
-triggers.push({ id: 'flood', if: { all: [{ at: sec(38) }, not({ flag: 'reached' })] }, repeat: 10, do: (q) => {
-  const F = q.flags, x = F.front || 0; if (q.tick < (F.next || 0)) return [];
-  const gap = reach(q) - x, last = F.lastAt ? F.lastAt + sec(LEFT) - q.tick : 0;
-  const wait = F.lastAt ? Math.max(40, Math.floor(last * STEP / Math.max(STEP, 96 - x))) : gap > 32 ? 50 : gap > 24 ? 90 : gap > 16 ? 160 : 260;
-  if (x >= 92) return [];
-  return [flag('front', x + STEP), flag('next', q.tick + wait), ground(3, [1, 1, x + STEP, 42]), wave(0, 0, x + STEP + 1.5, 44, 5, 0, 1, { pct: 14 })];
+T_(2887, 'level', say('ding', 'level'));
+letter(2922, 'let1', 'letter', 'letter12'); T_(2928, 'calm', say('ding', 'calm'));
+T_(2981, 'soon', say('largo', 'soon')); T_(3031, 'plumb', say('feng', 'plumb')); T_(3079, 'full', say('marit', 'full')); T_(3127, 'ammo', say('ruta', 'ammo'));
+T_(3151, 'stones', [say('plumb', 'stones'), { rain: [[-6, -5, 'stone'], [6, -4, 'shard'], [0, 7, 'needle']].map(([x, y, unit]) => ({ x: U(x), y: U(y), x0: U(30), y0: U(-20), ticks: sec(20), shown: sec(20), unit, p: 1, dmg: 260, leave: true })) }]);
+T_(3174, 'hooked', say('feng', 'hooked')); T_(3182, 'nine', say('feng', 'nine'));
+T_(3189, 'slot', [flag('slot'), choose('order', key('slot'), [{ id: 'o_fling', key: key('oFling') }, { id: 'o_leave', key: key('oLeave') }, { id: 'o_letgo', key: key('oLetGo') }])]);
+T_(3205, 'jar', say('ding', 'jar'));
+triggers.push({ id: 'report', if: { at: tickOf(3221) }, do: say('ding', 'report') });
+// the order. Given in time it leaves by itself at 22:31; later it leaves when it is given, arrives, is carried out, and the answer is too late
+const given = any({ flag: 'o_fling' }, { flag: 'o_leave' }, { flag: 'o_letgo' });
+T('send', all({ at: SEND }, given), [{ ring: { id: 'order', ticks: RIM - SEND, x: 0, y: 0 } }, flag('sent')]);
+triggers.push({ id: 'onTime', if: { at: SEND }, do: [(q) => (q.flags.o_fling || q.flags.o_leave || q.flags.o_letgo ? flag('prompt') : {})] });
+[['o_fling', 'feng', 'gone'], ['o_leave', 'marit', 'days'], ['o_letgo', 'feng', 'loose']].forEach(([f, who, k]) => triggers.push({ id: 'back_' + f, if: all({ at: BACK }, { flag: f }, { flag: 'prompt' }), do: [say(who, k), ...(f === 'o_fling' ? [flag('departing', 2), flag('bigWin')] : f === 'o_letgo' ? [flag('departing', 1)] : [])] }));
+triggers.push({ id: 'going', if: all({ flag: 'rest_free' }, { at: SEND + sec(6) }), do: [say('rest', 'going'), flag('restGone')] });
+triggers.push({ id: 'twenty', if: { at: SEND + sec(13) }, do: say('ruta', 'twenty') }, { id: 'landed', if: { at: SEND + sec(24) }, do: [{ rain: { id: 'first', x: 0, y: 0, x0: U(20), y0: U(-20), ticks: sec(1), shown: sec(1), unit: 'needle', p: 1, r: U(0.4), dmg: 1 } }, say('plumb', 'landed')] });
+letter(3240.6, 'let2', 'bright', 'bright12');
+triggers.push({ id: 'cut', if: { at: END }, do: { win: 0, reason: 'cut' } });
+
+// the battle. It comes from everywhere, and grows, and does not change at any one moment
+const U1 = ['shard', 'needle', 'stone'], U2 = ['mote', 'bulk', 'spine', 'mote'], DIR = [[30, -8], [24, 20], [-6, 31], [-28, 12], [-26, -16], [4, -30]];
+triggers.push({ id: 'war', if: { at: sec(12) }, repeat: sec(19), times: 31, do: (q) => {
+  const k = q.tick / 380 | 0, n = 1 + (k > 6) + (k > 15), shrink = Math.max(0.36, 1 - q.tick / 12027 * 0.62), out = [];
+  if (q.squads(1) + q.squads(2) > 9) return [];
+  for (let i = 0; i < n; i++) { const [x, y] = DIR[(k * 5 + i * 2) % 6], slow = (k + i) % 3 > 0, c = slow ? 0.9 : 0.5; out.push(at(slow ? 2 : 1, slow ? U2[(k + i) % 4] : U1[(k + i) % 3], x * c * shrink, y * c * shrink, { ai: { mode: slow ? 'core' : 'hunt', p: 0 } })); }
+  return { spawn: out };
 } });
-T('wave', { all: [{ timer: 'wave' }, not({ flag: 'reached' })] }, [{ win: 1, reason: 'wave' }]);
-
-// ---- one: the picket
-talk('start', { at: 20 }, [[0.1, 'harrow', 'warn', { ...P(26, 31) }], [3.5, 'harrow', 'fire'], [3.5, '', 'tYou', { vars: { point: 'squad:you' } }]]);
-T('seen', { all: [done('start'), { flag: 'front' }] }, [say('ting', 'clock', { ...P(3, 30), look: true })]);
-triggers.push({ id: 'crew', if: { at: 40 }, repeat: 40, do: [{ heal: { tag: 'you', pct: 12 } }, { heal: { tag: 'ada', pct: 10 } }, { heal: { p: 0, pct: 2 } }] }); // everybody mends what can be mended under way
-// `or`: every stage also opens for a flagship that is simply past it, by whatever road, and after a while in any case
-T('first', dead('h1', 'h2', 'h3'), [...hunt('h1', 'h2', 'h3'), say('harrow', 'she'), flag('stage', 2)], { or: [past('you', 36), ['start', 70]] });
-talk('second', done('first'), [
-  [7, show(43, 14, 8, 14), flag('ford'), ground(0, [41, 15, 45, 24]), { spawn: [at(1, 'thrower', 43, 9, { level: 2, tag: 'k1' }), at(1, 'tinder', 45, 10, { level: 2, tag: 'k2' })] }, go('k1', [[43, 19], [42, 27]], 'move'), go('k2', [[43, 19], [38, 30]], 'move'), say('ada', 'ford', { ...P(43, 18) })],
-]);
-// the ford is dry only while they come over it, so that nobody is drawn to the north bank, where no road leads on
-T('fordShut', { all: [{ since: ['second', sec(20)] }, done('second'), dead('k1', 'k2'), not(anyNear(0, 43, 19, 6)), not(anyNear(0, 40, 9, 12))] }, [ground(3, [41, 15, 45, 24])]);
-// ---- two: the tongue of fire. The Reef opens it once its tower stands before it (or, if the tower is lost, from the far bank)
-const wall = near('tower', 43, 31, 5);
-talk('fire', { all: [done('first'), { any: [near('you', 41, 31, 7), wall] }] }, [[0.5, 'ada', 'fireWall', { ...P(47, 32), look: true }], [3, (q) => (q.flags._part ? {} : say('', 'tTower', { vars: { point: 'squad:tower' }, ...P(43, 31) }))]], { or: [{ all: [done('first'), past('you', 48)] }, ['first', 45]] });
-nag('nagTower', { all: [done('fire'), not(done('part'))] }, 14, '', 'tTower', { vars: { point: 'squad:tower' }, ...P(43, 31) });
-T('part', { all: [done('fire'), { any: [wall, dead('tower')] }] }, [say('reef', 'part', { ...P(47, 32), look: true })], { or: [past('you', 50), ['fire', 45]] });
-after('parted', { all: [done('part'), done('second'), { any: [dead('k1', 'k2'), past('you', 50), { since: ['part', sec(30)] }] }] }, 7, [ground(0, [46, 25, 50, 42]), flag('open'), flag('stage', 3),
-  { spawn: [at(1, 'thrower', 62, 35, { level: 2, stance: 'hold', tag: 'c1' }), at(1, 'hulk', 58, 30, { level: 3, stance: 'hold', tag: 'c2' }), at(1, 'tinder', 63, 28, { level: 2, stance: 'hold', tag: 'c3' })] }]);
-// the tower holds the fire apart from where it stands. Pulled away too early, the gap closes; once the flagship is across it may follow
-const GAP = [46, 25, 50, 42], held = { any: [near('tower', 43, 31, 6), dead('tower'), { all: [done('fire'), { since: ['fire', sec(45)] }] }] };
-T('across', { all: [done('parted'), past('you', 52)] }, [flag('open'), ground(0, GAP)]);
-triggers.push({ id: 'shutGap', if: { all: [done('parted'), { flag: 'open' }, not(done('across')), not(held)] }, repeat: 10, do: [flag('open', 0), wave(44, 25, 51, 43, -8, 0, 1, { p: 0, pct: 12 }), say('', 'tTower', { vars: { point: 'squad:tower' }, ...P(43, 31) })] });
-triggers.push({ id: 'closed', if: { all: [done('parted'), { flag: 'open', is: 0 }, { since: ['shutGap', 20] }, not({ flag: 'fired' })] }, repeat: 1, do: [flag('fired'), ground(3, GAP)] });
-triggers.push({ id: 'openGap', if: { all: [{ flag: 'fired' }, held, not(done('across'))] }, repeat: 40, do: [flag('open'), flag('fired', 0), ground(0, GAP)] });
-talk('sails', done('parted'), [[4, { spawn: [at(0, 'ferry', 52, 20, { level: 2, tag: 'al1', ai: { mode: 'hunt' } }), at(0, 'ferry', 49, 19, { tag: 'al2', ai: { mode: 'hunt' } })] }, say('ting', 'sails', { ...P(52, 21) })]]);
-T('crest', { all: [done('parted'), dead('c1', 'c2', 'c3')] }, [say('ting', 'crest')], { or: [{ all: [done('parted'), past('you', 72)] }, ['across', 60]] });
-// Ada turns broadside by herself and stays: from here on she is nobody's to command
-talk('rear', done('crest'), [
-  [9, show(69, 12, 8, 14), { spawn: [at(1, 'hulk', 69, 9, { level: 2, tag: 'k3' }), at(1, 'thrower', 71, 8, { level: 2, tag: 'k4' })] }, go('k3', [[69, 19], [68, 28]], 'move'), go('k4', [[69, 19], [70, 27]], 'move'), say('ada', 'behind', { ...P(69, 18) })],
-  [4.5, 'ada', 'stay'], [0.1, { ai: { tag: 'ada', mode: 'guard', ...P(70, 29), r: 14 } }],
-]);
-// ---- three: the gate. The clock comes up; the last ones stand right in front of her, and then Harrow comes himself.
-T('last', { all: [done('rear'), { any: [near('you', 80, 31, 9), anyNear(0, 84, 30, 5), dead('k3', 'k4')] }] }, [flag('stage', 4), (q) => flag('lastAt', q.tick), timer('wave', LEFT, 'story.m9.timer'), show(94, 29, 9, 12),
-  { spawn: [at(1, 'tinder', 90, 27, { tag: 'y3' }), at(1, 'thrower', 90, 34, { n: 5, stance: 'hold', tag: 'y4' }), at(1, 'hulk', 94, 28, { level: 2, stance: 'hold', tag: 'y1' }), at(1, 'thrower', 95, 33, { level: 2, stance: 'hold', tag: 'y2' })] }, { spawn: [at(0, 'piler', 74, 31, { level: 2, tag: 'al3', ai: { mode: 'hunt' } }), at(0, 'arbalest', 72, 32, { level: 2, tag: 'al4', ai: { mode: 'hunt' } })] }, say('ada', 'more', { ...P(93, 29) })], { or: [past('you', 88), ['rear', 30]] });
-after('last2', done('last'), 16, [{ spawn: [at(1, 'hulk', 86, 10, { level: 2, tag: 'y5' })] }, go('y5', [[85, 19], [88, 28]], 'move'), show(86, 14, 7, 10)]);
-after('daily', done('last2'), 1.5, [say('harrow', 'daily')]);
-T('way', { all: [done('last2'), dead('y1', 'y2', 'y4', 'y5')] }, [{ spawn: [at(1, 'hulk', 85, 11, { level: 2, tag: 'z1' }), at(1, 'thrower', 84, 9, { level: 2, tag: 'z2' }), at(1, 'tinder', 87, 10, { tag: 'z3' })] }, go('z1', [[85, 19], [88, 28]], 'move'), go('z2', [[85, 19], [87, 28]], 'move'), go('z3', [[85, 19], [92, 28]]),
-  say('ting', 'way', { vars: { point: 'squad:you' }, ...P(...H) })], { or: [{ all: [done('last2'), near('you', ...H, 5), { since: ['last2', sec(35)] }] }] });
-// nobody can hear her yet, so her ships are not on the field until somebody is there to hear
-T('voice', { all: [done('last'), past('you', 87)] }, [show(...H, 7, 200), { spawn: at(0, 'hulk', ...H, { level: 2, keep: true, mute: true, linked: false, stance: 'hold', tag: 'six' }) }, say('palm', 'hers', HER)]);
-triggers.push({ id: 'hold30', if: done('voice'), repeat: 10, do: { heal: { tag: 'six', pct: 100 } } });
-T('reached', { all: [near('you', ...H, 5), done('way'), done('voice')] }, [flag('reached'), flag('stage', 5), flag('six', 'lit'), { unmute: 'six' }, { timerOff: 'wave' }, truce(0), truce(1), ...calm(...FOES), { goal: 'reach' }]);
-talk('hail', done('reached'), [
-  [1.2, 'harrow', 'stop', HER], [3.5, 'man', 'who', HER], [4.5, 'ada', 'your'], [3, flag('askHold'), say('', 'tSame', { vars: { point: 'squad:six' }, ...HER })],
-]);
-nag('nagSame', { all: [done('hail'), not({ flag: 'hold_down' })] }, 25, 'man', 'still');
-after('silence', done('hail'), 200, []);
-T('keeps', { all: [done('silence'), not({ flag: 'hold' })] }, [say('man', 'keep')]);
-after('keeps2', done('keeps'), 5, [{ win: 1, reason: 'silent' }]);
-// every time a finger lands she asks, so that the answer always has its question
-triggers.push({ id: 'asks', if: { all: [{ event: { type: 'answered', id: 'hold_down' } }, not({ flag: 'hold' })] }, repeat: 5, do: [flag('_asks'), say('man', 'until', { ms: 2600, vars: { stay: true } })] });
-T('asks1', { all: [{ flag: 'hold_down' }, not({ flag: '_asks' })] }, [say('man', 'until', { ms: 2600, vars: { stay: true } })]);
-// she lets go, and the film begins at once: engines, the ships come out of the hinge, the gate falls. All of it without a word.
-talk('today', { flag: 'hold' }, [[0.1, 'you', 'today', { kind: 'player' }], [4, 'man', 'copy'],
-  [4, say('man', 'letGo', HER), { goal: 'today' }], [3, { release: 'six' }, flag('sixOut'), flag('gateFalls'), go('six', [[95, 28], [88, 30]], 'move'), ground(2, [101, 15, 103, 24])], [0.5, { win: 0, reason: 'home' }]]);
+triggers.push({ id: 'pay', if: { at: sec(1) }, repeat: sec(1), do: { money: [0, 6] } }, mend(3));
 
 export default {
-  id: 'm9', map: MAPS.gateWide, teach: true, hud: ['unit', 'slow', 'flag'], hide: ['res'], six: 'grey',
-  players: [{ faction: 'wane', controller: 'human', team: 0 }, { faction: 'wane', controller: 'bot', team: 1, passive: true }],
-  options: { units: 'stance', link: false, tech: false, strike: false, endgame: false, units5: false },
+  id: 'm9', teach: true, hud: ['then', 'numbers', 'buy', 'res'], hide: ['sum'],
+  map: { id: 'm9', seats: 3, cores: [P(0, 0), P(45, -8), P(-45, 8)], stars: [['iron', -7, 6], ['iron', 7, -6], ['white', 10, 9], ['white', -11, -8], ['neutron', 18, -3], ['neutron', -17, 4], ['white', 3, 17], ['white', -4, -19]].map(([kind, x, y]) => ({ kind, ...P(x, y), home: -1 })) },
+  players: [{ faction: 'man', controller: 'human', team: 0 }, { faction: 'fall', controller: 'bot', team: 1, passive: true }, { faction: 'slow', controller: 'bot', team: 1, passive: true }],
+  options: { door: false, leave: false, thin: false, cut: false },
   start: {
-    tide: STILL, players: [{ money: { army: 400, expand: 0, tech: 0 }, capPlus: 600 }, { money: 0 }], flag: 'you',
-    squads: [
-      at(0, 'hulk', 9, 33, { level: 3, tag: 'you' }), at(0, 'thrower', 11, 29, { level: 3, tag: 'ada' }), at(0, 'ferry', 10, 37, { level: 3, tag: 'sail' }), at(0, 'piler', 13, 32, { level: 3, tag: 'tower' }),
-      at(1, 'hulk', 26, 30, { level: 2, stance: 'hold', tag: 'h1' }), at(1, 'thrower', 30, 34, { level: 2, stance: 'hold', tag: 'h2' }), at(1, 'tinder', 28, 27, { stance: 'hold', tag: 'h3' }),
-    ],
+    day: DAY0, fall: true, clock: 0, deny: ['leave', 'ceasefire', 'ignite'], flag: 'flag', players: [{ money: 300, cap: 500 }, { money: 0 }, { money: 0 }],
+    squads: [at(0, 'flagship', 0, 3, { tag: 'flag', then: 'hold' }), at(0, 'frigate', 5, 0, { tag: 'first' }), at(0, 'lancer', -4, 3, { tag: 'second' }), at(0, 'lancer', 2, -5, { tag: 'third' }), at(0, 'picket', -5, -3, { tag: 'fourth' })],
   },
-  names: { you: 'you', ada: 'ada', sail: 'ting', tower: 'reefTower', six: 'six', al1: 'swell', al2: 'swell', al3: 'reef', al4: 'reef' }, foe: 'harrow',
-  goals: [{ id: 'reach', key: 'story.m9.gReach', at: [{ ...P(28, 31), off: '_first' }, { ...P(43, 31), off: 'open' }, { ...P(62, 32), off: '_crest' }, { ...P(88, 30), off: '_way' }, P(...H)] }],
-  triggers, lose: { all: [dead('you'), not({ flag: 'reached' })] },
-  press: [{ id: 'hold', on: 'askHold', mode: 'release', text: 'story.press', ms: 1500 }],
-  open: cards('open', [['river'], ['fleet'], ['dam']]), close: cards('close', [['fleet'], ['disc'], ['wheat'], ['dark']]),
+  names: { flag: 'flagship', first: 'first', second: 'second', third: 'second', fourth: 'first' },
+  goals: [{ id: 'fight', key: key('gFight') }],
+  triggers, lose: any({ out: 0 }), noRecord: true,
+  open: [{ kind: 'report', day: 2886, oneWay: 122 }, { kind: 'ledger', page: 'm9' }],
+  close: [], ending: 'outside',
 };

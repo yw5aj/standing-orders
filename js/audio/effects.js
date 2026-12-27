@@ -91,7 +91,7 @@ Object.assign(fx, {
   trained: { len: 0.9, ch: 1, wet: 0.35, make: k => { k.hull(0, 57, 0.2, 0.6, {}); k.wood(0.12, 69, 0.2, 0.5, {}); } },
   goal: { len: 1.4, ch: 1, space: 'deep', wet: 0.4, make: k => { k.reed(0, 67, 0.16, 0.8, { rel: 0.1 }); k.reed(0.2, 74, 0.6, 0.8, { rel: 0.4 }); } },
   radio: { len: 0.5, ch: 1, wet: 0.2, make: k => { k.noise(0, { f: 1700, d: 0.03, g: 0.5, q: 2 }); k.noise(0.03, { f: 1500, a: 0.01, hold: 0.12, d: 0.08, g: 0.1, q: 1 }); k.wood(0.02, 76, 0.1, 0.35, {}); } }, // a key goes down
-  air: { len: 9, ch: 2, wet: 0, fade: 2.5, make: k => { for (const pan of [-0.5, 0.5]) k.noise(0, { colour: 'pink', f: 420, a: 2, hold: 3, d: 4, g: 1, q: 0.6, pan, am: [3.1, 0.7] }); } }, // the last report, unassisted: nothing to hear, only something that pushes, more and more slowly
+  air: { len: 9, ch: 2, wet: 0, fade: 2.5, make: k => { for (const pan of [-0.5, 0.5]) k.noise(0, { colour: 'pink', type: 'low', f: 520, f2: 240, a: 2.4, hold: 2.6, d: 4, g: 1, q: 0.6, pan, am: [2.6, 0.7] }); } }, // the last report, unassisted: nothing to hear, only something that pushes, more and more slowly
 });
 add('sling.land', i => ({ len: 1.9, ch: 2, wet: 0.45, seed: 80 + i, make: k => { k.tone(0, { type: 'triangle', f: 587, f2: 110, slide: 0.13, a: 0.01, d: 0.13, g: 0.45 }); k.stone(0.1, [50, 45, 52][i], 1, 1, { boom: 1.2 }); k.stone(0.11, [74, 69, 76][i], 1, 1.1, { boom: 0, pan: i * 0.4 - 0.4 }); } }));
 

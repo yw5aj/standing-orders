@@ -6,7 +6,7 @@ import { eyeOf } from './light.js';
 const foes = (g, s, r) => { // best target within r: near ones first, those it beats count as nearer
   let best = null, bs = Infinity; const U = UNITS[s.unit];
   for (const q of g.squads) {
-    if (q.dead || q.fly || !hostile(g, s.p, q.p) || (s.p < 3 && q.p === STRAY && fac(g, s.p) === 'slow') || (s.p === STRAY && fac(g, q.p) === 'slow')) continue;
+    if (q.dead || q.fly || q.spare || !hostile(g, s.p, q.p) || (s.p < 3 && q.p === STRAY && fac(g, s.p) === 'slow') || (s.p === STRAY && fac(g, q.p) === 'slow')) continue;
     const d = d2(s.x, s.y, q.x, q.y); if (d > r * r) continue;
     let w = d; if (BEATS[U.cls] === UNITS[q.unit].cls) w = w * 0.6; if (q.id === s.tgt) w = w * 0.6; if (q.id === s.mark) w = 0; if (UNITS[q.unit].cls === 'special') w = w * 0.85;
     if (w < bs) { bs = w; best = q; }
@@ -88,12 +88,12 @@ export function updateSquads(g) {
     }
     if (o && o.type === 'hold') { s.st = 'hold'; if (e) { const d = dist(s.x, s.y, e.x, e.y), r = rangeOf(g, s); if (d <= r) fire(g, s, e); else if (dist(o.x, o.y, e.x, e.y) <= r + ORDER.holdR && !s.keep) step(g, s, e.x, e.y); else if (!near(s, o, 40)) step(g, s, o.x, o.y); } else if (!near(s, o, 40)) step(g, s, o.x, o.y); continue; }
     // no order: its place is `home`
-    const leash = s.p === STRAY ? ORDER.stray : slow ? ORDER.body : s.then === 'hold' ? ORDER.holdR : ORDER.idle;
+    const leash = s.keep ? 0 : s.p === STRAY ? ORDER.stray : slow ? ORDER.body : s.then === 'hold' ? ORDER.holdR : ORDER.idle;
     if (e) {
       if (!s.trig && !slow && s.p !== STRAY && U.speed && (s.then === 'back' || s.then === 'surround')) { standing(g, s, e); if (s.ord) continue; }
       if (s.then === 'surround') pincer(g, s, e);
       const d = dist(s.x, s.y, e.x, e.y), r = rangeOf(g, s);
-      if (d <= r) attack(g, s, e, false); else if (dist(s.home.x, s.home.y, e.x, e.y) <= leash + r && U.speed) attack(g, s, e); else if (!near(s, s.home, 60) && U.speed) step(g, s, s.home.x, s.home.y);
+      if (d <= r) attack(g, s, e, false); else if (!s.keep && dist(s.home.x, s.home.y, e.x, e.y) <= leash + r && U.speed) attack(g, s, e); else if (!near(s, s.home, 60) && U.speed) step(g, s, s.home.x, s.home.y);
       if (d > r && s.st === 'idle' && !U.speed) s.st = 'idle';
     } else if (!near(s, s.home, 60)) { if (U.speed) { step(g, s, s.home.x, s.home.y); s.st = 'move'; } else s.home = { x: s.x, y: s.y }; }
   }

@@ -29,7 +29,7 @@ void main(){ hit(); float seed = fB.x, heat = fB.z, vis = fB.w; vec3 q = Q; q = 
   float graze = pow(1.0 - mu, 2.2)*smoothstep(-0.12, 0.35, geom); vec3 K = coldLight()*I;
   vec3 c = K*(alb*d*1.9 + sp*0.55*(0.35 + fr*3.0)) + uLampC*I*(graze*0.42*(0.35 + 0.65*ef) + fr*term*0.9) + uLampC*I*alb*d*0.22;
   vec3 Ls = normalize(uStar.xyz - P); c += starAt(P)*(alb*max(dot(n, Ls), 0.0)*1.6 + 0.35*pow(max(dot(n, normalize(Ls + V)), 0.0), 60.0) + fr*0.2*max(dot(N, Ls) + 0.2, 0.0));
-  c += uAmb*alb*(0.5 + 0.5*n.y) + uAmb*fr*0.35*(0.5 + 0.5*N.y);
+  c += uAmb*alb*(0.8 + 3.2*pow(max(dot(n, normalize(vec3(-0.35,0.75,0.55))), 0.0), 3.0) + 5.0*pow(max(dot(n, normalize(V + vec3(-0.3,0.8,0.2))), 0.0), 40.0)) + uAmb*fr*0.35*(0.5 + 0.5*N.y);
   c += (uLampC*0.02 + vec3(0.026,0.029,0.036))*pow(1.0 - mu, 2.6)*(0.25 + 0.75*smoothstep(-0.9, 0.3, geom))*(0.5 + ef*0.5);   // the thin line by which one knows there is something there
   if(fC.w != 0.0){ float k = abs(fC.w); float seam = exp(-F.w*26.0)*step(0.45, fract(id2*7.1 + M.r*3.0)) + 0.7*exp(-A.w*34.0); float tw = 0.75 + 0.25*sin(uTime*1.3 + id2*40.0); c += fC.rgb*seam*k*0.95*tw*(0.25 + 0.75*mu)*(1.0 - 0.7*term); }
   o = vec4(outc(c)*cov, cov); }`;

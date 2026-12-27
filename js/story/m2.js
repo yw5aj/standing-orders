@@ -1,61 +1,50 @@
-// m2 A Palmful of Sea. The Reef: towers on a line, a free sling, and a victory that stops by itself.
-import { MAPS } from './maps.js';
-import { book, at, near, anyNear, go, dead, flag, done, not, P, sec, truce, STILL, wave, calm, show, longDay } from './kit.js';
-const { triggers, say, T, talk, nag, after, cards } = book('m2');
-const mine = (i) => ({ well: [i, 0] });
+// m2 Old Light. What you see is where they were. The Slow stands like a stone, and then all of it moves.
+// Teaches: ghosts, scouting, how the Slow strikes; and one small errand that saves the flagship in m5.
+import { book, P, U, at, sec, flag, done, all, any, not, near, dead, mend, truce } from './kit.js';
+const { triggers, say, T, talk, nag, story, key } = book('m2');
+export const BERTH = [-11, 0], NEXT = [-11, -7]; // where the flagship lies, and two berths to the left
+const G1 = ['a1', 'a2', 'a3', 'a4'], G2 = ['b1', 'b2', 'b3', 'b4', 'b5'], IMG = [22, -9], REAL = [15, 13];
+const body = (tags, units, x, y, o) => tags.map((tag, i) => at(1, units[i], x + (i % 3) * 2.2 - 2, y + Math.floor(i / 3) * 2.4, { tag, ai: { mode: 'guard' }, ...o }));
+const will = (tags, x, y, r, tx, ty) => [{ ai: tags.map((tag) => ({ tag, mode: null })) }, { command: { p: 1, type: 'will', act: 'go', ...P(x, y), r: U(r), tx: U(tx), ty: U(ty) } }];
 
-talk('start', { at: 20 }, [[0.1, 'reef', 'count'], [3.5, '', 'tClaim', { vars: { point: 'pt' }, ...P(41, 8) }]]);
-nag('nagClaim', { all: [done('start'), not({ any: [mine(1), mine(2)] })] }, 25, '', 'tClaim');
-// four seconds beside a dead tower and it is back; nothing to buy, nothing to hit exactly
-[[1, 41, 8], [2, 41, 36]].forEach(([i, x, y]) => {
-  T('at' + i, { all: [anyNear(0, x, y, 4.5), not(mine(i))] }, [say('reef', 'joining' + i)]);
-  triggers.push({ id: 'join' + i, if: { all: [done('at' + i), not(mine(i)), anyNear(0, x, y, 6), not(anyNear(1, x, y, 4))] }, delay: 80, repeat: 100, do: { well: [i, 0] } });
-});
-T('north', mine(1), [say('reef', 'north'), { goal: 'north' }]);
-T('south', mine(2), [say('reef', 'south'), { goal: 'south' }]);
-after('w1', { at: 1 }, 30, [{ spawn: [at(1, 'tinder', 4, 8, { tag: 'a1', n: 6 })] }, go('a1', [[24, 8], [41, 8]])]);
-after('w2', done('w1'), 40, [{ spawn: [at(1, 'hulk', 13, 38, { tag: 'a2', n: 3 })] }, go('a2', [[24, 37], [41, 36]])]);
-T('voices', { all: [done('w1'), { any: [anyNear(1, 38, 8, 8), anyNear(1, 38, 36, 8)] }] }, [say('reef', 'voices')]);
-const whole = { all: [mine(0), mine(1), mine(2)] };
-talk('whole', whole, [[2, 'reef', 'why'], [3, flag('hud_f0'), say('', 'tSling', { vars: { point: 'f0' } })]]);
-T('slung', { all: [done('whole'), { event: { type: 'sling' } }] }, []);
-after('noSling', done('whole'), 20, []);
-T('go2', { any: [{ all: [{ any: [done('slung'), done('noSling')] }, done('w1'), done('w2'), dead('a1', 'a2')] }, { at: sec(170) }] }, []);
-talk('second', done('go2'), [
-  [1, show(22, 9, 8, 12), { spawn: [at(1, 'hulk', 16, 8, { tag: 'b1' }), at(1, 'thrower', 11, 10, { tag: 'b2', n: 5 })] }, go('b1', [[24, 8], [41, 8]]), go('b2', [[24, 9], [38, 9]]), say('reef', 'oneSide', { ...P(24, 9) })],
-  [26, { spawn: [at(1, 'tinder', 13, 38, { tag: 'b3', n: 8 }), at(1, 'thrower', 12, 40, { tag: 'b4', n: 5 })] }, go('b3', [[24, 37], [41, 36]]), go('b4', [[24, 37], [38, 37]]), flag('hud_slow'), say('reef', 'twoSides', { ...P(24, 37) })],
-]);
-// the last wave: four squads. They keep their ranks full until the player throws them, so the tap always has something to lift
-const FLEET = ['m1', 'm2', 'm3', 'm4'], ALL = [...FLEET, 'b1', 'b2', 'b3', 'b4', 'a1', 'a2'];
-talk('third', { any: [{ all: [done('second'), dead('b1', 'b2', 'b3', 'b4')] }, { all: [done('second'), { flag: 'tired' }] }] }, [
-  [1, { goal: 'guard' }, say('reef', 'all', { ...P(20, 22) })],
-  [3, show(22, 22, 9, 20), { spawn: [at(1, 'hulk', 11, 19, { tag: 'm1', n: 6, level: 2, stance: 'hold' }), at(1, 'hulk', 11, 25, { tag: 'm2', n: 5, stance: 'hold' }), at(1, 'thrower', 8, 21, { tag: 'm3', level: 2, stance: 'hold' }), at(1, 'furnace', 8, 24, { tag: 'm4', stance: 'hold' })] },
-    go('m1', [[23, 18], [37, 19]]), go('m2', [[23, 26], [37, 25]]), go('m3', [[23, 18], [34, 21]]), go('m4', [[23, 26], [34, 23]])],
-]);
-after('tired', done('second'), 80, [flag('tired')]);
-const within = (t) => near(t, 41, 22, 7.8);
-// the button comes when they are really under the tower, not before
-T('reach', { all: [done('third'), { any: [{ all: FLEET.map(within) }, { all: [{ since: ['third~2', sec(24)] }, { any: FLEET.map(within) }] }] }] }, [flag('hud_f1'), say('', 'tOver', { vars: { point: 'f1' }, ...P(41, 22) })], { or: [['third', 45]] });
-triggers.push({ id: 'ranks', if: { all: [done('third'), not(done('over'))] }, repeat: 20, do: FLEET.map((tag) => ({ heal: { tag, pct: 25 } })) });
-triggers.push({ id: 'stands', if: { all: [done('third'), not(mine(0))] }, repeat: 5, do: { well: [0, 0] } }); // the middle tower holds until that tap
-nag('nagOver', { all: [done('reach'), not(done('over'))] }, 14, '', 'tOver', { vars: { point: 'f1' } });
-// the player's own tap throws them: the river comes up under the ships and carries them off, all four at once
-T('over', { all: [done('reach'), { event: { type: 'overload' } }] }, [truce(1), ...calm(...ALL)]);
-after('throw', done('over'), 0.5, [wave(20, 1, 50, 42, -20, 0, 2.6, { p: 1, pct: 45 }), show(20, 22, 13, 30)]);
-after('lift', done('over'), 3.2, [flag('thrown', 4), { goal: 'whip' }, ...ALL.map((t) => go(t, [[14, 22], [3, 22]], 'move')), say('reef', 'lift')]);
-talk('still', done('lift'), [[3.5, 'reef', 'drift'], [3.5, 'reef', 'noChase'], [9, 'reef', 'countAgain'], [4, 'reef', 'silent'], [4.5, 'reef', 'handful'], [4, { goal: 'stay' }, { win: 0, reason: 'still' }]]);
-T('chased', { all: [done('lift'), anyNear(0, 14, 22, 12)] }, [say('reef', 'forgot')]);
+// they were there; the light of it is still on the glass
+triggers.push({ id: 'image', if: { at: 1 }, do: { reveal: { p: 0, ...P(...IMG), r: U(7), ticks: sec(4.2) } } });
+triggers.push({ id: 'moved', if: { at: sec(4.4) }, do: { order: G1.map((tag, i) => ({ tag, type: 'move', ...P(REAL[0] + (i % 2) * 2.4, REAL[1] + (i >> 1) * 2.4), then: 'ignore' })) } });
+talk('start', { at: sec(1) }, [[0, flag('hud_numbers'), say('ding', 'numbers')], [2, 'feng', 'go', { ...P(...IMG), look: true }], [0.3, '', 'tScout', { vars: { point: 'squad:marit' }, ...P(...IMG) }]]);
+nag('nagScout', all(done('start.'), not(done('empty'))), 13, '', 'tScout', { vars: { point: 'squad:marit' }, ...P(...IMG) });
+talk('empty', any(near('marit', ...IMG, 5), near('first', ...IMG, 5), near('second', ...IMG, 5)), [[0.3, 'marit', 'empty'], [0.5, 'marit', 'inside'], [1, { reveal: { p: 0, ...P(...REAL), r: U(9), ticks: sec(400) } }, { goal: 'find' }, say('feng', 'asleep', { ...P(...REAL), look: true })]]);
+T('all', done('empty.'), [...will(G1, REAL[0] + 1, REAL[1] + 1, 7, -4, 2)], { delay: sec(4) });
+T('allSay', { event: { type: 'willDone', owner: 1 } }, [say('marit', 'all')], { delay: sec(1.2) });
+T('beat1', all(done('all'), dead(...G1)), []);
+talk('name', done('beat1'), [[1, 'feng', 'neighbour'], [0.5, 'ruta', 'form'], [0.4, 'feng', 'write'], [2.5, 'largo', 'see'], [1, 'marit', 'whom'], [0.4, 'ding', 'ago']]);
+// the errand
+talk('leak', done('name.'), [[2, 'ding', 'leak'], [0.3, flag('berth'), say('', 'tBerth', { vars: { point: 'squad:flag' }, ...P(...NEXT), look: true })]]);
+nag('nagBerth', all(done('leak.'), not(done('dry'))), 13, '', 'tBerth', { vars: { point: 'squad:flag' }, ...P(...NEXT) });
+T('dry', all({ flag: 'berth' }, near('flag', ...NEXT, 2.5)), [{ goal: 'berth' }, flag('berth', 0), say('ding', 'dry')]);
+// and once more, from somewhere else than it looks
+const IMG2 = [24, 6], REAL2 = [6, -22];
+T('second', done('dry'), [{ spawn: body(G2, ['mote', 'bulk', 'spine', 'mote', 'mote'], ...IMG2, { hpPct: 60 }) }, { reveal: { p: 0, ...P(...IMG2), r: U(7), ticks: sec(4) } }, say('feng', 'more', { ...P(...IMG2), look: true })], { delay: sec(4) });
+triggers.push({ id: 'moved2', if: { since: ['second', sec(8.4)] }, do: { order: G2.map((tag, i) => ({ tag, type: 'move', ...P(REAL2[0] + (i % 3) * 2.2, REAL2[1] + Math.floor(i / 3) * 2.4), then: 'ignore' })) } });
+T('all2', { since: ['second', sec(26)] }, will(G2, REAL2[0] + 2, REAL2[1] + 1, 9, -9, -5));
+triggers.push({ id: 'again', if: { since: ['all2', sec(14)] }, repeat: sec(9), do: will(G2, 0, -8, 30, -11, -6) });
+T('won', all(done('all2'), dead(...G2)), [{ goal: 'break' }, { win: 0, reason: 'scattered' }], { delay: sec(2) });
+triggers.push(mend(3));
 
 export default {
-  id: 'm2', map: MAPS.crown, teach: true, hud: ['unit', 'retreat'], six: 'grey',
-  players: [{ faction: 'chord', controller: 'human', team: 0 }, { faction: 'wane', controller: 'bot', team: 1, passive: true }],
-  options: { tech: false, strike: false, endgame: false, units5: false },
+  id: 'm2', teach: true, hud: ['then'], hide: ['res', 'sum', 'buy', 'winch'], keep: true,
+  map: { id: 'm2', seats: 2, cores: [P(-15, 0), P(44, 0)], stars: [[8, 4], [20, -14], [18, 18], [-4, -18], [30, 2]].map(([x, y]) => ({ kind: 'white', ...P(x, y), home: -1 })) },
+  players: [{ faction: 'man', controller: 'human', team: 0 }, { faction: 'slow', controller: 'bot', team: 1, passive: true }],
+  options: { door: false, buy: false, leave: false, thin: false, cut: false },
   start: {
-    tide: STILL, players: [{ money: { army: 0, expand: 200, tech: 0 }, priority: 'army' }, { money: 0 }], wells: [{ i: 0, p: 0 }],
-    squads: [at(0, 'piler', 45, 20, { level: 2, tag: 'pillar' }), at(0, 'arbalest', 45, 24, { level: 2, tag: 'lash' }), at(0, 'glider', 48, 22, { level: 2, tag: 'thread' })],
+    still: true, day: 3608, fall: true, deny: ['winch', 'fling', 'ignite', 'leave', 'buy', 'ceasefire'], flag: 'flag',
+    squads: [
+      at(0, 'flagship', ...BERTH, { tag: 'flag', then: 'hold' }), at(0, 'picket', -5, -4, { tag: 'marit' }), at(0, 'frigate', -5, 3, { tag: 'first' }), at(0, 'lancer', -8, 5, { tag: 'second' }), at(0, 'lancer', -8, -5, { tag: 'third' }),
+      ...body(G1, ['mote', 'bulk', 'spine', 'mote'], ...IMG, { hpPct: 65 }),
+    ],
   },
-  goals: [{ id: 'north', key: 'story.m2.gNorth', at: P(41, 8) }, { id: 'south', key: 'story.m2.gSouth', at: P(41, 36) }, { id: 'guard', key: 'story.m2.gGuard', at: P(41, 22), from: '_whole' }, { id: 'whip', key: 'story.m2.gWhip', at: P(37, 22), from: '_third', count: { flag: 'thrown', of: 4 } }],
-  names: { pillar: 'pillar', lash: 'lash', thread: 'thread' }, foe: 'ships', rename: { well: 'story.tower' }, hide: ['res'],
-  triggers, lose: { any: [{ all: [{ at: sec(30) }, not(mine(0)), not(mine(1)), not(mine(2)), not(done('third'))] }, { all: [longDay(14), not(done('over'))] }] },
-  open: cards('open', [['dam'], ['dam'], ['fleet']]), close: cards('close', [['dam'], ['river'], ['dark']]),
+  names: { flag: 'flagship', marit: 'marit', first: 'first', second: 'second', third: 'second', ...Object.fromEntries([...G1, ...G2].map((t) => [t, 'largo'])) },
+  goals: [{ id: 'find', key: key('gFind') }, { id: 'berth', key: key('gBerth') }, { id: 'break', key: key('gBreak') }],
+  triggers, lose: any(dead('flag'), { out: 0 }, { at: sec(900) }),
+  open: [{ kind: 'report', day: 361, oneWay: 361 }, story('open1', { scene: 'glass' }), story('letter', { kind: 'letter', by: key('letterBy'), day: 0 })],
+  close: [story('close1', { scene: 'ship' })],
 };

@@ -1,50 +1,57 @@
-// m6 Still Light. No fighting. You walk through the city that lives on her light and ask old captains to help you put it out.
-import { MAPS } from './maps.js';
-import { book, at, near, anyNear, go, dead, flag, done, not, P, sec, truce, STILL, timer, longDay, show } from './kit.js';
-const { triggers, say, T, talk, nag, after, cards } = book('m6');
-const you = (x, y, r) => near('you', x, y, r), any = (...a) => ({ any: a.map(done) });
-const CAPTAINS = any('ada', 'tom', 'nadia', 'luo');
+// m6 Under the Lamp. The middle of everything. And one order, given because there was no time for a better one, to people who are too far to ask again.
+import { book, P, U, at, sec, flag, done, all, any, not, near, dead, mend, choose, timer, waves } from './kit.js';
+const { triggers, say, T, talk, nag, story, key } = book('m6');
+const LAMP = { area: { tag: 'flag', x: 0, y: 0, r: U(4.5) } }, CR = ['c1', 'c2', 'c3'], HOLD = 100;
+const sp = (p, unit, x, y, tag, mode = 'hunt') => at(p, unit, x, y, { ...(tag ? { tag } : {}), ai: { mode } });
+const dinner = (s) => ({ rain: { id: 'dinner', x: U(0), y: U(0), x0: U(-30), y0: U(36), ticks: sec(s), shown: sec(s), unit: 'stone', p: 1, r: U(3), dmg: 900 } });
 
-const talking = { any: ['ada', 'tom', 'luo', 'nadia', 'harrow', 'intro'].map((t) => ({ all: [done(t + '~'), not(done(t + '.'))] })) };
-talk('start', { at: 20 }, [[0.1, truce(0), truce(1), show(36, 22, 45, 3000), say('city', 'morning')], [3, 'city', 'reply'], [3.5, '', 'tWalk', { vars: { point: 'squad:you' } }]]);
-T('street', you(22, 21, 6), [say('kid', 'dark')]);
-T('street2', { all: [done('start'), any('ada', 'tom'), done('intro'), not(talking), you(34, 23, 14)] }, [say('city', 'shop')]);
-talk('ada', { all: [you(23, 13, 6), not(talking)] }, [[0.5, 'ada', 'ada1'], [4, 'ada', 'ada2'], [3.5, { give: ['gun', 0] }, say('ada', 'ada3')]]);
-talk('tom', { all: [you(23, 35, 6), not(talking)] }, [[0.5, 'tom', 'tom1'], [4, 'tom', 'tom2'], [3.5, { give: ['dock', 0] }, say('tom', 'tom3')]]);
-talk('luo', { all: [you(45, 36, 6), not(talking)] }, [[0.5, 'luo', 'luo1'], [4, 'luo', 'luo2'], [3.5, 'luo', 'luo3']]);
-talk('nadia', { all: [you(49, 16, 6), not(talking)] }, [[0.5, 'nadia', 'nadia1'], [4, 'nadia', 'nadia2'], [3.5, { give: ['relief', 0] }, say('nadia', 'nadia3')]]);
-// whoever wanders for 25 seconds without meeting anybody is told where to go next
-talk('intro', { all: [done('start'), not(talking), not({ flag: '_field' }), { any: [CAPTAINS, { at: sec(22) }] }] }, [[0.3, 'tom', 'who'], [4, 'tom', 'order']]);
-const lost = (name, cond, who, key, x, y) => nag(name, { all: [done('start'), cond, not(talking)] }, 25, who, key, { vars: { point: 'pt' }, ...P(x, y) });
-lost('lost1', not(any('ada~')), 'tom', 'whereAda', 24, 13);
-lost('lost2', { all: [done('ada'), not(any('tom~', 'nadia~'))] }, 'ada', 'whereTom', 24, 35);
-lost('lost3', { all: [any('tom', 'nadia'), done('ada'), not({ flag: '_field' })] }, '', 'whereHarrow', 34, 23);
-T('came', { any: [['ada', 'tom'], ['ada', 'nadia'], ['tom', 'nadia']].map((q) => ({ all: q.map(done) })) }, [{ goal: 'captain' }]);
-// Harrow is in the wheat. Who hears it first is up to the player, and Harrow notices.
-T('field', { all: [anyNear(0, 34, 23, 5), not(talking)] }, [say('harrow', 'h1')]);
-T('told', { all: [{ flag: '_field' }, not(CAPTAINS)] }, [flag('told')]);
-talk('harrow', done('field'), [[4, 'harrow', 'h2'], [4.5, 'harrow', 'h3'], [4, 'harrow', 'never'], [4, 'harrow', 'h4'], [4, (q) => (q.flags.told ? say('harrow', 'told') : say('harrow', 'hid'))], [3.5, { goal: 'harrow' }, (q) => (q.flags._came ? say('harrow', 'clock1') : [say('harrow', 'clock'), flag('long')])]]);
-T('port1', { all: [done('harrow'), not({ flag: 'long' })] }, [timer('port', 90, 'story.m6.timer')]);
-T('port2', { all: [done('harrow'), { flag: 'long' }] }, [timer('port', 150, 'story.m6.timer')]);
-after('minute', { all: [done('harrow'), { flag: 'long' }] }, 90, [say('harrow', 'minute')]);
-T('shut', { timer: 'port' }, []);
-T('late', { all: [{ any: [done('shut'), longDay(25)] }, not(done('mouth'))] }, [{ win: 1, reason: 'shut' }]);
-T('lead', { all: [{ since: ['harrow~', 1] }, done('harrow'), not(talking), { any: [done('came'), { since: ['harrow~', sec(40)] }] }] }, [say('', 'tLead', { vars: { point: 'pt' }, ...P(57, 21) })]);
-T('empty', { all: [done('harrow'), not(done('came')), you(60, 21, 5)] }, [say('harrow', 'nobody')]);
-T('atMouth', { all: [done('harrow'), done('came'), you(58, 21, 5)] }, []);
-T('mouth', { all: [done('harrow'), done('came'), you(58, 21, 5), ...[['ada', 'gun'], ['tom', 'dock'], ['nadia', 'relief']].map(([who, ship]) => ({ any: [not(done(who)), near(ship, 57, 21, 9)] }))] }, [{ timerOff: 'port' },
-  { spawn: [at(1, 'hulk', 63, 13, { level: 3, stance: 'hold' }), at(1, 'thrower', 66, 16, { level: 3, stance: 'hold' }), at(1, 'thrower', 66, 26, { level: 3, stance: 'hold' }), at(1, 'hulk', 64, 30, { level: 3, stance: 'hold' })] }], { or: [['atMouth', 10]] });
-// and then you sail between them yourself
-talk('pass', done('mouth'), [[1, '', 'line2', { ...P(65, 21), look: true }], [4, 'harrow', 'pass', { ...P(68, 21) }]]);
-T('through', { all: [done('pass'), { any: [you(68, 21, 2.5), { since: ['mouth', sec(90)] }] }] }, [{ goal: 'out' }]);
-talk('end', done('through'), [[0.5, 'harrow', 'fire'], [4.5, { win: 0, reason: 'out' }]]);
+talk('start', { at: sec(1) }, [[0, 'feng', 'look'], [0.5, 'ruta', 'watts'], [0.4, 'plumb', 'door', { ...P(4, 0), look: true }]]);
+nag('nagLamp', all(done('start.'), not(done('there'))), 16, '', 'gLamp', { vars: { point: 'squad:flag' }, x: 0, y: 0 });
+T('there', LAMP, [{ goal: 'lamp' }]);
+// they eat on time, whoever is standing there
+talk('meal', all(done('there'), done('start.')), [[1, dinner(30), say('plumb', 'meal')], [0.3, '', 'tAside', { vars: { point: 'squad:flag' } }]]);
+triggers.push({ id: 'ate', if: { since: ['meal~', sec(31.5)] }, do: say('marit', 'bright') });
+triggers.push({ id: 'meal2', if: { since: ['meal~', sec(105)] }, do: dinner(16) }, { id: 'meal2b', if: { since: ['meal~', sec(121.5)] }, do: say('plumb', 'meal2') });
+talk('short', { at: sec(44) }, [[0, 'largo', 'short'], [0.5, 'feng', 'quick']]);
+talk('thousand', { since: ['meal~', sec(38)] }, [[0, 'ruta', 'thousand'], [0.5, 'feng', 'somebody']]);
+// the Seventh Boats
+talk('seven', { since: ['thousand~', sec(16)] }, [[0, 'ding', 'far'], [0.5, 'feng', 'hang'], [0.4, flag('hang'), say('', 'tHang', { vars: { point: 'squad:seven', then: 'fight' }, ...P(38, -22), look: true })]]);
+nag('nagHang', all(done('seven.'), not(done('hung'))), 12, '', 'tHang', { vars: { point: 'squad:seven', then: 'fight' }, ...P(38, -22) });
+T('hung', all({ flag: 'hang' }, { standing: ['seven', 'fight'] }), [{ goal: 'hang' }, flag('engage'), say('ding', 'hung')]);
+triggers.push({ id: 'sevenFoe', if: { since: ['seven~', sec(6)] }, do: { spawn: at(2, 'mote', 45, -26, { n: 3, tag: 'sf', ai: { mode: 'path', path: [P(40, -22)] } }) } });
+// all three come for the middle
+triggers.push(...waves('w', {}, [[26, [sp(2, 'mote', 20, 30), sp(2, 'bulk', 23, 30)]], [64, [sp(1, 'shard', 12, -20), sp(2, 'mote', -8, 34)]], [100, [sp(2, 'spine', 22, 28), sp(2, 'mote', 25, 26), sp(1, 'needle', 11, 10)]], [140, [sp(2, 'bulk', 24, 24), sp(2, 'mote', 20, 30), sp(1, 'stone', 9, -9)]], [180, [sp(2, 'spine', 26, 22), sp(1, 'shard', 8, 9), sp(2, 'mote', 24, 28)]]]));
+T('way', all({ flag: 'rest_free' }, { at: sec(108) }), [{ spawn: at(0, 'mote', -14, 20, { tag: 'restx', ai: { mode: 'hunt' } }) }], {});
+triggers.push({ id: 'waySay', if: all(done('way'), { since: ['way', sec(12)] }), do: say('rest', 'way', { ...P(-6, 8) }) });
+// their home stars, close by the lamp
+talk('ways', all(done('hung'), { since: ['meal~', sec(126)] }), [[0, 'feng', 'ways'], [0.4, 'ruta', 'cost'], [0.5, 'plumb', 'home', { ...P(6, 0), look: true }], [0.6, choose('cradle', key('ask'), [{ id: 'cr_pull', key: key('pull') }, { id: 'cr_fling', key: key('fling') }])]]);
+T('pulled', { flag: 'cr_pull' }, [...[0, 1, 2].map((i) => ({ star: { i, p: 0 } })), ...CR.map((tag) => ({ remove: tag })), { spawn: [at(0, 'frigate', -5, 2, { tag: 'gain1' }), at(0, 'lancer', -5, -2, { tag: 'gain2' })] }]);
+triggers.push({ id: 'noon', if: { since: ['pulled', sec(22)] }, do: say('ding', 'noon', { x: 0, y: 0 }) });
+T('flung', { flag: 'cr_fling' }, [...[0, 1, 2].map((i) => ({ star: { i, state: 'gone' } })), ...CR.map((tag) => ({ remove: tag })), { remove: ['first', 'third', 'gain0'] }, say('plumb', 'gone')]);
+const chosen = any(done('pulled'), done('flung'));
+T('hold0', chosen, [flag('holding'), timer('hold', 60, key('timer'))]);
+triggers.push(...waves('v', { fired: 'hold0' }, [[3, [sp(2, 'mote', 24, 20), sp(2, 'bulk', 26, 20)]], [20, [sp(1, 'shard', 10, -14), sp(1, 'needle', 13, -12)]], [36, [sp(2, 'spine', 22, 24), sp(2, 'mote', 24, 26)]]]));
+T('held', all(done('hold0'), { timer: 'hold' }, LAMP), [{ goal: 'hold' }, { timerOff: 'hold' }]);
+nag('nagBack', all(done('hold0'), { timer: 'hold' }, not(LAMP)), 6, '', 'gLamp', { vars: { point: 'squad:flag' }, x: 0, y: 0 });
+talk('sun', done('held'), [[2.5, 'ding', 'skin'], [0.6, 'ruta', 'burn'], [0.6, 'ruta', 'year'], [0.6, 'marit', 'worth'], [1.5, { win: 0, reason: 'lamp' }]]);
+triggers.push({ id: 'calm', if: done('held'), do: [{ command: [{ p: 0, type: 'ceasefire' }, { p: 1, type: 'ceasefire' }, { p: 2, type: 'ceasefire' }] }] }, mend(3));
 
 export default {
-  id: 'm6', map: MAPS.city, teach: true, peace: true, hud: [], hide: ['res', 'time', 'retreat'], six: 'grey',
-  players: [{ faction: 'wane', controller: 'human', team: 0 }, { faction: 'wane', controller: 'bot', team: 1, passive: true }],
-  options: { link: false, tech: false, strike: false, endgame: false, units5: false },
-  start: { tide: STILL, players: [{ money: 0 }, { money: 0 }], flag: 'you', squads: [at(0, 'hulk', 10, 23, { tag: 'you' }), ...[['thrower', 24, 13, 2, 'gun'], ['furnace', 24, 35, 1, 'dock'], ['hulk', 44, 36, 3, 'luoShip'], ['hulk', 48, 16, 2, 'relief']].map(([u, x, y, level, tag]) => at(1, u, x, y, { level, stance: 'hold', tag }))] },
-  goals: [{ id: 'captain', key: 'story.m6.gCaptain', at: [{ ...P(24, 13), off: '_ada' }, { ...P(24, 35), off: '_tom' }, { ...P(48, 16), off: '_nadia' }, { ...P(44, 36), off: '_luo' }] }, { id: 'harrow', key: 'story.m6.gHarrow', at: P(34, 23) }, { id: 'out', key: 'story.m6.gOut', at: [{ ...P(58, 21), off: '_mouth' }, P(68, 21)], from: '_harrow' }],
-  names: { you: 'you', gun: 'ada', dock: 'tom', luoShip: 'luo', relief: 'nadia' }, foe: 'harrow',
-  triggers, open: cards('open', [['city'], ['wheat'], ['disc']]), close: cards('close', [['fleet'], ['wheat'], ['river']]),
+  id: 'm6', teach: true, hud: ['then', 'numbers', 'buy', 'res'], hide: ['sum', 'winch'], keepFlags: ['engage', 'cr_pull', 'cr_fling'],
+  map: { id: 'm6', seats: 3, cores: [P(-26, 0), P(30, -30), P(34, 28)], stars: [['neutron', 6, 0], ['neutron', 5, -5], ['neutron', 5, 5], ['white', -14, 12], ['white', 18, 14]].map(([kind, x, y]) => ({ kind, ...P(x, y), home: -1 })) },
+  players: [{ faction: 'man', controller: 'human', team: 0 }, { faction: 'fall', controller: 'bot', team: 1, passive: true }, { faction: 'slow', controller: 'bot', team: 2, passive: true }],
+  options: { door: false, winch: false, leave: false, thin: false, cut: false },
+  start: {
+    still: true, day: 18040, fall: true, deny: ['winch', 'fling', 'ignite', 'leave', 'ceasefire'], flag: 'flag', players: [{ money: 260, cap: 500 }, { money: 0 }, { money: 0 }],
+    squads: [
+      at(0, 'flagship', -20, 0, { tag: 'flag', then: 'hold' }), at(0, 'picket', -16, -4, { tag: 'marit' }), at(0, 'frigate', -16, 3, { tag: 'first' }), at(0, 'frigate', -18, 6, { tag: 'second' }), at(0, 'lancer', -19, -6, { tag: 'third' }),
+      at(0, 'lancer', 38, -22, { tag: 'seven', then: 'back' }),
+      at(1, 'shard', 7, 1, { tag: 'c1' }), at(1, 'needle', 7, -5, { tag: 'c2' }), at(1, 'anchor', 7, 5, { tag: 'c3' }),
+    ],
+  },
+  names: { flag: 'flagship', marit: 'marit', first: 'first', second: 'second', third: 'second', seven: 'seven', c1: 'plumb', c2: 'plumb', c3: 'plumb', restx: 'rest', gain1: 'first', gain2: 'second' },
+  goals: [{ id: 'lamp', key: key('gLamp') }, { id: 'hang', key: key('gHang'), from: 'hang' }, { id: 'hold', key: key('gHold'), from: 'holding' }],
+  triggers, lose: any(dead('flag'), { out: 0 }, { at: sec(1000) }),
+  open: [{ kind: 'report', day: 1804, oneWay: 278 }, story('open1', { scene: 'lamp' }), story('letter', { kind: 'letter', by: key('letterBy'), day: 1450 }), { kind: 'ledger', page: 'm6', edge: true }],
+  close: [story('close1', { scene: 'fall' })],
 };

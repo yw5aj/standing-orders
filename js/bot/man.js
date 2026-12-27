@@ -38,16 +38,17 @@ export function man(m) {
     }
     if (live.length > 3 || t < sec(60)) team = team.filter((q) => q !== s);
   }
-  team = team.filter((s) => s.unit !== 'tug');
+  const idleTugs = team.filter((s) => s.unit === 'tug'); team = team.filter((s) => s.unit !== 'tug');
+  if (idleTugs.length && team.length && L.lead) go(42, idleTugs, toward(mid(team), home, 4), 'back', 'mend' + (t / 300 | 0)); // nothing to pull: mend
   // --- the rest together: the squad at one of their ropes, or the core
   if (team.length && !P.home) {
     const c = mid(team), my = team.reduce((a, s) => a + worth(s), 0), u = m.urge(); let b = null, bv = 0;
     if (t > sec(L.lead ? 30 : L.from * 0.6)) for (const q of m.stars) if (q.state === 'winched' && q.by !== m.p && q.by >= 0) { const g = m.foeAt(q, 8), k = 24 + q.mass * 2 - dist(q, c) * 0.6 - Math.max(0, g - my * 0.8) * 0.4; if (k > bv) { bv = k; b = q; } }
     if (m.rival && m.ready()) { const r = m.rival, g = m.foeAt(r, 12), k = (u === 1 ? 200 : 32) + 40 * (1 - r.grip / r.gripMax) - dist(r, c) * 0.3 - Math.max(0, g - my) * (u === 1 ? 0 : 0.4); if (k > bv) { bv = k; b = r; } }
     if (b) {
-      const lone = team.filter((s) => dist(s, c) > 7), d = dist(c, b), g = m.foeAt(b, 9);
-      if (lone.length && d > 12 && team.length > 1 && (u !== 1 || m.left > 80)) { go(60, team, toward(c, b, 1), 'fight', 'join' + b.id + (t / 240 | 0)); }
-      else if (b === m.rival && g < my * 0.4) go(66, team, toward(b, c, 2.5), 'hold', 'hook' + b.id); // nobody left there: stand still and hang the hooks
+      const lone = team.filter((s) => dist(s, c) > 7), d = dist(c, b), g = m.foeAt(b, 9), hot = team.some((s) => s.state === 'fight') || m.foeAt(c, 9, 160) > 0;
+      if (!hot && lone.reduce((a, s) => a + worth(s), 0) > my * 0.3 && d > 14 && (u !== 1 || m.left > 100)) { go(60, team, toward(c, b, 1), 'fight', 'join' + b.id + (t / 240 | 0)); }
+      else if (b === m.rival && g < my * 0.4 && (d < 16 || !hot)) go(66, team, toward(b, c, 2.5), 'ignore', 'hook' + b.id); // nobody left there: stand still and hang the hooks
       else go(63, team, b === m.rival ? toward(b, c, 3) : b, team.length > 1 && my > g * 0.9 ? 'surround' : 'fight', 't' + b.id + (g > 0));
     } else go(40, team, toward(home, m.rival || { x: 0, y: 0 }, t < sec(150) ? 9 : 14), 'fight', 'front' + (t / 900 | 0), 600);
   } else if (team.length) go(40, team, toward(home, { x: 0, y: 0 }, 4), 'hold', 'home', 700);

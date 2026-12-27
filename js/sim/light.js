@@ -58,8 +58,8 @@ export function deliverEvents(g) {
   }
   g.pend = rest;
 }
-function learn(g, p, e) { // what a player now knows for good
-  const k = g.players[p].know;
+export function learn(g, p, e) { // what a player now knows for good
+  const k = g.players[p].know; if (e.type === 'starIn' || e.type === 'starOut' || e.type === 'coreOut') g.fresh = true;
   if (e.type === 'starIn') { k.log.push({ t: e.tick, dm: e.mass }); if (!k.stars[e.owner].includes(e.star)) k.stars[e.owner].push(e.star); k.in[e.star] = 1; }
   if (e.type === 'starOut') { k.log.push({ t: e.tick, dm: -e.mass }); for (const L of k.stars) { const i = L.indexOf(e.star); if (i >= 0) L.splice(i, 1); } k.in[e.star] = 1; }
   if (e.type === 'coreOut') { k.log.push({ t: e.tick, dm: -e.mass }); k.out[e.owner] = 1; k.stars[e.owner] = []; }
@@ -80,7 +80,7 @@ export function updateFlights(g, deliver) {
   if (!g.flights.length) return;
   const held = new Set(), rest = [], now = [];
   for (const f of g.flights) {
-    const s = squadOf(g, f.sq); if (!s || s.dead || (s.p !== f.p && s.lent !== f.p)) { if (f.cmd.type === 'winch') g.players[f.p].sent = g.players[f.p].sent.filter((q) => q !== f.cmd.star); continue; }
+    const s = squadOf(g, f.sq); if (!s || s.dead || (s.p !== f.p && s.lent !== f.p)) continue;
     if (held.has(f.sq) || s.fly || (g.opt.light && (g.tick < f.t0 || Math.sqrt((s.x - f.x) ** 2 + (s.y - f.y) ** 2) > (g.tick - f.t0) * LIGHT))) { held.add(f.sq); rest.push(f); } else now.push([s, f]);
   }
   g.flights = rest;

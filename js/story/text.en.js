@@ -25,7 +25,7 @@ export default { story: {
     ours: 'Those tugs up front are ours. Two-hundred-year-old orders. Still at it.',
     stop: 'Stop order\'s out. It\'s on its way.',
     tDrag: 'Drag the badge to that star and let go.',
-    yes: 'Yes.', late: 'That "yes" is seven seconds old.',
+    yes: 'Yes.', late: 'That "yes" is four seconds old.',
     yield: 'Get close and they give way. House rules, two centuries old.',
     tStay: 'Stay by the star. The tugs will keep off.',
     sink: 'Please don\'t sink any. I would have to enter it.',
