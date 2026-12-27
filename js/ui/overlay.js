@@ -11,7 +11,7 @@ const FAR = []; for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (
 const TAU = Math.PI * 2, PET = [[0, -1], [1, 0], [0, 1], [-1, 0]], STATE = { winch: 'winch', hook: 'hook', back: 'back' };
 
 export class Overlay {
-  constructor(app, cv) { this.app = app; this.cv = cv; this.g = cv.getContext('2d'); this.badges = []; this.words = []; this.resize(); }
+  constructor(app, cv) { this.app = app; this.cv = cv; this.g = cv.getContext('2d'); this.badges = []; this.words = []; this.taken = []; this.nums = []; this.resize(); }
   resize() { const s = this.app.size(), d = Math.min(2, devicePixelRatio || 1); this.W = s.w; this.H = s.h; this.d = d; this.cv.width = Math.round(s.w * d); this.cv.height = Math.round(s.h * d); }
   clear() { this.g.setTransform(1, 0, 0, 1, 0, 0); this.g.clearRect(0, 0, this.cv.width, this.cv.height); this.badges = []; this.words = []; }
   p(x, y) { return this.app.r.worldToScreen(x, y); }
@@ -29,7 +29,7 @@ export class Overlay {
   /** Where to write about the finger: above it, or below when it is near the top. */
   spot(pt, up = 58) { return pt.y > 150 ? { x: pt.x, y: pt.y - up } : { x: pt.x, y: pt.y + 128 }; }
   /** One word over a place: a standing order went off by itself, landings came together. */
-  word(x, y, s, col) { this.words.push({ x, y, s, col, t: performance.now() }); if (this.words.length > 12) this.words.shift(); }
+  word(x, y, s, col) { const p = this.p(x, y), n = performance.now(); if (this.words.some(w => w.s === s && n - w.t < 1200 && dist(this.p(w.x, w.y), p) < 120)) return; /* the same thing in the same place is said once */ this.words.push({ x, y, s, col, t: performance.now() }); if (this.words.length > 12) this.words.shift(); }
 
   frame({ alpha, now }) {
     const g = this.g, s = this.app.session, v = s.view, I = this.app.input; g.setTransform(this.d, 0, 0, this.d, 0, 0); g.clearRect(0, 0, this.W, this.H); this.mine = FCOL[s.faction]; this.now = now; const old = new Map(s.prev.squads.map(q => [q.id, q])); this.plates(now);
@@ -38,8 +38,10 @@ export class Overlay {
   /** Where the plates lie. Nothing of the field is written under them. Measured four times a second. */
   plates(now) {
     if (this.maskAt !== undefined && now - this.maskAt < 250 && now >= this.maskAt) return; this.maskAt = now; const A = this.app, root = A.hud && A.hud.root, busy = !!(A.input.aim && A.input.aim.pt), L = '.res,.sum,.cm-num,.radio,.teach,.note,.mini,.goals div,.toast,.ruler,.acts button,.cm-q' + (busy ? '' : ',.rv,.pausebtn,.right button,.left button'); this.masks = [];
-    if (root) for (const e of root.querySelectorAll(L)) if (e.offsetWidth) this.masks.push(A.rectOf(e));
+    if (root) for (const e of root.querySelectorAll(L)) if (e.offsetWidth) this.masks.push(A.rectOf(e)); if (root) this.thin(A.session.view, A.session);
   }
+  /** Fading of plates that lie on a fight or on a rival's core. */
+  thin(v, s) { const P = [...v.squads.filter(q => q.state === 'fight' && s.own(q)), ...v.cores.filter(c => !c.out && c.owner !== s.me)].map(o => this.p(o.x, o.y)); for (const e of this.app.hud.root.querySelectorAll('.sum,.riv,.goals,.buy,.strip')) { const r = e.offsetWidth ? this.app.rectOf(e) : null; e.classList.toggle('thin', !!r && P.some(p => p.x > r.x - 12 && p.x < r.x + r.w + 12 && p.y > r.y - 12 && p.y < r.y + r.h + 24)); } }
   under(x, y, m = 8) { return (this.masks || []).find(r => x > r.x - m && x < r.x + r.w + m && y > r.y - m && y < r.y + r.h + m); }
   /** The nearest place outside every plate, or null. */
   outside(x, y, m = 17) {
@@ -54,11 +56,13 @@ export class Overlay {
       const T = (v.mission.timers || []).find(q => q.id === o.id), k = T && T.key; if (!k || !has(k)) continue; /* only a ring that somebody waits for has a name */ let b = null; for (let i = 0; i < 48; i++) { const p = this.p(o.x + Math.cos(i * TAU / 48) * o.r, o.y + Math.sin(i * TAU / 48) * o.r), d = Math.hypot(p.x - this.W * 0.62, p.y - this.H * 0.4); if (p.x > 200 && p.x < this.W - 210 && p.y > 90 && p.y < this.H - 60 && (!b || d < b.d)) b = { ...p, d }; }
       if (b) { g.font = `500 14px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = 'rgba(4,7,13,.85)'; g.strokeText(t(k), b.x + 12, b.y); g.fillStyle = '#ffeccb'; g.fillText(t(k), b.x + 12, b.y); } }
   }
+  /** Is there an emblem, or are there ships, where a small number wants to stand? (Emblems as they stood in the last picture.) */
+  covered(x, y) { return this.under(x, y) || this.taken.some(o => Math.abs(o.x - x) < (o.w || 16) + 8 && Math.abs(o.y - y) < (o.h || 16) + 8) || this.badges.some(k => k.box && x > k.box.left - 6 && x < k.box.right + 6 && y > k.box.top - 6 && y < k.box.bottom + 6); }
   stars(v, s) {
-    const g = this.g; for (const o of v.stars) {
+    const g = this.g; this.nums = []; for (const o of v.stars) {
       if (o.state === 'falling') { this.falling(o, v); continue; }
       if (o.state !== 'free' && o.state !== 'winched') continue; const p = this.p(o.x, o.y); if (p.x < -40 || p.y < -40 || p.x > this.W + 40 || p.y > this.H + 40) continue; const k = 13 + o.mass * 1.6;
-      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `500 13px ${FONT}`; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,13,.8)'; if (!this.under(p.x, p.y + k + 9)) { g.strokeText(o.mass, p.x, p.y + k + 9); g.fillStyle = o.stale ? COL.dim : '#ffd6b0'; g.fillText(o.mass, p.x, p.y + k + 9); }
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `500 13px ${FONT}`; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,13,.8)'; const ny = [p.y + k + 9, p.y - k - 9].find(y => !this.covered(p.x, y)); if (ny !== undefined) { this.nums.push({ x: p.x, y: ny }); g.strokeText(o.mass, p.x, ny); g.fillStyle = o.stale ? COL.dim : '#ffd6b0'; g.fillText(o.mass, p.x, ny); }
       if (o.prog > 0 && this.app.plain) this.dial(p, o.prog / (o.progMax || 1), k, o.by >= 0 ? this.col(o.by) : COL.dim);
     }
     const c = s.core(); if (c) for (const m of v.me.pulled) if (m.fling) { const p = this.p(c.x, c.y); g.lineWidth = 2.5; g.strokeStyle = COL.rope; g.beginPath(); g.arc(p.x, p.y, 44, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(1 - m.fling / 240, 0, 1)); g.stroke(); }
@@ -89,24 +93,33 @@ export class Overlay {
     // Foes of one kind standing together share one emblem and a number.
     for (const k of L) { if (k.off || s.own(k.q)) continue; const o = L.find(o => o !== k && !o.off && !o.lead && o.q.id < k.q.id && o.q.owner === k.q.owner && o.q.unit === k.q.unit && Math.hypot(o.x - k.x, o.y - k.y) < 64); if (o) { k.lead = o; o.n = (o.n || 1) + 1; } }
     for (const k of L) { if (k.off || k.lead) continue; const was = (this.stood ||= new Map()).get(k.q.id), b = k.box, m = b && (b.top + b.bottom) / 2, C = [...SPOTS.slice(0, 1).map(([dx, dy]) => [k.bx + dx, k.by + dy]), ...(was ? [[k.bx + was[0], k.by + was[1]]] : []) /* where it stood a moment ago: no hopping from side to side */, ...(b ? [[b.right + 20, m], [b.left - 20, m], [b.right + 20, b.top], [b.left - 20, b.top], [b.right + 54, m], [b.left - 54, m]] : []), ...SPOTS.slice(1).map(([dx, dy]) => [k.bx + dx, k.by + dy]), ...FAR.map(([dx, dy]) => [k.bx + dx, k.by + dy])], p = C.find(([x, y]) => x > 16 && x < this.W - 16 && y > 16 && y < this.H - 16 && free(x, y, k)); if (p) { this.stood.set(k.q.id, [p[0] - k.bx, p[1] - k.by]); [k.bx, k.by] = p; } taken.push({ x: k.bx, y: k.by }); }
+    this.taken = taken; for (const k of L) if (k.n > 1 && !k.off) { k.nx = [28, -28].find(d => { const x = k.bx + d, y = k.by - 9; return !this.under(x, y, 10) && !taken.some(o => (o.x !== k.bx || o.y !== k.by) && Math.abs(o.x - x) < (o.w || 16) + 12 && Math.abs(o.y - y) < (o.h || 16) + 8) && !this.nums.some(o => Math.abs(o.x - x) < 20 && Math.abs(o.y - y) < 16); }); if (k.nx) taken.push({ x: k.bx + k.nx, y: k.by - 9, w: 12, h: 8 }); }
     for (const k of L) if (k.lead) { k.bx = k.lead.bx; k.by = k.lead.by; }
     for (const k of L) if (!k.off && !k.lead && Math.hypot(k.bx - k.hx, k.by - k.hy) > 8 && !(k.box && k.bx > k.box.left - 26 && k.bx < k.box.right + 26 && k.by > k.box.top - 26) && !this.under(k.x, k.y, 0)) { g.lineWidth = 1; g.strokeStyle = rgba(this.col(k.q.owner), 0.35); g.beginPath(); g.moveTo(k.bx, k.by + 12); g.lineTo(k.x, k.y); g.stroke(); }
     for (const k of L) {
       if (k.off || k.lead) continue; const q = k.q, own = s.own(q), col = this.col(q.owner), sel = I.sel.includes(q.id), ghost = q.visible === false, x = k.bx, y = k.by, S = 12; g.globalAlpha = ghost ? 0.45 : 1;
       const shape = e => { g.beginPath(); if (own) { g.moveTo(x - S - e, y - S - e); g.lineTo(x + S + e, y - S - e); g.lineTo(x + S + e, y + S - 6 + e * 0.6); g.lineTo(x + S - 6 + e * 0.6, y + S + e); g.lineTo(x - S - e, y + S + e); } else { g.moveTo(x, y - S - 3 - e); g.lineTo(x + S + 3 + e, y); g.lineTo(x, y + S + 3 + e); g.lineTo(x - S - 3 - e, y); } g.closePath(); };
       shape(0); g.fillStyle = sel ? col : 'rgba(5,8,14,.72)'; g.fill(); if (ghost) g.setLineDash([3, 3]); if (!own) { g.lineWidth = 1.25; g.strokeStyle = col; g.stroke(); } else if (!sel) { g.lineWidth = 1; g.strokeStyle = rgba(col, 0.35); g.stroke(); g.strokeStyle = col; g.beginPath(); g.moveTo(x + S, y + S - 6); g.lineTo(x + S - 6, y + S); g.stroke(); g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - S, y - S); g.lineTo(x + S, y - S); g.stroke(); } if (sel) { g.lineWidth = 1; g.strokeStyle = col; shape(3); g.stroke(); } g.setLineDash([]); this.glyph(q.unit, x, y, 17, sel ? '#05070c' : col, 1.7);
-      if (k.n > 1) { g.font = `500 13px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,13,.8)'; g.strokeText('×' + k.n, x + S + 6, y - 9); g.fillStyle = col; g.fillText('×' + k.n, x + S + 6, y - 9); }
+      if (k.nx) { const nx = x + (k.nx > 0 ? 18 : -18); g.font = `500 13px ${FONT}`; g.textAlign = k.nx > 0 ? 'left' : 'right'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,13,.8)'; g.strokeText('×' + k.n, nx, y - 9); g.fillStyle = col; g.fillText('×' + k.n, nx, y - 9); }
       if (own && q.owner !== s.me) { g.strokeStyle = this.mine; g.lineWidth = 1.5; for (const r of [5, 9]) { g.beginPath(); g.arc(x - S, y - S, r, Math.PI * 0.95, Math.PI * 1.55); g.stroke(); } g.fillStyle = this.mine; g.fillRect(x - S - 1.5, y - S - 1.5, 3, 3); } // another people's squad that hears you today: its own colour, your light at its corner
-      const all = k.n > 1 ? L.filter(o => o === k || o.lead === k) : [k], hp = clamp(all.reduce((a, o) => a + o.q.hp, 0) / Math.max(1, all.reduce((a, o) => a + (o.q.hpMax || 1), 0)), 0, 1); if (hp < 0.99) { g.fillStyle = 'rgba(4,7,13,.8)'; g.fillRect(x - 12, y + S + 3, 24, 4); g.fillStyle = hp < 0.35 ? COL.bad : own ? COL.paper : col; g.fillRect(x - 12, y + S + 4, 24 * hp, 2); }
+      const all = k.n > 1 ? L.filter(o => o === k || o.lead === k) : [k], hw = 24 / all.length; if (all.some(o => o.q.hp < (o.q.hpMax || 1) * 0.99)) { g.fillStyle = 'rgba(4,7,13,.8)'; g.fillRect(x - 12, y + S + 3, 24, 4); all.forEach((o, i) => { const hp = clamp(o.q.hp / (o.q.hpMax || 1), 0, 1); g.fillStyle = hp < 0.34 ? COL.bad : own ? COL.paper : col; g.fillRect(x - 12 + i * hw, y + S + 4, (hw - (all.length > 1 ? 1 : 0)) * hp, 2); }); } // one small piece for each squad
       const st = STATE[q.state]; if (own && st) this.glyph(st, x + S + 9, y - 4, 13, COL.rope, 2); else if (q.owner === s.me && s.faction === 'man' && q.then && q.then !== 'fight' && q.unit !== 'flagship') this.glyph(q.then, x + S + 9, y - 4, 13, rgba(this.mine, 0.95), 2);
       if (q.fx & 1) { g.strokeStyle = '#eaf4ff'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 19, -2.4, -0.7); g.stroke(); }
       if (own && q.cutIn > 0) { g.globalAlpha = 0.45 + 0.55 * Math.abs(Math.sin(this.now / (q.cutIn < 120 ? 170 : 420))); g.lineWidth = 2; g.strokeStyle = '#fff'; g.beginPath(); g.arc(x, y, 19, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(q.cutIn / 400, 0, 1)); g.stroke(); g.globalAlpha = 1; }
       if (own && q.pending > 0) { g.fillStyle = '#ffeccb'; g.beginPath(); g.arc(x - S, y - S, 3, 0, TAU); g.fill(); }
-      if (q.age >= 30 && (q.age <= 300 || !own) && (sel || !own) && !this.under(x, y - S - 9, 6)) { g.font = `500 11px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = COL.dim; g.fillText(`−${Math.round(q.age / 20)}s`, x, y - S - 9); } g.globalAlpha = 1; // how old this picture is
+      if (q.age >= 30 && (q.age <= 300 || !own) && (sel || !own) && !this.under(x, y - S - 9, 6) && !taken.some(o => (o.x !== x || o.y !== y) && Math.abs(o.x - x) < (o.w || 16) + 12 && Math.abs(o.y - y + S + 9) < (o.h || 16) + 6)) { g.font = `500 11px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = COL.dim; g.fillText(`−${Math.round(q.age / 20)}s`, x, y - S - 9); } g.globalAlpha = 1; // how old this picture is
       if (sel && this.app.plain && q.order && q.order.x !== undefined) { const e = this.p(q.order.x, q.order.y); g.setLineDash([2, 6]); g.lineWidth = 1; g.strokeStyle = rgba(this.mine, 0.6); g.beginPath(); g.moveTo(k.x, k.y); g.lineTo(e.x, e.y); g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(e.x, e.y, 5, 0, TAU); g.stroke(); }
     }
   }
-  speak(now) { const g = this.g; this.words = this.words.filter(w => now - w.t < 1200); for (const w of this.words) { const u = (now - w.t) / 1200, p = this.p(w.x, w.y), y0 = this.badges.some(b => !b.off && Math.abs(b.bx - p.x) < 48 && Math.abs(b.by - p.y + 62) < 28) ? p.y + 104 : p.y; g.globalAlpha = Math.min(1, (1 - u) * 2.2); g.font = `500 15px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,13,.8)'; g.strokeText(w.s, p.x, y0 - 58 - u * 10); g.fillStyle = w.col; g.fillText(w.s, p.x, y0 - 58 - u * 10); g.globalAlpha = 1; } }
+  speak(now) {
+    const g = this.g; this.words = this.words.filter(w => now - w.t < 1200); const boxes = []; g.font = `500 15px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,13,.8)';
+    for (const w of this.words) {
+      const u = (now - w.t) / 1200, p = this.p(w.x, w.y), hw = w.hw ||= g.measureText(w.s).width / 2 + 3, hits = (x, y) => this.taken.some(o => Math.abs(o.x - x) < (o.w || 16) + hw && Math.abs(o.y - y) < (o.h || 16) + 14) || this.nums.some(o => Math.abs(o.x - x) < hw + 8 && Math.abs(o.y - y) < 19) || boxes.some(o => Math.abs(o.x - x) < o.hw + hw && Math.abs(o.y - y) < 20) || this.under(x - hw, y, 4) || this.under(x + hw, y, 4) || x < hw || x > this.W - hw || y < 12;
+      if (w.at === undefined) w.at = [[0, -58], [0, -82], [0, -34], [60, -58], [-60, -58]].find(([dx, dy]) => !hits(p.x + dx, p.y + dy)) || null; if (!w.at) continue; // its place is chosen once
+      const x = p.x + w.at[0], y = p.y + w.at[1] - u * 10; boxes.push({ x, y, hw }); g.globalAlpha = Math.min(1, (1 - u) * 2.2); g.strokeText(w.s, x, y); g.fillStyle = w.col; g.fillText(w.s, x, y);
+    }
+    g.globalAlpha = 1;
+  }
 
   /** The slow: the circle waiting for a place, and the thought that is crossing it. */
   circle(v, I, alpha) {
