@@ -21,7 +21,14 @@ void main(){
   vec3 d = vD/-vD.y; vec2 g = uCam.xz + d.xz*uCam.y; float t = uTime, fl = uTide, px = fwidth(g.x) + 0.001;
   float inMap = step(0.0,g.x)*step(0.0,g.y)*step(g.x,uMap.x)*step(g.y,uMap.y);
   vec4 K = terr(g); float hi = (K.r - 0.5)*8.0, dry = (K.g - 0.5)*8.0, wet = (K.b - 0.5)*8.0, burn = smoothstep(0.18, 0.75, fl), dp = mix(dry, wet, burn);   // signed cells, inside > 0. wet = river with its fords under fire
-  vec4 fg = texture(uFog, g/uMap.xy); float vis = mix(0.75, fg.r, inMap);
+  vec4 fg = texture(uFog, g/uMap.xy); float vis = fg.r;
+#ifndef LITE
+  { vec2 e = 1.3/uMap.xy; vis = 0.2*(vis + texture(uFog, g/uMap.xy + e).r + texture(uFog, g/uMap.xy - e).r + texture(uFog, g/uMap.xy + vec2(e.x,-e.y)).r + texture(uFog, g/uMap.xy + vec2(-e.x,e.y)).r); }   // sight ends softly
+#endif
+  vis = mix(0.75, vis, inMap);
+#ifdef CITY
+  vis = 0.70 + 0.30*vis;
+#endif
   float wall = 0.0, wy = 0.0; if(hi < 0.0 && hi > -2.2) for(int i = 1; i <= 4; i++){ float k = float(i)*0.36, a = (terr(vec2(g.x, g.y - k)).r - 0.5)*8.0; if(a > 0.0 && wall < 0.5){ wall = 1.0; wy = k - min(a, 0.36); } }
   vec3 c = vec3(0.0);
   if(hi < 0.04 && wall < 0.5){
@@ -106,7 +113,7 @@ void main(){
 #ifdef CITY
     lit = mix(vec3(0.30,0.26,0.205), vec3(0.24,0.20,0.155), step(0.5, fract(length(g - uCity.xy)*0.8)))*(0.85 + 0.3*grime)*vec3(1.2,1.07,0.86);
     { vec2 w = g - uWheat.xy; float wr = length(w), ed = uWheat.z - wr; if(ed > -0.30){ float wind = texture(uGas, g*vec2(0.050,0.085) - t*vec2(0.055,0.018)).r, tuft = texture(uGas, g*0.95).b*0.6 + texture(uGas, g*2.3 + 0.3).b*0.5, rows = 0.5 + 0.5*sin((w.x*0.8 + w.y*0.6)*13.0 + (wind - 0.5)*7.0);     // the wheat, with the wind going over it
-      vec3 wh = mix(vec3(0.40,0.245,0.045), vec3(1.00,0.70,0.20), clamp(tuft*0.55 + smoothstep(0.35,0.75,wind)*0.55 + rows*0.16 - 0.12, 0.0, 1.0)); wh = mix(wh, vec3(0.36,0.29,0.19), max(1.0 - smoothstep(0.10, 0.16, abs(w.x*0.8 + w.y*0.6)), 1.0 - smoothstep(0.08, 0.14, abs(w.x*0.6 - w.y*0.8)))); wh *= 1.0 - 0.45*smoothstep(0.55, 0.0, ed)*step(0.0, dot(w, vec2(0.5,-0.5))); lit = mix(vec3(0.60,0.53,0.43), wh, smoothstep(-0.02, 0.03, ed)); } }
+      vec3 wh = mix(vec3(0.15,0.075,0.008), vec3(0.95,0.52,0.055), clamp(smoothstep(0.30,0.80,tuft)*0.50 + smoothstep(0.38,0.66,wind)*0.50 + rows*0.26 - 0.10, 0.0, 1.0)); wh = mix(wh, vec3(0.36,0.29,0.19), max(1.0 - smoothstep(0.10, 0.16, abs(w.x*0.8 + w.y*0.6)), 1.0 - smoothstep(0.08, 0.14, abs(w.x*0.6 - w.y*0.8)))); wh *= 1.0 - 0.45*smoothstep(0.55, 0.0, ed)*step(0.0, dot(w, vec2(0.5,-0.5))); lit = mix(vec3(0.60,0.53,0.43), wh, smoothstep(-0.02, 0.03, ed)); } }
 #endif
     c = mix(c, lit, smoothstep(-0.03, 0.03, hi)); }
   else if(wall > 0.5){ float k = wy/1.44; vec2 wq = vec2(g.x*9.0, wy*10.0), wf = fract(wq); float hh = hash21(floor(wq)), rib = smoothstep(0.40,0.5,abs(fract(g.x/1.5) - 0.5));
