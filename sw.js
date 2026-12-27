@@ -2,7 +2,7 @@
 // If the server is half way through a deploy, a checksum fails, the install is dropped and the old release keeps running whole.
 // The list is written by: node tools/build-sw.mjs   (run it as the last step before every deploy)
 /*BEGIN*/
-const VERSION = 'db76b77404', FILES = {
+const VERSION = '3ef0080aff', FILES = {
  "index.html": "72e0192287326e1b",
  "manifest.webmanifest": "7e486d6303d539f6",
  "css/app.css": "ae4e790fceaf795e",
@@ -18,8 +18,8 @@ const VERSION = 'db76b77404', FILES = {
  "js/audio/worker.js": "a9fdaaa3110a9062",
  "js/bot/index.js": "90ba5d857f9a553c",
  "js/bot/styles.js": "d88c35e0d10fef07",
- "js/i18n/en.js": "94a276b9765f8d4b",
- "js/i18n/zh.js": "ffd9c446e3589c86",
+ "js/i18n/en.js": "9e6dae5caf291e94",
+ "js/i18n/zh.js": "047e79a0fae59e04",
  "js/render/cast.js": "d5cf789328f3a4d6",
  "js/render/cinema.js": "3845b22c1db7a699",
  "js/render/demo.js": "fbabb04d0121ca6f",
@@ -67,8 +67,8 @@ const VERSION = 'db76b77404', FILES = {
  "js/story/m9.js": "8fca3bd555e9c9e7",
  "js/story/maps.js": "734316f66c2a49ef",
  "js/story/missions.js": "82536180c0362b6f",
- "js/story/text.en.js": "f33d16aaa2eb4f60",
- "js/story/text.zh.js": "86a7b2c622419977",
+ "js/story/text.en.js": "f76706878a976dab",
+ "js/story/text.zh.js": "3bf2560e5a5eb98c",
  "js/ui/alerts.js": "d58bbbf25309e0c3",
  "js/ui/backdrop.js": "ff08e818ca7d504b",
  "js/ui/dom.js": "ae4fc865f0e0f235",
@@ -96,7 +96,7 @@ const VERSION = 'db76b77404', FILES = {
  "js/ui/theme.js": "d53ddff8c9104805",
  "js/ui/tips.js": "3dcfcd7aa05ccf33",
  "js/ui/turning.js": "1958dcf062d1ab38",
- "js/ui/version.js": "9d7375ef920f603f",
+ "js/ui/version.js": "b1507491ae8124ff",
  "vendor/three.core.js": "f84ae785ebe5b5de",
  "vendor/three.module.js": "a8894a2da424bbce"
 };

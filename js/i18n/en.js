@@ -6,7 +6,7 @@ export default {
   setup: { title: 'Skirmish', me: 'You', foe: 'Opponent', level: 'Opponent skill', l1: 'Green', l2: 'Seasoned', l3: 'Expert', l1d: 'Slow, misses things', l2d: 'Picks its moments', l3d: 'Fast, goes for weak spots', start: 'Start', back: 'Back', same: 'No mirror matches' },
   faction: {
     ebb: { name: 'The Swell', line: 'Your voice rises and falls with the river. Leave your orders before it turns.', plays: 'Plays with time' },
-    wane: { name: 'Wheatport', line: 'You start full and only spend. A squad sent far will not hear you call it back.', plays: 'Plays with stock' },
+    wane: { name: 'The Sheaf', line: 'You start full and only spend. A squad sent far will not hear you call it back.', plays: 'Plays with stock' },
     chord: { name: 'The Reef', line: 'Inside the net, squads answer at once. Lose a strand and that whole side wavers.', plays: 'Plays with space' },
   },
   campaign: { title: 'Campaign', locked: 'Finish the one before', done: 'Done', start: 'Go', next: 'Next mission', empty: 'No missions yet.', skip: 'Skip', again: 'Replay' },
@@ -136,7 +136,7 @@ export default {
   },
   tip: { all: 'Drag once, everybody goes', strike: 'Fire borrowed from the giant. Lands where you point, 20 s later', scout: 'A small boat goes to look. It can be shot down', retreat: 'This squad falls back until it can hear you', slowmo: 'Slows time while the focus bar lasts', tideOrder: 'Stores one order. It runs when the river turns', build: 'New squads, upgrades, tech', flag: 'You are where the flag is. The nearest hear first', steady: 'Spends focus to keep this squad from breaking', beacon: 'A beacon at the edge brings lost squads back', army: 'Lumen goes to squads first', expand: 'Lumen goes to taps and beacons first', tech: 'Lumen goes to tech first', gates: 'From 8:00 the side with fewer gates loses core health. If even, the centre decides.', stance: 'Tap to change how they fight: Hold, Spar, Evade', f0: 'Your people\'s own move. Hold to read it',
   },
-  people: { ebb: 'The Swell: people under silk sails, awake at high fire, asleep at low.', wane: 'Wheatport: a human city around a wheat field. Afraid of the dark.', chord: 'The Reef: not human. Ten thousand towers, one thought.',
+  people: { ebb: 'The Swell: people under silk sails, awake at high fire, asleep at low.', wane: 'The Sheaf: the humans of Wheatport, a city around a wheat field. Afraid of the dark.', chord: 'The Reef: not human. Ten thousand towers, one thought.',
   },
   cause: { core: '{n} under their core\'s guns', alone: '{n} out of contact', many: '{n} outnumbered', counter: '{n} against their counter', strike: '{n} to a flare', worn: '{n} in an even fight',
   },

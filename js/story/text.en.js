@@ -112,7 +112,7 @@ export default { story: {
   },
   m4: {
     title: 'The Breach', when: 'Year five', line: 'A second hole, and the fire at the gate should thin out.',
-    open1: 'Wheatport and the Swell have signed a sheet of paper. It has one line on it: we take it down together.',
+    open1: 'The Sheaf and the Swell have signed a sheet of paper. It has one line on it: we take it down together.',
     open2: 'Every month a ship goes out to relieve Squad Six. None has got through the fire.',
     open3: 'Open a second hole and the fire at the gate should thin. Nadia\'s ship is waiting at the back.',
     patrol: 'That patrol goes back and forth. Twenty seconds each way, to the second.',
