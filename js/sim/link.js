@@ -1,7 +1,7 @@
 // Who can be reached and who sees what: link circles, Chord lines, couriers, reports, fog, sensors.
 import { LINK, LIGHT, SIGHT, LINE, UNITS, HEAT, SCOUT, MORALE, TECH, S, D } from './data.js';
 import { squadOf, structOf, emit, cellAt, highAt, isFlood, has, foe, sumHp, moraleHit, dist, d2, idiv, removeSquad } from './core.js';
-import { flagShip } from './light.js';
+import { flagShip, FLAG_R } from './light.js';
 import { segDist2 } from './fx.js';
 import { queueRebuild } from './economy.js';
 import { stateOf, moraleWord } from './squads.js';
@@ -117,8 +117,8 @@ export function updateLines(g) { // every 5 ticks: an enemy standing on a line s
 const parted = (g, ax, ay, bx, by) => { const b = g.map.bank; if (!b || !isFlood(g)) return false; const u = b[cellAt(g, ax, ay)], v = b[cellAt(g, bx, by)]; return u !== v && u > 0 && v > 0; };
 export function covered(g, p, x, y) {
   for (const s of g.structs) if (s.p === p && s.net && d2(s.x, s.y, x, y) <= s.lr * s.lr && !parted(g, s.x, s.y, x, y)) return true;
-  const f = flagShip(g, p); // the flag squad carries a small circle of its own
-  return !!f && !f.dead && d2(f.x, f.y, x, y) <= LIGHT.circle * LIGHT.circle && !parted(g, f.x, f.y, x, y);
+  const f = flagShip(g, p); // you are aboard: whoever is near you hears you, home net or not, river of fire or not
+  return !!f && !f.dead && d2(f.x, f.y, x, y) <= FLAG_R * FLAG_R;
 }
 // would a beacon at x, y be part of the net
 export function joins(g, p, x, y) {

@@ -13,6 +13,8 @@ export const calm = (...tags) => tags.map((tag) => ({ ai: { tag, mode: null } })
 export const hunt = (...tags) => tags.map((tag) => ({ ai: { tag, mode: 'hunt' } }));
 export const near = (tag, x, y, r) => ({ area: { tag, ...P(x, y), r: U(r) } });
 export const anyNear = (p, x, y, r) => ({ area: { p, ...P(x, y), r: U(r) } });
+// east of column x, wherever on the map (a circle so wide that its edge is a line)
+export const past = (tag, x) => ({ area: { tag, ...P(x + 200, 22), r: U(200) } });
 export const go = (tag, path, mode = 'attack') => ({ order: { tag, type: 'move', path: path.map(([x, y]) => P(x, y)), mode } });
 export const cast = (tag, x, y) => ({ order: { tag, type: 'ability', ...P(x, y) } });
 export const stance = (tag, s) => ({ order: { tag, type: 'stance', stance: s } });
@@ -31,11 +33,14 @@ export function book(id) {
   const triggers = []; let n = 0;
   const say = (who, key, o = {}) => ({ say: `story.${id}.${key}`, who: who || undefined, ...o });
   // T(name, condition, [actions]): fires once and then sets the flag _name, so later triggers can wait for done(name)
-  const T = (name, cond, acts, o = {}) => { triggers.push({ id: name, if: cond, do: [...acts, flag('_' + name)], ...o }); return done(name); };
+  // The watchdog, o.or: other ways into this beat, so that no road leads past the story. A condition (say, somebody is already beyond the place),
+  // or [beat, seconds]: that long after that beat this one comes anyway, for whatever its condition waits for is lost, stuck or was gone round.
+  const ways = (cond, or) => (or ? { any: [cond, ...or.map((w) => (Array.isArray(w) ? { all: [done(w[0]), { since: [w[0], sec(w[1])] }] } : w))] } : cond);
+  const T = (name, cond, acts, { or, ...o } = {}) => { triggers.push({ id: name, if: ways(cond, or), do: [...acts, flag('_' + name)], ...o }); return done(name); };
   // talk(name, condition, [[seconds, who, key, opts] | [seconds, action...]], ...): a scene; the pauses add up. done(name) is true after the last line
-  const talk = (name, cond, lines) => {
+  const talk = (name, cond, lines, { or } = {}) => {
     let t = 0, busy = 0; const start = `${name}~`;
-    T(start, cond, []);
+    T(start, cond, [], { or });
     lines.forEach(([wait, ...what], i) => {
       const acts = typeof what[0] === 'string' ? [say(what[0], what[1], what[2])] : what, line = acts.find((a) => a && a.say);
       t = line ? Math.max(t + wait, busy) : t + wait; if (line) busy = t + (line.ms ? line.ms / 1000 : secsOf(line.say));

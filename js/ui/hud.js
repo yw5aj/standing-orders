@@ -11,7 +11,7 @@ const FIC = { earlyTide: 'tide', fallBack: 'fallback', burnDown: 'burn', sacrifi
 
 export class Hud {
   constructor(app, root) {
-    this.app = app; this.root = root; root.className = ''; this.order = [null, null, null, null, null]; this.card = null; this.drawerOpen = false; this.dirty = true; this.last = 0; this.build();
+    this.app = app; this.root = root; root.className = ''; for (const k of Object.keys(root)) if (k.startsWith('_c')) delete root[k]; this.order = [null, null, null, null, null]; this.card = null; this.drawerOpen = false; this.dirty = true; this.last = 0; this.build();
   }
   get s() { return this.app.session; } get inp() { return this.app.input; }
   touch() { this.dirty = true; }
@@ -53,7 +53,7 @@ export class Hud {
     e.slow = h('button.slow', { type: 'button', on: { click: () => this.toggleSlow() } }, h('span.bar', null, e.fbar = h('i')), icon('slow', 20), h('span.lb', { text: t('hud.slow') }));
     e.tide = s.faction === 'ebb' ? btn('tideb', 'tide', 'hud.tideOrder', () => this.toggleTide()) : null;
     const O = s.game.options || {}; this.gate = { tech: O.tech !== false, buy: O.units5 !== false, strike: O.strike !== false }; if (!this.gate.strike) e.strike.style.visibility = 'hidden'; if (!this.gate.tech) this.laneB.tech.hidden = true; if (!this.gate.tech && !this.gate.buy) e.lanes.hidden = true;
-    e.build = btn('buildb', 'build', 'hud.build', () => this.toggleDrawer()); if (!this.gate.tech && !this.gate.buy) e.build.hidden = true;
+    e.build = btn('buildb', 'build', 'hud.build', () => this.toggleDrawer(undefined, 'squads')); if (!this.gate.tech && !this.gate.buy) e.build.hidden = true;
     e.flag = O.light === false ? null : h('button.flagb', { type: 'button', data: { g: 'abil', slot: 'flag', on: 1 } }, icon('flag', 20), h('span.lb', { text: t('hud.flag') })); if (e.flag) e.flag.setAttribute('aria-label', t('hud.flag'));
     e.bottom = h('div.bottom', null, e.build, e.lanes, e.slow, e.tide, e.flag); e.six = h('div.sixbox', { hidden: true });
     // a first mission shows only what it teaches; a mission can name its own set in `hud`, and bring more in with flags
@@ -108,7 +108,7 @@ export class Hud {
     if (e.tide) cls(e.tide, 'on', this.inp.tide);
     if (this.undoUntil && now > this.undoUntil) this.showUndo(null);
     if (this.toastUntil && now > this.toastUntil) { e.toast.hidden = true; this.toastUntil = 0; }
-    if (this.card && now > this.cardUntil) this.closeCard(); if (this.drawerOpen) this.drawDrawer(); this.mini(); this.timetable();
+    if (this.card && (now > this.cardUntil || this.cardOf && this.sig(this.cardOf) !== this.cardSig)) this.closeCard(); if (this.drawerOpen) this.drawDrawer(); this.mini(); this.timetable();
   }
   row(R, q, i) {
     const s = this.s, rs = q ? null : (this.resv || []).find(r => r.slot === i), dd = !q && !rs ? (this.dead || [])[i] : null, open = !q && !rs && this.gate.buy && !this.app.simple && this.off.has('build') === false; cls(R.row, 'none', !q); cls(R.row, 'off', !q && !rs && !dd && !open);
@@ -172,8 +172,8 @@ export class Hud {
   /** Lost squads and a place where one beacon reaches them: the button stands beside the squad, and on the alert. */
   beacon(now) {
     const e = this.e, s = this.s; if (now > (this.offerAt || 0)) { this.offerAt = now + 500; this.offer = this.app.quietScene || (s.cfg.mission && s.cfg.mission.peace) ? null : beaconOffer(s); const n = (s.data.ECON || {}).relay || 50, tx = this.noBuy ? t('hud.beaconFree') : t('hud.beacon', { n }); for (const b of [e.beaconA, e.beaconW]) txt(b.lastChild, tx); }
-    const o = this.offer, al = this.app.alerts.cur, onAlert = !!(o && al && al.key === 'linkLost'); if (e.beaconA.hidden === onAlert) e.beaconA.hidden = !onAlert; const b = o && this.app.overlay.badges.find(x => x.q.id === o.squad); let show = !!b && !onAlert && !this.inp.aim && !this.drawerOpen && !this.card;
-    if (show) { const { w, h: H } = this.app.size(), W = 112, L = this.app.lefty ? 178 : 158, Rr = this.app.lefty ? 158 : 190, x = b.x - W / 2, y = b.y + 52; if (b.x < 0 || b.x > w || b.y < 0 || b.y > H) show = false; else { const X = Math.max(L, Math.min(w - Rr - W, x)), Y = Math.max(104, Math.min(H - 118, y)); e.beaconW.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px)`; } }
+    const o = this.offer, al = this.app.alerts.cur, onAlert = !!(o && al && al.key === 'linkLost'); if (e.beaconA.hidden === onAlert) e.beaconA.hidden = !onAlert; const b = o && this.app.overlay.badges.find(x => x.q.id === o.squad); let show = !!b && !onAlert && !(this.app.storyUp() && this.plainHud) && !this.inp.aim && !this.drawerOpen && !this.card;
+    if (show) { const { w, h: H } = this.app.size(), W = 112, L = this.app.lefty ? 178 : 158, Rr = this.app.lefty ? 158 : 190, BB = this.app.overlay.badges.filter(o => o.x > 0 && o.x < w), hit = (X, Y) => BB.filter(o => o.x > X - 24 && o.x < X + W + 24 && o.y > Y - 22 && o.y < Y + 82).length, [x, y] = [[b.x - W / 2, b.y + 60], [b.x + 34, b.y - 14], [b.x - W - 34, b.y - 14], [b.x - W / 2, b.y - 96], [b.x - W / 2, b.y + 104]].map(([X, Y]) => [Math.max(L, Math.min(w - Rr - W, X)), Math.max(104, Math.min(H - 118, Y))]).sort((p, q) => hit(...p) - hit(...q))[0]; if (b.x < 0 || b.x > w || b.y < 0 || b.y > H) show = false; else { const X = Math.max(L, Math.min(w - Rr - W, x)), Y = Math.max(104, Math.min(H - 118, y)); e.beaconW.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px)`; } }
     if (!!o && !b && !onAlert) show = false; if (e.beaconW.hidden === show) e.beaconW.hidden = !show;
   }
   toast(s) { const e = this.e.toast; e.textContent = s; e.hidden = false; this.toastUntil = performance.now() + 1900; }
@@ -226,14 +226,17 @@ export class Hud {
 
   // ---------------------------------------------------------------- cards on the map
   openCard(pt, title, note, btns) {
-    const c = this.e.cardBox; c.textContent = ''; this.cardUntil = performance.now() + 7000; c.append(h('b', { text: title }), note ? h('p', { text: note }) : '', btns.length ? h('div.cb', null, btns.map(b => { const x = h('button.' + (b.main ? 'main' : 'sec'), { type: 'button' }, b.icon ? icon(b.icon, 20) : null, h('span', { text: b.text })); if (b.hold) this.holdable(x, b.go); else x.addEventListener('click', () => { this.closeCard(); b.go(); }); return x; })) : '');
+    const c = this.e.cardBox; c.textContent = ''; this.cardOf = null; this.cardUntil = performance.now() + 7000; c.append(h('b', { text: title }), note ? h('p', { text: note }) : '', btns.length ? h('div.cb', null, btns.map(b => { const x = h('button.' + (b.main ? 'main' : 'sec'), { type: 'button' }, b.icon ? icon(b.icon, 20) : null, h('span', { text: b.text })); if (b.hold) this.holdable(x, b.go); else x.addEventListener('click', () => { this.closeCard(); b.go(); }); return x; })) : '');
     c.hidden = false; this.card = true;
   }
   holdable(x, go) { x.classList.add('holdb'); let tm = 0; const stop = () => { clearTimeout(tm); x.classList.remove('holding'); }; x.addEventListener('pointerdown', () => { x.classList.add('holding'); tm = setTimeout(() => { this.closeCard(); go(); }, 700); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) x.addEventListener(ev, stop); }
   closeCard() { this.e.cardBox.hidden = true; this.card = null; }
   /** The next order puts every panel away. */
   onCommand(type) { if (['buy', 'upgrade', 'repair', 'disband', 'tech', 'priority', 'cancel', 'slowmo'].includes(type)) return; if (this.card) this.closeCard(); if (this.drawerOpen) this.toggleDrawer(false); }
-  structCard(k, pt) {
+  /** A card tells what is so now: when the thing changes hands or state, the card goes. */
+  sig(id) { const k = this.s.st(id); return k ? [k.owner, k.state, !!k.prog && k.owner >= 0, this.inp.sel].join() : ''; }
+  structCard(k, pt) { this.openStruct(k, pt); this.cardOf = k.id; this.cardSig = this.sig(k.id); }
+  openStruct(k, pt) {
     const s = this.s, mine = k.owner === s.me, foe = !mine && k.owner !== null && k.owner !== undefined && k.owner >= 0, btns = [], sel = this.inp.sel !== null ? s.squad(this.inp.sel) : null;
     const nm = k.kind === 'core' ? t('hud.core') : k.kind === 'gate' ? t('hud.gate') : k.kind === 'well' ? s.word('well') : k.kind === 'relay' ? t('struct.relay') : k.kind === 'tech' ? t('hud.tech') : t('struct.' + k.kind);
     if (k.kind === 'well' && !mine && !foe) { const c = { type: 'claim', well: k.id }; if (s.can(c).ok) btns.push({ text: `${t('hud.claim')} ${t('drawer.cost', { n: (s.data.ECON || {}).claim || 60 })}`, icon: 'well', main: true, go: () => this.inp.send(c, null, 'tap') }); }

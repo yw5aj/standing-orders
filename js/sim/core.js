@@ -106,7 +106,7 @@ export function spawnSquad(g, p, unit, level, x, y) {
     cargo: 0, miners: 0, inTr: 0, wait: 0, landCast: null, rooted: 0, sling: null,
     eng: false, tac: 'none', near: [], tgtS: 0, engX: x, engY: y, engT: 0, rest: 0, backT: 0, home: null, conT: 0,
     fired: -9999, hurt: -9999, scald: -9999, flank: 0, hits: [], md: 0, bestD: 0, bestT: 0, stall: 0,
-    refill: 0, tideOrder: null, dig: 0, dead: false, notify: 0, gone: false, ratio: 0, wire: 0,
+    refill: 0, tideOrder: null, dig: 0, stay: false, pace: 0, stung: -9999, dead: false, notify: 0, gone: false, ratio: 0, wire: 0,
     known: { x, y, tick: g.tick, n, hp: 0, state: 'idle', morale: 'ok', unc: 0 },
     sleep: 0, keep: 0, mute: false, ai: null, aiOff: null, ally: false, tow: null, pulled: 0, // stories, see actors.js
   };
@@ -140,7 +140,7 @@ export const structR = (s) => (STRUCT[s.kind] ? STRUCT[s.kind].r : 0);
 // ---- damage. Everything is collected first and applied at the end of the step, so both sides hit at once.
 export function hurtUnit(u, amount) { u.dmg += amount; }
 export function noteAttack(g, sq, from) { // remembers who hits from where, for flanking
-  sq.hurt = g.tick;
+  sq.hurt = g.tick; sq.stung = g.tick;                   // stung: by people, not by a building's guns
   let me = null;
   for (const h of sq.hits) if (h.s === from.id) me = h;
   if (!me) { if (sq.hits.length >= 4) sq.hits.shift(); me = { s: from.id, x: 0, y: 0, t: 0 }; sq.hits.push(me); }

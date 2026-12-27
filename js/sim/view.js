@@ -1,11 +1,11 @@
 // What one player may legally know. Bots, HUD and renderer see the match only through this.
-import { UNITS, ECON, LIGHT, FACTION_ABILITIES, STRIKE, TIDE, LEVEL, END, SCOUT, C, S } from './data.js';
+import { UNITS, ECON, FACTION_ABILITIES, STRIKE, STRUCT, TIDE, LEVEL, END, SCOUT, C, S } from './data.js';
 import { structOf, squadPower, cellAt, idiv, sumHp, unitHp, foe } from './core.js';
-import { stateOf, moraleWord } from './squads.js';
-import { capOf, powerOf, incomeOf, rebuildRate, wellRate, working, alive, reach, isLate, latePct } from './economy.js';
+import { stateOf, moraleWord, coreFire } from './squads.js';
+import { capOf, powerOf, incomeOf, rebuildList, rebuildRate, wellRate, working, alive, reach, isLate, latePct } from './economy.js';
 
 import { missionView } from './mission.js';
-import { courierView, flagView, ordersView, flagShip } from './light.js';
+import { FLAG_R, courierView, flagView, ordersView, flagShip } from './light.js';
 
 export const UNIT_FX = { slowed: 1, stunned: 2, shield: 4, rage: 8, burst: 16, fast: 32, rooted: 64 };
 const left = (at, t) => (at > t ? at - t : 0);
@@ -22,7 +22,7 @@ function me(g, pl) {
     id: p, player: p, faction: pl.faction, money: purse.army + purse.expand + purse.tech, income: incomeOf(g, p) / 100,
     cap: capOf(g, p), power: powerOf(g, p), priority: pl.priority, lanes: purse, purse, queue, troops: idiv(reach(g, p, 'army', 'buy'), 100), late: { on: isLate(g, p), pct: latePct(g, p), level: ECON.upgrade.map((v) => idiv(v * latePct(g, p), 100)) },
     training: pl.training.map((q) => ({ unit: q.unit, ticksLeft: left(q.at, t) })),
-    rebuild: pl.faction === 'chord' ? { rate: rebuildRate(g, p) / 100, list: pl.rebuild.map((q) => ({ unit: q.unit, level: q.level, n: q.n, need: q.need })) } : null,
+    rebuild: pl.faction === 'chord' ? { rate: rebuildRate(g, p) / 100, list: rebuildList(g, p) } : null,
     reserve: pl.faction === 'wane' ? left(ECON.waneReserveTime, t) : 0,
     focus: pl.focus, slow: pl.slow, ceasefire: pl.ceasefire, wellsConn: pl.wellsConn, rescued: g.rescued[p], relayAgain: pl.relayAgain.filter((q) => q.at > t).map((q) => ({ ...q })),
     abilities: FACTION_ABILITIES[pl.faction].map((F, i) => { const f = pl.fac[i], cd = left(f.at, t); return { id: F.id, ready: cd === 0 && (!F.charges || f.left > 0), cd, cdMax: F.cd, charges: F.charges ? f.left : undefined }; }),
@@ -33,7 +33,7 @@ function me(g, pl) {
     core: { id: core.id, hp: Math.max(0, core.hp), hpMax: core.hpMax, x: core.x, y: core.y },
   };
 }
-const order = (o) => (o ? { type: o.type, mode: o.type === 'burn' ? 'burn' : o.type === 'move' ? 'move' : 'attack', i: o.i || 0, path: o.path ? o.path.map((q) => ({ x: q.x, y: q.y })) : null, auto: !!o.auto, squad: o.t || undefined } : null);
+const order = (o) => (o ? { type: o.type, mode: o.type === 'burn' ? 'burn' : o.type === 'move' ? 'move' : 'attack', i: o.i || 0, path: o.path ? o.path.map((q) => ({ x: q.x, y: q.y })) : null, auto: !!o.auto, squad: o.t || undefined, group: o.group || 0, target: o.mark || 0 } : null);
 
 function ownSquad(g, s) {
   const t = g.tick, k = s.known, live = s.linked && !s.dead, full = unitHp(s.unit, s.level) * s.max;
@@ -69,6 +69,7 @@ function structView(g, s, m, own) { // m: the truth or what is remembered of it
     state: ruin ? 'burnt' : !done ? 'building' : (m.over || 0) > t ? 'overload' : stop ? 'stopped' : 'ok', done, prog: done ? 0 : m.prog, progMax: s.kind === 'tech' ? S(40) : s.kind === 'relay' ? ECON.relayTime : ECON.claimTime,
     miners: neutral ? 0 : m.miners || 0, timers: { stop, burn: ruin, over: left(m.over || 0, t), claim: 0, immune: own ? left(s.immune, t) : 0 }, seen: own ? t : m.tick, r: own ? s.lr : 0, linked: own ? s.net : false,
   };
+  if (s.kind === 'core') { const d = coreFire(m.hp, m.hpMax); o.fire = { r: STRUCT.core.range, dmg: d, dps: idiv(d * 20, STRUCT.core.cd) }; }
   if (own && s.kind === 'well') o.rate = working(g, s) ? wellRate(g, s) / 100 : 0;
   if (own && s.kind === 'tech') o.tech = s.tech;
   if (own && s.temp) o.squad = s.temp;
@@ -124,7 +125,7 @@ export function view(g, p) {
   }
   for (const s of g.structs) if (s.over > t && (s.p === p || seen(s.x, s.y))) { const F = FACTION_ABILITIES.chord[1]; zones.push({ id: 700000 + s.id, kind: 'overload', owner: s.p, mine: s.p === p, x: s.x, y: s.y, r: F.range, t0: s.over - F.time, at: s.over - F.time, t1: s.over }); }
   for (const e of g.events) if (e._mask & (1 << p)) { const { _mask, ...q } = e; events.push(q); }
-  const fs = flagShip(g, p); if (fs) links.push({ x: fs.x, y: fs.y, r: LIGHT.circle, owner: p, id: 0, flag: true, squad: fs.id });
+  const fs = flagShip(g, p); if (fs) links.push({ x: fs.x, y: fs.y, r: FLAG_R, owner: p, id: 0, flag: true, squad: fs.id });
   const sc = pl.scout, T = g.tide;
   const v = {
     tick: t, me: me(g, pl), players: g.players.map((q) => ({ faction: q.faction, team: q.team, ceasefire: q.ceasefire })),

@@ -198,3 +198,5 @@ html[lang=en] .cards .say{line-height:1.42;font-size:clamp(19px,5.3vh,28px)}
 .drawer .queue{position:absolute;left:0;bottom:100%;padding:5px 0;background:none}
 .gn{color:var(--lumen)}.facts .why i{background:var(--bad)}
 .pressfree .press{left:auto;right:206px;margin:0;bottom:66px;width:112px;height:112px}.pressfree .press .in b{font-size:15px}.lefty .pressfree .press{right:auto;left:206px}
+.tab{min-width:44px}.tight .tab{padding:0 9px}
+.scene .radio,.pressing .radio{width:fit-content;background:rgba(8,7,10,.66);padding:7px 18px 8px}

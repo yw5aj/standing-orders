@@ -1,6 +1,6 @@
 // m7 Tying the Rope. Carry sleepers home across three lanes of fire; decide when to stop going back for more.
 import { MAPS } from './maps.js';
-import { book, at, near, anyNear, go, dead, flag, done, not, P, sec, ground, timer } from './kit.js';
+import { book, at, near, anyNear, go, dead, flag, done, not, P, sec, ground, timer, show } from './kit.js';
 const { triggers, say, T, talk, nag, after, cards } = book('m7');
 const S = ['s1', 's2', 's3'], home = (t) => near(t, 9, 23, 9), pair = [[0, 1], [0, 2], [1, 2]];
 
@@ -9,11 +9,11 @@ talk('start', { at: 20 }, [[0.1, 'ting', 'other'], [3.5, 'ting', 'cross'], [3.5,
 const order = (tag, type, o) => ({ order: { tag, type, ...o } }), empty = not({ flag: 'full' });
 S.forEach((t, i) => {
   const [x, y] = [[32, 34], [53, 11], [75, 34]][i];
-  triggers.push({ id: 'take' + i, if: { all: [{ at: 40 }, empty, { asleep: t }, near('ting', x, y, 4), { idle: 'ting' }] }, repeat: 40, delay: 20, do: order(t, 'pickup', { transportTag: 'ting' }) });
+  triggers.push({ id: 'take' + i, if: { all: [{ at: 40 }, empty, { asleep: t }, near('ting', x, y, 4), { idle: 'ting' }] }, repeat: 40, do: order(t, 'pickup', { transportTag: 'ting' }) });
   triggers.push({ id: 'on' + i, if: { event: { type: 'boarded', tag: t } }, repeat: 1, do: [flag('full'), flag('got' + i), flag('free', 0)] }, { id: 'off' + i, if: { event: { type: 'unloaded', tag: t } }, repeat: 1, do: [flag('full', 0), flag('free'), (q) => (q.near(t, 9 * 256, 23 * 256, 9 * 256) ? {} : flag('got' + i, 0))] });
 });
-triggers.push({ id: 'free', do: flag('free') }, { id: 'set', if: { all: [{ flag: 'full' }, near('ting', 9, 23, 5)] }, repeat: 60, do: order('ting', 'land', P(9, 23)) });
-triggers.push({ id: 'takeP', if: { all: [done('tower'), empty, near('ting', 14, 30, 3.5), { idle: 'ting' }] }, repeat: 40, delay: 20, do: order('plug', 'pickup', { transportTag: 'ting', home: false }) });
+triggers.push({ id: 'free', do: flag('free') }, { id: 'set', if: { all: [{ flag: 'full' }, not({ flag: 'gotP' }), near('ting', 9, 23, 5)] }, repeat: 60, do: order('ting', 'land', P(9, 23)) });
+triggers.push({ id: 'takeP', if: { all: [done('tower'), empty, near('ting', 14, 30, 3.5), { idle: 'ting' }] }, repeat: 40, do: order('plug', 'pickup', { transportTag: 'ting', home: false }) });
 triggers.push({ id: 'onP', if: { event: { type: 'boarded', tag: 'plug' } }, repeat: 1, do: [flag('full'), flag('gotP')] }, { id: 'offP', if: { event: { type: 'unloaded', tag: 'plug' } }, repeat: 1, do: [flag('full', 0), flag('gotP', 0)] });
 triggers.push({ id: 'setP', if: { all: [{ flag: 'gotP' }, near('ting', 57, 23, 3)] }, repeat: 60, do: order('ting', 'land', P(57, 23)) });
 triggers.push({ id: 'mend', if: { at: 40 }, repeat: 40, do: { heal: { tag: 'ting', pct: 3 } } });
@@ -43,6 +43,10 @@ talk('come', done('down'), [
   [5, say('harrow', 'dont'), { spawn: [at(1, 'tinder', 70, 12, { tag: 'x4', n: 6 })] }, go('x4', [[57, 22]])],
   [14, { spawn: [at(1, 'tinder', 70, 36, { tag: 'x5', n: 6 }), at(1, 'thrower', 56, 40, { tag: 'x6', n: 3 })] }, go('x5', [[57, 24]]), go('x6', [[57, 26]])],
 ]);
+// one party for the tower, one for the rope at home; whoever took everybody along has nobody there
+after('rope', done('down'), 9, [show(28, 30, 9, 16), { spawn: [at(1, 'tinder', 34, 36, { tag: 'x7', n: 9, level: 2 })] }, go('x7', [[24, 38], [12, 36], [9, 23]], 'move')]);
+after('cut', { all: [done('rope'), near('x7', 9, 23, 6), not(anyNear(0, 9, 23, 9))] }, 6, []);
+T('lostRope', { all: [done('cut'), near('x7', 9, 23, 8), not(anyNear(0, 9, 23, 9))] }, [{ win: 1, reason: 'cut' }]);
 T('shut', { timer: 'root' }, [{ timerOff: 'root' }, { goal: 'plug' }, say('reef', 'takes')]);
 talk('end', done('shut'), [[4, ground(0, [62, 1, 68, 44]), say('ting', 'narrow', { ...P(65, 23), look: true })], [4, 'ting', 'oneLeft'], [4.5, (q) => ({ win: 0, reason: q.flags._all ? 'three' : 'two' })]]);
 

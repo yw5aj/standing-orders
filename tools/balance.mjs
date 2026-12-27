@@ -34,7 +34,7 @@ export function playGame(job) {
   if (w >= 0) for (let i = 3; i < lead.length; i++) if (lead[i][w] < lead[i][1 - w] * 0.65) behind = 1;
   return { job, winner: w, reason: g.result ? g.result.reason : 'time', tick: g.tick, styles: bots.map((b) => b.style), used, bought, cmds, rej, dead, deadOut, behind, lead, trace, stats: g.players.map((q) => q.stats), army: lead.length ? lead[lead.length - 1].slice(0, 2) : [0, 0] };
 }
-if (!isMainThread) { parentPort.on('message', async (j) => { if (!j) process.exit(0); for (const q of j.p) await load(q.src); parentPort.postMessage(playGame(j)); }); }
+if (!isMainThread) { parentPort.on('message', async (j) => { if (!j) process.exit(0); for (const q of j.p) await load(q.src); let r; try { r = playGame(j); } catch (e) { r = { crash: String(e.stack).slice(0, 600), job: j }; } parentPort.postMessage(r); }); }
 
 export async function run(jobs, workers = 1, onDone = null) {
   const res = new Array(jobs.length); let k = 0, left = jobs.length;
@@ -81,7 +81,9 @@ if (isMainThread && process.argv[1] && process.argv[1].endsWith('balance.mjs')) 
   if (mode === 'level') for (let i = 0; i < n; i++) for (const [a, b] of [[3, 2], [2, 1]]) for (const [x, y] of pairs) add({ f: i & 2 ? y : x, level: a }, { f: i & 2 ? x : y, level: b }, i);
   if (mode === 'vs') for (let i = 0; i < n; i++) for (const a of ['ebb', 'wane', 'chord']) for (const b of [a]) add({ f: a, level, now: 1 }, { f: b, level, src: arg('old') }, i);
   if (mode === 'off') for (let i = 0; i < n; i++) for (const w of arg('what', '').split(',')) for (const f of ['ebb', 'wane', 'chord']) if (!arg('f') || arg('f') === f) for (const e of ['ebb', 'wane', 'chord']) if (e !== f) add({ f, level, off: [w] }, { f: e, level }, i);
-  const t0 = Date.now(); const res = await run(jobs, +arg('workers', 1));
+  const t0 = Date.now(); let k = 0; const every = +arg('part', 0), done = [];
+  const all = await run(jobs, +arg('workers', 1), (r) => { if (!r.crash) done.push(r); if (every && ++k % every === 0) { console.log(`--- ${k} of ${jobs.length}`); report(done); } }), res = all.filter((r) => !r.crash);
+  for (const r of all) if (r.crash) console.log('CRASH', JSON.stringify(r.job), r.crash);
   if (mode === 'nasty') { const m = rate(res, (r, p) => (r.job.p[p].nasty ? r.styles[p] : null)), k2 = rate(res, (r, p) => (r.job.p[p].nasty ? r.styles[p] + '/' + r.job.p[p].f : null)); console.log('one-trick bot      win rate   by faction'); for (const k of nas) if (m[k]) console.log(k.padEnd(14), pct(m[k].w, m[k].n), '%  (', m[k].n, ')', ['ebb', 'wane', 'chord'].map((f) => f + ' ' + pct(k2[k + '/' + f].w, k2[k + '/' + f].n)).join('  ')); }
   else if (mode === 'styles') { const m = rate(res, (r, p) => r.job.p[p].f + '/' + r.styles[p] + ' > ' + r.job.p[1 - p].f + '/' + r.styles[1 - p]); for (const k of Object.keys(m).sort()) console.log(k.padEnd(28), pct(m[k].w, m[k].n), '%', m[k].n); report(res); }
   else if (mode === 'level') { const m = rate(res, (r, p) => 'L' + r.job.p[p].level + ' v L' + r.job.p[1 - p].level); for (const k in m) console.log(k, pct(m[k].w, m[k].n), '%', m[k].n); }

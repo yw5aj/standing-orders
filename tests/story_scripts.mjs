@@ -65,7 +65,7 @@ export const scripts = {
     win: (pace) => every(1.5, (a) => {
       const f = a.flag; if (f('reached')) return [];
       // the others go first, the flagship keeps a few cells behind them
-      const on = (x, y, r = 2.5) => { const front = ['tower', 'sail', 'ada'].filter((t) => a.sq(t) && !a.sq(t).ally); return [...front.map((t, k) => to(a, t, x - k * 2, y - 1 + k, r)), to(a, 'you', front.length ? x - 7 : x, y, r)]; };
+      const on = (x, y, r = 2.5) => { const front = ['tower', 'sail', 'ada'].filter((t) => a.sq(t) && !a.sq(t).ally && !(t === 'tower' && f('_parted') && !f('_across'))); return [...front.map((t, k) => to(a, t, x - k * 2, y - 1 + k, r)), to(a, 'you', front.length ? x - 7 : x, y, r)]; };
       const use = [hit(a, 'ada'), hit(a, 'you', 3)].filter(Boolean); if (use.length) return use;
       if (!f('_first')) return on(29, 31); if (!f('open')) return on(43, 31); if (!f('_crest')) return on(60, 32); if (!f('_last')) return on(77, 30); if (!f('_way')) return on(94, 30);
       return [to(a, 'you', 100, 27, 1)];

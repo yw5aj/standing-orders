@@ -200,6 +200,12 @@ export function rebuildRate(g, p) {
   if (has(g, p, 'quickQueue')) r = idiv(r * TECH.fx.quickQueue.rate, 100);
   return r;
 }
+// lost squads on their way back, first come first served: ticksLeft = when each will stand at the core if nothing changes
+export function rebuildList(g, p) {
+  const pl = g.players[p], rate = Math.max(1, rebuildRate(g, p)); let need = -pl.queueAcc;
+  for (const sq of g.squads) if (sq.p === p && !sq.ai && !sq.dead && sq.linked && !sq.inTr && sq.units.length < sq.max && covered(g, p, sq.x, sq.y)) need += (sq.max - sq.units.length) * memberCost(sq.unit, sq.level);
+  return pl.rebuild.map((q) => { need += (q.need - q.n) * memberCost(q.unit, q.level); return { unit: q.unit, level: q.level, n: q.n, need: q.need, ticksLeft: Math.max(20, idiv(Math.max(0, need) + rate - 1, rate) * 20 - (g.tick % 20)) }; });
+}
 function rebuild(g, pl) {
   const p = pl.i;
   let work = null, whole = null;

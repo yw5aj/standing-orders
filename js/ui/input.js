@@ -121,7 +121,9 @@ export class Input {
     if (a.kind === 'squad') {
       const q = s.squad(a.squad); if (!q) return this.abort();
       a.onto = !this.group && over && over.squad !== undefined && over.squad !== a.squad ? over.squad : null; a.cancel = !!(over && over.home) && a.onto === null;
-      const over2 = !this.group && a.onto === null && !over && !mini && this.badgeAt(a.pt, b => s.own(b) && b.id !== a.squad && (b.asleep || this.transportFor(q, b)), 32), to = a.onto !== null ? s.squad(a.onto) : over2 ? over2.q : null; a.tow = null; a.load = null;
+      // sleepers and the like: near is near enough, on the ground and on the small map
+      const can2 = b => s.own(b) && b.id !== a.squad && b.asleep && (this.transportFor(q, b) || s.can({ type: 'tow', squad: q.id, target: b.id }).ok), nearBy = !this.group && a.onto === null && (!over || mini) ? s.view.squads.filter(can2).map(b => ({ q: b, d: Math.hypot((b.lastSeen || b).x - a.world.x, (b.lastSeen || b).y - a.world.y) })).filter(o => o.d < (mini ? 5 : 3.5) * C).sort((x, y) => x.d - y.d)[0] : null;
+      const over2 = nearBy || !this.group && a.onto === null && !over && !mini && this.badgeAt(a.pt, b => s.own(b) && b.id !== a.squad && (b.asleep || this.transportFor(q, b)), 32), to = a.onto !== null ? s.squad(a.onto) : over2 ? over2.q : null; a.tow = null; a.load = null;
       if (to) { const T = this.transportFor(q, to), tow = !T && to.asleep && s.can({ type: 'tow', squad: q.id, target: to.id }).ok; a.cancel = !T && !tow; a.load = T; a.tow = tow ? { squad: q.id, target: to.id } : null; a.route = null; if (over2) a.world = { x: to.x, y: to.y }; a.text = T ? t('hud.load') : tow ? t('hud.tow') : t('hud.cancel'); return; }
       const prop = !over && !mini && s.view.mission && (s.view.mission.props || []).find(k => !k.by && dist(a.pt, r.worldToScreen(k.x, k.y)) < 40); if (prop && s.can({ type: 'tow', squad: q.id, prop: prop.id }).ok) { a.tow = { squad: q.id, prop: prop.id }; a.route = null; a.world = { x: prop.x, y: prop.y }; a.text = t('hud.tow'); return; }
       const src = { x: q.linked || !q.lastSeen ? q.x : q.lastSeen.x, y: q.linked || !q.lastSeen ? q.y : q.lastSeen.y };
