@@ -9,6 +9,7 @@ button.on{background:#6b2f1c;border-color:#ff9a5c}label{display:flex;gap:10px;al
 #s{position:fixed;left:0;right:0;bottom:0;background:#160d0f;padding:8px 16px;font-size:13px;color:#c9b5aa}details summary{min-height:44px;display:flex;align-items:center;color:#c9b5aa;cursor:pointer}
 </style></head><body>
 <h1>听音台 <small>Audio bench</small></h1><p>点一下就响。第一次点要等一两秒。 Tap to listen; the first tap takes a second or two.</p>
+<h2>界面 Interface</h2><div class="r" id="ui"></div>
 <h2>音乐 Music</h2><div class="r" id="scenes"></div>
 <h2>局势 Mood</h2><div class="r" id="moods"></div>
 <label>第几分钟 Minute<input type="range" id="min" min="0" max="10" step="0.25" value="0"><output id="mo">0:00</output></label>
@@ -55,6 +56,8 @@ btn('acts', '断联，5 秒后接回 Lost, then back', async () => { need('wane'
 btn('acts', '耀斑，20 秒 Flare, 20 s', async () => { need('wane'); await ready(); const t0 = tick; fire({ type: 'strikeCalled', at: t0 + 400 }); while (tick < t0 + 400) await wait(0.02); fire({ type: 'strikeLand', owner: 0, x: cam.x, y: cam.y }); });
 btn('acts', '一场混战 A brawl', async () => { need('wane'); await ready(); for (let i = 0; i < 70; i++) { fire({ type: 'shot', kind: ['slinger', 'thrower', 'arbalest', 'warden', 'ferry', 'tinder'][i % 6], x: cam.x + (Math.random() - .5) * 8000, y: cam.y + (Math.random() - .5) * 3000 }, { type: 'hit', x: cam.x, y: cam.y }); await wait(0.09); } });
 btn('acts', '漩涡 Eddy', async () => { need('ebb'); await ready(); fire({ type: 'abilityCast', ability: 'vortex', x: cam.x, y: cam.y }); });
+for (const [t, n] of [['点 Tap', 'tap'], ['选中 Select', 'select'], ['下令 Order', 'order'], ['确认、购买 Confirm, buy', 'confirm'], ['撤回 Pull back', 'back'], ['不行 Refused', 'deny'], ['打开 Open', 'open'], ['关上 Close', 'close'], ['慢下来 Slow on', 'focusOn'], ['恢复 Slow off', 'focusOff']]) btn('ui', t, async () => { for (let i = 0; i < 60 && !a.bank.has('s/ui.' + n); i++) await wait(0.05); a.ui(n); });
+btn('ui', '连着听一遍 All in turn', async () => { for (let i = 0; i < 60 && !a.bank.has('s/ui.focusOff'); i++) await wait(0.05); for (const n of ['tap', 'tap', 'tap', 'select', 'order', 'confirm', 'back', 'deny', 'open', 'close', 'focusOn', 'focusOff']) { a.ui(n); await wait(n === 'tap' ? 0.25 : 0.9); } });
 for (const n of Object.keys(effects.VARIANTS)) btn('fx', n, async () => { if (!a.play(n)) { for (let i = 0; i < 40 && !a.play(n); i++) await wait(0.05); } });
 setInterval(() => { const m = tick / 1200; $('mo').textContent = `${m | 0}:${String((tick / 20 | 0) % 60).padStart(2, '0')}`; if (a) { const r = a.ready; $('s').textContent = `已合成 ${r.bank}，排队 ${r.waiting}，用时 ${(r.cpu / 1000).toFixed(1)} 秒 · ${r.set || '—'} ${r.state} · ${[...Object.entries(r.stems).filter(x => x[1] !== null).map(x => x[0]), ...r.pieces].join(' + ')}${r.hushed ? ' · 音乐让开' : ''}`; } }, 300);
 </script></body></html>

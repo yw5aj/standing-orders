@@ -3,18 +3,25 @@
 // The Reef is living wire (twangs, snaps, ringing).
 const V = (n, f) => Array.from({ length: n }, (_, i) => f(i)); // small variations of one sound
 
+// The interface's parts. knock: 60-140 Hz for headphones, 450-760 Hz for a phone, whose speaker plays nothing below about 300.
+const knock = (k, t, g, d, size = 1) => { k.tone(t, { f: 138 * size, f2: 68 * size, slide: 0.05, a: 0.0015, d: d * 1.5, g: 0.2 * g, send: 0.1 }); k.tone(t, { type: 'triangle', f: 760 * size, f2: 450 * size, slide: 0.022, a: 0.001, d, g: 0.42 * g, lp: 1900, send: 0.3 }); k.noise(t, { f: 1000 * size, a: 0.0008, d: 0.014, g: 0.3 * g, q: 0.9, send: 0.3 }); };
+// glass: two partials 9 cents apart, and one at 2.76 times (a bar, not a string) that dies three times sooner
+const glass = (k, t, f, { f2 = 0, a = 0.003, d, g, lp = 0, lp2 = 0, slide = 0, send = 0.35 }) => { const o = { a, lp, lp2, slide, send }; k.tone(t, { ...o, f, f2, d, g: g * 0.6, det: -4 }); k.tone(t, { ...o, f, f2, d: d * 0.85, g: g * 0.5, det: 5 }); k.tone(t, { ...o, f: f * 2.76, f2: f2 * 2.76, d: d * 0.35, g: g * 0.2 }); };
+const air = (k, t, f, f2, d, g, send = 0.3, a = 0.002) => k.noise(t, { colour: 'pink', f, f2, a, d, g, q: 0.8, send });
+
 const fx = {
-  // --- interface: short, soft, mid-range
-  'ui.tap': { len: 0.09, wet: 0, make: k => { k.tone(0, { f: 1175, f2: 880, d: 0.05, g: 0.4 }); k.noise(0, { f: 2400, d: 0.012, g: 0.3, q: 1.5 }); } },
-  'ui.select': { len: 0.16, wet: 0.1, make: k => { k.tone(0, { f: 880, d: 0.1, g: 0.4 }); k.tone(0.035, { f: 1175, d: 0.1, g: 0.3 }); } },
-  'ui.order': { len: 0.24, wet: 0.15, make: k => { k.tone(0, { f: 587, d: 0.09, g: 0.42 }); k.tone(0.06, { f: 880, d: 0.15, g: 0.42 }); k.noise(0, { f: 1800, d: 0.02, g: 0.3 }); } }, // 1-5, the hail
-  'ui.confirm': { len: 0.4, wet: 0.2, make: k => { k.modal(0, 74, 0.3, 0.8, { kind: 'drop' }); k.modal(0.09, 81, 0.3, 0.8, { kind: 'drop' }); } },
-  'ui.back': { len: 0.26, wet: 0.15, make: k => { k.tone(0, { f: 880, d: 0.09, g: 0.42 }); k.tone(0.06, { f: 587, d: 0.17, g: 0.42 }); k.noise(0, { f: 1300, d: 0.02, g: 0.3 }); } }, // 5-1, the order turned round
-  'ui.deny': { len: 0.22, wet: 0, make: k => { k.tone(0, { type: 'triangle', f: 440, f2: 392, d: 0.07, g: 0.5, sat: 2.5 }); k.tone(0.085, { type: 'triangle', f: 392, f2: 330, d: 0.11, g: 0.5, sat: 2.5 }); } },
-  'ui.open': { len: 0.22, wet: 0.15, make: k => { k.noise(0, { colour: 'pink', f: 500, f2: 1500, a: 0.06, d: 0.12, g: 0.5 }); k.tone(0.03, { f: 587, f2: 784, a: 0.03, d: 0.12, g: 0.14 }); } },
-  'ui.close': { len: 0.2, wet: 0.15, make: k => { k.noise(0, { colour: 'pink', f: 1400, f2: 450, a: 0.02, d: 0.14, g: 0.5 }); k.tone(0, { f: 784, f2: 587, a: 0.01, d: 0.12, g: 0.14 }); } },
-  'ui.focusOn': { len: 0.7, wet: 0.3, make: k => { k.tone(0, { type: 'triangle', f: 880, f2: 220, a: 0.02, d: 0.55, g: 0.4, lp: 1800, lp2: 500 }); k.noise(0, { colour: 'pink', f: 1600, f2: 350, a: 0.05, d: 0.5, g: 0.35 }); } },
-  'ui.focusOff': { len: 0.4, wet: 0.2, make: k => { k.tone(0, { type: 'triangle', f: 294, f2: 880, a: 0.08, d: 0.25, g: 0.4, lp: 700, lp2: 2200 }); } },
+  // --- interface: the console of an old warship. Every sound is made of the same four things: a relay that knocks in the hull, one glassy
+  // partial pair that beats slowly, a breath of static, the room behind it. They differ in shape: what comes first, and which way it moves.
+  'ui.tap': { len: 0.085, wet: 0, make: k => { knock(k, 0, 0.8, 0.045); glass(k, 0, 587, { d: 0.05, g: 0.13 }); } }, // the contact alone
+  'ui.select': { len: 0.34, fade: 0.15, space: 'deep', wet: 0.45, make: k => { knock(k, 0, 0.75, 0.06); glass(k, 0.004, 440, { f2: 466, d: 0.22, g: 0.26, slide: 0.12 }); air(k, 0, 1100, 1700, 0.07, 0.16); } }, // a lamp comes up
+  'ui.order': { len: 0.62, fade: 0.3, space: 'deep', wet: 0.7, make: k => { knock(k, 0, 0.9, 0.06); glass(k, 0.006, 784, { f2: 698, d: 0.5, g: 0.34, slide: 0.36, lp: 5200, lp2: 620, send: 0.4 }); air(k, 0.004, 3200, 700, 0.3, 0.26, 0.4); } }, // contact, then it leaves: lower, duller, farther
+  'ui.confirm': { len: 0.55, fade: 0.25, space: 'deep', wet: 0.5, make: k => { knock(k, 0, 0.6, 0.05); knock(k, 0.085, 0.95, 0.09, 0.9); glass(k, 0.088, 392, { d: 0.36, g: 0.3 }); air(k, 0.085, 1300, 800, 0.1, 0.18); } }, // pulls in, latches, holds
+  'ui.back': { len: 0.52, fade: 0.16, space: 'deep', wet: 0.5, make: k => { knock(k, 0, 0.45, 0.04, 1.15); glass(k, 0, 698, { f2: 784, a: 0.2, d: 0.09, g: 0.34, lp: 700, lp2: 4200, slide: 0.22, send: 0.4 }); air(k, 0, 700, 2600, 0.06, 0.24, 0.3, 0.2); knock(k, 0.215, 0.9, 0.08, 0.85); } }, // the order turned round: it comes nearer and lands
+  'ui.deny': { len: 0.26, fade: 0.05, wet: 0.12, make: k => { for (const [t, g] of [[0, 0.8], [0.1, 1]]) { knock(k, t, g, 0.06, 0.8); k.tone(t, { type: 'triangle', f: 440, f2: 415, a: 0.003, d: 0.08, g: 0.3 * g, sat: 2, lp: 1500 }); k.tone(t, { type: 'triangle', f: 466, f2: 440, a: 0.003, d: 0.08, g: 0.26 * g, lp: 1500 }); } } }, // the relay drops out, twice; no glass, no air
+  'ui.open': { len: 0.42, fade: 0.18, space: 'deep', wet: 0.4, make: k => { knock(k, 0, 0.7, 0.05); air(k, 0, 480, 1900, 0.16, 0.6, 0.3, 0.07); glass(k, 0.01, 440, { f2: 587, a: 0.05, d: 0.2, g: 0.13, slide: 0.16 }); } }, // a seal lets go, air moves in
+  'ui.close': { len: 0.36, fade: 0.14, space: 'deep', wet: 0.35, make: k => { knock(k, 0, 0.3, 0.03, 1.2); air(k, 0, 1700, 450, 0.13, 0.6, 0.2, 0.01); glass(k, 0, 587, { f2: 440, a: 0.004, d: 0.13, g: 0.12, slide: 0.12 }); knock(k, 0.115, 0.85, 0.07, 0.85); } }, // and shuts
+  'ui.focusOn': { len: 0.85, fade: 0.35, space: 'deep', wet: 0.6, make: k => { knock(k, 0, 0.8, 0.12, 0.8); glass(k, 0, 587, { f2: 294, a: 0.012, d: 0.65, g: 0.36, lp: 3600, lp2: 500, slide: 0.45, send: 0.15 }); air(k, 0, 1800, 380, 0.5, 0.4, 0.4, 0.03); } }, // time thickens
+  'ui.focusOff': { len: 0.55, fade: 0.2, space: 'deep', wet: 0.45, make: k => { knock(k, 0, 0.4, 0.05); glass(k, 0, 294, { f2: 587, a: 0.09, d: 0.3, g: 0.36, lp: 700, lp2: 3800, slide: 0.24, send: 0.3 }); air(k, 0, 420, 2000, 0.15, 0.35, 0.3, 0.12); } }, // and runs again
 };
 
 // --- weapons -------------------------------------------------------------

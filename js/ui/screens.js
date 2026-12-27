@@ -120,7 +120,7 @@ export class Screens {
 function chart(c, R) {
   const W = c.clientWidth, H = c.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (!W) return; c.width = W * d; c.height = H * d; const g = c.getContext('2d'); g.scale(d, d); const S = R.samples; if (S.length < 2) return;
   const end = S[S.length - 1].tick, top = Math.max(300, ...S.map(s => Math.max(s.a, s.b))) * 1.12, X = k => 4 + k / end * (W - 52), Y = v => H - 24 - v / top * (H - 44);
-  g.fillStyle = '#17141a'; g.fillRect(0, 0, W, H - 22); g.font = `12px ${FONT}`; g.textAlign = 'center'; for (let m = 60; m * 20 < end; m += end > 8000 ? 120 : 60) { g.fillStyle = 'rgba(168,159,155,.25)'; g.fillRect(X(m * 20), 0, 1, H - 22); g.fillStyle = COL.dim; if (X(m * 20) < W - 16) g.fillText(mmss(m), X(m * 20), H - 7); }
+  g.fillStyle = '#111722'; g.fillRect(0, 0, W, H - 22); g.font = `12px ${FONT}`; g.textAlign = 'center'; for (let m = 60; m * 20 < end; m += end > 8000 ? 120 : 60) { g.fillStyle = 'rgba(168,159,155,.25)'; g.fillRect(X(m * 20), 0, 1, H - 22); g.fillStyle = COL.dim; if (X(m * 20) < W - 16) g.fillText(mmss(m), X(m * 20), H - 7); }
   const line = k => { g.beginPath(); S.forEach((s, i) => (i ? g.lineTo(X(s.tick), Y(s[k])) : g.moveTo(X(s.tick), Y(s[k])))); }; g.lineJoin = 'round';
   // yours: filled, thick, named at its end. Theirs: thin and broken.
   line('a'); g.lineTo(X(end), H - 22); g.lineTo(X(S[0].tick), H - 22); g.closePath(); g.globalAlpha = 0.16; g.fillStyle = FCOL[R.me]; g.fill(); g.globalAlpha = 1; line('b'); g.setLineDash([5, 5]); g.strokeStyle = FCOL[R.foe]; g.lineWidth = 1.8; g.stroke(); g.setLineDash([]); line('a'); g.strokeStyle = FCOL[R.me]; g.lineWidth = 4; g.stroke();

@@ -19,7 +19,7 @@ export class Press {
     this.t0 = performance.now(); this.full = false; this.el.classList.add('held'); this.veil.classList.add('deep'); this.app.sound('select'); this.buzz(18); this.app.radioFlush(); this.app.askLine = null; this.app.session.answer(this.def.id + '_down'); // every time: she asks again
     this.app.scene(true);
   }
-  give() { this.given = true; if (this.app.askShown) this.app.radioFlush(); if (this.def.mode === 'release') this.final = true; this.app.session.answer(this.def.id); this.el.classList.add('given'); this.app.sound('cast'); this.buzz([30, 40, 60]); }
+  give() { this.given = true; if (this.app.askShown) this.app.radioFlush(); if (this.def.mode === 'release') this.final = true; this.app.session.answer(this.def.id); this.el.classList.add('given'); this.app.sound('order'); this.buzz([30, 40, 60]); }
   up(e, lost) {
     if (this.id === null || e.pointerId !== this.id) return; this.id = null; this.el.classList.remove('held'); this.veil.classList.remove('deep'); const s = this.app.session; if (!s) return;
     if (!this.given && !(this.def.mode === 'release' && this.full && !lost)) this.app.scene(false);
