@@ -126,17 +126,18 @@ export class Input {
       if (curved) { const B = r.worldToScreen(dst.x, dst.y); a.route = [src, ...flankRoute(a.trail, S, B).slice(0, -1).map(p => this.clampW(r.screenToWorld(p.x, p.y))), dst]; } else a.route = [src, dst];
       a.route = a.route.map(p => this.clampW(p)); a.flank = curved;
       const mine = v.links.filter(l => l.owner === s.me); a.out = mine.length > 0 && !mine.some(l => (dst.x - l.x) ** 2 + (dst.y - l.y) ** 2 <= l.r * l.r);
-      a.burn = s.faction === 'wane' && a.out && !this.tide; a.land = !!q.cargo;
+      a.burn = s.faction === 'wane' && a.out && !this.tide; a.land = !!(q.cargo || q.miners);
       const act = a.cancel ? t('hud.cancel') : a.land ? t('hud.land') : a.well ? t('hud.claim') : t(curved ? 'hud.flank' : 'hud.attack');
       a.text = this.tide && !a.cancel ? `${t('hud.tideOrder')} ${act}` : a.match !== undefined && !a.cancel ? `${act} ${t(a.match === 1 ? 'hud.good' : a.match === -1 ? 'hud.bad' : 'hud.even')}` : act;
       return;
     }
     a.cancel = !!(over && (over.abil || over.home && a.kind !== 'squadPick')); if (a.cancel) { a.text = t('hud.cancel'); return; }
     if (a.kind === 'ability') {
-      const q = s.squad(a.squad); if (!q) return this.abort(); a.from = { x: q.x, y: q.y };
-      a.world = this.clampW(a.world); if (a.range) { const d = dist(a.from, a.world); if (d > a.range) { const k = a.range / d; a.world = { x: Math.round(a.from.x + (a.world.x - a.from.x) * k), y: Math.round(a.from.y + (a.world.y - a.from.y) * k) }; } }
-      a.text = a.name;
-    } else if (a.kind === 'strike') { a.world = this.clampW(a.world); a.text = t('hud.strikeAim'); }
+      const q = s.squad(a.squad); if (!q) return this.abort(); const tr = s.aboard(q), o = tr && tr.order, e = o && (o.path ? o.path[o.path.length - 1] : o.x !== undefined ? o : null); a.from = e || tr || { x: q.x, y: q.y }; a.drop = !!tr;
+      a.world = this.clampW(a.world); const far = a.range && dist(a.from, a.world) > a.range; if (far && (tr || a.ab === 'dash' || s.data.fake)) { const d = dist(a.from, a.world); if (d > a.range) { const k = a.range / d; a.world = { x: Math.round(a.from.x + (a.world.x - a.from.x) * k), y: Math.round(a.from.y + (a.world.y - a.from.y) * k) }; } }
+      a.text = tr ? `${a.name} ${t('hud.dropCast')}` : far && a.ab !== 'dash' && !s.data.fake ? `${a.name} ${t('hud.walkCast')}` : a.name;
+    } else if (a.kind === 'relay') { a.world = this.clampW(a.world); const r = s.can({ type: 'buildRelay', ...a.world }); a.why = r.reason; a.bad = !r.ok; a.text = r.ok ? t('hud.relay') + (r.queued ? ` ${t('hud.wait')}` : '') : t('reason.' + r.reason); }
+    else if (a.kind === 'strike') { a.world = this.clampW(a.world); a.text = t('hud.strikeAim'); }
     else if (a.kind === 'scout') { a.world = this.clampW(a.world); a.text = t('hud.scout'); }
     else if (a.kind === 'node' || a.kind === 'structure') {
       const ok = k => k.owner === s.me && (a.kind === 'structure' ? k.kind !== 'core' && k.kind !== 'gate' : k.kind === 'well' || k.kind === 'relay' || k.kind === 'node' || (a.id === 'sling' && k.kind === 'core'));
@@ -159,7 +160,7 @@ export class Input {
       const path = simplify(a.route, 64, 8).slice(1).map(p => ({ x: Math.round(p.x), y: Math.round(p.y) })), end = path[path.length - 1];
       if (this.tide) { this.tide = false; const o = a.land ? { type: 'land', transport: q.id, x: end.x, y: end.y } : { type: 'move', squad: q.id, path, mode: 'attack' }; this.send({ type: 'tideOrder', squad: q.id, order: o }, null, 'tide'); return; }
       const undo = s.restore(q);
-      if (a.land) this.send({ type: 'land', transport: q.id, x: end.x, y: end.y }, undo, 'order', a.pt);
+      if (a.land) { if (this.send({ type: 'land', transport: q.id, x: end.x, y: end.y }, undo, 'order', a.pt)) { const c = s.cargoOf(q), A = c && (s.data.ABILITIES || {})[s.unit(c.unit).ability]; if (A && A.aim === 'point' && !(c.cd > 0)) { this.select(c.id, false); this.app.toast(t('hud.dropNext')); } } }
       else if (this.send({ type: 'move', squad: q.id, path, mode: a.burn ? 'burn' : 'attack' }, undo, 'order', a.pt)) {
         if (a.target) this.quiet({ type: 'focusFire', squad: q.id, target: a.target.id });
         if (a.well) s.claims.set(q.id, a.well.id);
@@ -167,10 +168,11 @@ export class Input {
       }
       return;
     }
-    if (a.bad) return this.app.toast(t('reason.target'));
+    if (a.bad) { this.app.toast(t('reason.' + (a.why || 'target'))); this.app.sound('deny'); return; }
     if (!a.world) return; const { x, y } = a.world;
     if (a.kind === 'ability') { if (this.send({ type: 'ability', squad: a.squad, x, y }, null, 'cast')) this.app.learn('ability'); }
     else if (a.kind === 'strike') { if (this.send({ type: 'strike', x, y }, null, 'strike')) this.app.learn('strike'); }
+    else if (a.kind === 'relay') this.send({ type: 'buildRelay', x, y }, null, 'buy');
     else if (a.kind === 'scout') this.send({ type: 'scout', x, y }, null, 'order');
     else if (a.kind === 'node') this.send({ type: 'faction', slot: a.slot, x, y, squad: a.squad, target: a.st.id }, null, 'cast');
     else if (a.kind === 'squadPick') this.send({ type: 'faction', slot: a.slot, squad: a.squad, target: a.tq.id, x, y }, null, 'cast');
@@ -179,6 +181,7 @@ export class Input {
   quiet(c) { const s = this.s; if (s.can(c).ok) s.issue(c); }
   send(cmd, undo, snd = 'order', pt) {
     const r = this.s.issue(cmd, undo); if (!r.ok) { this.app.toast(t('reason.' + (r.reason || 'invalid'))); this.app.sound('deny'); return false; }
+    const q = cmd.squad ?? cmd.transport, u = q !== undefined && this.s.squad(q); if (u && !u.linked) undo = null; // a courier is on its way: nothing left to take back
     this.app.sound(snd); if (undo) this.app.hud.showUndo(pt); return true;
   }
   orderTo(id, p) { const q = this.s.squad(id); if (!q) return; this.aim = { kind: 'squad', squad: id, pt: p, trail: [p, p], touch: false }; this.refresh(); if (this.aim) { this.aim.cancel = false; this.commit(); } }
@@ -192,7 +195,7 @@ export class Input {
     if (slot === 'unit') {
       const q = this.sel !== null && s.squad(this.sel); if (!q) return this.deny('pick'); const id = s.unit(q.unit).ability, A = (D.ABILITIES && D.ABILITIES[id]) || { aim: 'point' };
       if (!hud.ready('unit')) return this.deny('cooldown'); if (A.aim !== 'point') return this.fire({ type: 'ability', squad: q.id, x: q.x, y: q.y });
-      this.aim = { ...base, kind: 'ability', squad: q.id, r: A.r || C, range: A.range, name: t('ability.' + id) }; return true;
+      this.aim = { ...base, kind: 'ability', squad: q.id, r: A.r || C, range: A.range, name: t('ability.' + id), ab: id }; return true;
     }
     const F = D.FACTION_ABILITIES && D.FACTION_ABILITIES[s.faction], A = F && F[base.slot]; if (!A) return false; if (!hud.ready(slot)) return this.deny('cooldown');
     const name = t('ability.' + A.id);
@@ -200,6 +203,7 @@ export class Input {
     if ((A.id === 'sling' || A.aim === 'squad') && (this.sel === null || !s.squad(this.sel))) return this.deny('pick');
     this.aim = { ...base, kind: A.aim === 'squad' ? 'squadPick' : A.aim === 'structure' ? 'structure' : A.aim === 'node' ? 'node' : 'node', id: A.id, name, r: 2 * C, squad: this.sel ?? undefined }; return true;
   }
+  startRelay() { this.abort(); this.aim = { kind: 'relay', armed: true, src: 'relay', touch: false, pt: null, r: 1.2 * C }; this.app.toast(t('hud.orderedRelay')); this.app.hud.touch(); }
   deny(why) { this.app.toast(t('reason.' + why)); this.app.sound('deny'); return false; }
   fire(cmd) { if (this.send(cmd, null, 'cast')) this.app.learn('ability'); return false; }
   tapAbility(slot, P) {
@@ -211,7 +215,7 @@ export class Input {
   retreat() {
     if (!this.live) return; const s = this.s, q = this.sel !== null && s.squad(this.sel);
     if (!q) { const m = s.mine(); if (m.length === 1) this.sel = m[0].id; else return this.deny('pick'); }
-    const u = s.squad(this.sel), T = this.app.hud.pickupFor(u);
+    let u = s.squad(this.sel); u = s.aboard(u) || u; const T = this.app.hud.pickupFor(u);
     if (T && this.send({ type: 'pickup', transport: T.id, squad: u.id }, null, 'order')) { this.app.learn('retreat'); return; }
     if (this.send({ type: 'retreat', squad: u.id }, s.restore(u), 'retreat')) this.app.learn('retreat');
   }

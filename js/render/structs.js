@@ -3,7 +3,7 @@ import * as T from '../../vendor/three.module.js';
 import { Kit, ANIM as A, PI, TAU } from './geo.js';
 import { FACTIONS as F } from './palette.js';
 const E = F.ebb, W = F.wane, C = F.chord;
-const lamp = { c: 0xffd08a, em: 1.5 }, conc = { c: 0x8b97a8 }, steel = { c: 0x47536a, gl: .4 }, dark = { c: 0x1c2433, gl: .3 }, team = { c: 0xffffff, team: 1, gl: .4 }, teamGlow = { c: 0xffffff, team: .85, em: 1.1 }, pearl = { c: E.hull, gl: .6 }, jade = { c: E.mid, gl: .3 }, eDark = { c: E.dark, gl: .4 }, iron = { c: W.hull, gl: .2 }, rust = { c: W.mid }, soot = { c: W.dark }, bone = { c: 0xcabfb0 }, porc = { c: C.hull, gl: .7 }, plum = { c: C.mid, gl: .5 }, ink = { c: C.dark, gl: .5 }, fire = { c: W.glow, em: 1.5 }, sea = { c: E.glow, team: .4, em: 1.1 }, vio = { c: C.glow, team: .4, em: 1.2 };
+const lamp = { c: 0xffd08a, em: 1.5 }, conc = { c: 0x8b97a8 }, steel = { c: 0x47536a, gl: .4 }, dark = { c: 0x1c2433, gl: .3 }, team = { c: 0xffffff, team: 1, gl: .4 }, teamGlow = { c: 0xffffff, team: .85, em: 1.1 }, pearl = { c: E.hull, gl: .6 }, jade = { c: E.mid, gl: .3 }, eDark = { c: E.dark, gl: .4 }, iron = { c: W.hull, gl: .2 }, rust = { c: W.mid }, soot = { c: W.dark }, bone = { c: 0xcabfb0 }, porc = { c: C.hull, gl: .7 }, plum = { c: C.mid, gl: .5 }, ink = { c: C.dark, gl: .5 }, fire = { c: 0xff5a14, em: .85 }, sea = { c: E.glow, team: .4, em: 1.1 }, vio = { c: C.glow, team: .4, em: 1.2 };
 const ang = (i, n, o = 0) => i / n * TAU + o;
 
 export const STRUCTS = {
@@ -14,7 +14,7 @@ export const STRUCTS = {
   },
   core_wane(k) { // the stump of a ship stood on end: hull rings, a dead engine, live furnaces
     k.set(soot).box(4.7, .3, 4.2, [0, .15, 0]); k.set(iron).cyl(1.45, 1.75, 1.5, 8, [0, 1.0, 0], [0, PI / 8, 0]); k.set(rust).cyl(1.5, 1.5, .28, 8, [0, 1.75, 0], [0, PI / 8, 0]); k.set(iron).cyl(1.2, 1.38, 1.1, 8, [0, 2.4, 0], [0, PI / 8, 0]); k.set(bone).cyl(1.28, 1.28, .16, 8, [0, 2.92, 0], [0, PI / 8, 0]);
-    k.set(soot).cyl(.95, .55, .75, 10, [0, 3.35, 0], undefined, undefined, true).cyl(.92, .5, .72, 10, [0, 3.35, 0], [0, 0, 0]); k.set(fire).cyl(.72, .72, .05, 10, [0, 3.72, 0]);
+    k.set(soot).cyl(.95, .55, .75, 10, [0, 3.35, 0], undefined, undefined, true).cyl(.92, .5, .72, 10, [0, 3.35, 0], [0, 0, 0]); k.set(fire).cyl(.74, .74, .05, 10, [0, 3.62, 0]); k.set({ c: 0xff9a40, em: 1.1 }).cyl(.36, .36, .05, 8, [0, 3.66, 0]);
     for (let i = 0; i < 8; i++) { const a = ang(i, 8); k.set(i % 2 ? fire : soot).box(.06, .62, .58, [Math.cos(a) * 1.54, .95, Math.sin(a) * 1.54], [0, -a, 0]); if (i % 2 === 0) k.bar([Math.cos(a) * 2.2, .2, Math.sin(a) * 2.0], [Math.cos(a) * 1.3, 2.2, Math.sin(a) * 1.3], .09, bone); }
     k.set(team).box(.5, 1.0, .08, [.0, 2.35, 1.27]).box(.08, 1.0, .5, [1.27, 2.35, 0]).box(.5, 1.0, .08, [0, 2.35, -1.27]);
     [[-1.7, 2.0, 1.2], [-1.95, 1.4, .3], [1.75, 1.7, -1.2]].forEach(([x, h, z]) => { k.set(soot).cyl(.2, .26, h, 7, [x, .3 + h / 2, z]); k.set(team).cyl(.27, .27, .14, 7, [x, .2 + h, z]); k.set(fire).cyl(.15, .15, .05, 7, [x, .31 + h, z]); });

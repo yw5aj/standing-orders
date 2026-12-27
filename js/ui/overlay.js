@@ -13,16 +13,16 @@ export class Overlay {
   frame({ session: s, r, aim, sel, alpha, now, hand, opts }) {
     const g = this.g; this.clear(); g.setTransform(this.d, 0, 0, this.d, 0, 0); this.r = r; this.s = s;
     const v = s.view, w = (x, y) => r.worldToScreen(x, y);
-    this.w = w; this.badges.length = 0;
-    if (aim && (aim.kind === 'squad' || aim.kind === 'node')) this.links(v);
+    const nat = this.nat = r.native || {}; this.w = w; this.badges.length = 0; // nat: what the 3D view already draws
+    if (aim && !nat.lines && (aim.kind === 'squad' || aim.kind === 'node' || aim.kind === 'relay')) this.links(v);
     this.strikes(v, now);
-    if (sel !== null && !aim) this.order(s.squad(sel));
+    if (sel !== null && !aim && !nat.lines) this.order(s.squad(sel));
     const old = new Map(s.prev.squads.map(q => [q.id, q]));
-    const list = v.squads.map(q => { const o = old.get(q.id) || q; const lost = !q.linked && q.owner === s.me && q.lastSeen; const X = lost ? q.lastSeen.x : o.x + (q.x - o.x) * alpha, Y = lost ? q.lastSeen.y : o.y + (q.y - o.y) * alpha; const p = w(X, Y); return { q, x: p.x, y: p.y - 34 }; });
+    const list = v.squads.filter(q => q.state !== 'cargo' && !q.inTransport && !s.aboard(q)).map(q => { const o = old.get(q.id) || q; const lost = !q.linked && q.owner === s.me && q.lastSeen; const X = lost ? q.lastSeen.x : o.x + (q.x - o.x) * alpha, Y = lost ? q.lastSeen.y : o.y + (q.y - o.y) * alpha; const p = w(X, Y); const at = nat.badges && r.badgeAt && p.x > -20 && p.x < this.W + 20 && p.y > -20 && p.y < this.H + 40 && r.badgeAt(q.id); return at ? { q, x: at.x, y: at.y } : { q, x: p.x, y: p.y - 34 }; });
     // Keep badges from sitting on top of each other: push the lower one aside.
     list.sort((a, b) => a.y - b.y);
-    for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) { const a = list[j], b = list[i]; if (Math.abs(a.x - b.x) < 30 && Math.abs(a.y - b.y) < 34) b.x = a.x + (b.x >= a.x ? 31 : -31); }
-    if (!(opts && opts.nativeBadges)) for (const b of list) this.badge(b, sel, now);
+    if (!nat.badges) for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) { const a = list[j], b = list[i]; if (Math.abs(a.x - b.x) < 30 && Math.abs(a.y - b.y) < 34) b.x = a.x + (b.x >= a.x ? 31 : -31); }
+    if (!nat.badges) for (const b of list) this.badge(b, sel, now); else for (const b of list) if (b.q.morale === 'rout') this.label(t('hud.rout'), b.x, b.y - 32, { size: 12, bar: COL.bad });
     this.badges = list;
     if (aim) this.aim(aim, now);
     if (hand) this.hand(hand, now);
@@ -96,17 +96,18 @@ export class Overlay {
       if (!a.route) return;
       const col = a.cancel ? 'rgba(169,184,191,.6)' : a.match === 1 ? COL.good : a.match === -1 ? COL.bad : a.match === 0 ? COL.even : COL.ice;
       const mine = s.view.links.filter(l => l.owner === s.me), exit = a.cancel || !mine.length || (s.game.options && s.game.options.link === false) ? null : linkExit(a.route, mine);
-      this.route(a.route, { col: a.burn && exit ? COL.bad : col, w: 4, exit, dbl: a.burn && exit });
+      if (!this.nat.lines) this.route(a.route, { col: a.burn && exit ? COL.bad : col, w: 4, exit, dbl: a.burn && exit });
       if (exit && !a.cancel) { const e = this.w(exit.x, exit.y); this.label(t(a.burn ? 'hud.burnHere' : 'hud.lostHere'), e.x, e.y + 20, { size: 12, bar: a.burn ? COL.bad : COL.link }); }
-      if (a.target) { const q = this.w(a.target.x, a.target.y); g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); g.ellipse(q.x, q.y, 30, 24, 0, 0, 7); g.stroke(); }
+      if (a.target && !this.nat.circles) { const q = this.w(a.target.x, a.target.y); g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); g.ellipse(q.x, q.y, 30, 24, 0, 0, 7); g.stroke(); }
     } else if (a.world) {
       const col = a.cancel ? COL.dim : a.bad ? COL.bad : COL.call;
+      if (!this.nat.circles) {
       if (a.range && a.from) this.circle(a.from.x, a.from.y, a.range, 'rgba(234,241,241,.35)', null, [3, 6], 1.5);
       const c = this.circle(a.world.x, a.world.y, a.r || 1.2 * C, col, a.cancel ? null : 'rgba(244,201,93,.16)', null, 3);
-      g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(c.x - 7, c.y); g.lineTo(c.x + 7, c.y); g.moveTo(c.x, c.y - 7); g.lineTo(c.x, c.y + 7); g.stroke();
+      g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(c.x - 7, c.y); g.lineTo(c.x + 7, c.y); g.moveTo(c.x, c.y - 7); g.lineTo(c.x, c.y + 7); g.stroke(); }
       if (a.kind === 'strike' && !a.cancel) this.lead();
     }
-    if (a.pt && a.text) this.label(a.text, a.pt.x, a.pt.y - (a.touch ? 62 : 34), { size: 14, bar: a.cancel ? COL.dim : a.bad || a.match === -1 ? COL.bad : a.match === 1 ? COL.good : COL.call });
+    if (a.pt && a.text) this.label(a.text, a.pt.x, a.pt.y < 170 && (a.pt.x > this.W - 230 || a.pt.x < 230) ? a.pt.y + 58 : a.pt.y < 110 ? a.pt.y + 58 : a.pt.y - (a.touch ? 62 : 34), { size: 14, bar: a.cancel ? COL.dim : a.bad || a.match === -1 ? COL.bad : a.match === 1 ? COL.good : COL.call });
   }
   /** Where each visible enemy ends up in 20 s if nothing changes. A straight guess, clearly marked as one. */
   lead() {
@@ -122,15 +123,15 @@ export class Overlay {
   }
   track(view, me) {
     if (view.tick % 10) return; const T = this.trail ||= new Map(), seen = new Set();
-    for (const q of view.squads) if (q.owner !== me && q.linked !== undefined) { seen.add(q.id); let h = T.get(q.id); if (!h || view.tick - h[h.length - 1].t > 30) T.set(q.id, h = []); h.push({ x: q.x, y: q.y, t: view.tick }); if (h.length > 5) h.shift(); }
+    for (const q of view.squads) if (q.owner !== me && q.visible !== false) { seen.add(q.id); let h = T.get(q.id); if (!h || view.tick - h[h.length - 1].t > 30) T.set(q.id, h = []); h.push({ x: q.x, y: q.y, t: view.tick }); if (h.length > 5) h.shift(); }
     for (const id of T.keys()) if (!seen.has(id)) T.delete(id);
   }
 
   strikes(v, now) {
-    for (const k of strikesOf(v)) {
+    for (const k of strikesOf(v, this.s.me)) {
       const left = (k.at - v.tick) / 20; if (left < -0.2) continue; const mine = k.mine, col = mine ? COL.call : COL.bad;
-      const c = this.circle(k.x, k.y, k.r || 3.5 * C, col, null, [6, 5], 2);
-      const g = this.g; g.strokeStyle = col; g.lineWidth = 4; g.beginPath(); g.ellipse(c.x, c.y, c.rx, c.ry, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1, left / 20))); g.stroke();
+      const c = this.nat.strikes ? this.w(k.x, k.y) : this.circle(k.x, k.y, k.r || 3.5 * C, col, null, [6, 5], 2);
+      const g = this.g; if (c.rx) { g.strokeStyle = col; g.lineWidth = 4; g.beginPath(); g.ellipse(c.x, c.y, c.rx, c.ry, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1, left / 20))); g.stroke(); }
       this.label(String(Math.max(0, Math.ceil(left))), c.x, c.y, { size: 20, bar: col });
     }
   }
@@ -145,10 +146,10 @@ export class Overlay {
   }
 }
 
-export function strikesOf(v) {
+export function strikesOf(v, me = 0) {
   const out = [], seen = new Set();
   const add = (o, mine) => { const at = o.at ?? o.t1 ?? (o.ticksLeft !== undefined ? v.tick + o.ticksLeft : undefined); if (at === undefined || o.x === undefined) return; const k = o.x + ',' + o.y; if (seen.has(k)) return; seen.add(k); out.push({ x: o.x, y: o.y, r: o.r, at, mine }); };
   const p = v.me.strike && v.me.strike.pending; for (const o of Array.isArray(p) ? p : p ? [p] : []) add(o, true);
-  for (const z of v.zones || []) if (z.kind === 'strike') add(z, z.mine ?? (z.owner !== undefined && v.me.id !== undefined ? z.owner === v.me.id : z.owner === 0));
+  for (const z of v.zones || []) if (z.kind === 'strike') add(z, z.mine ?? z.owner === me);
   return out;
 }

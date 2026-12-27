@@ -3,7 +3,7 @@
 import * as T from '../../vendor/three.module.js';
 import { lin } from './palette.js';
 
-export const ANIM = { none: 0, leg: 1, spin: 2, wheel: 3, recoil: 4, sway: 5, hinge: 6, pendulum: 7, flame: 8, bob: 9, pump: 10, saw: 11, oar: 12, gyro: 13, door: 14, blink: 15 };
+export const ANIM = { none: 0, leg: 1, spin: 2, wheel: 3, recoil: 4, sway: 5, hinge: 6, pendulum: 7, flame: 8, bob: 9, pump: 10, saw: 11, oar: 12, gyro: 13, door: 14, blink: 15, shed: 16 };
 const _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _s = new T.Vector3();
 
 export class Kit {
@@ -14,7 +14,8 @@ export class Kit {
   add(g, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], opt) {
     const st = opt ? { c: 0xffffff, team: 0, em: 0, gl: 0, a: 0, ph: 0, pv: [0, 0, 0], ...opt } : this.st;
     if (typeof s === 'number') s = [s, s, s];
-    _m.compose(_p.set(...p), _q.setFromEuler(_e.set(...r)), _s.set(...s));
+    _m.compose(_p.set(...p), _q.setFromEuler(_e.set(...r)), _s.set(...s)); _m.premultiply(this.base);
+    const pv = _p.set(...st.pv).applyMatrix4(this.base).toArray();
     const ng = g.index ? g.toNonIndexed() : g.clone();
     ng.applyMatrix4(_m);
     const a = ng.attributes.position.array, c = lin(st.c), flip = s[0] * s[1] * s[2] < 0;
@@ -30,12 +31,14 @@ export class Kit {
         // cheap baked occlusion: low and downward faces are darker
         const ao = (0.62 + 0.38 * Math.min(1, Math.max(0, a[k + 1] * 1.4 + 0.25))) * (0.8 + 0.2 * (ny * 0.5 + 0.5));
         this.col.push(c[0] * ao, c[1] * ao, c[2] * ao); this.mat.push(st.team, st.em, st.gl);
-        this.ani.push(st.pv[0], st.pv[1], st.pv[2], st.a + Math.min(0.998, Math.max(0, st.ph)));
+        this.ani.push(pv[0], pv[1], pv[2], st.a + Math.min(0.998, Math.max(0, st.ph)));
       }
     }
     ng.dispose(); if (g !== ng) g.dispose();
     return this;
   }
+  /** Draw fn's parts moved, turned about up and scaled. */
+  at(x, y, z, s, ry, fn) { const old = this.base; this.base = old.clone().multiply(new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(0, ry, 0)), new T.Vector3(s, s, s))); fn(this); this.base = old; return this; }
   box(w, h, d, p, r, opt) { return this.add(new T.BoxGeometry(w, h, d), p, r, 1, opt); }
   /** Box whose top is scaled: a wedge or a tapered hull plate. */
   taper(w, h, d, tw, td, p, r, opt, shift = 0) {

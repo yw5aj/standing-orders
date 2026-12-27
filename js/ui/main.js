@@ -8,7 +8,7 @@ import { Hud } from './hud.js';
 import { Screens } from './screens.js';
 import { Hints } from './hints.js';
 import { Alerts } from './alerts.js';
-import { Recorder, turningPoint } from './turning.js';
+import { Recorder, turningPoint, fromLog } from './turning.js';
 import { icon, h } from './dom.js';
 import { FCOL } from './theme.js';
 import { mapInfo } from './mapinfo.js';
@@ -29,8 +29,8 @@ class App {
   resize() {
     const vw = innerWidth, vh = innerHeight, touch = matchMedia('(pointer:coarse)').matches; this.rot = vh > vw * 1.05 && (touch || vw < 700);
     this.W = this.rot ? vh : vw; this.H = this.rot ? vw : vh; this.vw = vw; const s = this.stage.style; s.width = this.W + 'px'; s.height = this.H + 'px'; s.transform = this.rot ? `translateX(${vw}px) rotate(90deg)` : 'none';
-    this.stage.classList.toggle('short', this.H < 385 || this.W < 800); this.stage.classList.toggle('lefty', settings.lefty);
-    const rot = $('rot'); rot.hidden = !this.rot || this.rotSeen; if (!rot.hidden) rot.replaceChildren(h('span', { text: t('app.rotate') }), h('button', { type: 'button', 'aria-label': t('hud.close'), on: { click: () => { this.rotSeen = true; rot.hidden = true; } } }, icon('close', 18)));
+    this.stage.classList.toggle('short', this.H < 385 || this.W < 800); this.stage.classList.toggle('lefty', settings.lefty); this.stage.classList.toggle('keys', this.keyboard && !touch);
+    const rot = $('rot'); rot.hidden = !this.rot || this.rotSeen; if (!rot.hidden && !this.rotT) this.rotT = setTimeout(() => { this.rotSeen = true; rot.hidden = true; }, 9000); if (!rot.hidden) rot.replaceChildren(h('span', { text: t('app.rotate') }), h('button', { type: 'button', 'aria-label': t('hud.close'), on: { click: () => { this.rotSeen = true; rot.hidden = true; } } }, icon('close', 18)));
     if (this.r) this.r.resize(this.W, this.H); if (this.overlay) this.overlay.resize(); if (this.hud) { this.hud.rects = null; this.hud.touch(); }
   }
   toStage(e) { return this.rot ? { x: e.clientY, y: this.vw - e.clientX } : { x: e.clientX, y: e.clientY }; }
@@ -69,8 +69,8 @@ class App {
     try {
       this.cfg = { ...cfg, seed: cfg.seed ?? (Q.has('seed') ? Number(Q.get('seed')) : (Date.now() ^ (Math.random() * 1e9)) >>> 0) };
       const s = new Session({ mods: this.m, cfg: this.cfg, settings }); this.map = mapInfo(this.m, s);
-      if (!this.r) { const R = await makeRenderer($('gl'), { quality: settings.quality }); this.r = R.r; this.r.native = !R.lite && status.render === 'real'; if (R.lite) this.liteNote = true; }
-      this.session = s; const me = s.players[s.me].faction; this.stage.style.setProperty('--mine', FCOL[me]); this.simple = !!(s.cfg.mission && s.cfg.mission.simple);
+      if (!this.r) { const R = await makeRenderer($('gl'), { quality: settings.quality }); this.r = R.r; if (R.lite) this.liteNote = true; }
+      this.session = s; const me = s.players[s.me].faction; this.stage.style.setProperty('--mine', FCOL[me]); { const M = s.cfg.mission, O = s.game.options || {}; this.simple = !!M && (M.simple ?? (O.tech === false && O.units5 === false)); }
       this.resize(); this.r.setGame(this.map, { me: s.me, players: s.players, factions: s.players.map(p => p.faction), seed: this.cfg.seed });
       this.overlay = new Overlay($('ov')); this.alerts = new Alerts(s, id => this.hud.no(id)); this.rec = new Recorder(s.me);
       $('hud').hidden = false; this.hud = new Hud(this, $('hud')); this.input = new Input(this); this.alerts.onChange = a => this.hud.setAlert(a);
@@ -87,18 +87,21 @@ class App {
 
   setMood(x) { const s = this.session; try { this.audio && this.audio.setMood({ intensity: x, tide: s.view.tide.phase, faction: s.faction, slow: s.slow, last: s.view.tick > ((s.data.END || {}).notice || 8400) }); } catch (e) { console.warn('[so] audio', e); } }
   onTick(v) {
-    this.rec.tick(v); this.alerts.feed(v); this.overlay.track(v, this.session.me);
+    this.rec.tick(v, this.session.data.fake ? null : () => this.session.m.sim.view(this.session.game, 1 - this.session.me).me.power); // the other side's force, kept for the result screen only this.alerts.feed(v); this.overlay.track(v, this.session.me);
     try { this.audio && this.audio.onEvents(v.events || [], v, this.r.camera); } catch (e) { if (!this.audioErr) console.warn('[so] audio', e); this.audioErr = true; }
+    // first matches only: the clock slows by itself when a raid or a strike begins, for two and a half seconds
+    if (this.autoSlow && (performance.now() > this.autoSlow || !this.session.slow)) { if (this.session.slow) this.session.setSlow(false); this.autoSlow = 0; }
+    if (settings.hints && progress.matches <= 3 && !this.session.slow && this.session.focusNow > 0.4 && (v.events || []).some(e => (e.type === 'strikeWarning' && e.owner !== this.session.me) || (e.type === 'minersAttacked' && e.owner === this.session.me)) && this.session.setSlow(true).ok) this.autoSlow = performance.now() + 2500;
     if (v.tick % 20 === 0) { const f = this.session.mine().filter(q => q.state === 'fight').length; this.setMood(Math.min(1, f * 0.45)); }
-    for (const e of v.events || []) { if (e.type === 'missionEvent') this.missionEvent(e); if (e.type === 'rejected' && (e.p === undefined || e.p === this.session.me) && e.reason && e.cmd !== 'claim' && e.cmd !== 'focusFire') this.toast(t('reason.' + e.reason)); if (e.type === 'unloaded' && e.owner === this.session.me && e.squad !== undefined) this.input.select(e.squad, false); }
+    for (const e of v.events || []) { if (e.type === 'missionEvent') this.missionEvent(e); if (e.type === 'goalDone') this.sound('cast'); if (e.type === 'rejected' && (e.p === undefined || e.p === this.session.me) && e.reason && !['claim', 'focusFire'].includes(e.command || e.cmd)) this.toast(t('reason.' + e.reason)); if ((e.type === 'dropped' || e.type === 'unloaded') && e.owner === this.session.me && e.squad !== undefined && !this.input.aim) this.input.select(e.squad, false); if (e.type === 'courierSent') this.toast(t('hud.courier')); if (e.type === 'queued') this.toast(t('hud.queued')); }
   }
   missionEvent(e) { const text = e.key || e.line || e.radio; if (text) { this.radioQ ||= []; this.radioQ.push({ who: e.who ? (has('story.who.' + e.who) ? t('story.who.' + e.who) : t(e.who)) : '', text: t(text, e.vars), ms: e.ms }); } if (e.x !== undefined && e.look) this.jump(e); }
-  radio(now) { if (this.radioUntil && now < this.radioUntil) return; const q = this.radioQ && this.radioQ.shift(); if (q) { this.hud.radio(q.who, q.text); this.radioUntil = now + (q.ms || Math.max(3200, q.text.length * (settings.lang === 'zh' ? 190 : 70))); } else if (this.radioUntil) { this.radioUntil = 0; this.hud.radio(null, null); } }
+  radio(now) { if (this.radioUntil && now < this.radioUntil) return; const q = this.radioQ && this.radioQ.shift(); if (q) { this.hud.radio(q.who, q.text); this.radioUntil = now + (q.ms || Math.max(3800, q.text.length * (settings.lang === 'zh' ? 240 : 80))); } else if (this.radioUntil) { this.radioUntil = 0; this.hud.radio(null, null); } }
 
   finish() {
-    const s = this.session, r = s.view.result, won = r.winner === undefined || r.winner === null || r.winner < 0 ? null : r.winner === s.me || (r.winner === s.players[s.me].team && s.players[s.me].team !== undefined); const m = s.cfg.mission; this.rec.sample(s.view);
+    const s = this.session, r = s.view.result, won = r.winner === undefined || r.winner === null || r.winner < 0 ? null : r.winner === s.me || (r.winner === s.players[s.me].team && s.players[s.me].team !== undefined); const m = s.cfg.mission; this.rec.sample(s.view, s.data.fake ? null : () => s.m.sim.view(s.game, 1 - s.me).me.power);
     if (m && won) { progress.done[m.id] = 1; saveProgress(); }
-    const R = { won, ticks: s.view.tick, turn: turningPoint(this.rec, won, s.view.tick), samples: this.rec.samples, me: s.faction, foe: s.players[1 - s.me] ? s.players[1 - s.me].faction : 'none', mission: m }; this.lastResult = R;
+    const R = { won, ticks: s.view.tick, turn: turningPoint({ samples: this.rec.samples, events: r.log ? this.rec.events.filter(e => /^rout/.test(e.key)).concat(fromLog(r.log, s.me)) : this.rec.events }, won, s.view.tick), samples: this.rec.samples, me: s.faction, foe: s.players[1 - s.me] ? s.players[1 - s.me].faction : 'none', mission: m }; this.lastResult = R;
     this.audio && this.audio.scene && this.audio.scene(won ? 'win' : 'lose'); this.end(); this.screens.show('result', R);
   }
 
@@ -111,14 +114,23 @@ class App {
       const alpha = s.advance(dt); this.input.frame(dt);
       if (this.follow) { const f = this.follow, u = Math.min(1, (performance.now() - f.t) / 220), k = 1 - (1 - u) ** 3; this.r.camera.jumpTo(f.fx + (f.x - f.fx) * k, f.fy + (f.y - f.fy) * k, true); if (u >= 1) this.follow = null; }
       const a = this.input.aim && this.input.aim.pt ? this.input.aim : null;
-      this.r.frame({ view: s.view, prevView: s.prev, alpha, dt: s.paused ? 0 : dt * (s.slow ? 0.3 : 1), preview: this.r.native ? this.preview(a) : null, camera: this.r.camera, colors: this.colors, selected: this.input.sel, me: s.me });
-      this.overlay.frame({ session: s, r: this.r, aim: a, sel: this.input.sel, alpha, now, hand: settings.hints && !s.paused ? this.hints.hand() : null, opts: { nativeBadges: this.r.native } });
+      this.r.frame({ view: s.view, prevView: s.prev, alpha, dt: s.paused ? 0 : dt * (s.slow ? 0.3 : 1), preview: this.preview(a), camera: this.r.camera, colors: this.colors, selected: this.input.sel, me: s.me });
+      this.overlay.frame({ session: s, r: this.r, aim: a, sel: this.input.sel, alpha, now, hand: settings.hints && !s.paused ? this.hints.hand() : null });
       this.hud.update(now); this.alerts.frame(now); this.radio(now); this.hints.frame(now, settings.hints && !s.paused && !s.over());
       if (s.over()) { this.doneAt ||= now; if (now - this.doneAt > 1800) this.finish(); }
       this.errs = 0;
     } catch (e) { if (!this.errs) console.error('[so] frame', e); this.errs = (this.errs || 0) + 1; }
   }
-  preview() { return null; }
+  /** What the 3D view should draw for the order being aimed, in its own terms. */
+  preview(a) {
+    const s = this.session, sel = this.input.sel, q = sel !== null && s.squad(sel), p = { select: sel, lines: [] }, linkOff = s.game.options && s.game.options.link === false || !settings.link;
+    if (!a && q && q.order) { const o = q.order, path = o.path || (o.x !== undefined ? [o] : null); if (path && path.length) p.lines.push({ pts: [{ x: q.x, y: q.y }, ...path.slice(o.i || 0)], mode: o.type === 'burn' || o.mode === 'burn' ? 'burn' : 'attack', matchup: null, lostAt: null, dim: true }); }
+    if (!a) return p;
+    if (!linkOff && (a.kind === 'squad' || a.kind === 'node' || a.kind === 'relay')) p.links = true;
+    if (a.kind === 'squad') { if (a.route) p.lines.push({ pts: a.route, mode: a.burn && !a.cancel ? 'burn' : 'attack', matchup: a.match ?? null, lostAt: a.cancel || linkOff ? null : undefined, dim: !!a.cancel }); if (a.target) p.target = { x: a.target.x, y: a.target.y, matchup: a.match }; }
+    else if (a.world && !a.cancel) p.aim = { x: a.world.x, y: a.world.y, r: a.r, from: a.from, range: a.range, ok: !a.bad, kind: a.kind === 'strike' ? 'strike' : a.ab || a.id || a.kind };
+    return p;
+  }
 }
 
 async function boot() {

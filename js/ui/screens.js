@@ -43,7 +43,7 @@ export class Screens {
     const lev = h('div.seg', null, [1, 2, 3].map(l => this.b(S.level === l ? 'on' : 'l', t('setup.l' + l), () => { S.level = l; save(); })));
     const mp = maps.length > 1 ? h('div.seg', null, maps.map(m => this.b(S.map === m ? 'on' : 'm', t('map.' + m), () => { S.map = m; save(); }))) : null;
     return h('div.scr', null, this.head(t('setup.title'), () => this.show('title')), h('div.set', null, h('div', null, h('div.lab', { text: t('setup.me') }), mine),
-      h('div.rgt', null, h('div.lab', { text: t('setup.foe') }), foe, h('div.lab', { text: t('setup.level'), style: 'margin-top:10px' }), lev, h('div.sub', { style: 'margin-bottom:6px', text: t('setup.l' + S.level + 'd') }), mp && h('div.lab', { text: t('map.title') }), mp, this.b('go', t('setup.start'), () => a.startSkirmish(), { style: 'margin-top:auto' }))));
+      h('div.rgt', null, h('div.lab', { text: t('setup.foe') }), foe, h('div.lab.gap', null, t('setup.level'), h('i', { text: t('setup.l' + S.level + 'd') })), lev, mp && h('div.lab.gap', { text: t('map.title') }), mp, this.b('go', t('setup.start'), () => a.startSkirmish(), { style: 'margin-top:auto' }))));
   }
 
   campaign() {
@@ -70,7 +70,7 @@ export class Screens {
 
   result(R) {
     const a = this.app, m = R.mission, next = m && R.won ? a.nextMission(m) : null, tp = R.turn, cv = h('canvas');
-    const text = tp ? t('turn.' + tp.key, { t: mmss(tp.tick / 20), u: tp.unit ? t('unit.' + tp.unit) : '', n: tp.n ?? '' }) : t('result.none');
+    const text = tp ? t('turn.' + tp.key, { t: mmss(tp.tick / 20), u: tp.unit ? t('unit.' + tp.unit) : '', n: tp.n ?? '' }) : t(R.ticks < 900 ? 'result.quick' : 'result.none');
     const btns = h('div.btns', null, next ? this.b('go', t('result.next'), () => a.startMission(next)) : m && !R.won ? this.b('go', t('result.retry'), () => a.restart()) : this.b('go', t('result.again'), () => a.restart()), m ? null : this.b('sec', t('result.change'), () => { a.toTitle(); this.show('setup'); }), this.b('sec', t('result.title'), () => a.toTitle()));
     const out = R.won === null ? 'draw' : R.won ? (m ? 'win' : 'winSkirmish') : 'lose', w = m && a.mText(m, R.won ? 'won' : 'lost', true);
     requestAnimationFrame(() => chart(cv, R)); this.stop = null;

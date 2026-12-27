@@ -52,7 +52,7 @@ in vec4 iMore;                 // burn, seed, tilt, dim
 uniform mat4 viewMatrix, projectionMatrix;
 uniform vec4 uMotion;          // bob amplitude, bob frequency, stomp, hover
 uniform vec3 uTeam[8];
-uniform float uStruct;
+uniform float uStruct, uPulse;
 out vec3 vP; out vec3 vN; out vec3 vC; out vec3 vM; out vec3 vTeam; out vec4 vX;
 
 mat2 R(float a){ float c=cos(a), s=sin(a); return mat2(c,s,-s,c); }
@@ -102,9 +102,13 @@ void main(){
     p.z += sign(pv.z)*iMisc.w*1.15;
   } else if(ty == 15.0){    // blinking lamp
     em *= 0.35 + 0.65*step(0.5, fract(t*0.7 + ph/6.2832));
+  } else if(ty == 16.0){    // plate that falls off as the body is hurt
+    if(iMisc.w > ph/6.2832) p = pv;
   }
   if(uStruct < 0.5){
     float isLeg = ty == 1.0 || ty == 3.0 ? 0.0 : 1.0;
+    float br = uPulse*sin(uTime*2.1 + seed*0.9);                  // the squad breathes as one
+    p.y *= 1.0 + br; p.xz *= 1.0 - br*0.45; p.x += uPulse*3.2*sin(gait*2.6)*spd*alive;
     float bob = sin(t*uMotion.y + p.x*0.6)*uMotion.x;
     bob += abs(sin(gait*5.2))*uMotion.z*spd;
     p.y += (bob*isLeg + uMotion.w)*alive;
@@ -139,7 +143,7 @@ void main(){
   alb = mix(alb, vec3(0.012,0.011,0.012), burn*0.8);
   float key = max(0.0, dot(n, uSun));
   float hemi = n.y*0.5 + 0.5;
-  vec3 c = alb*(vec3(1.0,1.06,1.18)*2.35*key + mix(vec3(0.05,0.10,0.15), vec3(0.20,0.28,0.44), hemi));
+  vec3 c = alb*(vec3(1.0,1.05,1.16)*2.5*key + mix(vec3(0.05,0.09,0.13), vec3(0.17,0.25,0.42), hemi));
   c += alb*dynLight(vP, n);
   vec3 h = normalize(uSun + v);
   c += vM.z*pow(max(0.0,dot(n,h)), 42.0)*2.6;
