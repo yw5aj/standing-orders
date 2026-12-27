@@ -20,7 +20,9 @@ export function man(m) {
   const raid = m.opening === 'raid' && t < sec(100) && L.lead; let raiders = [];
   if (raid) { // the fast ones together, from the first second: whoever pulls is tied
     raiders = fast.filter((s) => !m.rope(s) && m.job(s).till < t); const c = raiders.length ? mid(raiders) : home, my = raiders.reduce((a, s) => a + worth(s), 0), hv = m.stars.filter((q) => q.mass >= 8 && !q.land), q = m.prey(c, my * 1.4).b || hv.sort((a, b) => dist(a, m.rival || home) - dist(b, m.rival || home))[0];
-    if (raiders.length && q) { const g = m.foeAt(q, 7); if (g > my * 1.7 && dist(q, c) < 14) go(84, raiders, toward(q, home, 12), 'back', 'off' + q.id + (t / 160 | 0)); else go(84, raiders, q, raiders.length > 1 ? 'surround' : 'fight', 'raid' + q.id + (g > 0)); }
+    const own = raiders.length && t > sec(9) && L.lines > 0 && m.pickStar(raiders, 9, (x) => x.mass >= 4); // nobody there to be driven off: then it is ours
+    if (own) { m.pull(86, own); raiders = raiders.filter((s) => s !== own.s); }
+    if (raiders.length && q) { const g = m.foeAt(q, 7); if (g > my * 1.7 && dist(q, c) < 14) go(84, raiders, toward(q, home, 12), 'back', 'off' + q.id + (t / 160 | 0)); else go(84, raiders, q, raiders.length > 1 ? 'surround' : 'fight', 'raid' + q.id + (g > 0), 500); }
   }
   let team = live.filter((s) => !m.rope(s) && m.job(s).till < t && !(s.unit === 'flagship' && me.escort) && !raiders.includes(s)); const taken = new Set(); // the flagship keeps behind the army by itself
   // --- somebody hangs on our core, or stands at our rope

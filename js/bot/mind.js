@@ -18,7 +18,7 @@ export const beats = (a, b) => { const x = U(a).cls, y = U(b).cls; if (DATA.BEAT
 // every: ticks between thoughts. delay: thought to touch. idle: chance to be looking elsewhere. slip: chance to miss a good moment.
 export const LEVELS = {
   1: { every: 80, delay: 34, apm: 6, burst: 2, idle: 0.45, slip: 0.8, from: 270, bold: 1.8, lead: 0, slots: 3, lines: 1 },
-  2: { every: 44, delay: 20, apm: 12, burst: 3, idle: 0.2, slip: 0.45, from: 170, bold: 1.4, lead: 0.5, slots: 5, lines: 1 },
+  2: { every: 30, delay: 16, apm: 20, burst: 4, idle: 0.1, slip: 0.35, from: 80, bold: 1.2, lead: 0.6, slots: 7, lines: 2 },
   3: { every: 10, delay: 6, apm: 40, burst: 6, idle: 0, slip: 0, from: 0, bold: 1, lead: 1, slots: 99, lines: 9 },
 };
 // How a character holds the lever.
@@ -65,7 +65,7 @@ export class Mind {
     this.L = LEVELS[level] || LEVELS[2]; this.level = level; this.faction = faction; this.no = new Set(off); this.rate = (apm || this.L.apm) / 1200;
     const O = OPENINGS[faction] || ['']; this.opening = opening || (level > 1 && PERSONAS[this.persona] ? O[Math.floor(this.rnd() * O.length)] : level > 1 ? O[0] : '');
     this.tokens = this.L.burst; this.last = -99; this.pipe = []; this.foes = new Map(); this.jobs = new Map(); this.bad = new Map(); this.hooked = new Map(); this.graves = []; this.wish = [];
-    this.lastPull = -999; this.lastFling = -9999; this.bought = 0; this.asked = new Map();
+    this.kills = 0; this.lastPull = -999; this.lastFling = -9999; this.bought = 0; this.asked = new Map();
   }
   // ------------------------------------------------------------ knowing
   read(v) {
@@ -80,7 +80,7 @@ export class Mind {
     }
     for (const [id, f] of this.foes) if (this.t - f.at > 1500) this.foes.delete(id);
     for (const e of v.events) {
-      if (e.type === 'squadLost') { this.foes.delete(e.squad); if (e.owner === this.p) { this.graves.push({ x: e.x, y: e.y, t: this.t }); if (this.graves.length > 10) this.graves.shift(); } }
+      if (e.type === 'squadLost') { this.foes.delete(e.squad); if (e.by === this.p) this.kills++; if (e.owner === this.p) { this.graves.push({ x: e.x, y: e.y, t: this.t }); if (this.graves.length > 10) this.graves.shift(); } }
       if (e.type === 'rejected') this.bad.set(e.cmd, { t: this.t, why: e.reason });
       if (e.type === 'hookOn' && e.owner !== this.p) this.hooked.set(e.owner, (this.hooked.get(e.owner) || 0) + 1);
     }
@@ -104,7 +104,7 @@ export class Mind {
   pickRival() { // whose core: the weakest grip, the nearest, and for some the one who started it
     let b = null, bv = -INF;
     for (const c of this.others) {
-      const k = -dist(c, this.home) * 0.5 + 60 * (1 - c.grip / (c.gripMax || 1)) - this.foePower(c.owner) * 0.08 + massOf(this.v.players[c.owner] || {}) * 0.5 + (this.P.spite * 8 + 3) * Math.min(4, this.hooked.get(c.owner) || 0) + (this.rival && this.rival.owner === c.owner ? 12 : 0);
+      const k = -dist(c, this.home) * 0.5 + 60 * (1 - c.grip / (c.gripMax || 1)) - this.foePower(c.owner) * (this.others.length > 1 ? 0.14 : 0.08) + massOf(this.v.players[c.owner] || {}) * 0.5 + (this.P.spite * 8 + 3) * Math.min(4, this.hooked.get(c.owner) || 0) + (this.rival && this.rival.owner === c.owner ? 12 : 0);
       if (k > bv) { bv = k; b = c; }
     }
     return b;
@@ -119,7 +119,7 @@ export class Mind {
   }
   starValue(s, from) { // mass now, the way there, who else is there
     const P = this.P, c = Math.sqrt(s.x * s.x + s.y * s.y) / C; if (P.centre && s.mass < 8) return -INF;
-    if ((this.opening === 'raid' || this.opening === 'home') && this.t < sec(40) && s.mass >= 8 && !s.land) return -INF; // that is the other opening
+    if ((this.opening === 'raid' && U(from.unit).cls !== 'fast' || this.opening === 'home') && this.t < sec(40) && s.mass >= 8 && !s.land) return -INF; // that is the other opening
     return s.mass * 3.2 + (s.land ? 8 + s.mass : 0) - dist(s, from) * 0.75 - dist(s, this.home) * 0.25 - this.foeAt(s, 8) * 0.12 - this.grave(s, 8) * 0.12 + (s.prog && s.by !== this.p ? 6 : 0) + (P.centre ? 20 - c * 0.2 : 0) + (s.mass >= 8 && this.t < sec(45) && this.L.lead && (this.faction !== 'man' || !this.stars.some((q) => q.mass >= 8 && q !== s && (q.sent || q.by === this.p))) ? 16 : 0); // the race for the roped ones in the middle
   }
   // the best star for one of these squads. reach: how far a squad may go for it
@@ -170,7 +170,10 @@ export class Mind {
     if (this.v.canLeave && !me.leaveAt && this.level > 1 && !P.spite && !P.home && this.home.grip < this.home.gripMax * 0.35 && this.power < this.foePower() * 0.35 && !this.no.has('leave')) this.want(91, { type: 'leave', on: true });
   }
   // how much we want to end it now: 0 not yet, 1 everything goes
-  urge() { const { t, P, L } = this; if (P.home) return 0; if (t < sec(Math.max(P.from, L.from))) return 0; if (P.rush || (this.left < 200 && this.level > 1)) return 1; return 0.5; }
+  urge() { const { t, P, L } = this; if (P.home) return 0; if (t < sec(Math.max(P.from, L.from))) return 0; if (P.rush || (this.left < 200 && this.level > 1) || this.open()) return 1; return 0.5; }
+  // somebody is beaten and does not know it yet: finish him before he has bought himself new squads
+  open() { const r = this.rival, L = this.L; return !!r && !this.P.calm && L.lead > 0 && this.t > sec(90) && this.power > 250 && this.foePower(r.owner) < this.power * 0.4 && (this.fresh(r.owner) || r.grip < r.gripMax * 0.8); }
+  fresh(owner) { let k = 0; for (const f of this.foes.values()) if (f.owner === owner && this.t - f.at < 400) k++; return k > 0 || this.graves.length + this.kills > 2; } // have we looked lately
   ready() { const r = this.rival, u = this.urge(); if (!r || !u) return false; if (u === 1) return true; return this.power > Math.max(this.foePower(r.owner), this.power * 0.5) * this.P.bold * this.L.bold; }
   // ------------------------------------------------------------ hands
   want(w, cmd, tag, at) { this.wish.push({ w, cmd, tag, at }); }

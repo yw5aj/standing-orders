@@ -10,7 +10,7 @@
 ## 怎么做
 1. 截图，一次一个浏览器：
    `python3 tools/art_shots.py /tmp/art/zh`　`python3 tools/art_shots.py /tmp/art/en --lang en --size 740x360`
-   动过渲染再加：`python3 tools/art_shots.py /tmp/art/real --real --only title,man,slow,fall`
+   动过渲染再加：`python3 tools/art_shots.py /tmp/art/real --real --only title,man,man_hand,slow,slow_hand,fall,fall_hand,mission2,mission5,melee,pause`
    工具报 FAIL 就是没截全，不算过。加了新屏，先把它写进 art_shots.py。
 2. **先看 small.png 三秒**，关掉，写下第一感觉：最亮的是什么，哪一屏像网页，哪一屏不像同一部作品。写完才许放大。
 3. 逐张看原图。每屏五项，1 到 10：科技感、未来感、统一、易读、有没有自己的样子。对照“十条一看就土”。
@@ -33,3 +33,4 @@
 |---|---|---|
 | 12-27 | 改前 | 42 屏里 8 分以上的只有纸和来信那几张。最低：加载、设置、附录。否决 |
 | 12-27 | 改后，美术总监自评 | 标题 9，战役地图 9，对局 8.5，对战 8.5，结算 8.5，加载 8.5，设置、附录、暂停 8，教学 8，报数 9，来信、圈表、叙事卡 8.5，纸 8.5。三维静帧通过。自评不算数，还差一双新眼睛 |
+| 12-27 | 独立审查员第一次 | 退回，25 组过 10 组，全文 docs/world/art_review2.md。对局人 7.4、迟 8.1、垂 7.9，任务 6.9 |
