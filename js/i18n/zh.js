@@ -26,8 +26,9 @@ export default {
   tip: { all: '全队　下一道命令给所有人', whole: '全身　圈住所有人', screen: '张盾　六秒，挨打少六成', ignite: '点灯　撞掉两颗小星，照亮一片六十秒，也暴露自己', board: '移旗　搬到这队，命令从那里出发', act_go: '行进　一起去，路上照打', act_strike: '齐射　同一瞬间打同一处', act_close: '收拢　靠紧，更硬，不开火', act_hold: '原地　守住不动' },
   teach: {
     l0: '拉星，挂索', l1: '总数', l2: '看清，甩出', l3: '迟：画圈', l4: '垂：同时到',
-    order: '拖一队，去那边。', winch: '按住一颗星，拉进来。', buy: '买一队。', far: '远的，听见得晚。', then: '拖过去，停住，选一条。', hook: '三队，停到对方核心旁。', sum: '总数够了，门就关。', band: '亮带越窄，日子越准。', fling: '按住核心，往外拖。', circle: '从一队往外拉。', will: '再指一处。', small: '圈越小，动得越快。', throw: '往后拉，放手。', together: '两队，扔到同一处。',
+    order: '拖一队，去那边。', winch: '按住一颗星，拉进来。', buy: '买一队。', away: '派一队去远处。', far: '再叫它。远的，听见得晚。', then: '拖过去，停住，选一条。', hook: '全队，去对方核心。', hooked: '停住十秒，索就挂上。', sum: '点一下总数。', in: '看亮带，它在往左走。', wait: '有星要落，派一队去等。', fling: '按住核心，往外拖。', circle: '从一队往外拉。', will: '再指一处。', small: '再画一个，小一点。', throw: '往后拉，放手。', together: '两队，扔到同一处。',
   },
+  teach2: { order: '手指放在队徽上，拖开。', winch: '按着别放，等圈走满。', buy: '右下角，点一格。', away: '拖到右上角的小地图上。', far: '拖它一下，看那圈光。', then: '停着别放，再滑向一边。', hook: '从“全队”拖到小地图那头。', hooked: '别走开，敌人会来打断。', sum: '最上面，中间那一条。', in: '星到家，门就近一点。', wait: '拖一队到虚线圈里。', fling: '先按住不动，再往外拖。', circle: '从队徽上往外拖。', will: '点一个地方就行。', small: '圈越小，动得越快。', throw: '像弹弓，往反方向拉。', together: '扔远些，马上再扔一队。' },
   reason: { money: '钱不够', cap: '兵力到顶，多拉星才能多养兵', queue: '队列满了', notYours: '不是你的', noTarget: '那里没有目标', noSquad: '附近没有空着的队', thinking: '还在想上一个念头', tooFar: '太远', cooldown: '还没好', busy: '正忙着', lines: '两根绳都在用', early: '五分钟后才能松手', off: '这局不能用', dead: '已经没了', faction: '这一族不会', light: '要两颗已拉进来的小星', out: '你已经不在场上', paused: '暂停中', over: '已经结束', empty: '圈里没有人', ceasefire: '停火中', invalid: '不行', reload: '还没歇过来' },
   pause: { title: '已暂停', resume: '继续', restart: '重打', quit: '退出这局', quitAsk: '退出后这局不保存。', yes: '退出', no: '不退' },
   opt: { lang: '语言', lefty: '左手操作', leftyd: '队徽和买兵左右对调', music: '音乐', sfx: '音效', quality: '画质', qauto: '自动', qlow: '低', qmed: '中', qhigh: '高', hints: '操作提示', hintsd: '第一次用一族时教一遍手势', on: '开', off: '关', perf: '性能', perfNow: '{f} 帧/秒，{q}画质', perfNone: '{q}画质，进游戏后显示帧数', perfDown: '，太慢，自动降过一档', copy: '复制诊断', copied: '已复制，粘贴发出来就行', copyBy: '长按下面的字，手动复制' },

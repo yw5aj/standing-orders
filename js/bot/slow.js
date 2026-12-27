@@ -46,7 +46,7 @@ export function slow(m) {
   // --- a star is coming down: the whole body, in time
   if (!end && body.length && L.lead) { const q = m.race(c, 2.3, 8); if (q) { go(74, body, q, 200); return; } }
   // --- while a rope runs, the body stays close to that limb
-  const limb = live.filter((s) => m.rope(s)); if (limb.length && !end && m.urge() < 1) { const l = mid(limb); if (dist(l, c) > 6 && body.length) go(66, body, l, 300); if (!m.stars.some((q) => q.state === 'winched' && q.by !== m.p && q.by >= 0 && near(q, l, 14))) return; }
+  const limb = live.filter((s) => m.rope(s)); if (limb.length && !end && m.urge() < 1) { const l = mid(limb); if (dist(l, c) > 4 && body.length) go(66, body, l, 300); if (!m.stars.some((q) => q.state === 'winched' && q.by !== m.p && q.by >= 0 && near(q, l, 14))) return; }
   // --- worn out: home, where wounds close
   const full = all.reduce((a, s) => a + s.hp, 0) / (all.reduce((a, s) => a + s.hpMax, 0) || 1); m.worn = m.worn ? full < 0.85 : full < 0.5; if (m.worn && !end && body.length && L.lead && t > sec(60)) { go(64, body, toward(home, c, 4), 500); return; }
   if (!body.length) return; if (P.home) { go(38, body, toward(home, { x: 0, y: 0 }, 3), 900); return; }

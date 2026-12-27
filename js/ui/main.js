@@ -80,7 +80,7 @@ export class App {
   // ---------------------------------------------------------------- starting and ending
   mapFor(n) { const M = this.m.maps, L = (M.SKIRMISH_MAPS || []).map(m => (typeof m === 'string' ? { id: m, ...(M.getMap ? M.getMap(m) : {}) } : m)); return (L.find(m => m.seats === n) || {}).id || (n > 2 ? 'three' : 'pair'); }
   startSkirmish() { const S = progress.setup; return this.start({ me: S.me, foes: S.foes.slice(), level: S.level }); }
-  startLesson(i) { const L = LESSONS[i]; return this.start({ me: L.me, foes: L.foes, level: L.level, options: L.options, lesson: i }); }
+  startLesson(i) { const L = LESSONS[i]; return this.start({ me: L.me, foes: L.foes, level: L.level, options: L.options, dull: L.dull, lesson: i }); }
   startMission(m) { if (m === this.missions()[0] && Camp.lampOut()) Camp.newCampaign(); const go = () => this.start({ mission: m, level: m.level || 1, carry: { ...(progress.carry || {}), flags: progress.flags } }), c = Q.has('nocards') ? [] : this.cardsOf(m, 'open'); this.unlock(); this.fullscreen(); if (!c.length) return go(); this.end(); this.ensureRenderer().catch(() => {}); this.screens.show('cards', { cards: c, m, then: go }); }
   restart() { return this.start({ ...this.cfg, seed: undefined }); }
   async start(cfg) {
@@ -111,7 +111,7 @@ export class App {
       case 'standing': if (s.mine().some(q => q.id === e.squad)) O.word(e.x, e.y, t('then.' + e.then), col); break;
       case 'land': if (e.owner === me && e.together > 1) O.word(e.x, e.y, t('hud.together', { n: e.together }), '#fff'); break;
       case 'willDone': if (e.n) O.word(e.x, e.y, '×' + e.n, FCOL.slow); break;
-      case 'starIn': if (e.owner !== me && s.cfg.mission) this.toast(t('hud.hauled')); if (e.owner === me) O.word(e.x, e.y, '+' + Math.round(e.mass * 20), '#ffd9b0'); break;
+      case 'starIn': if (e.owner === me) this.know('in'); if (e.owner !== me && s.cfg.mission) this.toast(t('hud.hauled')); if (e.owner === me) O.word(e.x, e.y, '+' + Math.round(e.mass * 20), '#ffd9b0'); break;
       case 'hookOn': if (e.owner === me) this.toast(t('hud.hookOn')); break;
       case 'gripLow': case 'cutOff': case 'tookBack': this.toast(t('hud.' + e.type)); break;
       case 'starTorn': if (e.owner === me) this.toast(t('hud.torn', { m: e.mass })); break;

@@ -9,7 +9,7 @@ import { capOf } from './view.js';
 
 const no = (reason, more) => ({ ok: false, reason, ...more });
 const num = (...v) => v.every((x) => Number.isFinite(x) && Math.abs(x) < 1e6);
-const ONLY = { move: 'man', retreat: 'man', ability: 'man', flag: 'man', ignite: 'man', will: 'slow', unwill: 'slow', launch: 'fall' };
+const ONLY = { recall: 'man', move: 'man', retreat: 'man', ability: 'man', flag: 'man', ignite: 'man', will: 'slow', unwill: 'slow', launch: 'fall' };
 // Everything here is decided from what the player knows, never from the truth: a refusal must not tell him more than light has.
 const known = (g, p, id) => { const k = g.players[p].know.squads[id]; return k && squadOf(g, id) && (k.p === p || squadOf(g, id).lent === p) ? k : null; };
 const reachOf = (f) => (f === 'man' ? 1e9 : f === 'slow' ? WINCH.reach : WINCH.near); // the Slow and the Falling pull only what they stand at
@@ -55,6 +55,7 @@ export function canDo(g, p, c) {
     case 'ceasefire': return M ? { ok: true } : no('off');
     case 'answer': return M ? { ok: true } : no('off');
     case 'move': if (!num(c.x, c.y) || (c.then && !THEN.includes(c.then))) return no('noTarget'); if (c.squads) return c.squads.some((id) => known(g, p, id)) ? { ok: true } : no('noSquad'); return s ? { ok: true, eta: etaTo(g, p, real) } : no('noSquad');
+    case 'recall': if (c.squads) return c.squads.some((id) => known(g, p, id)) ? { ok: true } : no('noSquad'); return s ? { ok: true, eta: etaTo(g, p, real) } : no('noSquad');
     case 'retreat': return s ? { ok: true, eta: etaTo(g, p, real) } : no('noSquad');
     case 'ability': return !s || s.unit !== 'frigate' ? no('noTarget') : s.abAt > t ? no('cooldown') : { ok: true, eta: etaTo(g, p, real) };
     case 'flag': { const f = pl.flag; if (f.at) return no('busy'); if (!c.squad) return f.sq ? { ok: true } : no('busy'); return f.sq === c.squad ? no('busy') : { ok: true, eta: boarding(g, p, c.squad) }; }
@@ -98,6 +99,7 @@ export function apply(g, p, c, free = false) { // free = by a mission: at once, 
       const cl = (v) => (L.length > 1 ? Math.max(-D(3), Math.min(D(3), v)) : 0);
       L.forEach((q, i) => { const cmd = { type: 'move', x: Math.round(c.x + cl(at[i].x - mx)), y: Math.round(c.y + cl(at[i].y - my)), then: c.then || at[i].then }; if (free) deliver(g, q, cmd); else sendOrder(g, q, cmd, p); }); break;
     }
+    case 'recall': for (const id of c.squads || [c.squad]) { const q = squadOf(g, id); if (q && (free || known(g, p, id))) { if (free) deliver(g, q, { type: 'recall' }); else { delete pl.know.sent[Object.keys(pl.know.sent).find((w) => pl.know.sent[w].sq === id)]; sendOrder(g, q, { type: 'recall' }, p); } } } break;
     case 'retreat': case 'ability': case 'launch': { const s = squadOf(g, c.squad); if (free) deliver(g, s, c); else sendOrder(g, s, { ...c }, p); break; }
     default:
   }
@@ -106,6 +108,11 @@ export function apply(g, p, c, free = false) { // free = by a mission: at once, 
 const boarding = (g, p, id) => FLAG.board + delay(eyeOf(g, p), g.players[p].know.squads[id] || squadOf(g, id));
 export function lost(g, f, s) { if (f.cmd.paid) giveBack(g, s || f, f.cmd.paid, f.p); } // an order that found nobody
 export function deliver(g, s, c) { // the light has arrived
+  if (c.type === 'recall') { // take back the last order: whoever still carries it out stops and holds. A fight that has begun goes on
+    const o = s.ord, w = s.star && starOf(g, s.star), late = !!s.trig || s.st === 'fight' || s.st === 'hook' || !o || o.type === 'hold' || (w && w.sq === s.id && w.prog > w.roped + 100);
+    if (!late) { if (o.paid) { giveBack(g, s, o.paid, s.p); o.paid = 0; } if (w && w.sq === s.id) letGo(g, w, 'recalled'); s.star = 0; s.ord = { type: 'hold', x: s.x, y: s.y }; s.home = { x: s.x, y: s.y }; }
+    emit(g, 'recalled', { squad: s.id, late, x: s.x, y: s.y }, { p: s.lent === undefined ? s.p : s.lent }); return;
+  }
   if (s.ord && s.ord.paid && c.type !== 'ability') { giveBack(g, s, s.ord.paid, s.p); s.ord.paid = 0; }
   if (c.type !== 'ability') { const w = s.star && starOf(g, s.star); if (w && w.sq === s.id && c.star !== w.id) letGo(g, w, 'ordered'); s.star = 0; s.trig = 0; s.home = { x: s.x, y: s.y }; }
   if (c.type === 'move') { s.ord = { type: 'go', x: c.x, y: c.y }; s.then = c.then || s.then; s.pinned = false; }

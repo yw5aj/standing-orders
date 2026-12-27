@@ -132,6 +132,7 @@ export function stand(g, p) { // everything on one throw
   for (const h of c.hooks) { const s = squadOf(g, h.squad); if (s) s.hookWait = g.tick + STAND.free; if (h.on) emit(g, 'hookOff', { core: c.id, squad: h.squad, owner: h.owner, x: c.x, y: c.y }); } c.hooks = []; c.slipT = 0; // the stars going out tear every rope along
   pl.stood = g.tick; pl.fury = g.tick + STAND.time;
   for (const q of pl.pulled) { const w = starOf(g, q.id); w.st = 'fling'; w.x = c.x; w.y = c.y; w.vx = idiv(c.x * FLING.speed, R); w.vy = idiv(c.y * FLING.speed, R); w.hitList = []; w.tx = c.x * 2; w.ty = c.y * 2; emit(g, 'starOut', { star: q.id, owner: p, mass: q.mass, dm: -q.mass, x: c.x, y: c.y }, 'all'); }
+  const hit = Math.min(STAND.blowMax, m * STAND.blow); if (hit) for (const s of g.squads) if (!s.dead && !s.fly && hostile(g, p, s.p) && near(c, s, STAND.blowR)) hurt(g, s, hit, p, null);
   pl.pulled = []; if (m) g.rec.pulls.push({ tick: g.tick, p, star: 0, mass: m, kind: 'out', sooner: ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before - m) }); g.dirtySum = true;
   for (let i = 0; i < n; i++) g.raise(pl, pl.liked || START[pl.faction][1], i); emit(g, 'stand', { owner: p, n, mass: m, x: c.x, y: c.y }, 'all');
 }

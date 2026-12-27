@@ -1,16 +1,17 @@
 // First matches: he learns by doing, one thing at a time. One short line, gone as soon as it is done; a ghost finger shows how when nothing happens.
-import { t } from './i18n.js';
+import { t, has } from './i18n.js';
 import { dist, clamp } from './geom.js';
 export const LESSONS = [
-  { me: 'man', foes: ['man'], level: 1, options: { door: false }, steps: ['order', 'winch', 'buy', 'far', 'then', 'hook'] },
-  { me: 'man', foes: ['slow'], level: 1, steps: ['sum'] },
-  { me: 'man', foes: ['fall'], level: 1, steps: ['band', 'winch', 'fling'] },
+  { me: 'man', foes: ['man'], level: 1, dull: true, options: { door: false }, steps: ['order', 'winch', 'buy', 'away', 'far', 'then', 'hook', 'hooked'] },
+  { me: 'man', foes: ['slow'], level: 1, steps: ['sum', 'winch', 'in', 'wait'] },
+  { me: 'man', foes: ['fall'], level: 1, steps: ['winch', 'fling'] },
   { me: 'slow', foes: ['man'], level: 1, steps: ['circle', 'will', 'small'] },
   { me: 'fall', foes: ['man'], level: 1, steps: ['throw', 'together', 'winch'] },
 ];
 /** Outside the lessons the first match with a people still shows its own hand once. */
 const OWN = { man: ['order', 'winch', 'then'], slow: ['circle', 'will', 'winch'], fall: ['throw', 'together', 'winch'] };
-const READ = { sum: 6500, band: 6000, small: 4500 };
+/** Said once; after AGAIN another way of saying it; after SHOW the ghost hand, and it goes on showing until the player has done it himself. Nothing here ever ends by a clock. */
+const AGAIN = 7000, SHOW = 12000, ROUND = 17000, WATCH = new Set(['in', 'hooked']), HOME = new Set(['winch', 'fling', 'throw', 'circle', 'together']);
 
 export class Teach {
   constructor(app, known) { const s = app.session, L = app.cfg.lesson; this.app = app; this.done = new Set(); this.steps = L !== undefined ? LESSONS[L].steps.slice() : app.settings.hints && !s.cfg.mission && !s.cfg.watch ? OWN[s.faction].filter(k => !known[k]) : []; this.at = performance.now(); this.wait = 1600; this.cur = null; }
@@ -19,17 +20,24 @@ export class Teach {
   caption(text, v, ms) { this.cap = { text, from: v.point, to: v.to, at: performance.now(), until: performance.now() + (ms || 9000) }; this.app.hud.teach(text); }
   place(k) { const s = this.app.session, M = s.view.mission || {}, [a, b] = String(k || '').split(':'), id = a === 'squad' ? (M.tags || {})[b] : a === 'star' ? ((M.stars || {})[b] ?? Number(b)) : null, o = a === 'squad' ? s.squad(id) : a === 'star' ? ((M.stars || {})[b] !== undefined ? s.star(id) : s.view.stars[Number(b)]) : null; if (!o) return null; const p = this.app.r.worldToScreen(o.x, o.y); return a === 'squad' ? { x: p.x, y: p.y - 32 } : p; }
   next(ms) { this.steps.shift(); this.cur = null; this.at = performance.now(); this.wait = ms; this.app.hud.teach(null); }
+  far(q) { return q.unit !== 'flagship' && (q.eta || 0) >= 30; }
   /** Is there anything on the field yet to do this step with? */
-  can(k) { const s = this.app.session, v = s.view; return k === 'fling' ? v.me.pulled.some(p => !p.fling) : k === 'far' ? s.mine().some(q => (q.eta || 0) > 24 && q.unit !== 'flagship') : k === 'hook' ? s.mine().length >= 5 || v.tick > 2400 : k === 'together' ? s.mine().length > 1 : k === 'then' ? v.tick > 500 : k === 'buy' ? this.app.hud.cells.some(c => s.can({ type: 'buy', unit: c.u }).ok) : true; }
+  can(k) {
+    const s = this.app.session, v = s.view, L = s.mine().filter(q => q.unit !== 'flagship'); if (k === 'fling') return v.me.pulled.some(p => !p.fling); if (k === 'far') return L.some(q => this.far(q)); if (k === 'hook' || k === 'together') return L.length > 1; if (k === 'wait') return v.stars.some(o => o.state === 'falling' && o.land - v.tick > 160);
+    if (k === 'buy') return this.app.hud.cells.some(c => s.can({ type: 'buy', unit: c.u }).ok); if (k === 'winch') return v.stars.some(o => o.state === 'free' && s.can({ type: 'winch', star: o.id }).ok); return L.length > 0;
+  }
+  /** Steps that are seen, not touched. */
+  seen(k) { const s = this.app.session, v = s.view; return k === 'away' ? s.mine().some(q => this.far(q)) : k === 'in' ? v.me.pulled.length > 0 : k === 'hooked' ? v.cores.some(c => c.owner !== s.me && (c.out || (c.hooks || []).some(h => h.owner === s.me && h.on))) : false; }
   frame(now) {
     if (this.cap) { const n = now - this.cap.at; if (now > this.cap.until) { this.cap = null; this.app.hud.teach(null); } else if (n > 5500) this.app.hud.teach(null); return; }
     const s = this.app.session, k = this.steps[0]; if (!k || !s.live || this.app.radioUp) { if (this.cur) { this.app.hud.teach(null); this.cur = null; } return; }
-    if (!this.cur) { if (now - this.at < this.wait) return; if (this.done.has(k) && k !== 'far') return this.next(300); if (!this.can(k)) { if (now - this.at > this.wait + 9000 && this.steps.length > 1) { this.steps.push(this.steps.shift()); this.at = now; this.wait = 0; } return; } // not possible yet: something else first
-      const c = s.core(); if ((k === 'together' || k === 'throw' || k === 'circle' || k === 'winch' || k === 'fling') && c && !this.app.input.main && !this.path(k)) this.app.jump({ x: c.x * 0.86, y: c.y * 0.86 }); this.cur = k; this.at = now; this.app.hud.teach(t('teach.' + k)); }
-    if (!READ[k] && k !== 'hook' && !this.app.input.main && now - (this.app.movedAt || 0) > 2500 && now - (this.back || 0) > 5000 && !this.path(k)) { this.back = now; const q = k === 'winch' || k === 'fling' ? null : s.mine().find(q => q.unit !== 'flagship' && !q.pending && (k !== 'far' || (q.eta || 0) > 24)), c = q || s.core(); if (c) this.app.jump(q || { x: c.x * 0.86, y: c.y * 0.86 }); } // nothing here to show it with: go where there is
-    if (!READ[k]) this.app.hud.teach((now - this.at) % 15000 < 5500 ? t('teach.' + k) : null); // said, then out of the way; the ghost finger stays
-    if (k === 'together' && now - this.at > 45000) return this.next(500);
-    if (READ[k] && now - this.at > READ[k]) return this.next(1500); if (k === 'hook' && s.view.cores.some(c => c.owner !== s.me && (c.hooks || []).some(h => h.owner === s.me && h.on))) this.next(0);
+    if (!this.cur) { if (now - this.at < this.wait) return; if (this.done.has(k) && k !== 'far') return this.next(300); if (!this.can(k)) return; this.cur = k; this.at = now; }
+    if (this.seen(k)) { this.app.sound('confirm'); return this.next(900); }
+    const n = now - this.at, r = n < AGAIN ? 0 : (n - AGAIN) % ROUND, two = has('teach2.' + k) ? 'teach2.' + k : 'teach.' + k; this.app.hud.teach(n < 5500 ? t('teach.' + k) : n >= AGAIN && r < 5500 ? t(two) : null);
+    // nothing in the picture to show it with: go where there is
+    if (n > 4000 && !WATCH.has(k) && !this.app.input.main && !this.app.follow && now - (this.app.movedAt || 0) > 2500 && now - (this.back || 0) > 4000 && !this.path(k)) {
+      this.back = now; const c = s.core(), v = s.view, f = k === 'wait' && v.stars.find(o => o.state === 'falling'), q = k === 'far' ? s.mine().find(q => this.far(q)) : f ? { x: f.tx * 0.8 + (c ? c.x * 0.2 : 0), y: f.ty * 0.8 + (c ? c.y * 0.2 : 0) } : !HOME.has(k) && s.mine().find(q => q.unit !== 'flagship' && !q.pending), to = q || (c && { x: c.x * 0.86, y: c.y * 0.86 }); if (to) this.app.jump(to);
+    }
   }
   /** Where the ghost finger goes, on screen: {a, b?, hold?, ring?, wheel?, sling?} */
   path(k) {
@@ -37,12 +45,18 @@ export class Teach {
     if (k === 'winch') { const o = s.view.stars.filter(o => o.state === 'free').map(o => ({ p: w(o), d: c ? dist(o, c) : 0 })).filter(x => on(x.p)).sort((a, b) => a.d - b.d)[0]; return o && { a: o.p, hold: true }; }
     if (k === 'fling') { const p = c && w(c); return p && on(p) ? { a: p, b: mid({ x: p.x + 130, y: p.y }), hold: true } : null; }
     if (k === 'buy') { const e = this.app.hud.cells[0], r = e && this.app.rectOf(e.el); return r && { a: { x: r.x + r.w / 2, y: r.y + r.h / 2 }, tap: true }; }
-    const B = this.app.overlay.badges.filter(b => s.own(b.q) && b.q.unit !== 'flagship' && on(b) && (k !== 'far' || (b.q.eta || 0) > 24)); if (k === 'will' && this.app.input.ring) { const p = w(this.app.input.ringAt()); return { a: p, b: mid({ x: p.x + 170, y: p.y }) }; } if (!B.length) return null;
-    const b = B.find(x => !x.q.pending) || B[0], m = k === 'together' && this.app.input.marks()[0], L = w(m || { x: 0, y: 0 }), d = dist(b, L) || 1, ux = (L.x - b.x) / d, uy = (L.y - b.y) / d, to = mid({ x: b.x + ux * 190, y: b.y + uy * 130 });
-    return k === 'order' || k === 'far' ? { a: b, b: to } : k === 'then' ? { a: b, b: to, wheel: true } : k === 'circle' ? { a: b, b: { x: b.x + 90, y: b.y + 20 }, ring: true } : k === 'throw' || k === 'together' ? { a: b, b: { x: b.x - ux * (m ? d / 4.2 + 20 : 80), y: b.y - uy * (m ? d / 4.2 + 20 : 80) }, sling: { x: ux, y: uy } } : null;
+    if (k === 'sum') { const r = this.app.rectOf(this.app.hud.e.bd); return { a: { x: r.x + r.w / 2, y: r.y + r.h / 2 }, tap: true }; } if (WATCH.has(k)) return null;
+    const mini = o => { const r = this.app.rectOf(this.app.hud.e.mini), R = s.view.field.r * 1.04; return { x: r.x + r.w / 2 * (1 + o.x / R), y: r.y + r.h / 2 * (1 + o.y / R) }; };
+    if (k === 'hook') { const f = s.view.cores.find(o => o.owner !== s.me && !o.out), r = this.app.rectOf(this.app.hud.e.all); return f ? { a: { x: r.x + r.w / 2, y: r.y + r.h / 2 }, b: mini(f) } : null; }
+    if (k === 'will' && this.app.input.ring) { const p = w(this.app.input.ringAt()); return { a: p, b: mid({ x: p.x + 170, y: p.y }) }; }
+    const free = q => (k !== 'throw' && k !== 'together') || (!q.pending && s.can({ type: 'launch', squad: q.id, vx: 1000, vy: 0, ticks: 60 }).ok), B = this.app.overlay.badges.filter(b => s.own(b.q) && b.q.unit !== 'flagship' && on(b) && (k !== 'far' || this.far(b.q)) && free(b.q)).map(b => ({ x: b.bx, y: b.by, q: b.q })); if (!B.length) return null; const b = B.find(x => !x.q.pending) || B[0], foot = { x: b.x, y: b.y + 32 };
+    if (k === 'away') return { a: b, b: mini({ x: c ? c.x * 0.1 : 0, y: s.view.field.r * 0.3 }) }; if (k === 'wait') { const o = s.view.stars.find(o => o.state === 'falling'), p = o && w({ x: o.tx, y: o.ty }); return o ? { a: b, b: on(p) ? p : mini({ x: o.tx, y: o.ty }) } : null; }
+    if (k === 'circle' || k === 'small') return { a: b, b: { x: b.x + (k === 'small' ? clamp((this.app.input.lastR || 1500) * 0.55 * this.app.input.scale(b.q).x, 40, 80) : 100), y: foot.y }, ring: true };
+    if (k === 'throw' || k === 'together') { const m = k === 'together' && this.app.input.marks().sort((x, y) => y.at - x.at)[0], L = w(m || { x: 0, y: 0 }), d = dist(foot, L) || 1, ux = (L.x - foot.x) / d, uy = (L.y - foot.y) / d, len = m ? d / 4.2 + 20 : k === 'together' ? 128 : 80; return { a: b, b: { x: b.x - ux * len, y: b.y - uy * len }, sling: { x: ux, y: uy } }; }
+    const L = w({ x: 0, y: 0 }), d = dist(b, L) || 1, to = mid({ x: b.x + (L.x - b.x) / d * 190, y: b.y + (L.y - b.y) / d * 130 }); return { a: b, b: to, wheel: k === 'then' };
   }
   draw(ov, now) {
-    const C = this.cap; if (this.app.input.aim || this.app.hud.card || (C ? !C.from : !this.cur || now - this.at < 2500)) return; const at = C ? C.at : this.at, a0 = C && this.place(C.from), b0 = C && C.to && this.place(C.to), P = C ? a0 && { a: a0, b: b0 || undefined, tap: !b0 } : this.path(this.cur); if (!P) return; const g = ov.g, u = ((now - at) % 2600) / 2600, k = clamp(P.hold ? (u - 0.45) / 0.3 : (u - 0.15) / 0.45, 0, 1), e = k * k * (3 - 2 * k), a = P.b ? { x: P.a.x + (P.b.x - P.a.x) * e, y: P.a.y + (P.b.y - P.a.y) * e } : P.a;
+    const C = this.cap; if (this.app.input.aim || this.app.hud.card || (C ? !C.from : !this.cur || (now - this.at < SHOW && !(this.cur === 'together' && this.app.input.marks().length)))) return; const at = C ? C.at : this.at, a0 = C && this.place(C.from), b0 = C && C.to && this.place(C.to), P = C ? a0 && { a: a0, b: b0 || undefined, tap: !b0 } : this.path(this.cur); if (!P) return; const g = ov.g, u = ((now - at) % 2600) / 2600, k = clamp(P.hold ? (u - 0.45) / 0.3 : (u - 0.15) / 0.45, 0, 1), e = k * k * (3 - 2 * k), a = P.b ? { x: P.a.x + (P.b.x - P.a.x) * e, y: P.a.y + (P.b.y - P.a.y) * e } : P.a;
     g.globalAlpha = Math.min(1, u * 8, (1 - u) * 6); g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.6; const r = dist(P.a, a);
     if (P.ring) { g.beginPath(); g.ellipse(P.a.x, P.a.y, Math.max(4, r), Math.max(3, r * 0.8), 0, 0, 7); g.stroke(); } else if (P.b) { g.setLineDash([4, 6]); g.beginPath(); g.moveTo(P.a.x, P.a.y); g.lineTo(a.x, a.y); g.stroke(); if (P.sling) { g.setLineDash([2, 7]); g.beginPath(); g.moveTo(P.a.x, P.a.y); g.lineTo(P.a.x + P.sling.x * r * 3.2, P.a.y + P.sling.y * r * 3.2); g.stroke(); } g.setLineDash([]); }
     if (P.hold) { g.lineWidth = 3; g.beginPath(); g.arc(P.a.x, P.a.y, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(u / 0.42, 0, 1)); g.stroke(); } if (P.wheel && u > 0.62) for (let i = 0; i < 4; i++) { const x = Math.PI / 2 * i; g.beginPath(); g.arc(P.b.x, P.b.y, 46, x - 0.6, x + 0.6); g.stroke(); }
