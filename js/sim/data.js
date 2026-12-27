@@ -23,13 +23,13 @@ export const UNITS = {
   // Wane
   hulk:      { faction: 'wane', cls: 'heavy',   n: [5, 6, 8],   hp: 1150, dmg: 106, cd: 20, range: D(1.2), speed: V(2.4), r: 100, sight: D(8),  power: 120, ability: 'rage' },
   thrower:   { faction: 'wane', cls: 'ranged',  n: [7, 9, 11],  hp: 500,  dmg: 78, cd: 24, range: D(5.5), speed: V(2.6), r: 72,  sight: D(9),  power: 120, ability: 'scorch' },
-  tinder:    { faction: 'wane', cls: 'fast',    n: [9, 11, 13], hp: 400,  dmg: 42, cd: 16, range: D(1.1), speed: V(4.0), r: 66,  sight: D(9),  power: 110, ability: 'flash' },
+  tinder:    { faction: 'wane', cls: 'fast',    n: [9, 11, 13], hp: 400,  dmg: 42, cd: 16, range: D(1.1), speed: V(4.0), r: 66,  sight: D(9),  power: 110, ability: 'flash', hover: true },
   stripper:  { faction: 'wane', cls: 'special', n: [4, 5, 6],   hp: 560,  dmg: 62, cd: 22, range: D(4),   speed: V(2.8), r: 76,  sight: D(9),  power: 100, ability: 'strip' },
   furnace:   { faction: 'wane', cls: 'siege',   n: [2, 2, 3],   hp: 2400, dmg: 275, cd: 44, range: D(6.5), speed: V(2.0), r: 170, sight: D(8), power: 150, ability: 'kindle' },
   // Chord
   piler:     { faction: 'chord', cls: 'heavy',   n: [6, 7, 9],   hp: 1000, dmg: 92, cd: 20, range: D(1.2), speed: V(2.45), r: 94,  sight: D(8),  power: 120, ability: 'root' },
   arbalest:  { faction: 'chord', cls: 'ranged',  n: [7, 9, 11],  hp: 480,  dmg: 72, cd: 22, range: D(6),   speed: V(2.5), r: 70,  sight: D(9),  power: 120, ability: 'pin' },
-  glider:    { faction: 'chord', cls: 'fast',    n: [8, 10, 12], hp: 450,  dmg: 48, cd: 17, range: D(1.2), speed: V(3.9), r: 68,  sight: D(9),  power: 115, ability: 'dash' },
+  glider:    { faction: 'chord', cls: 'fast',    n: [8, 10, 12], hp: 450,  dmg: 48, cd: 17, range: D(1.2), speed: V(3.9), r: 68,  sight: D(9),  power: 115, ability: 'dash', hover: true },
   mender:    { faction: 'chord', cls: 'special', n: [4, 5, 6],   hp: 540,  dmg: 58, cd: 24, range: D(5),   speed: V(2.7), r: 76,  sight: D(9),  power: 100, ability: 'mend' },
   bell:      { faction: 'chord', cls: 'siege',   n: [2, 3, 3],   hp: 2000, dmg: 265, cd: 44, range: D(7),  speed: V(1.8), r: 165, sight: D(8),  power: 140, ability: 'toll' },
 };
@@ -78,13 +78,15 @@ export const LINK = {
   lostAfter: S(1.5), backAfter: S(0.5), reportEvery: S(15),
   courierSpeed: V(8), courierMin: S(3), courierMax: S(8), courierFind: D(8),
   radius: {               // cells for core / well / relay (chord: node)
-    ebb:   { core: D(14), well: D(8), relay: D(10) },
-    wane:  { core: D(12), well: D(6), relay: D(7) },
-    chord: { core: D(14), well: D(8), relay: D(9) },
+    ebb:   { core: D(14), well: D(8), relay: D(10.5) },
+    wane:  { core: D(13), well: D(8), relay: D(10) },
+    chord: { core: D(14), well: D(9), relay: D(10) },
   },
   flood: 150, ebb: 50,    // percent, Ebb only
   uncertainPerTick: 40, uncertainMax: D(18),
 };
+// Orders to squads travel as light from the flag. speed: units per tick (1 cell = 20 cells/s)
+export const LIGHT = { speed: C, max: S(5), board: S(3), silent: S(8), circle: D(5) };
 export const SIGHT = { every: 5, core: D(11), well: D(7), relay: D(8), tech: D(5), uphill: 50, ghost: S(10) };
 export const HEAT = { every: S(2), core: D(26), well: D(15), relay: D(17), grid: D(2), decoy: S(30) };
 export const SCOUT = { speed: V(6), hp: 260, sight: D(7), respawn: S(40) };
@@ -95,15 +97,16 @@ export const TIDE = {
   slowFoe: 70, fastEbb: 115,         // percent speed on low ground at flood, only when an Ebb player is in the match
   deepAtEbb: 40,                     // transports over drained deep lanes, percent speed
   leviathanStrand: 50,
+  fordSpeed: 45, fordBurn: 3,        // on a ford under fire: percent speed, percent of full health per second (light craft: neither)
 };
 
 // ---------------------------------------------------------------- economy (money kept in 1/100)
 export const ECON = {
   split: [70, 15],                   // chosen lane / each other lane
-  laneCap: 400,                      // a lane that holds this much passes the rest on to the chosen lane
-  start: { ebb: 220, wane: 700, chord: 200 },
+  laneCap: 240,                      // a lane that holds this much passes the rest on to the chosen lane
+  start: { ebb: 220, wane: 460, chord: 200 },
   startSplit: { army: 50, expand: 35, tech: 15 },
-  waneReserve: 800, waneReserveTime: S(240),
+  waneReserve: 560, waneReserveTime: S(240),
   core: { ebb: 220, wane: 100, chord: 200 },      // 1/100 per second
   well: {                            // 1/100 per second, low ground at flood / ebb, high ground
     ebb:   { lowFlood: 300, lowEbb: 100, high: 150 },
@@ -118,14 +121,14 @@ export const ECON = {
   relay: 50, relayTime: S(6), relayAgain: S(20), relayMax: 6, relayReach: D(2), relayGap: D(4),
   upgrade: [80, 110],
   refillEvery: S(2.5), refillReach: D(5),          // must stand in link; one member at a time
-  chordQueue: { base: 200, perWell: 150, army: 125 }, // 1/100 power per second; percent when army is chosen
+  chordQueue: { base: 200, perWell: 145, army: 120 }, // 1/100 power per second; percent when army is chosen
   queueMax: 3,
   raidStop: S(60), raidSteal: 60, raidImmune: S(60), evacBonus: 30,
   miners: 4, minerHp: 260, minerRing: D(1.5),
   wreckShare: 30, wreckLife: S(60), wreckMax: 48,
 };
 export const STRUCT = {
-  core:  { hp: 42000, r: D(1.6), dmg: 240, cd: 10, range: D(7) },
+  core:  { hp: 60000, r: D(1.6), dmg: 240, cd: 10, range: D(7) },
   well:  { hp: 5200, r: D(0.9) },
   relay: { hp: 1900, r: D(0.6) },
   tech:  { hp: 2600, r: D(0.9) },
@@ -184,7 +187,7 @@ export const FACTION_ABILITIES = {
     { id: 'fallBack', aim: 'none', cd: S(60), time: S(5), speed: 135, cut: 25 },
   ],
   wane: [
-    { id: 'burnDown', aim: 'structure', cd: S(25), cash: 170, stop: S(90), unit: 'tinder' },   // choice 'cash' | 'troops'
+    { id: 'burnDown', aim: 'structure', cd: S(25), cash: 130, stop: S(90), unit: 'tinder' },   // choice 'cash' | 'troops'
     { id: 'sacrifice', aim: 'squad', cd: S(60), time: S(12), dmg: 30, speed: 125, heal: 30 },  // squad dies, target frenzies
   ],
   chord: [

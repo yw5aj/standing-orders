@@ -3,13 +3,16 @@ import { h, icon } from './dom.js';
 import { settings, setSetting, progress, saveProgress } from './settings.js';
 import { FCOL, COL, FONT } from './theme.js';
 import { mmss } from './geom.js';
+import { backdrop } from './backdrop.js';
 const FACTIONS = ['ebb', 'wane', 'chord'];
 
+/** Squad Six. The emblem and the order it was given; nothing else, anywhere. */
+export function six(state) { return h('div.six.' + state, null, h('span.em', null, icon('hold', 18), h('i', { text: '6' })), h('span.od', { text: t(state === 'rest' ? 'hud.orderRest' : 'hud.orderHold') })); }
 /** The three peoples are named after moon phases: new, full, half. */
 export function moon(f) {
   const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 34 34'); s.setAttribute('class', 'moon'); s.setAttribute('aria-hidden', 'true');
   const add = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); s.append(e); }, c = FCOL[f];
-  if (f === 'wane') add('circle', { cx: 17, cy: 17, r: 14, fill: c }); else { add('circle', { cx: 17, cy: 17, r: 13, fill: '#0d1a22', stroke: c, 'stroke-width': 2.5 }); if (f === 'chord') add('path', { d: 'M17 4a13 13 0 0 1 0 26z', fill: c }); }
+  if (f === 'wane') add('circle', { cx: 17, cy: 17, r: 14, fill: c }); else { add('circle', { cx: 17, cy: 17, r: 13, fill: '#08070a', stroke: c, 'stroke-width': 2.5 }); if (f === 'chord') add('path', { d: 'M17 4a13 13 0 0 1 0 26z', fill: c }); }
   return s;
 }
 
@@ -21,17 +24,31 @@ export class Screens {
   head(title, back) { return h('div.head', null, h('button.lnk', { type: 'button', on: { click: () => { this.app.sound('tap'); back(); } } }, icon('back', 20), t('setup.back')), h('h1', { text: title }), h('span', { style: 'width:80px' })); }
 
   title() {
-    const a = this.app, ms = a.missions(), cur = a.currentMission(), cv = h('canvas'), any = Object.keys(progress.done).length > 0;
+    const a = this.app, ms = a.missions(), cur = a.currentMission(), cv = h('canvas.bg'), any = Object.keys(progress.done).length > 0, rest = ms.length && ms.every(m => progress.done[m.id]);
     const lang = this.b('lnk.lang', settings.lang === 'zh' ? 'English' : '中文', () => a.setLang(settings.lang === 'zh' ? 'en' : 'zh'));
     const menu = h('div.menu', null,
-      cur ? this.b('hot', any ? t('title.continue') : t('title.first'), () => a.startMission(cur)) : null,
-      cur ? null : this.b('hot', t('title.skirmish'), () => this.show('setup')),
+      cur ? this.b('hot', [h('span', { text: t(any ? 'title.continue' : 'title.first') }), h('i', { text: a.mText(cur, 'title', true) })], () => a.startMission(cur)) : null,
       ms.length ? this.b('m', t('title.campaign'), () => this.show('campaign')) : null,
-      cur ? this.b('m', t('title.skirmish'), () => this.show('setup')) : null,
+      this.b(cur ? 'm' : 'hot', t('title.skirmish'), () => this.show('setup')),
       this.b('m', t('title.options'), () => this.show('options', 'title')));
     const foot = h('div.foot', null, a.updateReady ? [h('span', { text: t('app.update') }), this.b('u', t('app.updateGo'), () => a.applyUpdate())] : a.offlineReady ? h('span', { text: t('app.offline') }) : '');
-    this.stop = tideHorizon(cv);
-    return h('div.scr.ttl', null, cv, h('div.word' + (settings.lang === 'en' ? '.en' : ''), null, h('h1', { text: t('app.name') }), h('p', { text: t('app.sub') })), lang, menu, foot);
+    this.scene(cv, 'title');
+    return h('div.scr.ttl' + (settings.lang === 'en' ? '.en' : ''), null, cv, h('div.col', null, h('h1', { text: t('app.name') }), h('p', { text: t('app.sub') }), menu), lang, rest ? h('div.sixr', null, six('rest')) : null, foot);
+  }
+  /** Our own picture at once; on the title the renderer's shot takes over as soon as it has one. */
+  scene(cv, mood) {
+    const bg = backdrop(cv, mood); let shot = null; this.mood = m => bg.set(m); this.stop = () => { bg.stop(); shot && shot(); };
+    if (mood === 'title') shot = this.app.titleShot(() => { cv.classList.add('gone'); setTimeout(() => bg.stop(), 900); });
+  }
+
+  /** Story cards: one thought per screen, tap anywhere to go on. arg: {cards, m, then} */
+  cards({ cards, m, then }) {
+    const a = this.app, cv = h('canvas.bg'); let i = -1, at = 0, over = false; const who = h('b.who'), tx = h('p.say'), dots = h('div.dots', null, cards.map(() => h('i'))), cap = h('div.cap');
+    const end = () => { if (over) return; over = true; then(); };
+    const go = () => { if (over || performance.now() - at < 250) return; at = performance.now(); i++; if (i >= cards.length) return end(); const c = cards[i], txt = typeof c === 'string' ? { text: c } : c; who.textContent = txt.who ? a.who(txt.who) : ''; who.hidden = !txt.who; tx.textContent = t(txt.text); tx.style.animation = 'none'; void tx.offsetWidth; tx.style.animation = ''; dots.querySelectorAll('i').forEach((d, k) => d.classList.toggle('on', k <= i)); if (txt.scene || i === 0) this.mood && this.mood(txt.scene || 'river'); if (i) a.sound('tap'); };
+    const first = cards[0]; this.scene(cv, (first && first.scene) || 'river'); const w = m && a.mText(m, 'when', true); cap.textContent = w || '';
+    const root = h('div.scr.cards', { on: { click: e => { if (!e.target.closest('.skip')) go(); } } }, cv, cap, this.b('lnk.skip', t('campaign.skip'), end), h('div.box', null, who, tx), h('div.nx', null, dots, h('button.next', { type: 'button', 'aria-label': t('campaign.next') }, icon('fast', 22))));
+    go(); return root;
   }
 
   setup() {
@@ -41,15 +58,22 @@ export class Screens {
     const mine = h('div.fac', { role: 'radiogroup', 'aria-label': t('setup.me') }, FACTIONS.map(f => this.b(S.me === f ? 'on' : 'f', [moon(f), h('div', null, h('b', { text: t('faction.' + f + '.name') }), h('small', { text: t('faction.' + f + '.plays') }), h('p', { text: t('faction.' + f + '.line') }))], () => { S.me = f; if (S.foe === f) S.foe = FACTIONS.find(x => x !== f); save(); }, { role: 'radio', 'aria-checked': String(S.me === f), style: `--fc:${FCOL[f]}` })));
     const foe = h('div.seg', null, FACTIONS.map(f => this.b(S.foe === f ? 'on' : 'f', [moon(f), t('faction.' + f + '.name')], () => { S.foe = f; save(); }, { disabled: S.me === f, style: `--fc:${FCOL[f]}` })));
     const lev = h('div.seg', null, [1, 2, 3].map(l => this.b(S.level === l ? 'on' : 'l', t('setup.l' + l), () => { S.level = l; save(); })));
-    const mp = maps.length > 1 ? h('div.seg', null, maps.map(m => this.b(S.map === m ? 'on' : 'm', t('map.' + m), () => { S.map = m; save(); }))) : null;
+    const mp = maps.length > 1 ? h('div.seg.maps', null, maps.map(m => this.b(S.map === m ? 'on' : 'm', [this.thumb(m), h('span', { text: t('map.' + m) })], () => { S.map = m; save(); }))) : null;
     return h('div.scr', null, this.head(t('setup.title'), () => this.show('title')), h('div.set', null, h('div', null, h('div.lab', { text: t('setup.me') }), mine),
-      h('div.rgt', null, h('div.lab', { text: t('setup.foe') }), foe, h('div.lab.gap', null, t('setup.level'), h('i', { text: t('setup.l' + S.level + 'd') })), lev, mp && h('div.lab.gap', { text: t('map.title') }), mp, this.b('go', t('setup.start'), () => a.startSkirmish(), { style: 'margin-top:auto' }))));
+      h('div.rgt', null, h('div.lab', { text: t('setup.foe') }), foe, h('div.lab.gap', null, t('setup.level'), h('i', { text: t('setup.l' + S.level + 'd') })), lev, mp && h('div.lab.gap', null, t('map.title'), h('i', { text: a.has('map.' + S.map + 'd') ? t('map.' + S.map + 'd') : '' })), mp, this.b('go', t('setup.start'), () => a.startSkirmish(), { style: 'margin-top:auto' }))));
+  }
+
+  /** The ground itself, tiny: what a map is about can be seen before it is read. */
+  thumb(id) {
+    const c = h('canvas.th'); let m = null; try { m = this.app.m.maps.getMap && this.app.m.maps.getMap(id); } catch { /* no picture then */ } if (!m || !m.terrain) return c; c.width = m.w; c.height = m.h; const g = c.getContext('2d'), im = g.createImageData(m.w, m.h), P = [[34, 29, 37], [84, 70, 72], [8, 7, 10], [214, 92, 40]];
+    for (let i = 0; i < m.w * m.h; i++) im.data.set([...(P[m.terrain[i]] || P[0]), 255], i * 4); g.putImageData(im, 0, 0); g.fillStyle = '#ffd9b0'; for (const w of m.wells || []) g.fillRect((w.x >> 8) - 1, (w.y >> 8) - 1, 3, 3); g.fillStyle = '#c9deff'; for (const w of m.starts || []) g.fillRect((w.x >> 8) - 2, (w.y >> 8) - 2, 5, 5); return c;
   }
 
   campaign() {
-    const a = this.app, ms = a.missions(), cur = a.currentMission();
-    const rows = ms.map((m, i) => { const done = !!progress.done[m.id], open = a.unlocked(i), me = m === cur; return this.b('mis' + (me ? '.cur' : ''), [h('span.num', { text: i + 1 }), h('div', null, h('b', { text: a.mText(m, 'title') }), h('p', { text: open ? a.mText(m, 'line') : t('campaign.locked') })), h('span.stt', { text: done ? t('campaign.done') : open ? t('campaign.start') : '' })], () => a.startMission(m), { disabled: !open }); });
-    return h('div.scr', null, this.head(t('campaign.title'), () => this.show('title')), h('div.list', null, rows.length ? rows : h('p', { text: t('campaign.empty') })));
+    const a = this.app, ms = a.missions(), cur = a.currentMission(), any = progress.done[ms[0] && ms[0].id], all = ms.length && ms.every(m => progress.done[m.id]);
+    const rows = ms.map((m, i) => { const done = !!progress.done[m.id], open = a.unlocked(i), me = m === cur; return this.b('mis' + (me ? '.cur' : done ? '.done' : ''), [h('span.num', { text: i + 1 }), h('b', { text: open ? a.mText(m, 'title') : '' }), h('p', { text: open ? a.mText(m, 'line') : '' })], () => a.startMission(m), { disabled: !open, 'aria-label': open ? null : t('campaign.locked') }); });
+    const head = this.head(t('campaign.title'), () => this.show('title')); if (any) head.lastChild.replaceChildren(six(all ? 'rest' : 'grey')); head.lastChild.removeAttribute('style'); head.lastChild.className = 'hs';
+    return h('div.scr', null, head, h('div.list', null, rows.length ? h('div.nine', null, rows) : h('p', { text: t('campaign.empty') })));
   }
 
   options(from) {
@@ -60,7 +84,7 @@ export class Screens {
     return h('div.scr', null, this.head(t('opt.title'), () => (from === 'pause' ? this.show('pause') : this.show('title'))), h('div.list', null, h('div.opts', null,
       row('lang', h('div.seg', null, ['zh', 'en'].map(l => this.b(settings.lang === l ? 'on' : 'v', l === 'zh' ? '中文' : 'English', () => a.setLang(l))))), row('lefty', onoff('lefty'), t('opt.leftyd')),
       row('music', rng('music')), row('sfx', rng('sfx')), row('quality', seg('quality', ['auto', 'low', 'high'], v => t('opt.q' + v))), row('hints', onoff('hints')),
-      row('units', seg('units', ['plain', 'stance', 'auto'], v => t('opt.' + v)), t('opt.units' + u[0].toUpperCase() + u.slice(1)), true), row('link', onoff('link'), t('opt.linkd')), row('fear', onoff('fear'), t('opt.feard'))), h('p.sub', { style: 'margin-top:12px', text: t('opt.next') })));
+      row('units', seg('units', ['plain', 'stance', 'auto'], v => t('opt.' + v)), t('opt.units' + u[0].toUpperCase() + u.slice(1)), true), row('light', onoff('light'), t('opt.lightd')), row('link', onoff('link'), t('opt.linkd')), row('fear', onoff('fear'), t('opt.feard'))), h('p.sub', { style: 'margin-top:12px', text: t('opt.next') })));
   }
 
   pause() {
@@ -72,34 +96,16 @@ export class Screens {
     const a = this.app, m = R.mission, next = m && R.won ? a.nextMission(m) : null, tp = R.turn, cv = h('canvas');
     const text = tp ? t('turn.' + tp.key, { t: mmss(tp.tick / 20), u: tp.unit ? t('unit.' + tp.unit) : '', n: tp.n ?? '' }) : t(R.ticks < 900 ? 'result.quick' : 'result.none');
     const btns = h('div.btns', null, next ? this.b('go', t('result.next'), () => a.startMission(next)) : m && !R.won ? this.b('go', t('result.retry'), () => a.restart()) : this.b('go', t('result.again'), () => a.restart()), m ? null : this.b('sec', t('result.change'), () => { a.toTitle(); this.show('setup'); }), this.b('sec', t('result.title'), () => a.toTitle()));
-    const out = R.won === null ? 'draw' : R.won ? (m ? 'win' : 'winSkirmish') : 'lose', w = m && a.mText(m, R.won ? 'won' : 'lost', true);
+    const out = R.won === null ? 'draw' : R.won ? (m ? 'win' : 'winSkirmish') : 'lose', w = m && ((!R.won && R.reason && a.mText(m, 'lost_' + R.reason, true)) || a.mText(m, R.won ? 'won' : 'lost', true));
     requestAnimationFrame(() => chart(cv, R)); this.stop = null;
     return h('div.scr', null, h('div.res2', null, h('div.l', null, h('h1', { text: t('result.' + out) }), h('p.sub', { text: t('result.time', { t: mmss(R.ticks / 20) }), style: 'margin-bottom:0' }), w ? h('p', { text: w }) : null, h('div.tl', { text: t('result.turning') }), h('p.turn', { text }), btns), h('div.r', null, h('div.lab', null, h('span', { text: t('result.chart') }), h('span.key', { style: '--k:' + FCOL[R.me], text: t('result.you') }), h('span.key', { style: '--k:' + FCOL[R.foe], text: t('result.foe') })), cv)));
   }
 }
 
-/** Title picture: the match's own tide clock, 45 s up and 45 s down, as a horizon. */
-function tideHorizon(c) {
-  let raf = 0, on = true; const g = c.getContext('2d'), stars = Array.from({ length: 150 }, (_, i) => [((i * 7919) % 997) / 997, ((i * 104729) % 991) / 991, ((i * 31) % 17) / 17]); const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const draw = now => {
-    if (!on) return; raf = requestAnimationFrame(draw); const W = c.clientWidth, H = c.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (!W) return; if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = W * d; c.height = H * d; } g.setTransform(d, 0, 0, d, 0, 0);
-    const T = still ? 12 : now / 1000, bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0d1a22'); bg.addColorStop(1, '#1d3a48'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    for (const [x, y, r] of stars) { g.fillStyle = `rgba(226,238,244,${0.25 + r * 0.55})`; g.fillRect(x * W, y * H * 0.7, r > 0.8 ? 2 : 1, r > 0.8 ? 2 : 1); }
-    // the bright star and its dead companion
-    const sx = W * 0.66, sy = H * 0.2, a = T / 40; let gl = g.createRadialGradient(sx, sy, 0, sx, sy, 46); gl.addColorStop(0, 'rgba(240,248,255,.95)'); gl.addColorStop(0.12, 'rgba(210,232,250,.5)'); gl.addColorStop(1, 'rgba(150,190,220,0)'); g.fillStyle = gl; g.fillRect(sx - 46, sy - 46, 92, 92); g.fillStyle = '#f4faff'; g.beginPath(); g.arc(sx + Math.cos(a) * 72, sy + Math.sin(a) * 15, 1.8, 0, 7); g.fill();
-    const mid = H * 0.7, A = H * 0.095, px = W / 150, nowX = W * 0.5, y = x => mid - Math.sin(((x - nowX) / px + T) / 45 * Math.PI) * A;
-    const wave = o => { g.beginPath(); for (let x = 0; x <= W + 4; x += 4) { const v = y(x) + o; x ? g.lineTo(x, v) : g.moveTo(x, v); } };
-    wave(0); g.lineTo(W + 4, H); g.lineTo(0, H); g.closePath(); const wg = g.createLinearGradient(0, mid - A, 0, H); wg.addColorStop(0, '#3b7f93'); wg.addColorStop(1, '#16303c'); g.fillStyle = wg; g.fill(); wave(0); g.strokeStyle = '#cdeaf1'; g.lineWidth = 2; g.stroke();
-    g.fillStyle = 'rgba(234,241,241,.5)'; const s0 = Math.ceil((0 - nowX) / px + T); for (let s = s0; s < s0 + 152; s++) if (s % 5 === 0) { const x = nowX + (s - T) * px, big = s % 45 === 0; g.fillRect(x, y(x) + 6, 1, big ? 16 : 7); }
-    g.fillStyle = COL.call; g.fillRect(nowX - 1, y(nowX) - 22, 2, 44);
-  };
-  raf = requestAnimationFrame(draw); return () => { on = false; cancelAnimationFrame(raf); };
-}
-
 function chart(c, R) {
   const W = c.clientWidth, H = c.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (!W) return; c.width = W * d; c.height = H * d; const g = c.getContext('2d'); g.scale(d, d); const S = R.samples; if (S.length < 2) return;
   const end = S[S.length - 1].tick, top = Math.max(300, ...S.map(s => Math.max(s.a, s.b))) * 1.1, X = k => 4 + k / end * (W - 8), Y = v => H - 24 - v / top * (H - 44);
-  g.fillStyle = '#132733'; g.fillRect(0, 0, W, H - 22); g.font = `12px ${FONT}`; g.fillStyle = COL.dim; for (let m = 60; m * 20 < end; m += end > 8000 ? 120 : 60) { g.fillRect(X(m * 20), 0, 1, H - 22); g.textAlign = 'center'; if (X(m * 20) < W - 16) g.fillText(mmss(m), X(m * 20), H - 7); }
+  g.fillStyle = '#17141a'; g.fillRect(0, 0, W, H - 22); g.font = `12px ${FONT}`; g.fillStyle = COL.dim; for (let m = 60; m * 20 < end; m += end > 8000 ? 120 : 60) { g.fillRect(X(m * 20), 0, 1, H - 22); g.textAlign = 'center'; if (X(m * 20) < W - 16) g.fillText(mmss(m), X(m * 20), H - 7); }
   g.globalAlpha = 1; for (const [k, col] of [['b', FCOL[R.foe]], ['a', FCOL[R.me]]]) { g.beginPath(); S.forEach((s, i) => (i ? g.lineTo(X(s.tick), Y(s[k])) : g.moveTo(X(s.tick), Y(s[k])))); g.strokeStyle = col; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke(); }
   if (R.turn) { const x = X(R.turn.tick); g.fillStyle = COL.call; g.fillRect(x - 1, 0, 2, H - 22); g.textAlign = x > W - 60 ? 'right' : x < 60 ? 'left' : 'center'; g.font = `700 13px ${FONT}`; const tx = mmss(R.turn.tick / 20), w = g.measureText(tx).width + 12; const lx = Math.max(0, Math.min(W - w, x - w / 2)); g.fillRect(lx, 0, w, 20); g.fillStyle = COL.ink; g.textAlign = 'left'; g.fillText(tx, lx + 6, 14.5); }
 }

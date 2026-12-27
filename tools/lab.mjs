@@ -4,7 +4,7 @@ import { UNITS, ROSTER, C } from '../js/sim/data.js';
 export const cell = (v) => Math.round(v * C);
 const FIELD = { id: 'field', w: 64, h: 40, terrain: (() => { const t = new Uint8Array(64 * 40); for (let i = 0; i < t.length; i++) { const x = i % 64, y = (i / 64) | 0; if (!x || !y || x === 63 || y === 39) t[i] = 2; } return t; })(), wells: [], gates: [], centre: null, starts: [{ x: cell(4), y: cell(20) }, { x: cell(60), y: cell(20) }], relays: [], techSites: [[], []], sym: 'none' };
 export function field(facA, facB, squads, options = {}, seed = 1) {
-  return createGame({ seed, players: [{ faction: facA }, { faction: facB }], mission: { id: 'lab', map: FIELD, options: { link: false, strike: false, tech: false, endgame: false, ...options }, start: { tide: { live: false }, squads } } });
+  return createGame({ seed, players: [{ faction: facA }, { faction: facB }], mission: { id: 'lab', map: FIELD, options: { link: false, light: false, strike: false, tech: false, endgame: false, ...options }, start: { tide: { live: false }, squads } } });
 }
 export const left = (g, p) => g.squads.reduce((a, s) => a + (s.p === p ? s.units.reduce((b, u) => b + u.hp, 0) : 0), 0);
 // two squads walk into each other; returns seconds from first shot to the end

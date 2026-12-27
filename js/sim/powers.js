@@ -188,8 +188,8 @@ export function factionCast(g, p, c) {
     case 'earlyTide': g.tide.at = Math.min(g.tide.at, t + TIDE.warn); emit(g, 'tideWarning', { at: g.tide.at, called: true, owner: p }); break;
     case 'fallBack':
       for (const sq of g.squads) {
-        if (sq.p !== p || sq.dead || sq.inTr || !sq.linked || (c.squad && c.squad !== 'all' && c.squad !== sq.id)) continue;
-        sq.fall = t + F.time; if (!sq.routTo) giveOrder(g, sq, { type: 'retreat', path: [homeOf(g, sq)], i: 0 });
+        if (sq.p !== p || sq.ai || sq.dead || sq.inTr || !sq.linked || (c.squad && c.squad !== 'all' && c.squad !== sq.id)) continue;
+        fallOne(g, sq);
       }
       emit(g, 'fallBack', { owner: p }, p); break;
     case 'burnDown': burnDown(g, p, structOf(g, c.target), c.choice === 'troops', F); break;
@@ -214,6 +214,7 @@ export function factionCast(g, p, c) {
     }
   }
 }
+export function fallOne(g, sq) { if (sq.inTr) return; sq.fall = g.tick + FACTION_ABILITIES.ebb[1].time; if (sq.routTo <= g.tick) giveOrder(g, sq, { type: 'retreat', path: [homeOf(g, sq)], i: 0 }); }
 function burnDown(g, p, st, troops, F) {
   const t = g.tick, x = st.x, y = st.y, kind = st.kind;
   g.players[p].decoys.push({ x, y, until: t + HEAT.decoy });

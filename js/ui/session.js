@@ -8,19 +8,22 @@ export class Session {
     const players = cfg.mission && cfg.mission.players ? cfg.mission.players.map(p => ({ ...p })) : [{ faction: cfg.me, controller: 'human', team: 0 }, { faction: cfg.foe, controller: 'bot', team: 1 }];
     const h = players.findIndex(p => p.controller !== 'bot'); this.me = h < 0 ? 0 : h;
     this.players = players;
-    const options = { units: settings.units, link: settings.link, fear: settings.fear };
+    const options = { units: settings.units, light: settings.light, link: settings.link, fear: settings.fear };
     const map = cfg.mission && cfg.mission.map !== undefined ? cfg.mission.map : cfg.map;
-    this.game = mods.sim.createGame({ seed: cfg.seed, map, players, options, mission: cfg.mission || null });
+    this.game = mods.sim.createGame({ seed: cfg.seed, map, players, options, mission: cfg.mission || null, carry: cfg.carry || {} });
     this.bots = [];
     players.forEach((p, i) => { if (i !== this.me && !p.passive) this.bots[i] = mods.bot.createBot({ faction: p.faction, level: p.level || cfg.level || 1, style: p.style, seed: cfg.seed + i * 7919, apm: p.apm }); });
     this.queue = []; this.log = []; this.acc = 0; this.paused = false; this.slow = false; this.focus = 1; this.undo = null; this.claims = new Map(); this.onTick = null; this.lastEvt = -1;
     this.view = this.prev = mods.sim.view(this.game, this.me);
     this.rates = this.data.FOCUS || { max: 1000, regen: 2, slow: 10, min: 100 };
   }
-  get faction() { return this.players[this.me].faction; }
+  /** A mission may hand the player another people half way (view.me.faction follows it). */
+  get faction() { return (this.view && this.view.me.faction) || this.players[this.me].faction; }
   get simFocus() { return this.view.me && typeof this.view.me.focus === 'number' ? this.view.me.focus / this.rates.max : null; }
   get focusNow() { return this.simFocus ?? this.focus; }
-  mine() { return this.view.squads.filter(s => s.owner === this.me); }
+  /** Squads that take orders: not allies who run themselves, not the one who is out of reach for good. */
+  own(q) { return q.owner === this.me && !q.ally && !q.frozen; }
+  mine() { return this.view.squads.filter(s => this.own(s)); }
   squad(id) { return this.view.squads.find(s => s.id === id); }
   unit(id) { return (this.data.UNITS && this.data.UNITS[id]) || { cls: id }; }
   /** Squad id carried by a transport, and the transport a squad sits in. The sim may give an id or an object. */
@@ -46,6 +49,12 @@ export class Session {
     if (undoWith) this.undo = { until: performance.now() + 1000, cmds: undoWith };
     return r;
   }
+  /** A mission flag raised by the player's own hand (the long press). */
+  answer(id) { const c = { type: 'answer', id }; if (this.can(c).ok) { this.queue.push({ p: this.me, ...c }); return; } const M = this.game.mission; if (M && M.flags) M.flags[id] = 1; }
+  get flags() { const m = this.view.mission; return (m && m.flags) || {}; }
+  /** Ticks an order given now needs to reach this squad. */
+  eta(id) { const r = this.can({ type: 'stance', squad: id, stance: 'hold' }); return r.eta || 0; }
+  flight(id) { let b = null; for (const o of this.view.orders || []) if (o.squad === id && (!b || o.t1 > b.t1)) b = o; return b; }
   takeUndo() { const u = this.undo; this.undo = null; if (!u || performance.now() > u.until || this.paused) return false; for (const c of u.cmds) this.queue.push({ p: this.me, ...c }); return true; }
   /** What would restore this squad's current orders. */
   restore(s) {

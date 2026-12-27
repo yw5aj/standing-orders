@@ -1,6 +1,7 @@
 // Who can be reached and who sees what: link circles, Chord lines, couriers, reports, fog, sensors.
-import { LINK, SIGHT, LINE, UNITS, HEAT, SCOUT, MORALE, TECH, S, D } from './data.js';
+import { LINK, LIGHT, SIGHT, LINE, UNITS, HEAT, SCOUT, MORALE, TECH, S, D } from './data.js';
 import { squadOf, structOf, emit, cellAt, highAt, isFlood, has, foe, sumHp, moraleHit, dist, d2, clamp, idiv, removeSquad } from './core.js';
+import { flagShip } from './light.js';
 import { segDist2 } from './fx.js';
 import { apply } from './commands.js';
 import { queueRebuild } from './economy.js';
@@ -30,7 +31,7 @@ export function relink(g) {
         if (a.conn) continue;
         for (const b of nodes) {
           if (!b.conn) continue;
-          const joined = chord ? lineUp(g, a.id, b.id) : d2(a.x, a.y, b.x, b.y) <= (a.lr + b.lr) * (a.lr + b.lr);
+          const joined = chord ? lineUp(g, a.id, b.id) : d2(a.x, a.y, b.x, b.y) <= (a.lr + b.lr) * (a.lr + b.lr) && !parted(g, a.x, a.y, b.x, b.y);
           if (joined) { a.conn = grow = true; break; }
         }
       }
@@ -42,6 +43,7 @@ export function relink(g) {
     }
     pl.cutting = false;
   }
+  g.softCut = false;
 }
 function lineUp(g, a, b) {
   for (const l of g.lines) if (l.down <= g.tick && ((l.a === a && l.b === b) || (l.a === b && l.b === a))) return true;
@@ -82,7 +84,7 @@ function relines(g, p, nodes) { // keep every node on the net, with one spare li
 }
 function cutOff(g, sq) {
   if (g.players[sq.p].cutting) sq.burst = g.tick + LINE.burst.time;
-  else { moraleHit(sq, MORALE.cutLoss, 3); sq.regroup = g.tick + MORALE.regroup; }
+  else if (!g.softCut) { moraleHit(sq, MORALE.cutLoss, 3); sq.regroup = g.tick + MORALE.regroup; }
   sq.outT = LINK.lostAfter;
 }
 export function cutLine(g, l, how) {
@@ -109,9 +111,12 @@ export function updateLines(g) { // every 5 ticks: an enemy standing on a line s
   }
 }
 
+// at flood the river of The Ford swallows radio: no circle reaches from bank to bank (cables do)
+const parted = (g, ax, ay, bx, by) => { const b = g.map.bank; if (!b || !isFlood(g)) return false; const u = b[cellAt(g, ax, ay)], v = b[cellAt(g, bx, by)]; return u !== v && u > 0 && v > 0; };
 export function covered(g, p, x, y) {
-  for (const s of g.structs) if (s.p === p && s.conn && d2(s.x, s.y, x, y) <= s.lr * s.lr) return true;
-  return false;
+  for (const s of g.structs) if (s.p === p && s.conn && d2(s.x, s.y, x, y) <= s.lr * s.lr && !parted(g, s.x, s.y, x, y)) return true;
+  const f = flagShip(g, p); // the flag squad carries a small circle of its own
+  return !!f && !f.dead && d2(f.x, f.y, x, y) <= LIGHT.circle * LIGHT.circle && !parted(g, f.x, f.y, x, y);
 }
 export function nearestConn(g, p, x, y) {
   let best = null, bd = 1e12;
@@ -131,8 +136,9 @@ export function updateLink(g) {
       if (g.tick >= sq.notify) { emit(g, 'squadLost', { squad: sq.id, unit: sq.unit, x: sq.known.x, y: sq.known.y }, sq.p); queueRebuild(g, sq); removeSquad(g, sq); }
       continue;
     }
-    if (!g.opt.link) { sq.linked = true; if (g.tick % 2 === 0) report(g, sq); courier(g, sq); continue; }
-    const inside = sq.sling ? true : covered(g, sq.p, sq.x, sq.y); sq.cov = inside;
+    if (!g.opt.link && !sq.mute) { sq.linked = true; if (g.tick % 2 === 0) report(g, sq); courier(g, sq); continue; }
+    if (sq.mute) { sq.linked = false; sq.cov = false; sq.reportAt = 1 << 30; continue; } // out of reach for good: the last word stands
+    const inside = sq.sling || sq.ai ? true : covered(g, sq.p, sq.x, sq.y); sq.cov = inside;
     if (sq.linked) {
       sq.outT = inside ? 0 : sq.outT + 1;
       if (sq.outT >= LINK.lostAfter) {
@@ -220,6 +226,7 @@ export function updateFog(g) {
       const r = UNITS[sq.unit].sight;
       for (const u of sq.units) { const c = cellAt(g, u.x, u.y); if (seen[c] === key) continue; seen[c] = key; stamp(g, f, u.x, u.y, r); }
     }
+    if (g.mission) for (const e of g.mission.eyes) if (e.p === p && e.until > g.tick) stamp(g, f, e.x, e.y, e.r);
     if (pl.scout.state === 'out') stamp(g, f, pl.scout.x, pl.scout.y, SCOUT.sight);
     for (const sq of g.squads) if (sq.p === p && !sq.linked && !sq.dead && !sq.inTr) for (const u of sq.units) if (f[cellAt(g, u.x, u.y)] === 2) { // other eyes on a lost squad
       const k = sq.known; k.x = sq.x; k.y = sq.y; k.tick = g.tick; k.n = sq.units.length; k.hp = sumHp(sq); k.unc = 0; break;

@@ -2,7 +2,7 @@
 import { UNITS, COMBAT, AI, MORALE, ABILITIES, FACTION_ABILITIES, PASSIVE, BURN, CARGO, STRUCT, TECH, ECON, TIDE, SCOUT, LEVEL, LINE, C, D, S } from './data.js';
 import {
   squadOf, structOf, unitOf, emit, emitShot, navKind, highAt, cellAt, isFlood, tidal, has, foe, slot, structR, noteAttack, matchup, attackBonus,
-  defence, applyPct, hurtMiners, moraleHit, REASONS, sumHp, triangle, dist, d2, isqrt, clamp, idiv, face32, unitHp, areaHurt, removeSquad, squadPower,
+  defence, applyPct, hurtMiners, moraleHit, REASONS, sumHp, triangle, dist, d2, isqrt, clamp, idiv, face32, unitHp, areaHurt, removeSquad, squadPower, inFire, dryCell, asleep,
 } from './core.js';
 import { segDist2 } from './fx.js';
 import { field, steer, clear, snap, walk, NAV } from './nav.js';
@@ -10,6 +10,7 @@ import { nearestConn, squadSees, ownEyes, seesCell } from './link.js';
 import { queueRebuild } from './economy.js';
 import { doCast, unboard } from './powers.js';
 import { apply } from './commands.js';
+import { hook, propOf, TOW } from './actors.js';
 
 export const smart = (g) => g.opt.units !== 'plain';
 const isMelee = (U) => U.range < D(2.5);
@@ -19,6 +20,8 @@ export function stateOf(g, sq) {
   if (sq.dead) return 'dead';
   if (sq.inTr) return 'cargo';
   if (sq.sling) return 'sling';
+  if (sq.pulled) return 'towed';
+  if (sq.sleep > t) return 'sleep';
   if (sq.routTo > t) return 'rout';
   if (sq.regroup > t || sq.stunT > t) return 'regroup';
   if (sq.rooted) return 'rooted';
@@ -32,12 +35,13 @@ export function moraleWord(g, sq) {
   if (sq.routTo > g.tick) return 'rout';
   return sq.morale < MORALE.shaken ? 'shaken' : 'ok';
 }
-export const busy = (g, sq) => sq.regroup > g.tick || sq.stunT > g.tick;
+export const busy = (g, sq) => sq.regroup > g.tick || sq.stunT > g.tick || asleep(g, sq);
 const cursed = (g, sq) => sq.order !== null && sq.order.type === 'burn';
 
 // ---------------------------------------------------------------- orders
 export function giveOrder(g, sq, o) {
   if (sq.rooted) uproot(g, sq);
+  if (o && !o.auto) sq.keep = 0;
   sq.order = o; sq.manual = o && !o.auto ? g.tick + AI.manualLock : 0;
   sq.eng = false; sq.tac = 'none'; sq.home = null; sq.focus = 0; sq.tgtS = 0; sq.rest = 0; sq.wait = 0;
   sq.bestD = 1 << 28; sq.bestT = g.tick; sq.stall = 0;
@@ -70,6 +74,7 @@ function goalOf(g, sq) {
   if (sq.tac === 'break' && sq.home) return sq.home;
   if (!o) return null;
   if (o.type === 'board') { const t = squadOf(g, o.t); return t && !t.dead ? t : null; }
+  if (o.type === 'hook') { const t = o.prop ? propOf(g, o.prop) : squadOf(g, o.t); return t && !t.dead ? t : null; }
   if (o.type === 'pickup') {
     if (o.w) return structOf(g, o.w);
     const t = squadOf(g, o.t); return t && !t.dead && !t.inTr ? t : null;
@@ -87,7 +92,7 @@ function finish(g, sq) {
 }
 function runOrder(g, sq) {
   const o = sq.order, t = g.tick;
-  if (!o) return;
+  if (!o || asleep(g, sq)) return;
   const gp = goalOf(g, sq);
   if (!gp) { sq.order = null; sq.ax = sq.x; sq.ay = sq.y; return; }
   const far = dist(sq.x, sq.y, gp.x, gp.y);
@@ -109,12 +114,13 @@ function runOrder(g, sq) {
     if (o.type === 'pickup' && o.home) { const h = homeOf(g, sq); giveOrder(g, sq, { type: 'retreat', path: [h], i: 0, auto: true }); }
     return;
   }
+  if (o.type === 'hook') { if (far <= TOW.reach) { sq.order = null; sq.ax = sq.x; sq.ay = sq.y; hook(g, sq, o); } else if (sq.stall > S(12)) { sq.order = null; sq.ax = sq.x; sq.ay = sq.y; } return; }
   const last = o.i === o.path.length - 1;
   if (o.type === 'cast' && dist(sq.x, sq.y, o.cx, o.cy) <= ABILITIES[UNITS[sq.unit].ability].range) { finish(g, sq); return; }
   if (!last) { if (far < D(2.5)) { o.i++; sq.bestD = 1 << 28; sq.bestT = t; } return; }
   if (o.type === 'burn') { if (far < BURN.arrive) finish(g, sq); return; }
   if (far < D(1.1) || (far < D(4.5) && sq.stall > 20)) { finish(g, sq); return; }
-  if (sq.stall > S(12)) { g.players[sq.p].stats.stuck++; finish(g, sq); }
+  if (sq.stall > S(12)) { g.players[sq.p].stats.stuck++; (g._stuck || (g._stuck = [])).push([t, sq.unit, sq.x, sq.y, gp.x, gp.y, sq.bestD]); finish(g, sq); }
 }
 
 // ---------------------------------------------------------------- squad thinking, twice a second
@@ -139,6 +145,7 @@ export function mayFight(g, sq) {
 }
 function think(g, sq) {
   const U = UNITS[sq.unit], t = g.tick, o = sq.order, pl = g.players[sq.p];
+  if (asleep(g, sq)) { sq.eng = false; sq.tgtS = 0; sq.near.length = 0; sq.bestD = 1 << 28; sq.bestT = t; sq.stall = 0; return; }
   sq.wire = 0;
   if (sq.unit === 'arbalest' || sq.unit === 'glider') {
     for (const l of g.lines) if (l.p === sq.p && l.down <= t && segDist2(sq.x, sq.y, l.x0, l.y0, l.x1, l.y1) <= PASSIVE.arbalestLine.near * PASSIVE.arbalestLine.near) { sq.wire = 1; break; }
@@ -147,10 +154,14 @@ function think(g, sq) {
   const gp = goalOf(g, sq);
   if (gp && !sq.eng && !busy(g, sq)) {
     const f = field(g._nav, navKind(g, sq), cellAt(g, gp.x, gp.y));
-    const now = f[cellAt(g, sq.x, sq.y)] === 65535 ? idiv(dist(sq.x, sq.y, gp.x, gp.y) * 20, C) : f[cellAt(g, sq.x, sq.y)];
+    let now = f[cellAt(g, sq.x, sq.y)]; // the middle of a squad may hang over a wall: then ask its members
+    for (let i = 0; now === 65535 && i < sq.units.length; i++) now = f[cellAt(g, sq.units[i].x, sq.units[i].y)];
     if (now < sq.bestD - 6) { sq.bestD = now; sq.bestT = t; }
     sq.stall = t - sq.bestT;
-  } else { sq.bestT = t; sq.stall = 0; }
+  } else { sq.bestD = 1 << 28; sq.bestT = t; sq.stall = 0; } // a fight may have carried it back: measure afresh
+
+  // nobody stands in a river that has turned to fire
+  if (!o && smart(g) && !sq.rooted && !UNITS[sq.unit].hover && inFire(g, sq.ax, sq.ay)) { const q = dryCell(g, navKind(g, sq), sq.ax, sq.ay); sq.ax = q.x; sq.ay = q.y; }
 
   // contacts
   const range = rangeOf(g, sq), locked = o !== null && sq.manual > t;
@@ -241,7 +252,7 @@ function mood(g, sq) {
   if (sq.flank > t) { moraleHit(sq, MORALE.flankPerSec, 1); v = 0; }
   if (g._nav.cover[cellAt(g, sq.x, sq.y)]) v += MORALE.coverPerSec;
   for (const f of g.squads) if (f !== sq && f.p === sq.p && !f.dead && !f.inTr && d2(f.x, f.y, sq.x, sq.y) < MORALE.friendRadius * MORALE.friendRadius) { v += MORALE.friendPerSec; break; }
-  if (!sq.linked && pl.faction !== 'wane') { v = Math.min(v, fighting ? 0 : v); if (sq.morale > MORALE.unlinkedFloor) { moraleHit(sq, MORALE.unlinkedPerSec, 4); v = 0; } else if (!fighting) v = Math.min(v, MORALE.unlinkedFloor - sq.morale); }
+  if (!sq.linked && UNITS[sq.unit].faction !== 'wane') { v = Math.min(v, fighting ? 0 : v); if (sq.morale > MORALE.unlinkedFloor) { moraleHit(sq, MORALE.unlinkedPerSec, 4); v = 0; } else if (!fighting) v = Math.min(v, MORALE.unlinkedFloor - sq.morale); }
   sq.morale = clamp(sq.morale + v, 0, MORALE.max);
 }
 function shareMood(g, p) { // Chord: one heart inside the net
@@ -256,7 +267,7 @@ function fear(g, sq) {
   const t = g.tick;
   if (sq.routTo && t >= sq.routTo) { sq.routTo = 0; sq.calm = t + MORALE.routImmune; sq.morale = Math.max(sq.morale, MORALE.afterRout); emit(g, 'rallied', { squad: sq.id, x: sq.x, y: sq.y }, { x: sq.x, y: sq.y }); return; }
   if (sq.routTo) return;
-  const proof = sq.calm > t || sq.frenzy > t || cursed(g, sq) || sq.inTr || sq.sling || sq.rooted;
+  const proof = sq.calm > t || sq.frenzy > t || cursed(g, sq) || sq.inTr || sq.sling || sq.rooted || sq.keep || asleep(g, sq);
   if (sq.morale >= MORALE.rout || proof) { sq.shake = 0; return; }
   if (!sq.shake) { sq.shake = t + MORALE.warn; let b = 0; for (let i = 1; i < 5; i++) if (sq.why[i] > sq.why[b]) b = i; sq.reason = REASONS[b]; if (sq.linked) emit(g, 'wavering', { squad: sq.id, reason: sq.reason, x: sq.x, y: sq.y }, sq.p); return; }
   if (t < sq.shake) return;
@@ -419,6 +430,7 @@ export function updateSquads(g) {
     fear(g, sq);
     const kind = navKind(g, sq), range = rangeOf(g, sq);
     if (sq.sling) continue;
+    if (asleep(g, sq)) { for (const u of sq.units) { u.mv = 0; u.tk = 0; } continue; }
     let sum = 0;
     for (const u of sq.units) { if ((t + u.id) % AI.unitEvery === 0) thinkUnit(g, sq, u, range, kind); sum += u.fd; }
     sq.md = idiv(sum, sq.units.length || 1);
@@ -433,8 +445,9 @@ export function centre(sq) {
 }
 export function speedPct(g, sq) {
   const t = g.tick, U = UNITS[sq.unit];
-  if (sq.stunT > t || sq.rooted) return 0;
+  if (sq.stunT > t || sq.rooted || asleep(g, sq)) return 0;
   let v = 100;
+  if (sq.tow) v = TOW.speed;
   if (sq.brace > t) v = idiv(v * ABILITIES.brace.slow, 100);
   if (sq.surge > t) v = idiv(v * ABILITIES.surge.speed, 100);
   if (sq.frenzy > t) v = idiv(v * FACTION_ABILITIES.wane[1].speed, 100);
@@ -452,21 +465,27 @@ export function move(g) {
   const P = g._prof; if (P) P.start('move');
   head.fill(-1); list.length = 0;
   for (const sq of g.squads) if (!sq.dead && !sq.inTr) for (const u of sq.units) { const c = cellAt(g, u.x, u.y); next[list.length] = head[c]; head[c] = list.length; list.push(u); }
+  const flow = g.map.flow, fordHot = g.map.ford && isFlood(g) ? g.map.ford : null;
   const flood = tidal(g) && isFlood(g), dry = tidal(g) && !isFlood(g);
   let i = 0;
   for (const sq of g.squads) {
     if (sq.dead || sq.inTr) continue;
     const U = UNITS[sq.unit], pct = speedPct(g, sq), kind = navKind(g, sq);
-    const ebb = g.players[sq.p].faction === 'ebb';
+    const ebb = U.faction === 'ebb';
     const quick = has(g, sq.p, 'undertow') ? TECH.fx.undertow.speed : TIDE.fastEbb;
     const base = idiv(U.speed * pct, 100), pack = sq.units.length > 3 && !sq.eng, dashing = sq.dash > t;
-    const adrift = busy(g, sq);
+    const adrift = busy(g, sq), keeps = (sq.stance === 'hold' && !sq.order) || asleep(g, sq);
+    if (flow && !sq.order && !keeps && !sq.rooted && !sq.sling) { // an idle squad is carried off, place and all
+      const c = cellAt(g, sq.ax, sq.ay), ax = sq.ax + flow.x[c], ay = sq.ay + flow.y[c];
+      if (walk(nav, kind, ax, ay)) { sq.ax = ax; sq.ay = ay; }
+    }
     for (const u of sq.units) {
       let vx = 0, vy = 0; i++;
       const cell = cellAt(g, u.x, u.y), ground = ter[cell];
       let sp = base;
       if (flood && ground === 0) sp = idiv(sp * (ebb ? quick : TIDE.slowFoe), 100);
       if (dry && ground === 3) sp = idiv(sp * TIDE.deepAtEbb, 100);
+      if (fordHot && fordHot[cell] && !U.hover) { sp = idiv(sp * TIDE.fordSpeed, 100); if (t % 20 === 0) { u.dmg += idiv(unitHp(sq.unit, sq.level) * TIDE.fordBurn, 100); sq.scald = t; } }
       if (u.slT > t) sp = idiv(sp * u.slP, 100);
       if (pack && u.fd && u.fd + 70 < sq.md) sp = idiv(sp * 6, 10);   // the leaders wait
       if (sq.sling) sp = 0;
@@ -478,6 +497,14 @@ export function move(g) {
       }
       // keep apart
       let px = 0, py = 0;
+      if (flow && !sq.rooted && !sq.sling && u.stun <= t && (flow.x[cell] || flow.y[cell])) { // the current
+        const go = vx !== 0 || vy !== 0; let fx = flow.x[cell], fy = flow.y[cell];
+        if (go) { // whoever is under way always makes at least half his speed against it
+          const m = isqrt(fx * fx + fy * fy), top = sp >> 1;
+          if (m > top && vx * fx + vy * fy < 0) { fx = idiv(fx * top, m); fy = idiv(fy * top, m); }
+        }
+        if (go || !keeps) { u.px += fx; u.py += fy; }
+      }
       const cx = cell % w, cy = (cell / w) | 0;
       if (!sq.sling) for (let yy = cy - 1; yy <= cy + 1; yy++) for (let xx = cx - 1; xx <= cx + 1; xx++) {
         if (xx < 0 || yy < 0 || xx >= w || yy >= nav.h) continue;

@@ -8,13 +8,15 @@ import { updateSquads, move, shoot, resolve } from './squads.js';
 import { relink, updateLines, updateLink, updateFog, updateHeat } from './link.js';
 import { updateZones, updateSlings } from './powers.js';
 import { updateEconomy, updateBuild, updateScouts, updateEnd } from './economy.js';
-import { apply, canDo as can } from './commands.js';
+import { apply, canDo as can, deliver, door } from './commands.js';
+import { newFlag, updateFlag, updateFlights, addressee, etaOf } from './light.js';
+import { updateActors } from './actors.js';
 import { setupMission, updateMission } from './mission.js';
 import { view } from './view.js';
 
-const OPTIONS = { units: 'stance', link: true, fear: true, strike: true, tech: true, endgame: true, units5: true };
+const OPTIONS = { units: 'stance', link: true, light: true, fear: true, strike: true, tech: true, endgame: true, units5: true };
 
-export function createGame({ seed = 1, map = 'narrows', players, options = {}, mission = null }) {
+export function createGame({ seed = 1, map = 'narrows', players, options = {}, mission = null, carry = null }) {
   if (mission && mission.map !== undefined) map = mission.map;
   if (!players && mission) players = mission.players;
   if (!players || players.length !== 2) throw new Error('two players needed');
@@ -23,8 +25,8 @@ export function createGame({ seed = 1, map = 'narrows', players, options = {}, m
   const g = {
     tick: 0, seed: seed | 0, rng: seedRng(seed), map: m, opt, options: opt,
     tide: { phase: 0, at: TIDE.half, live: players.some((p) => p.faction === 'ebb') },
-    players: [], squads: [], structs: [], lines: [], zones: [], wrecks: [], events: [], log: [],
-    stSeq: 0, linkDirty: true, relinkNow: false, fogTick: 0,
+    players: [], squads: [], structs: [], lines: [], zones: [], wrecks: [], flights: [], events: [], log: [],
+    stSeq: 0, linkDirty: true, softCut: false, relinkNow: false, fogTick: 0,
     drain: [0, 0], rescued: [0, 0], result: null, mission: null,
     _nav: makeNav(m), _sq: new Map(), _un: new Map(), _prof: null, _mission: mission,
   };
@@ -46,7 +48,7 @@ export function createGame({ seed = 1, map = 'narrows', players, options = {}, m
       kit.slice(0, ECON.maxSquads).forEach((u, k) => spawnSquad(g, pl.i, u, 1, s.x + side * D(4), s.y + side * (k * D(4) - D(2))));
     }
   }
-  if (mission) setupMission(g, mission);
+  if (mission) setupMission(g, mission, carry);
   relink(g); updateFog(g); updateHeat(g);
   return g;
 }
@@ -58,7 +60,7 @@ function newPlayer(g, pl, i) {
     lanes, priority: 'army', queue: { army: [], expand: [], tech: [] }, training: [], rebuild: [], queueAcc: 0, capPlus: 0,
     tech: [null, null], fac: FACTION_ABILITIES[pl.faction].map((F) => ({ at: 0, left: F.charges || 0 })), strikeAt: 0,
     scout: { state: 'home', x: 0, y: 0, tx: 0, ty: 0, hp: 0, dmg: 0, at: 0 }, focus: FOCUS.max, slow: false, ceasefire: false,
-    relayAgain: [], decoys: [], heat: [], wellsConn: 0, cutting: false, burnt: 0, sSeq: 0, uSeq: 0, idSeq: 0, znSeq: 0, lnSeq: 0,
+    relayAgain: [], decoys: [], heat: [], wellsConn: 0, cutting: false, burnt: 0, sSeq: 0, uSeq: 0, idSeq: 0, znSeq: 0, lnSeq: 0, flSeq: 0, flag: newFlag(),
     fog: new Uint8Array(g.map.w * g.map.h), mem: {}, memS: {},
     stats: { income: 0, spent: 0, raids: 0, stolen: 0, dealt: 0, killed: 0, lost: 0, casts: 0, squadsLost: 0, lostN: 0, lostTicks: 0, liveTicks: 0, stuck: 0, routs: 0 },
   };
@@ -68,7 +70,7 @@ function updateTide(g) {
   const T = g.tide, t = g.tick;
   if (t === T.at - TIDE.warn) emit(g, 'tideWarning', { at: T.at, next: T.phase ? 'flood' : 'ebb', called: false });
   if (t < T.at) return;
-  T.phase = 1 - T.phase; T.at = t + TIDE.half; g.linkDirty = true;
+  T.phase = 1 - T.phase; T.at = t + TIDE.half; g.linkDirty = true; g.softCut = !!g.map.bank;
   emit(g, 'tideTurn', { phase: T.phase ? 'ebb' : 'flood' });
   for (const sq of g.squads) { sq.bestD = 1 << 28; sq.bestT = t; } // roads cost something else now: measure progress afresh
   // standing orders: read at the turn itself, no link needed
@@ -85,7 +87,12 @@ export function step(g, commands) {
   g.events = [];
   if (g.result) return g;
   const t = ++g.tick, P = g._prof;
-  if (commands) for (const c of commands) if (c && (c.p === 0 || c.p === 1)) apply(g, c.p, clean(c));
+  if (commands) for (const c of commands) if (c && (c.p === 0 || c.p === 1)) {
+    const shut = door(g, c.p, c);
+    if (shut) emit(g, 'rejected', { command: c.type, cmd: c.type, reason: shut, squad: c.squad === undefined || c.squad === null ? -1 : c.squad }, c.p);
+    else apply(g, c.p, clean(c));
+  }
+  updateFlights(g, deliver);
   if (P) P.start('rules');
   updateTide(g);
   updateZones(g);
@@ -96,12 +103,14 @@ export function step(g, commands) {
   if (t % SIGHT.every === 0) updateFog(g);
   if (t % HEAT.every === 0) updateHeat(g);
   if (P) P.stop('sight');
+  updateActors(g);
   updateSquads(g);
   updateSlings(g);
   move(g);
   shoot(g);
   if (P) P.start('rules');
   resolve(g);
+  updateFlag(g);
   updateBuild(g);
   if (t % 20 === 0) updateEconomy(g);
   updateScouts(g);
@@ -121,5 +130,10 @@ export function hash(g) {
   return hashState(rest);
 }
 const clean = (c) => { if (!c || c.by === undefined) return c; const { by, ...rest } = c; return rest; }; // 'by' is the sim's own mark
-export function canDo(g, p, c) { return can(g, p, clean(c)); }
+export function canDo(g, p, c) { // ok answers to a squad order also carry eta: ticks until the light gets there
+  const shut = c && g.players[p] && door(g, p, c); if (shut) return { ok: false, reason: shut };
+  const r = can(g, p, clean(c));
+  if (!r.ok || !g.opt.light || !c || c.squad === 'all') return r;
+  const sq = addressee(g, p, c); return sq && sq.linked ? { ...r, eta: etaOf(g, p, sq) } : r;
+}
 export { view, getMap, MAPS, SKIRMISH_MAPS, structOf };

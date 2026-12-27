@@ -26,6 +26,7 @@ export function makeScene(name) {
     case 'aim': S.cam = [30, 27, 1]; S.t = 4; sq(1, 0, 'caller', 25, 27); sq(4, 1, 'thrower', 31, 25.5, { face: 16 }); S.preview = { select: 1, aim: { x: U(31), y: U(26), r: U(5), from: { x: U(25), y: U(27) }, range: U(7), ok: true, kind: 'vortex' } }; break;
     case 'burn': S.facs = ['wane', 'chord']; S.cam = [14, 24, 1.05]; S.t = 5; sq(1, 0, 'furnace', 14, 28, { to: [18, 27] }); sq(2, 0, 'stripper', 11, 18.6); sq(3, 0, 'tinder', 17, 30, { to: [23, 28.5] }); S.over = { w0: { state: 'burning', timers: { burn: 1400 } }, t0: { hp: 700 } }; S.zones.push({ kind: 'scorch', x: U(22), y: U(23), r: U(2.5), owner: 0, ts: 2, te: 9, at: 2.8 }); break;
     case 'baseebb': S.cam = [12, 25, .95]; S.t = 5; sq(1, 0, 'warden', 14, 28); sq(2, 0, 'slinger', 14.5, 24); break;
+    case 'rings': S.facs = ['wane', 'ebb']; S.tide = ['flood', 20]; S.cam = [16, 26, .85]; S.t = 5; S.flag = [8, 27]; S.orders = [[1, 4.35, 5.5], [2, 4.6, 5.2], [3, 4.1, 5.02]]; sq(1, 0, 'hulk', 27, 22); sq(2, 0, 'thrower', 20, 31.5); sq(3, 0, 'furnace', 23.5, 26); sq(5, 1, 'ferry', 31, 32, { face: 16 }); break;
     case 'overview': S.cam = [48, 27, .5]; S.t = 5; S.owned = [0, 1, 2]; S.eowned = [4, 5, 6]; sq(1, 0, 'warden', 30, 27); sq(2, 0, 'slinger', 27, 30); sq(3, 0, 'ferry', 34, 9); sq(4, 1, 'hulk', 60, 26, { face: 16 }); sq(5, 1, 'thrower', 64, 24, { face: 16 }); sq(6, 1, 'furnace', 70, 30, { face: 16 }); break;
     case 'fogged': S.cam = [30, 27, .85]; S.t = 5; S.fog = [[8, 27, 11], [28, 11, 7], [30, 27, 9]]; sq(1, 0, 'warden', 30, 27); sq(2, 0, 'slinger', 27, 24); sq(4, 1, 'hulk', 37, 27.5, { face: 16 }); break;
     case 'lineup': case 'lineup1': S.t = 4; S.cam = [27.4, 28.6, name === 'lineup' ? 1.62 : 1]; S.flat = true; S.facs = ['ebb', 'wane', 'chord']; S.bare = true; ['ebb', 'wane', 'chord'].forEach((f, j) => ROSTER[f].forEach((u, i) => { S.squads.push({ id: 10 * j + i + 1, owner: j, unit: u, at: [20.2 + i * 3.6, 25.4 + j * 3.2], n: 1, face: 3, nob: true, to: [20.25 + i * 3.6, 25.4 + j * 3.2] }); })); break;
@@ -50,8 +51,10 @@ export function makeView(S, tick) {
   for (const z of S.zones) if (t >= z.ts && t <= z.te) V.zones.push({ kind: z.kind, x: z.x, y: z.y, r: z.r, owner: z.owner, t0: Math.round(z.ts * 20), t1: Math.round(z.te * 20), ...(z.at ? { at: Math.round(z.at * 20) } : {}) });
   if (S.strike) { const at = Math.round(S.strike.at * 20); if (tick <= at && tick > at - 60) V.zones.push({ kind: 'strike', x: U(S.strike.x), y: U(S.strike.y), r: U(3.5), owner: 0, t0: at - 60, t1: at }); if (tick === at) V.events.push({ tick, type: 'strikeLand', x: U(S.strike.x), y: U(S.strike.y), r: U(3.5) }); }
   if (S.fog) { V.fog = new Uint8Array(map.w * map.h); for (const [x, y, r] of S.fog) for (let j = 0; j < map.h; j++) for (let i = 0; i < map.w; i++) { const d = Math.hypot(i + .5 - x, j + .5 - y), k = j * map.w + i; if (d < r) V.fog[k] = 2; else if (d < r + 5 && !V.fog[k]) V.fog[k] = 1; } }
+  if (S.flag) V.me.flag = { squad: null, x: U(S.flag[0]), y: U(S.flag[1]), on: true };
+  if (S.orders) V.orders = S.orders.map((o, i) => ({ id: i + 1, squad: o[0], x0: U(S.flag[0]), y0: U(S.flag[1]), t0: Math.round(o[1] * 20), t1: Math.round(o[2] * 20) }));
   return V;
 }
-export const NAMES = ['battle', 'bore', 'flood', 'floodhigh', 'warn', 'vortex', 'strike', 'lowstrike', 'chord', 'sling', 'overload', 'preview', 'aim', 'burn', 'baseebb', 'overview', 'fogged', 'lineup'];
+export const NAMES = ['battle', 'bore', 'flood', 'floodhigh', 'warn', 'vortex', 'strike', 'lowstrike', 'chord', 'sling', 'overload', 'preview', 'aim', 'burn', 'baseebb', 'overview', 'rings', 'fogged', 'lineup'];
 export const previewOf = S => S.preview && { ...S.preview, lines: (S.preview.lines || []).map(l => ({ ...l, pts: l.pts.map(p => ({ x: U(p[0]), y: U(p[1]) })) })) };
 export { getMap };

@@ -23,11 +23,21 @@ export class Overlay {
     list.sort((a, b) => a.y - b.y);
     if (!nat.badges) for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) { const a = list[j], b = list[i]; if (Math.abs(a.x - b.x) < 30 && Math.abs(a.y - b.y) < 34) b.x = a.x + (b.x >= a.x ? 31 : -31); }
     if (!nat.badges) for (const b of list) this.badge(b, sel, now); else for (const b of list) if (b.q.morale === 'rout') this.label(t('hud.rout'), b.x, b.y - 32, { size: 12, bar: COL.bad });
-    this.badges = list;
+    this.badges = list; this.flights(list, v); this.marks(v);
     if (aim) this.aim(aim, now);
-    if (hand) this.hand(hand, now);
+    const hd = this.handEl ||= document.getElementById('hand'); if (hd && hd.hidden !== !hand) hd.hidden = !hand; if (hand) this.hand(hand, now, hd);
   }
 
+  /** Ways out and things to tow. */
+  marks(v) {
+    const M = v.mission; if (!M) return; for (const e of M.exits || []) { this.circle(e.x, e.y, e.r || 3 * C, 'rgba(201,222,255,.85)', 'rgba(201,222,255,.07)', [10, 7], 2); const p = this.w(e.x, e.y); if (p.x > 0 && p.x < this.W && p.y > 0 && p.y < this.H) this.label(t('hud.exit'), p.x, p.y, { size: 13, col: COL.call }); }
+    for (const k of M.props || []) if (!k.by) this.circle(k.x, k.y, k.r || 1.5 * C, 'rgba(255,178,122,.9)', null, [4, 5], 2);
+  }
+  /** Orders on their way: how long until this squad hears you. The 3D view draws the ring; without it we do. */
+  flights(list, v) {
+    for (const o of v.orders || []) { const left = o.t1 - v.tick; if (left < 4) continue; if (!this.nat.lines && o.x0 !== undefined) this.circle(o.x0, o.y0, (v.tick - o.t0) * C, 'rgba(201,222,255,.8)', null, null, 2); }
+    const seen = new Set(); for (const b of list) if (this.s.own(b.q) && b.q.linked && !seen.has(b.q.id)) { seen.add(b.q.id); const o = this.s.flight(b.q.id); if (!o || o.t1 - v.tick < 14 || b.x < 0 || b.x > this.W || b.y < 0 || b.y > this.H) continue; this.label(t('hud.light', { s: Math.ceil((o.t1 - v.tick) / 20) }), b.x, b.y + 40, { size: 12, col: COL.call }); }
+  }
   circle(x, y, rad, stroke, fill, dash, lw = 2) {
     const g = this.g, c = this.w(x, y), e = this.w(x + rad, y), n = this.w(x, y + rad), rx = Math.abs(e.x - c.x) || Math.hypot(e.x - c.x, e.y - c.y), ry = Math.abs(n.y - c.y);
     g.beginPath(); g.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2);
@@ -40,15 +50,15 @@ export class Overlay {
     g.save(); g.beginPath(); g.rect(0, 0, this.W, this.H);
     for (const l of mine) { const c = this.w(l.x, l.y), e = this.w(l.x + l.r, l.y), n = this.w(l.x, l.y + l.r); g.moveTo(c.x + Math.abs(e.x - c.x), c.y); g.ellipse(c.x, c.y, Math.abs(e.x - c.x), Math.abs(n.y - c.y), 0, 0, Math.PI * 2, true); }
     g.restore();
-    for (const l of mine) this.circle(l.x, l.y, l.r, 'rgba(159,216,255,.55)', 'rgba(159,216,255,.05)', [2, 5], 1.5);
+    for (const l of mine) this.circle(l.x, l.y, l.r, 'rgba(159,196,255,.55)', 'rgba(159,196,255,.05)', [2, 5], 1.5);
   }
 
   label(text, x, y, o = {}) {
     const g = this.g; g.font = `${o.w || 600} ${o.size || 13}px ${FONT}`; g.textBaseline = 'middle';
     const tw = g.measureText(text).width, pw = tw + 14, ph = (o.size || 13) + 9;
     x = Math.max(4, Math.min(this.W - pw - 4, x - (o.left ? 0 : pw / 2))); y = Math.max(4, Math.min(this.H - ph - 4, y - ph / 2));
-    g.fillStyle = o.bg || 'rgba(10,22,30,.86)'; g.fillRect(x, y, pw, ph); if (o.bar) { g.fillStyle = o.bar; g.fillRect(x, y, 3, ph); }
-    g.fillStyle = o.col || COL.ice; g.textAlign = 'left'; g.fillText(text, x + 8, y + ph / 2 + 0.5);
+    g.fillStyle = o.bg || 'rgba(11,9,13,.86)'; g.fillRect(x, y, pw, ph); if (o.bar) { g.fillStyle = o.bar; g.fillRect(x, y, 3, ph); }
+    g.fillStyle = o.col || COL.paper; g.textAlign = 'left'; g.fillText(text, x + 8, y + ph / 2 + 0.5);
     return { x, y, w: pw, h: ph };
   }
 
@@ -59,11 +69,11 @@ export class Overlay {
     const R = mine ? 13 : 12;
     g.save(); g.translate(x, y); g.lineJoin = 'round';
     g.beginPath(); if (mine) g.rect(-R, -R, 2 * R, 2 * R); else { const k = R * 1.32; g.moveTo(0, -k); g.lineTo(k, 0); g.lineTo(0, k); g.lineTo(-k, 0); g.closePath(); }
-    if (live) { g.fillStyle = mine ? col : 'rgba(12,20,27,.92)'; g.fill(); g.lineWidth = q.id === sel ? 3 : 1.5; g.strokeStyle = q.id === sel ? '#fff' : mine ? 'rgba(8,16,22,.9)' : col; g.stroke(); }
-    else { g.fillStyle = 'rgba(12,20,27,.55)'; g.fill(); g.setLineDash([4, 3]); g.lineWidth = q.id === sel ? 3 : 2; g.strokeStyle = q.id === sel ? '#fff' : col; g.stroke(); g.setLineDash([]); }
-    const k = mine ? 0.78 : 0.66; g.save(); g.translate(-12 * k, -12 * k); g.scale(k, k); g.lineWidth = 2.6; g.lineCap = 'round'; g.strokeStyle = live && mine ? '#0b1820' : mine ? col : '#fff'; g.stroke(path2d(s.roleIcon(q.unit))); g.restore();
+    if (live) { g.fillStyle = mine ? col : 'rgba(12,10,14,.92)'; g.fill(); g.lineWidth = q.id === sel ? 3 : 1.5; g.strokeStyle = q.id === sel ? '#fff' : mine ? 'rgba(8,7,10,.9)' : col; g.stroke(); }
+    else { g.fillStyle = 'rgba(12,10,14,.55)'; g.fill(); g.setLineDash([4, 3]); g.lineWidth = q.id === sel ? 3 : 2; g.strokeStyle = q.id === sel ? '#fff' : col; g.stroke(); g.setLineDash([]); }
+    const k = mine ? 0.78 : 0.66; g.save(); g.translate(-12 * k, -12 * k); g.scale(k, k); g.lineWidth = 2.6; g.lineCap = 'round'; g.strokeStyle = live && mine ? '#0b0a0d' : mine ? col : '#fff'; g.stroke(path2d(s.roleIcon(q.unit))); g.restore();
     const h = Math.max(0, Math.min(1, q.hpMax ? q.hp / q.hpMax : q.n / q.max)), by = mine ? R + 3 : R * 1.32 + 2;
-    g.fillStyle = 'rgba(8,16,22,.85)'; g.fillRect(-16, by, 32, 5); g.fillStyle = q.morale === 'rout' ? COL.bad : h < 0.35 ? COL.bad : mine ? '#fff' : col; g.fillRect(-15, by + 1, 30 * h, 3);
+    g.fillStyle = 'rgba(8,7,10,.85)'; g.fillRect(-16, by, 32, 5); g.fillStyle = q.morale === 'rout' ? COL.bad : h < 0.35 ? COL.bad : mine ? '#fff' : col; g.fillRect(-15, by + 1, 30 * h, 3);
     if (q.level > 1) for (let i = 0; i < q.level; i++) { g.fillStyle = '#fff'; g.fillRect(-R + i * 5, -R - 5 - (mine ? 0 : 3), 3, 3); }
     g.restore();
     if (mine && !live && q.lostTicks > 0) this.label(t('hud.lost', { s: Math.round(q.lostTicks / 20) }), x, y - R - 12, { size: 12, bar: COL.dim });
@@ -73,7 +83,7 @@ export class Overlay {
 
   order(q) {
     if (!q || !q.order) return; const o = q.order, path = o.path || (o.x !== undefined ? [o] : null); if (!path || !path.length) return;
-    this.route([{ x: q.x, y: q.y }, ...path], { col: 'rgba(234,241,241,.55)', w: 2 });
+    this.route([{ x: q.x, y: q.y }, ...path], { col: 'rgba(242,237,231,.55)', w: 2 });
   }
   route(pts, { col, w = 3, exit, dbl }) {
     const g = this.g, P = pts.map(p => this.w(p.x, p.y)); if (P.length < 2) return;
@@ -85,25 +95,26 @@ export class Overlay {
     g.lineJoin = 'round'; g.lineCap = 'butt';
     let a = P, b = null;
     if (exit) { const e = this.w(exit.x, exit.y); a = [...P.slice(0, exit.seg + 1), e]; b = [e, ...P.slice(exit.seg + 1)]; }
-    for (const [c, ww] of [['rgba(6,14,20,.75)', w + 3], [col, w]]) { g.strokeStyle = c; g.lineWidth = ww; const offs = dbl && c === col ? [-2.5, 2.5] : [0]; for (const o of offs) { if (offs.length > 1) g.lineWidth = 2; draw(a, [], o); if (b) draw(b, c === col ? [9, 7] : [], o); } }
+    for (const [c, ww] of [['rgba(6,5,8,.75)', w + 3], [col, w]]) { g.strokeStyle = c; g.lineWidth = ww; const offs = dbl && c === col ? [-2.5, 2.5] : [0]; for (const o of offs) { if (offs.length > 1) g.lineWidth = 2; draw(a, [], o); if (b) draw(b, c === col ? [9, 7] : [], o); } }
     const e = P[P.length - 1], p = P[P.length - 2], an = Math.atan2(e.y - p.y, e.x - p.x);
-    g.save(); g.translate(e.x, e.y); g.rotate(an); g.fillStyle = col; g.strokeStyle = 'rgba(6,14,20,.75)'; g.lineWidth = 2; g.beginPath(); g.moveTo(6, 0); g.lineTo(-12, 9); g.lineTo(-7, 0); g.lineTo(-12, -9); g.closePath(); g.stroke(); g.fill(); g.restore();
+    g.save(); g.translate(e.x, e.y); g.rotate(an); g.fillStyle = col; g.strokeStyle = 'rgba(6,5,8,.75)'; g.lineWidth = 2; g.beginPath(); g.moveTo(6, 0); g.lineTo(-12, 9); g.lineTo(-7, 0); g.lineTo(-12, -9); g.closePath(); g.stroke(); g.fill(); g.restore();
   }
 
   aim(a, now) {
     const s = this.s, g = this.g;
     if (a.kind === 'squad') {
       if (!a.route) return;
-      const col = a.cancel ? 'rgba(169,184,191,.6)' : a.match === 1 ? COL.good : a.match === -1 ? COL.bad : a.match === 0 ? COL.even : COL.ice;
+      const col = a.cancel ? 'rgba(168,159,155,.6)' : a.match === 1 ? COL.good : a.match === -1 ? COL.bad : a.match === 0 ? COL.even : COL.paper;
       const mine = s.view.links.filter(l => l.owner === s.me), exit = a.cancel || !mine.length || (s.game.options && s.game.options.link === false) ? null : linkExit(a.route, mine);
       if (!this.nat.lines) this.route(a.route, { col: a.burn && exit ? COL.bad : col, w: 4, exit, dbl: a.burn && exit });
       if (exit && !a.cancel) { const e = this.w(exit.x, exit.y); this.label(t(a.burn ? 'hud.burnHere' : 'hud.lostHere'), e.x, e.y + 20, { size: 12, bar: a.burn ? COL.bad : COL.link }); }
       if (a.target && !this.nat.circles) { const q = this.w(a.target.x, a.target.y); g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); g.ellipse(q.x, q.y, 30, 24, 0, 0, 7); g.stroke(); }
+    } else if (a.kind === 'flag') { if (a.world && !a.cancel && a.to !== undefined && a.pt) { const q = this.w(a.world.x, a.world.y); g.strokeStyle = a.bad ? COL.bad : COL.call; g.lineWidth = 3; g.beginPath(); g.ellipse(q.x, q.y, 30, 24, 0, 0, 7); g.stroke(); } if (a.pt && !a.armed) { g.save(); g.translate(a.pt.x - 12, a.pt.y - 26); g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = 'rgba(6,5,8,.8)'; g.stroke(path2d('flag')); g.lineWidth = 2.4; g.strokeStyle = COL.call; g.stroke(path2d('flag')); g.restore(); }
     } else if (a.world) {
       const col = a.cancel ? COL.dim : a.bad ? COL.bad : COL.call;
       if (!this.nat.circles) {
-      if (a.range && a.from) this.circle(a.from.x, a.from.y, a.range, 'rgba(234,241,241,.35)', null, [3, 6], 1.5);
-      const c = this.circle(a.world.x, a.world.y, a.r || 1.2 * C, col, a.cancel ? null : 'rgba(244,201,93,.16)', null, 3);
+      if (a.range && a.from) this.circle(a.from.x, a.from.y, a.range, 'rgba(242,237,231,.35)', null, [3, 6], 1.5);
+      const c = this.circle(a.world.x, a.world.y, a.r || 1.2 * C, col, a.cancel ? null : 'rgba(201,222,255,.16)', null, 3);
       g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(c.x - 7, c.y); g.lineTo(c.x + 7, c.y); g.moveTo(c.x, c.y - 7); g.lineTo(c.x, c.y + 7); g.stroke(); }
       if (a.kind === 'strike' && !a.cancel) this.lead();
     }
@@ -137,12 +148,12 @@ export class Overlay {
   }
 
   /** The teaching hand: presses at a, travels to b, lets go. */
-  hand({ a, b, tap }, now) {
+  hand({ a, b, tap }, now, el) { // the finger itself lies above every button, only its trail is painted on the map
     const g = this.g, T = 2200, u = (now % T) / T, k = tap ? 0 : Math.max(0, Math.min(1, (u - 0.18) / 0.55)), e = k * k * (3 - 2 * k), x = a.x + (b.x - a.x) * e, y = a.y + (b.y - a.y) * e;
     const down = tap ? u % 0.5 < 0.2 : u > 0.1 && u < 0.8, al = u > 0.86 ? (1 - u) / 0.14 : Math.min(1, u / 0.08);
     g.globalAlpha = al;
     if (!tap && k > 0.02) { g.strokeStyle = COL.call; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(x, y); g.stroke(); }
-    g.beginPath(); g.arc(x, y, down ? 17 : 23, 0, 7); g.fillStyle = 'rgba(244,201,93,.28)'; g.fill(); g.lineWidth = 3; g.strokeStyle = COL.call; g.stroke(); g.globalAlpha = 1;
+    g.globalAlpha = 1; if (el) { el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${down ? 0.74 : 1})`; el.style.opacity = al.toFixed(2); }
   }
 }
 
