@@ -15,8 +15,9 @@ export function think(g, p, c) {
 export function drop(g, p) { const w = g.players[p].will; if (!w) return; for (const id of w.ids) { const s = squadOf(g, id); if (s) s.think = false; } g.players[p].will = null; g.thoughts.push({ x: w.x, y: w.y, r: w.r, t0: w.t0, t1: w.t1, n: w.n, p, end: g.tick }); } // whoever is far away still sees it: its light is under way
 function act(g, p, w) {
   const L = w.ids.map((id) => squadOf(g, id)).filter((s) => s && !s.dead && s.p === p), sync = L.length >= MIND.sync, t = g.tick;
-  let n = 0;
+  let n = 0; const tied = (s) => s.star && s.st === 'winch', some = L.some((s) => !tied(s));
   for (const s of L) {
+    if (some && tied(s) && (w.act === 'go' || w.act === 'close')) continue;
     s.trig = 0;
     if (w.act === 'strike') {
       if (s.chargeAt > t) continue; const U = UNITS[s.unit];
@@ -30,7 +31,7 @@ function act(g, p, w) {
     n++; s.star = 0;
     if (w.act === 'hold') s.ord = { type: 'hold', x: s.x, y: s.y };
     if (w.act === 'close') { s.close = t + MIND.close; s.ord = { type: 'close', x: w.tx + idiv(s.x - w.x, 4), y: w.ty + idiv(s.y - w.y, 4) }; s.home = { x: s.ord.x, y: s.ord.y }; }
-    if (w.act === 'go') { s.ord = { type: 'go', x: w.tx + idiv((s.x - w.x) * 3, 5), y: w.ty + idiv((s.y - w.y) * 3, 5) }; s.home = { x: s.x, y: s.y }; s.then = 'fight'; if (sync) s.sync = t + S(12); }
+    if (w.act === 'go') { s.ord = { type: 'go', x: w.tx + s.x - w.x, y: w.ty + s.y - w.y }; s.home = { x: s.x, y: s.y }; s.then = 'fight'; if (sync) s.sync = t + S(12); }
   }
   emit(g, 'willDone', { act: w.act, n, sync, x: w.x, y: w.y, r: w.r, owner: p }, 'at');
 }
