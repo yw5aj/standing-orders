@@ -3,11 +3,11 @@
 @font-face{font-family:"SO Sans";font-weight:300;font-display:swap;src:url(fonts/cn-300.woff2) format("woff2")}
 @font-face{font-family:"SO Sans";font-weight:400;font-display:swap;src:url(fonts/cn-400.woff2) format("woff2")}
 @font-face{font-family:"SO Sans";font-weight:500 900;font-display:swap;src:url(fonts/cn-500.woff2) format("woff2")}
-@font-face{font-family:"SO Num";font-weight:100 300;font-display:swap;src:url(fonts/la-300.woff2) format("woff2");unicode-range:U+20-7E,U+A0-B6,U+B8-FF,U+2013,U+2212}
-@font-face{font-family:"SO Num";font-weight:400;font-display:swap;src:url(fonts/la-400.woff2) format("woff2");unicode-range:U+20-7E,U+A0-B6,U+B8-FF,U+2013,U+2212}
-@font-face{font-family:"SO Num";font-weight:500 900;font-display:swap;src:url(fonts/nu-500.woff2) format("woff2");unicode-range:U+20-7E,U+A0-B6,U+B8-FF,U+2013,U+2212}
+@font-face{font-family:"SO Num";font-weight:100 300;font-display:swap;src:url(fonts/la-300.woff2) format("woff2");unicode-range:U+20-7E,U+A0-B6,U+B8-FF,U+2011,U+2013,U+2212}
+@font-face{font-family:"SO Num";font-weight:400;font-display:swap;src:url(fonts/la-400.woff2) format("woff2");unicode-range:U+20-7E,U+A0-B6,U+B8-FF,U+2011,U+2013,U+2212}
+@font-face{font-family:"SO Num";font-weight:500 900;font-display:swap;src:url(fonts/nu-500.woff2) format("woff2");unicode-range:U+20-7E,U+A0-B6,U+B8-FF,U+2011,U+2013,U+2212}
 @font-face{font-family:"SO Latin";font-weight:100 300;font-display:swap;src:url(fonts/la-300.woff2) format("woff2")}
 @font-face{font-family:"SO Latin";font-weight:400;font-display:swap;src:url(fonts/la-400.woff2) format("woff2")}
 @font-face{font-family:"SO Latin";font-weight:500 900;font-display:swap;src:url(fonts/la-500.woff2) format("woff2")}
 /* print on paper */
-@font-face{font-family:"SO Paper";font-weight:100 900;font-display:swap;src:url(fonts/pp-400.woff2) format("woff2");unicode-range:U+20-7E,U+A0-B6,U+B8-FF,U+2013,U+2212}
+@font-face{font-family:"SO Paper";font-weight:100 900;font-display:swap;src:url(fonts/pp-400.woff2) format("woff2");unicode-range:U+20-7E,U+A0-B6,U+B8-FF,U+2011,U+2013,U+2212}

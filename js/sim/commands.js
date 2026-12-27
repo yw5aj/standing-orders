@@ -33,7 +33,7 @@ export function canDo(g, p, c) {
   const pl = g.players[p]; if (!pl || !c || pl.know.out[p]) return no('off');
   const M = g.mission, t = g.tick; if (M && M.deny[c.type]) return no('off');
   const real = c.squad ? squadOf(g, c.squad) : null, s = c.squad ? known(g, p, c.squad) : null, lent = real && real.lent === p;
-  if (ONLY[c.type] && pl.faction !== ONLY[c.type] && !lent && !(M && M.may[c.type])) return no('faction');
+  if (ONLY[c.type] && pl.faction !== ONLY[c.type] && !(c.type === 'flag' && pl.faction === 'fall') && !lent && !(M && M.may[c.type])) return no('faction');
   if (c.squad && !s) return no(pl.know.squads[c.squad] ? 'notYours' : 'noSquad'); if (s && (real.ai || real.asleep)) return no('off');
   switch (c.type) {
     case 'buy': {
@@ -65,7 +65,7 @@ export function canDo(g, p, c) {
     case 'recall': if (c.squads) return c.squads.some((id) => known(g, p, id)) ? { ok: true } : no('noSquad'); return s ? { ok: true, eta: etaTo(g, p, real) } : no('noSquad');
     case 'retreat': return s ? { ok: true, eta: etaTo(g, p, real) } : no('noSquad');
     case 'ability': return !s || s.unit !== 'frigate' ? no('noTarget') : s.abAt > t ? no('cooldown') : { ok: true, eta: etaTo(g, p, real) };
-    case 'flag': { const f = pl.flag; if (f.at) return no('busy'); if (!c.squad) return f.sq ? { ok: true } : no('busy'); return f.sq === c.squad ? no('busy') : { ok: true, eta: boarding(g, p, c.squad) }; }
+    case 'flag': { const f = pl.flag; if (f.at) return no('busy'); if (!c.squad) return f.sq ? { ok: true } : no('busy'); if (pl.faction === 'fall' && s.unit !== 'anchor') return no('noTarget'); if (s.st === 'fly') return no('busy'); return f.sq === c.squad ? no('busy') : { ok: true, eta: boarding(g, p, c.squad) }; }
     case 'ignite': if (!num(c.x, c.y)) return no('noTarget'); if (pl.lampAt > g.tick) return no('cooldown'); return pl.know.stars[p].filter((id) => starOf(g, id).kind === 'iron' && !pl.flings[id]).length < LAMP.need ? no('light') : { ok: true };
     case 'will': if (!num(c.x, c.y, c.r) || !ACTS.includes(c.act) || c.r <= 0) return no('noTarget'); if (pl.will) return no('thinking'); return inCircle(g, p, c).length ? { ok: true, eta: willDelay(c.r, gap(eyeOf(g, p), c)) } : no('noSquad');
     case 'unwill': return pl.will ? { ok: true } : no('off');

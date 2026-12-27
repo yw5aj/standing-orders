@@ -3,7 +3,7 @@ import { FACTIONS, UNITS, STAR, CORE, DOOR, ECON, START, START_AT, FIELD, D } fr
 import { getMap, MAPS, SKIRMISH_MAPS } from './maps.js';
 import { seedRng, rnd, hashState } from './fx.js';
 import { spawnSquad, driftAll, emit, powerOf, massOf, idiv } from './core.js';
-import { updateEyes, record, deliverEvents, updateFlights, updateFlag, look, ownMass, EVERY } from './light.js';
+import { trail, glide, updateEyes, record, deliverEvents, updateFlights, updateFlag, look, ownMass, EVERY } from './light.js';
 import { sidesOf, updateSquads, repair, toRally, escort } from './squads.js';
 import { updateStars, updateCores, updateDoor, sumOf } from './stars.js';
 import { updateSlow, willDelay } from './slow.js';
@@ -25,7 +25,7 @@ export function createGame({ seed = 1, map, players, options = {}, mission = nul
     tick: 0, seed: seed | 0, rng: seedRng(seed), clock: 0, still: false, day0: DAY0, opt: { ...OPTIONS, ...(mission && { arrivals: false, stand: false }), ...options, ...(mission && mission.options) }, map: m, N, seq: 100, starSeq: 10, came: 0,
     players: [], squads: [], stars: [], cores: [], zones: [], thoughts: [], flights: [], lands: [], rain: [], pend: [], inbox: [], eyes: [], now: [],
     m0: DOOR.base[N], off: DOOR.off[N], base: 0, prog: 0, shutAt: 0, firstShot: 0, anyDead: false, dirtySum: true, oneWay: 0, asks: -1,
-    rec: { sum: [], mass: [], power: [], pulls: [], outs: [], flings: 0, hooks: 0 }, over: null, result: null, mission: null, _sq: new Map(), _star: new Map(), _hist: new Map(), _mission: mission,
+    rec: { sum: [], mass: [], power: [], pulls: [], outs: [], flings: 0, hooks: 0 }, over: null, result: null, mission: null, _sq: new Map(), _star: new Map(), _hist: new Map(), _trail: new Map(), _mission: mission,
   };
   for (let i = 0; i < 5; i++) rnd(g, 9); g.base = g.m0 - g.off + rnd(g, 2 * g.off + 1); // nobody is told
   players.forEach((q, i) => {
@@ -43,7 +43,7 @@ export function createGame({ seed = 1, map, players, options = {}, mission = nul
   g.raise = (pl, unit, k) => raise(g, pl, unit);
   g.finish = (w, reason) => finish(g, w, reason);
   if (mission) setupMission(g, mission, carry && carry.flags);
-  updateEyes(g); record(g, -400); look(g); updateGuess(g, true); sample(g); // everybody knows the field as it lies at the start
+  updateEyes(g); trail(g); record(g, -400); look(g); updateGuess(g, true); sample(g); // everybody knows the field as it lies at the start
   return g;
 }
 function scatter(g, m) { // the same field for every seat, a little different every time
@@ -112,14 +112,14 @@ export function step(g, commands) {
     if (live.size <= 1) { const w = g.players.find((q) => !q.gone); finish(g, w ? w.i : -1, (g.rec.outs[g.rec.outs.length - 1] || {}).how || 'left'); }
     else if (g.shutAt && t >= g.shutAt + DOOR.after) finish(g, -1, 'noRecord');
   }
-  if (t % EVERY === 0) { record(g); look(g); for (const q of g.players) if (q.born.length) q.born = q.born.filter((b) => !q.know.squads[b.id] && g._sq.has(b.id)); }
+  trail(g); if (t % EVERY === 0) { record(g); look(g); for (const q of g.players) if (q.born.length) q.born = q.born.filter((b) => !q.know.squads[b.id] && g._sq.has(b.id)); } glide(g);
   deliverEvents(g); if (g.over) settle(g);
   updateGuess(g, t % 10 === 0);
   if (g.anyDead) sweep(g);
   return g;
 }
 function sweep(g) { // forget the dead once their last picture has gone everywhere
-  g.squads = g.squads.filter((s) => { if (!s.dead) return true; if (!s.goneAt) s.goneAt = g.tick; if (g.tick - s.goneAt < 230) return true; g._sq.delete(s.id); g._hist.delete(s.id); for (const q of g.players) delete q.know.squads[s.id]; return false; });
+  g.squads = g.squads.filter((s) => { if (!s.dead) return true; if (!s.goneAt) s.goneAt = g.tick; if (g.tick - s.goneAt < 230) return true; g._sq.delete(s.id); g._hist.delete(s.id); g._trail.delete(s.id); for (const q of g.players) delete q.know.squads[s.id]; return false; });
   g.anyDead = g.squads.some((s) => s.dead);
 }
 export function hash(g) { const { map, opt, now, inbox, ...rest } = g; return hashState(rest); }

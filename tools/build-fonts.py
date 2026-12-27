@@ -20,13 +20,20 @@ def even(path, wide):
         n = c[ord(d)]; adv = f['hmtx'][n][0]; p = TTGlyphPen(gs); gs[n].draw(TransformPen(p, (1, 0, 0, 1, round((wide - adv) / 2), 0))); g = p.glyph(); g.recalcBounds(f['glyf']); f['glyf'][n] = g; f['hmtx'][n] = (wide, g.xMin)
     if 'GPOS' in f: del f['GPOS'] # no kerning between figures
     f.flavor = 'woff2'; f.save(path)
+def nohyphen(path):
+    """U+2011, the hyphen that never breaks a line, looks like the common one; the typeface has no glyph for it."""
+    f = TTFont(path)
+    for t in f['cmap'].tables:
+        if t.isUnicode() and 0x2d in t.cmap: t.cmap[0x2011] = t.cmap[0x2d]
+    f.flavor = 'woff2'; f.save(path)
 got = set()
 for w, n in ((200, 'ExtraLight'), (300, 'Light'), (400, 'Regular'), (500, 'Medium')):
     p = f'{out}/cn-{w}.woff2'; got = cut(f'{nm}/@fontpkg/glow-sans-sc/GlowSansSC-Normal-{n}.otf', p, cjk, ['*']); print(w, len(cjk), 'missing', ''.join(sorted(set(cjk) - got)), os.path.getsize(p) // 1024, 'kB')
-got |= set('×▪')  # × is in the Latin typeface, the small square is drawn by the system
+got |= set('×▪\u2011')  # × is in the Latin typeface, the small square is drawn by the system
 lat = [chr(c) for c in list(range(0x20, 0x7f)) + list(range(0xa0, 0x100))] + list('–—−‘’“”…•×')
 for w in (300, 400, 500): cut(f'{nm}/@fontsource/chakra-petch/files/chakra-petch-latin-{w}-normal.woff2', f'{out}/la-{w}.woff2', lat, ['*'])
 cut(f'{nm}/@fontsource/chakra-petch/files/chakra-petch-latin-500-normal.woff2', f'{out}/nu-500.woff2', lat, ['*']); even(f'{out}/nu-500.woff2', 596)
 cut(f'{nm}/@fontpkg/glow-sans-sc/GlowSansSC-Normal-Regular.otf', f'{out}/pp-400.woff2', lat, ['kern'])  # Latin and printed figures on paper: nothing technical there
+for n in ('la-300', 'la-400', 'la-500', 'nu-500', 'pp-400'): nohyphen(f'{out}/{n}.woff2')
 f = TTFont(f'{out}/nu-500.woff2'); print('digits', {f['hmtx'][f.getBestCmap()[ord(c)]][0] for c in '0123456789'})
 json.dump(''.join(sorted(got)), open(out + '/chars.json', 'w'), ensure_ascii=False)

@@ -35,7 +35,7 @@ export const CORE = {
 // Nobody is pulled to pieces slowly: where the besiegers at a core are `odds` times what defends it for `after`, hooks pull `times` as hard and cannot be scratched off.
 export const SLIP = { r: D(10), odds: 3, after: S(6), times: 3 };
 // The last stand, once a match, open below `grip` percent: all one's stars are let go at once. For every `mass` of them a squad stands up, everybody strikes harder for `time`, all hooks are torn off, and the stars going out hit every besieger within `blowR` with `blow` for each mass.
-export const STAND = { grip: 70, mass: 4, most: 10, blow: 8, blowMax: 320, blowR: D(7), dmg: 140, time: S(25), free: S(8) };
+export const STAND = { grip: 70, mass: 4, most: 6, blow: 8, blowMax: 200, blowR: D(7), dmg: 140, time: S(25), free: S(8) };
 export const LEAVE = { from: S(300), time: S(20), again: S(10) };
 export const REPAIR = { calm: S(8), core: D(8), near: D(5), pct: 12, home: 1 }; // home: this many thousandths more for each mass pulled in // thousandths of full health per s
 export const MATCHUP = 125;               // fast > far > heavy > fast
