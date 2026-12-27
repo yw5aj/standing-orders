@@ -18,13 +18,19 @@ export function updateGuess(g) {
     const k = pl.know, end = t - DOOR.lag; // everything older than the longest way of light is known for good
     while (k.at < end) { k.at++; for (const q of k.log) if (q.t === k.at) k.sum += q.dm; if (k.log.some((q) => q.t <= k.at)) k.log = k.log.filter((q) => q.t > k.at); k.lo += rate(g, 2 * (k.sum - off)); k.hi += rate(g, 2 * (k.sum + off)); }
     let now = k.sum, a = now, b = now; for (const q of k.log) { now += q.dm; a = Math.min(a, now); b = Math.max(b, now); }
-    let more = 0, stale = 0; // stars a rival could have pulled in since the light that I have: as many ropes as he has
+    let more = 0, less = 0, stale = 0; // stars a rival could have pulled in since the light that I have: as many ropes as he has
     for (const r of g.players) if (r.i !== pl.i && !k.out[r.i]) {
       const L = []; for (const w of g.stars) { const m = k.seen[w.id]; if (k.in[w.id] || w.by === pl.i) continue; if (m.prog + (t - m.t) * WINCH.tug >= w.max) L.push(w.mass); }
       L.sort((x, y) => y - x); const ropes = k.stars[r.i].reduce((q, id) => q + g.stars.find((w) => w.id === id).mass, 0) >= 12 ? 4 : 3; for (let i = 0; i < ropes; i++) more += L[i] || 0;
     }
+    // and what he could have lost: a star he is throwing out, one torn off by hooks, or everything
+    for (const r of g.players) if (r.i !== pl.i && !k.out[r.i]) {
+      const L = k.stars[r.i], M = (id) => g.stars.find((w) => w.id === id).mass; for (const id of L) if (k.fling[id]) less += M(id);
+      const c = seenAt(g, g.cores[r.i].id, eyeOf(g, pl.i)); if (!c) continue; const lag = t - c.t;
+      if (c.hooks.length || c.leaveAt) { if (L.length) less += M(L[L.length - 1]) + (c.hooks.length > 1 && L.length > 1 ? M(L[L.length - 2]) : 0); if (c.grip <= lag * CORE.hookRate * CORE.hooks || (c.leaveAt && c.leaveAt <= t)) less = Math.max(less, L.reduce((a, id) => a + M(id), 0) + DOOR.core); }
+    }
     for (const w of g.stars) if (!k.in[w.id] && t - k.seen[w.id].t > STALE) stale++;
-    const win = Math.min(t, DOOR.lag), lo = now - off, hi = now + off + more, pLo = k.lo + win * rate(g, 2 * (a - off)), pHi = k.hi + win * rate(g, 2 * (b + off + more)), mid = now + idiv(more, 4);
+    const win = Math.min(t, DOOR.lag), lo = now - off - less, hi = now + off + more, pLo = k.lo + win * rate(g, 2 * (a - off - less)), pHi = k.hi + win * rate(g, 2 * (b + off + more)), mid = now + idiv(more, 4);
     pl.guess = { mass: mid, lo, hi, a: t + Math.ceil((FULL - pHi) / rate(g, 2 * hi)), b: t + Math.ceil((FULL - pLo) / rate(g, 2 * lo)), at: t + Math.ceil((FULL - idiv(pLo + pHi, 2)) / rate(g, 2 * mid)), stale };
   }
 }
