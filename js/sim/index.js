@@ -24,7 +24,7 @@ export function createGame({ seed = 1, map, players, options = {}, mission = nul
     tick: 0, seed: seed | 0, rng: seedRng(seed), clock: 0, still: false, day0: DAY0, opt: { ...OPTIONS, ...options, ...(mission && mission.options) }, map: m, N, seq: 100, starSeq: 10,
     players: [], squads: [], stars: [], cores: [], zones: [], flights: [], lands: [], rain: [], pend: [], inbox: [], eyes: [], now: [],
     m0: DOOR.base[N], off: DOOR.off[N], base: 0, prog: 0, shutAt: 0, firstShot: 0, anyDead: false, dirtySum: true, oneWay: 0, asks: -1,
-    rec: { sum: [], mass: [], power: [], pulls: [], outs: [], flings: 0, hooks: 0 }, result: null, mission: null, _sq: new Map(), _hist: new Map(), _mission: mission,
+    rec: { sum: [], mass: [], power: [], pulls: [], outs: [], flings: 0, hooks: 0 }, result: null, mission: null, _sq: new Map(), _star: new Map(), _hist: new Map(), _mission: mission,
   };
   for (let i = 0; i < 5; i++) rnd(g, 9); g.base = g.m0 - g.off + rnd(g, 2 * g.off + 1); // nobody is told
   players.forEach((q, i) => {

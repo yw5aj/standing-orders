@@ -1,7 +1,7 @@
 // What one player may legally know. Bots, HUD and renderer see the match only through this.
 import { UNITS, STAR, ECON, WINCH, LEAVE, CORE, DOOR, STALE, LIGHT, FIELD, SCREEN, MIND, THROW, D } from './data.js';
-import { squadOf, near, radiusAt, carry, idiv, dist } from './core.js';
-import { eyeOf, seenAt, delay, etaTo, ownMass } from './light.js';
+import { squadOf, starOf, near, radiusAt, carry, idiv, dist } from './core.js';
+import { eyeOf, seenAt, delay, etaTo, ownMass, massOfIds } from './light.js';
 import { FULL, rate, lineCount, linesKnown } from './stars.js';
 import { linksOf } from './slow.js';
 import { usedBy } from './commands.js';
@@ -22,11 +22,11 @@ export function updateGuess(g, all) {
     let more = 0, less = 0, stale = 0; const eye = eyeOf(g, pl.i), done = new Set(); // stars that could have come in since the light that I have: as many as he has ropes
     for (const r of g.players) if (!k.out[r.i]) {
       const L = []; for (const w of g.stars) { const m = k.seen[w.id]; if (k.in[w.id] || done.has(w.id) || (r.i === pl.i) !== (m.by === pl.i)) continue; if (m.prog + (t - m.t) * WINCH.tug >= w.max) L.push(w); }
-      const have = k.stars[r.i].reduce((q, id) => q + g.stars.find((w) => w.id === id).mass, 0), ropes = have >= 12 ? 4 : 3; L.sort((x, y) => y.mass - x.mass).slice(0, ropes).forEach((w) => { more += w.mass; done.add(w.id); });
+      const have = massOfIds(g, k.stars[r.i]), ropes = have >= 12 ? 4 : 3; L.sort((x, y) => y.mass - x.mass).slice(0, ropes).forEach((w) => { more += w.mass; done.add(w.id); });
     }
     // and what could have been lost: a star being thrown out, one torn off by hooks, or everything
     for (const r of g.players) if (!k.out[r.i]) {
-      const L = k.stars[r.i], M = (id) => g.stars.find((w) => w.id === id).mass; for (const id of L) if (k.fling[id]) less += M(id);
+      const L = k.stars[r.i], M = (id) => starOf(g, id).mass; for (const id of L) if (k.fling[id]) less += M(id);
       const c = seenAt(g, g.cores[r.i].id, eye); if (!c) continue; const lag = t - c.t;
       if (c.hooks.length || c.leaveAt) { if (L.length) less += M(L[L.length - 1]) + (c.hooks.length > 1 && L.length > 1 ? M(L[L.length - 2]) : 0); if (c.grip <= lag * CORE.hookRate * CORE.hooks || (c.leaveAt && c.leaveAt <= t)) less = Math.max(less, L.reduce((a, id) => a + M(id), 0) + DOOR.core); }
     }
@@ -42,7 +42,7 @@ export function view(g, p) {
   for (const id in k.squads) {
     const s = squadOf(g, +id), q = k.squads[id]; if (!s) continue; const own = q.p === p || s.lent === p, vis = q.vis;
     if (own) { const U = UNITS[q.unit]; if (q.p === p) power += idiv(U.cost * q.hp, U.hp * U.n); sight.push({ x: q.x, y: q.y, r: q.st === 'fly' ? D(4) : U.sight }); }
-    if (q.st === 'fly' && vis) flying.push(flyView(g, s, q, own)); if (q.st !== 'fly' || own) squads.push(squadView(g, pl, s, q, own, vis));
+    if (q.st === 'fly' && vis) flying.push(flyView(g, s, q, own)); if (q.st !== 'fly' || own) squads.push(squadView(g, pl, s, q, own, vis, eye));
   }
   const home = seenAt(g, g.cores[p].id, eye) || g.cores[p]; if (!pl.gone) sight.push({ x: home.x, y: home.y, r: CORE.sight });
   for (const z of g.zones) if (z.kind === 'lamp' && near(z, eye, Math.max(0, t - z.t0) * LIGHT)) sight.push({ x: z.x, y: z.y, r: z.r }); for (const e of pl.reveal) if (e.until > t) sight.push({ x: e.x, y: e.y, r: e.r });
@@ -63,14 +63,14 @@ export function view(g, p) {
   const G = pl.guess, one = g.oneWay || Math.ceil(radiusAt(t + g.clock) / LIGHT);
   const me = {
     id: p, faction: pl.faction, money: idiv(pl.money, 100), income: incomeOf(g, p) / 100, power, used: usedBy(g, p), cap: capOf(g, p), queue: pl.queue.map((q) => ({ unit: q.unit, ticksLeft: q.at ? Math.max(0, q.at - t) : UNITS[q.unit].time, on: !!q.at })),
-    pulled: k.stars[p].map((id) => { const w = g.stars.find((z) => z.id === id), q = pl.pulled.find((z) => z.id === id); return { id, kind: w.kind, mass: w.mass, fling: q && q.at ? Math.max(1, q.at - t) : 0 }; }), lines: { used: lineCount(g, p), max: linesKnown(g, p) }, sooner: pl.sooner,
+    pulled: k.stars[p].map((id) => { const w = starOf(g, id), q = pl.pulled.find((z) => z.id === id); return { id, kind: w.kind, mass: w.mass, fling: q && q.at ? Math.max(1, q.at - t) : 0 }; }), lines: { used: lineCount(g, p), max: linesKnown(g, p) }, sooner: pl.sooner,
     flag: pl.faction === 'man' ? { squad: pl.flag.sq || null, x: eye.x, y: eye.y, movingUntil: pl.flag.at, to: pl.flag.at ? (pl.flag.to > 0 ? pl.flag.to : null) : undefined, silentUntil: pl.flag.silent > t ? pl.flag.silent : 0 } : null,
     will: pl.will ? { x: pl.will.x, y: pl.will.y, r: pl.will.r, act: pl.will.act, tx: pl.will.tx, ty: pl.will.ty, t0: pl.will.t0, t1: pl.will.t1, n: pl.will.ids.length } : null, lampAt: pl.lampAt, leaveAt: pl.leaveAt, out: !!pl.gone, ceasefire: pl.ceasefire,
     core: { id: p + 1, x: home.x, y: home.y, grip: Math.max(0, idiv(home.grip, 20)), gripMax: idiv(home.max, 20) },
   };
   return {
     tick: t, clock: g.clock, still: g.still, day: Math.floor(g.day0 + t * DAY), field: { r: radiusAt(t + g.clock), r0: FIELD.r0, light: LIGHT }, eye: { x: eye.x, y: eye.y, squad: eye.squad }, me,
-    players: g.players.map((q) => ({ faction: q.faction, team: q.team, ceasefire: q.ceasefire, out: !!k.out[q.i], pulled: k.stars[q.i].slice(), mass: k.stars[q.i].reduce((a, id) => a + g.stars.find((w) => w.id === id).mass, 0) })),
+    players: g.players.map((q) => ({ faction: q.faction, team: q.team, ceasefire: q.ceasefire, out: !!k.out[q.i], pulled: k.stars[q.i].slice(), mass: massOfIds(g, k.stars[q.i]) })),
     squads, stars, cores, flying: flying.concat(rainView(g, p)), links: linksOf(squads.filter((s) => s.visible && s.state !== 'fly' && s.owner < 3 && UNITS[s.unit].faction === 'slow')), zones, orders: ordersView(g, p), rings: ringsView(g), sight,
     sum: g.opt.door && G ? { mass: G.mass, lo: G.lo, hi: G.hi, etaLo: Math.max(0, G.a - t), etaHi: Math.max(0, G.b - t), at: G.at, stale: G.stale } : null,
     oneWay: one, asks: g.asks >= 0 ? g.asks : G ? Math.max(0, Math.floor((G.at + DOOR.after - t) / (2 * one))) : 0,
@@ -80,12 +80,12 @@ export function view(g, p) {
 function ringPlace(i, t) { // the stars one has, going round one's core: eight to a ring
   const n = i % 8, a = (n / 8 + (i >> 3) / 16) * 2 * Math.PI + t / 1600, r = 590 + (i >> 3) * 230; return { x: Math.round(Math.cos(a) * r), y: Math.round(Math.sin(a) * r) };
 }
-function squadView(g, pl, s, q, own, vis) {
+function squadView(g, pl, s, q, own, vis, eye) {
   const t = g.tick, U = UNITS[q.unit], pos = vis ? q : ghostOf(g, q, t);
   const o = { id: s.id, owner: q.p, unit: q.unit, n: q.n, max: U.n, hp: Math.max(0, q.hp), hpMax: U.n * U.hp, x: pos.x, y: pos.y, face: q.face, state: q.st, age: vis ? t - q.t : 0, seen: q.t, visible: vis, fx: q.fx, tag: s.tag || null };
   if (own) {
     const fr = s.unit === 'frigate', f = U.faction, at = fr ? q.abAt : f === 'slow' ? q.chargeAt : f === 'fall' ? (q.landAt || -999) + THROW.rest : 0;
-    Object.assign(o, { order: q.ord ? { ...q.ord, then: q.then } : null, then: q.then, pending: pl.rings.filter((r) => r.squad === s.id).length, cd: Math.max(0, at - t), cdMax: fr ? SCREEN.cd : f === 'slow' ? MIND.strikeCd : THROW.rest, star: q.star, flag: pl.flag.sq === s.id, cutIn: q.cutT ? Math.max(1, MIND.cut - q.cutT) : 0, eta: etaTo(g, pl.i, s), ally: !!s.ai, lent: s.lent === pl.i });
+    Object.assign(o, { order: q.ord ? { ...q.ord, then: q.then } : null, then: q.then, pending: pl.rings.filter((r) => r.squad === s.id).length, cd: Math.max(0, at - t), cdMax: fr ? SCREEN.cd : f === 'slow' ? MIND.strikeCd : THROW.rest, star: q.star, flag: pl.flag.sq === s.id, cutIn: q.cutT ? Math.max(1, MIND.cut - q.cutT) : 0, eta: etaTo(g, pl.i, s, eye), ally: !!s.ai, lent: s.lent === pl.i });
   }
   return o;
 }

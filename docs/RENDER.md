@@ -20,3 +20,19 @@ aim:    {x, y, r, ok, from, range, hex}     star: id     target: {x,y,r,matchup}
 ```
 Nothing here reacts to the door. The lamp's colour follows view.day in one smooth curve.
 Look without the interface: tools/match.html?f=man,slow&live=1 and tools/look.html?s=title.
+
+## Films: `cinema(name, t, opts)`
+| name | length | what |
+|---|---|---|
+| `opening` | 21 s | two brown dwarfs meet (touch at 6.2), the lamp (full at 9.4), its light runs out and reaches man, the Slow and the Falling at the same instant (about 12.7); two seconds later all three let go |
+| `outside` | 17 s, then holds | the field from the outpost: slower, redder, dimmer, gone; the ring of bent light only when everything is dark. `opts.k` 0..1 sets how far it has got, to follow the log lines |
+| `lamp` | 24 s, then holds | last choice, taken: touch at 4.2, the ring round the unseen from 6.4, pull back, three far patches begin to move together at 17.7 |
+| `dark` | 15 s, then holds | last choice, not taken: they pass each other. `opts.ship: true`: only one is left |
+| `rim` | 12 s | the three rims, as a film of its own |
+`title(dt, {lamp:false})`: the title after the campaign, without the lamp. All start from black except `rim`; none ends in white. Sound times: as in the table.
+
+## Mission 1, `rimFalls`
+Staged inside frame(), no call needed. With the radio event of `story.m1.still` (at the latest with the flag) the eye draws back for 2.6 s until it holds all three rims; at the flag all three begin to fall in the same second. While it runs `labels()` holds `{key:'scene', name:'rim', value 0..1}`: fade the HUD by value, keep the radio line, take no touches on the field. Badges go by themselves.
+`view.rings` (stop order, cease-fire) are drawn as large rings of light.
+
+In a skirmish the sky's colour follows match time only (docs/world/leaks.md 3); in missions view.day.

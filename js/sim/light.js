@@ -1,6 +1,6 @@
 // Light. What was seen (history), what is told (events), what is ordered (rings). All of it at LIGHT units per tick.
 import { LIGHT, UNITS, CORE, FLAG, D } from './data.js';
-import { squadOf, emit, looks, near } from './core.js';
+import { squadOf, starOf, emit, looks, near } from './core.js';
 import { idiv } from './fx.js';
 
 export const EVERY = 4, KEEP = 72; // one picture every 4 ticks, 14 s of them
@@ -43,8 +43,8 @@ export function record(g, t = g.tick) {
 const lit = (g, s) => g.zones.some((z) => z.kind === 'lamp' && z.t0 <= g.tick && z.t1 > g.tick && near(z, s, z.r));
 // the newest picture of a thing whose light has reached the eye
 export function seenAt(g, id, eye) {
-  const L = g._hist.get(id); if (!L) return null;
-  for (let i = L.length - 1; i >= 0; i--) if (reached(g, L[i], eye, L[i].t)) return L[i];
+  const L = g._hist.get(id); if (!L) return null; const X = eye.x, Y = eye.y, t = g.tick, all = !g.opt.light;
+  for (let i = L.length - 1; i >= 0; i--) { const s = L[i], x = s.x - X, y = s.y - Y, run = (t - s.t) * LIGHT; if (all || x * x + y * y <= run * run) return s; }
   return null;
 }
 const GHOST = 400;
@@ -75,11 +75,12 @@ function learn(g, p, e) { // what a player now knows for good, and what is paid 
   if (e.type === 'reward' && e.to === p) pl.money += e.pay;
 }
 function soon(g, pl, dm) { const G = pl.guess; if (!G) return; const rest = Math.max(0, G.at - g.tick), m = Math.max(1, G.mass); pl.sooner = Math.max(0, pl.sooner + Math.round(rest * (dm > 0 ? 1 - Math.sqrt(m / (m + dm)) : Math.sqrt(m / Math.max(1, m + dm)) * -1 + 1))); } // out of his own guess, never out of the true door
-export const ownMass = (g, p) => g.players[p].know.stars[p].reduce((a, id) => a + g.stars.find((w) => w.id === id).mass, 0); // of what he knows to have
+export function ownMass(g, p) { const k = g.players[p].know, L = k.stars[p]; let n = 0; for (let i = 0; i < L.length; i++) n = (n * 31 + L[i]) | 0; if (k._key !== n || k._len !== L.length) { k._key = n; k._len = L.length; k._mass = massOfIds(g, L); } return k._mass; }
+export const massOfIds = (g, L) => { let a = 0; for (const id of L) a += starOf(g, id).mass; return a; }; // of what he knows to have
 // ---- orders
-export function etaTo(g, p, s) { // to where he believes the squad to be
+export function etaTo(g, p, s, eye = null) { // to where he believes the squad to be
   const pl = g.players[p]; if (!g.opt.light) return 0; const at = pl.know.squads[s.id] || s, wait = pl.flag.silent > g.tick ? pl.flag.silent - g.tick : 0;
-  let e = delay(eyeOf(g, p), at) + wait; for (const r of pl.rings) if (r.squad === s.id) e = Math.max(e, r.t0 + delay(r, at) - g.tick);
+  let e = delay(eye || eyeOf(g, p), at) + wait; for (const r of pl.rings) if (r.squad === s.id) e = Math.max(e, r.t0 + delay(r, at) - g.tick);
   return e;
 }
 export function sendOrder(g, s, cmd, p = s.p) {
