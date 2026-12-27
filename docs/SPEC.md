@@ -6,7 +6,7 @@ Phone-first (landscape, Pixel/Chrome, 6 in) sci-fi RTS, single player vs bots, f
 Quality bar: AAA feel. Four principles: 3A standard, don't save tokens, many subagents, playtest until satisfied (focus: balance).
 Player's scarce resource is attention. Units are smart at HOW; the player decides WHY, WHEN TO LEAVE, WHAT TO TRADE. Units never cast abilities by themselves.
 
-## Factions (ids are fixed; display names live in i18n only)
+## Factions: exactly three, owner's decision (ids are fixed; display names live in i18n only)
 - `ebb` 朔 / Ebb: time. Tide 45 s up, 45 s down. Link radius x1.5 at flood, x0.5 at ebb. Tide order: one stored order per squad, fires at the next turn of tide even without link. Faction abilities: early tide (5 s warning, 3 per match), fall back.
 - `wane` 望 / Wane: stock. Starts rich, burns wells/buildings for cash or troops, never gets it back. Smallest link; being out of link costs no morale. "Burn" attack out of link: faster, no new orders until arrival, no rout. Burning buildings look like a squad's heat on enemy sensors for 30 s. Faction abilities: burn structure into troops; sacrifice one squad to frenzy another.
 - `chord` 弦 / Chord: space. Wells and nodes joined by lines; shared morale in the net; free rebuild through ONE queue (2 + 1.5 x connected wells power/s); accidental cut = -25 morale and 3 s regroup, deliberate cut = none and a short burst. Faction abilities: sling (one squad along lines to any node in 3 s, visible, interceptable), overload node.
