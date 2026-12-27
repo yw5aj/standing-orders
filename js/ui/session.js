@@ -44,8 +44,8 @@ export class Session {
   willDelay(r, at) { const e = this.view.eye, far = at && e ? Math.round(Math.hypot(at.x - e.x, at.y - e.y)) : 0; return this.sim('willDelay', r, far) ?? Math.round(2 * r / (this.view.field.light || 123)); }
   /** Advance by real milliseconds. Returns the interpolation factor. */
   advance(ms) {
-    if (this.paused || this.over()) return 1; this.acc += Math.min(ms, 250) * this.speed; let n = 0; const most = 5 * this.speed;
-    while (this.acc >= TICK_MS && n < most) { this.tick(); this.acc -= TICK_MS; n++; if (this.over()) break; }
+    if (this.paused) return 1; const was = this.over(); /* told or not, the last light still falls: the world goes on under the result */ this.acc += Math.min(ms, 250) * this.speed; let n = 0; const most = 5 * this.speed;
+    while (this.acc >= TICK_MS && n < most) { this.tick(); this.acc -= TICK_MS; n++; if (this.over() && !was) break; }
     if (n >= most && this.acc > TICK_MS) this.acc = 0; // slow phone: the match runs slower, never differently
     return Math.min(1, this.acc / TICK_MS);
   }

@@ -5,7 +5,8 @@ import { C, dist, clamp, mmss, laterBy } from './geom.js';
 import { FCOL, COL, FONT, rgba } from './theme.js';
 import { WHEEL } from './input.js';
 import { rainMarks } from './campaign_hud.js';
-const SPOTS = [[0, 0], [30, 0], [-30, 0], [60, 0], [-60, 0], [30, -30], [-30, -30], [0, -30], [90, 0], [-90, 0], [60, -30], [-60, -30], [0, -60]];
+/** Where an emblem may stand, nearest first: beside or above its ships, never below them. */
+const SPOTS = Array.from({ length: 55 }, (_, i) => [(i % 11 - 5) * 30, -Math.floor(i / 11) * 30]).sort((a, b) => Math.hypot(a[0], a[1] * 1.25) - Math.hypot(b[0], b[1] * 1.25) || b[0] - a[0]);
 const TAU = Math.PI * 2, PET = [[0, -1], [1, 0], [0, 1], [-1, 0]], STATE = { winch: 'winch', hook: 'hook', back: 'back' };
 
 export class Overlay {
@@ -71,7 +72,7 @@ export class Overlay {
       const b = old.get(q.id) || q, p = this.p(b.x + (q.x - b.x) * alpha, b.y + (q.y - b.y) * alpha); if (p.x < -40 || p.y < -50 || p.x > this.W + 40 || p.y > this.H + 50) continue; this.badges.push({ q, x: p.x, y: p.y, bx: p.x, by: p.y - 32 });
     }
     // Emblems never sit on each other: each takes the nearest free place, always in the same order, and a thin line leads back to its ships.
-    const L = this.badges.sort((a, b) => a.q.id - b.q.id), taken = []; for (const k of L) { for (const [dx, dy] of SPOTS) { const x = k.bx + dx, y = k.by + dy; if (!taken.some(o => Math.abs(o.x - x) < 28 && Math.abs(o.y - y) < 28)) { k.bx = x; k.by = y; break; } } taken.push({ x: k.bx, y: k.by }); }
+    const L = this.badges.sort((a, b) => a.q.id - b.q.id), taken = []; for (const k of L) { for (const [dx, dy] of SPOTS) { const x = k.bx + dx, y = k.by + dy; if ((dx || dy) && (x < 15 || x > this.W - 15 || y < 15)) continue; if (!taken.some(o => Math.abs(o.x - x) < 28 && Math.abs(o.y - y) < 28)) { k.bx = x; k.by = y; break; } } taken.push({ x: k.bx, y: k.by }); }
     for (const k of L) if (Math.hypot(k.bx - k.x, k.by + 32 - k.y) > 8) { g.lineWidth = 1; g.strokeStyle = rgba(this.col(k.q.owner), 0.35); g.beginPath(); g.moveTo(k.bx, k.by + 12); g.lineTo(k.x, k.y); g.stroke(); }
     for (const k of L) {
       const q = k.q, own = s.own(q), col = this.col(q.owner), sel = I.sel.includes(q.id), ghost = q.visible === false, x = k.bx, y = k.by, S = 12; g.globalAlpha = ghost ? 0.45 : 1;
@@ -105,8 +106,8 @@ export class Overlay {
     if (a.kind === 'order') {
       if (!a.world) return; const to = this.p(a.world.x, a.world.y); for (const id of I.sel) { const k = this.badges.find(b => b.q.id === id), q = s.squad(id); if (!q) continue; this.arrow(k || this.p(q.x, q.y), to, a.cancel || a.bad ? 'rgba(154,166,184,.5)' : rgba(M, id === a.lead ? 1 : 0.5), id === a.lead ? 2 : 1, a.star ? [5, 5] : null); }
       if (a.cancel) return no(); if (a.wheel) return this.wheel(a, s); g.lineWidth = 1; g.strokeStyle = M; g.beginPath(); g.arc(to.x, to.y, 11, 0, TAU); g.stroke(); if (a.bad) return this.say(S.x, S.y, [{ s: t('reason.' + a.bad), col: COL.bad }]);
-      const q0 = s.squad(a.lead), src = q0 && this.p(q0.x, q0.y); if (a.fall) return this.beside(to, src, [{ s: t('hud.landsIn', { m: a.fall.mass, s: Math.max(0, Math.ceil((a.fall.land - v.tick) / 20)) }), size: 15 }, a.eta > 12 ? { s: t('hud.light', { s: (a.eta / 20).toFixed(a.eta < 60 ? 1 : 0) }), size: 13, col: '#ffeccb' } : null]);
-      if (a.star) return this.beside(to, src, [{ s: t('lever.pull', { m: a.star.mass }), size: 13, col: COL.rope }, ...this.two(a.info)]);
+      const q0 = s.squad(a.lead), src = q0 && this.p(q0.x, q0.y); if (a.fall) return this.beside(to, src, [{ s: t('hud.landsIn', { m: a.fall.mass, s: Math.max(0, Math.ceil((a.fall.land - v.tick) / 20)) }), size: 15 }, s.hides('winch') ? null : { s: t('hud.thenPull'), size: 13, col: COL.rope }, a.eta > 12 ? { s: t('hud.light', { s: (a.eta / 20).toFixed(a.eta < 60 ? 1 : 0) }), size: 13, col: '#ffeccb' } : null]);
+      if (a.star) return this.beside(to, src, [{ s: t(a.star.by >= 0 && a.star.by !== s.me ? 'lever.take' : 'lever.pull', { m: a.star.mass }), size: 13, col: COL.rope }, ...this.two(a.info)]);
       const q = s.squad(a.lead), then = q && q.then && q.unit !== 'flagship' ? ` · ${t('then.' + (I.backs(a) ? 'fight' : q.then))}` : ''; return this.say(S.x, S.y, [{ s: (I.sel.length > 1 ? `×${I.sel.length} ` : '') + t(a.core ? 'hud.hook' : a.foe ? 'hud.attack' : 'hud.go') + then, size: 15 }, a.eta > 12 ? { s: t('hud.light', { s: (a.eta / 20).toFixed(a.eta < 60 ? 1 : 0) }), size: 13, col: '#ffeccb' } : null]);
     }
     if (a.kind === 'retreat') { const q = s.squad(a.squad); if (!q) return; const p = this.p(q.x, q.y); this.dial(p, a.k, 34); if (a.k > 0.15) this.say(p.x, p.y - 58, [{ s: t(a.recall ? 'hud.recall' : 'hud.retreat') }]); return; }
@@ -130,7 +131,7 @@ export class Overlay {
   dial(p, k, r, col = this.mine) { const g = this.g, a = -Math.PI / 2; g.lineWidth = 1; g.strokeStyle = rgba(col, 0.25); g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.stroke(); g.strokeStyle = col; g.beginPath(); g.moveTo(p.x, p.y - r - 5); g.lineTo(p.x, p.y - r); g.stroke(); if (k > 0) { g.lineWidth = 2; g.beginPath(); g.arc(p.x, p.y, r, a, a + TAU * clamp(k, 0, 1)); g.stroke(); } }
   /** Four standing orders around the thumb. */
   wheel(a, s) {
-    const g = this.g, x = clamp(a.wheel.x, 112, this.W - 112), y = clamp(a.wheel.y, 112, this.H - 108), q = s.squad(a.lead), cur = a.pick || (q && q.then) || 'fight', D = g.createRadialGradient(x, y, 0, x, y, 112); D.addColorStop(0, 'rgba(4,7,13,.8)'); D.addColorStop(0.8, 'rgba(4,7,13,.8)'); D.addColorStop(1, 'rgba(4,7,13,0)'); g.fillStyle = D; g.beginPath(); g.arc(x, y, 112, 0, TAU); g.fill();
+    const g = this.g, x = a.wheel.mini ? a.wheel.x : clamp(a.wheel.x, 112, this.W - 112), y = a.wheel.mini ? a.wheel.y : clamp(a.wheel.y, 112, this.H - 108), q = s.squad(a.lead), cur = a.pick || (q && q.then) || 'fight', D = g.createRadialGradient(x, y, 0, x, y, 112); D.addColorStop(0, 'rgba(4,7,13,.8)'); D.addColorStop(0.8, 'rgba(4,7,13,.8)'); D.addColorStop(1, 'rgba(4,7,13,0)'); g.fillStyle = D; g.beginPath(); g.arc(x, y, 112, 0, TAU); g.fill();
     g.lineWidth = 1; g.strokeStyle = rgba(this.mine, 0.3); g.beginPath(); for (let i = 0; i < 4; i++) { const an = Math.PI / 4 + i * Math.PI / 2; g.moveTo(x + Math.cos(an) * 34, y + Math.sin(an) * 34); g.lineTo(x + Math.cos(an) * 96, y + Math.sin(an) * 96); } g.stroke();
     PET.forEach(([ux, uy], i) => {
       const k = WHEEL[i], on = cur === k, a0 = Math.atan2(uy, ux), px = x + ux * 66, py = y + uy * 66; if (on) { const I = g.createRadialGradient(x, y, 34, x, y, 96); I.addColorStop(0, rgba(this.mine, 0)); I.addColorStop(1, rgba(this.mine, a.pick ? 0.5 : 0.18)); g.fillStyle = I; g.beginPath(); g.arc(x, y, 96, a0 - 0.74, a0 + 0.74); g.arc(x, y, 34, a0 + 0.74, a0 - 0.74, true); g.closePath(); g.fill(); g.lineWidth = 2; g.strokeStyle = rgba(this.mine, a.pick ? 1 : 0.5); g.beginPath(); g.arc(x, y, 96, a0 - 0.72, a0 + 0.72); g.stroke(); }

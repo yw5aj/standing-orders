@@ -9,7 +9,7 @@ export function forget() { try { localStorage.removeItem(KEY); } catch { /* priv
 /** Called whenever the match may be about to vanish. */
 export function keep(app) {
   const s = app.session, c = app.cfg; if (!s || !c || s.cfg.watch || s.view.tick < 40) return; if (s.over()) return forget(); const { mission, ...cfg } = c, k = app.r && app.r.camera, T = app.teach;
-  const K = { v: VERSION, at: Date.now(), cfg: { ...cfg, mission: mission ? mission.id : undefined }, tick: s.view.tick, sum: s.sum(), log: s.log, cam: k && [Math.round(k.x), Math.round(k.y), k.zoom], teach: T && [T.steps, [...T.done]] };
+  const K = { v: VERSION, at: Date.now(), cfg: { ...cfg, mission: mission ? mission.id : undefined }, tick: s.view.tick, sum: s.sum(), log: s.log, cam: k && [Math.round(k.x), Math.round(k.y), k.zoom], teach: T && [T.steps, [...T.done]], waits: app.input ? [...app.input.waits] : [] };
   try { localStorage.setItem(KEY, JSON.stringify(K)); } catch { /* private mode, or full: this match lives as long as the page */ }
 }
 /** Counts the tries, so that a match that kills the page cannot do it for ever. */
