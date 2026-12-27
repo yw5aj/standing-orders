@@ -8,7 +8,7 @@ const SPOTS = [[-15, 2], [-4, 4], [-8, -7], [3, -3], [-20, 6], [-2, 11], [8, 5],
 const T5 = (i) => FIRST + 8 + (LAST - FIRST - 8) * (i / (N - 1)) ** 0.8;
 const rain = []; // [second, x, y, unit, leaves a squad]
 rain.push([FIRST, ...BERTH, 'needle', false]);
-for (let i = 1; i < N; i++) { const [x, y] = SPOTS[(i * 7) % SPOTS.length], k = i % 5; rain.push([T5(i), x + [0, 2, -2, 1, -1][k], y + [1, -1, 0, 2, -2][k], ['stone', 'shard', 'needle'][i % 3], i % 7 === 3 || i % 11 === 6]); }
+for (let i = 1; i < N; i++) { const [x, y] = SPOTS[(i * 7) % SPOTS.length], k = i % 5; rain.push([T5(i), x + [0, 2, -2, 1, -1][k], y + [1, -1, 0, 2, -2][k], ['stone', 'shard', 'needle'][i % 3], (i % 7 === 3 || i % 11 === 6) && x > -15]); } // nobody lands at our own star: this mission is about getting out of the way
 rain.forEach(([s, x, y, unit, leave], i) => triggers.push({ id: 'f' + i, if: { at: sec(s - 16) }, do: { rain: { id: 'n' + (i + 1), x: U(x), y: U(y), x0: U(47), y0: U(-26 + (i % 9) * 6), ticks: sec(16), shown: sec(i ? 8 : 14), unit, p: 1, dmg: i ? 240 : 700, leave } } }));
 
 talk('start', { at: sec(1) }, [[0, 'plumb', 'sorry'], [0.4, 'plumb', 'count'], [0.4, 'ruta', 'polite'], [1.5, 'luo', 'letter', { kind: 'letter', ms: 9000 }], [0.5, 'feng', 'steady', { vars: { point: 'squad:winch2' } }], [0.3, '', 'tMove']]);

@@ -51,4 +51,4 @@ export const PLANS = {
     if (v.tick % 40 === 0 && v.me.money > 120 && v.me.used + 120 <= v.me.cap && v.me.queue.length < 2) out.push({ p: 0, type: 'buy', unit: ['frigate', 'lancer', 'picket'][(v.tick / 40) % 3] });
     if (v.tick % 200 === 0) { const w = v.stars.filter((q) => q.state === 'free').sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0]; if (w && v.me.money > 150 && v.tick < 9000 && v.stars.filter((q) => q.by === 0 && q.state === 'winched').length < 1) { const c = { p: 0, type: 'winch', star: w.id }; out.push(c); } } return out; }; },
 };
-if (process.argv[1].endsWith('story_play.mjs')) { const { missions } = await import('../js/story/missions.js'), m = missions.find((q) => q.id === process.argv[2]); play(m, process.argv[3] === 'idle' ? () => [] : PLANS[m.id](), { log: true }); }
+if ((process.argv[1] || '').endsWith('story_play.mjs')) { const { missions } = await import('../js/story/missions.js'), m = missions.find((q) => q.id === process.argv[2]); play(m, process.argv[3] === 'idle' ? () => [] : PLANS[m.id](), { log: true }); }
