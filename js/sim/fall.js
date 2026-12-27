@@ -14,6 +14,7 @@ export const HEAP_LD = 295325008 / 25902068371.2;  // Schwarzschild radius of on
 export const PI = 3.141592653589793;
 const LN2 = 0.6931471805599453;
 const int = (x) => Math.floor(x + 0.5);
+const ratio = (a, b) => (a < 1000 * b ? int(a / b * 1000) : 1000000);  // a thousandfold is the most we say
 
 function sin(x) {                                   // 0 <= x <= pi
   if (x > PI / 2) x = PI - x;
@@ -81,7 +82,7 @@ export function at(f, mday) {
     shut, door: int(door * 1000),
     left: int((f.k * PI - dayOf(f, e)) * 1000),
     speed: r > 0 ? Math.min(1000, int(Math.sqrt(Math.max(0, (f.rs / r - f.rs / f.r0) / (1 - f.rs / f.r0))) * 1000)) : 1000, // of the rim, thousandths of c (against someone hovering there; 1000 from the door radius in)
-    blue: r > 0 ? int((back > 0 ? radOf(f, back) : f.r0) / r * 1000) : -1, // light from the rim, seen at the centre: frequency x this
+    blue: ratio(back > 0 ? radOf(f, back) : f.r0, r), // light from the rim, seen at the centre: frequency x this
   };
 }
 
@@ -143,6 +144,6 @@ export function matchNow(st, sum, r0 = MATCH.r0) {
     oneWay: e + cr <= PI ? int((dayOf(f, e + cr) - dayOf(f, e)) / MATCH.dayPerTick) : -1, // ticks, centre to rim of the whole field
     asks: Math.floor((PI - e) / (2 * cr)),
     endIn: Math.max(0, Math.ceil((f.k * PI - dayOf(f, e)) / MATCH.dayPerTick)),
-    blue: c > 0 ? int((e > cr ? sq(cos((e - cr) / 2)) : 1) / c * 1000) : -1,
+    blue: ratio(e > cr ? sq(cos((e - cr) / 2)) : 1, c),
   };
 }
