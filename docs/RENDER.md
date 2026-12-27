@@ -33,6 +33,23 @@ The Slow in a crowd: less glow so bodies can be counted, one dashed ring for foe
 ## In flight, and out
 A star still falling in: a dim body with a grey trail, no ring; the interface's clock circle is the bright thing. A home flung out (`coreOut`): two rings of light in the loser's colour run over the field and pass the eye, and the place on the screen, about a second after it is told; gone after 7 s.
 
+## Deaths, hits, landings (`js/render/blasts.js`)
+Everything comes from the view's `events` (`death squadLost land starHit starTorn stand cutOff coreOut shot`); the picture never holds the rules up. Beats in ms after the event, shared with audio:
+
+| event | dark | hit | then |
+|---|---|---|---|
+| shot arrives | | 0 | |
+| death, light ship | | 0 | debris 60-500 |
+| death, heavy ship | 0-60 | 60 | second 210, debris to 1100 |
+| squadLost | 0-60 | 60 | second 190, pieces to 900 |
+| land, 1 / 2 / 3 together | - / 60 / 80 | 0 / 60, 150 / 80, 150, 230 | the last is the big one |
+| cutOff | | snaps 0 70 130 180 | burst 240 |
+| starTorn | 0-70 | 70 | second 260, grinding to 1800 |
+| coreOut | 0-80 | 80 | second 420, third 900, debris to 4000 |
+| stand | 0-80 | 80 | wave 80-900 |
+
+At most 3 full flashes in any second; more are drawn at 22 %. `frame({calm: true})` draws flashes at a quarter to a third, with no dark beat, camera kick or shove; left out, it follows the system's reduced-motion setting. `tools/blast.html` plays each one by a tap. Motion is checked by `python3 tools/motion_check.py` (exit 0).
+
 ## Films: `cinema(name, t, opts)`
 | name | length | what |
 |---|---|---|

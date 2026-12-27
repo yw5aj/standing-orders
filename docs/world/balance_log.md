@@ -54,3 +54,11 @@ strike 27 -> 20: 11 (80 matches). Reach of the rope 20 -> 12 cells: 3. No `surro
 
 ## 6. Bots, same numbers (Man v Slow)
 Man hunts lone squads, falls back before a bigger body, waits for the rear: 13 to 16. Marching in steps, so that pickets do not arrive before frigates: 36 (60 matches, with a trial refit). Man had been ahead in army and mass until 5:00 and lost it on the last march.
+
+## 7. The ring broken (32 a pair, so +-17; median, nr = no record, left = ended by letting go)
+| | M v F | M v S | S v F | median | nr | left |
+|---|---|---|---|---|---|---|
+| a0: tree with no. 4, 5, 6 and bots that let go in time | 58 | 66 | 26 | 7:48 | 5 % | 45 % |
+| **a1: threads share a landing's blow (50 %), blast x 1.5** | 45 | 66 | 42 | 7:53 | 5 % | 45 % |
+Taken: a1. The bots let go far too often; their nerve is lengthened (greedy 0.7 -> 0.4, careful 1 -> 0.65, thief 0.85 -> 0.5 of the other's strength).
+Then the refit came into the rules (hurt squads mend at home for money, the cap counts living ships): new baseline in no. 8.
