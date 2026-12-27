@@ -12,6 +12,6 @@ export function meet(marks, lo, hi, want) { let b = null; for (const m of marks)
 /** The honest band: seconds until the door, as far as this eye can know. `any` once it could be any moment. Nothing here knows whether it has closed. */
 export function band(sum) { if (!sum || sum.etaLo === undefined) return null; return { lo: Math.max(0, sum.etaLo) / 20, hi: Math.max(0, sum.etaHi) / 20, any: sum.etaLo <= 0 }; }
 /** Seconds the door moves later when a mass is thrown out (the square-root law of the match). */
-export function laterBy(sum, mass) { const mid = (sum.etaLo + sum.etaHi) / 2; return Math.max(0, mid * (Math.sqrt(sum.mass / Math.max(1, sum.mass - mass)) - 1) / 20); }
+export function laterBy(sum, mass) { if (!sum || sum.etaLo <= 0) return null; const mid = (sum.etaLo + sum.etaHi) / 2; return Math.max(0, mid * (Math.sqrt(sum.mass / Math.max(1, sum.mass - mass)) - 1) / 20); }
 /** Where the thumb was a moment before it left: a lifting finger always slips a little. */
 export function settled(trail, ms = 60) { if (!trail.length) return null; const end = trail[trail.length - 1].t; for (let i = trail.length - 1; i >= 0; i--) if (end - trail[i].t >= ms) return trail[i]; return trail[0]; }

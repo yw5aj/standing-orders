@@ -41,7 +41,8 @@ void main(){ hit(); float seed = fB.x, heat = fB.z, vis = fB.w; vec4 M = texture
   vec3 sq = normalize(vec3(cos(seed*17.0), 0.42*sin(seed*31.0), sin(seed*17.0))); vec3 sd = (Q - sq)*vec3(1.0,1.9,1.0); float s = length(sd); a = mix(a, vec3(0.19,0.155,0.135)*(0.7 + 0.5*sin(s*46.0 - M.r*5.0)), smoothstep(0.26, 0.17, s));
   vec3 L = normalize(uLamp.xyz - P); float I = lampAt(P)*vis, g = dot(N, L), d = smoothstep(-0.12, 1.0, g); vec3 c = (coldLight()*1.7 + uLampC*0.16)*I*a*d; float fr = pow(1.0 - mu, 3.0); c += uLampC*I*fr*smoothstep(-0.15, 0.4, g)*0.34;
   c += uAmb*a*2.0; c += vec3(0.022,0.024,0.030)*pow(1.0 - mu, 2.6);
-  if(fC.w != 0.0){ float gr = step(0.90, fract(sin(floor(Q.y*22.0)*7.1 + floor(atan(Q.z,Q.x)*14.0)*3.7)*43.7)); c += fC.rgb*gr*abs(fC.w)*0.7*(1.0 - d); }
+  if(fC.w < 0.0){ float q = length(P - uStar.xyz), h = -fC.w*exp(-q*fC.x)*(0.72 + 0.6*curl); c = c*(1.0 - 0.6*min(h, 1.0)) + ember(min(h, 1.02))*1.1; }   // where two of them touch
+  else if(fC.w > 0.0){ float gr = step(0.90, fract(sin(floor(Q.y*22.0)*7.1 + floor(atan(Q.z,Q.x)*14.0)*3.7)*43.7)); c += fC.rgb*gr*abs(fC.w)*0.7*(1.0 - d); }
   o = vec4(outc(c)*cov, cov); }`;
 // The lamp: a red dwarf somebody lit. Granules, two or three dark spots, no more than that.
 const LAMP = TOP + /* glsl */`

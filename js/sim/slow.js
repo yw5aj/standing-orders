@@ -1,10 +1,12 @@
 // The Slow: one thought at a time, the same instant for everybody, and what is too far away becomes somebody else.
 import { MIND, LIGHT, UNITS, STRAY, BEATS, S } from './data.js';
+import { eyeOf, gap } from './light.js';
 import { squadOf, near, hostile, emit, hurt, dist, d2, idiv } from './core.js';
-export const willDelay = (r) => Math.ceil(2 * r / LIGHT);
+// light has to cross the circle, and before that to come from the middle of the body to its far side. far = distance from view.eye to the centre of the circle
+export const willDelay = (r, far = 0) => Math.ceil(Math.max(2 * r, far + r) / LIGHT);
 const members = (g, p, q) => g.squads.filter((s) => s.p === p && !s.dead && near(s, q, q.r));
 export function think(g, p, c) {
-  const L = members(g, p, c), t0 = g.tick, t1 = t0 + (g.opt.light ? willDelay(c.r) : 1);
+  const L = members(g, p, c), t0 = g.tick, t1 = t0 + (g.opt.light ? willDelay(c.r, gap(eyeOf(g, p), c)) : 1);
   g.players[p].will = { x: c.x, y: c.y, r: c.r, act: c.act, tx: c.tx, ty: c.ty, t0, t1, ids: L.map((s) => s.id) };
   for (const s of L) s.think = true;
   emit(g, 'willStart', { x: c.x, y: c.y, r: c.r, act: c.act, t1, owner: p }, 'at');

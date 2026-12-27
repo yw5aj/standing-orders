@@ -77,7 +77,9 @@ export class Overlay {
   }
   arrow(a, b, col, w = 2, dash) { const g = this.g, d = dist(a, b); if (d < 8) return; const ux = (b.x - a.x) / d, uy = (b.y - a.y) / d; g.strokeStyle = col; g.lineWidth = w; if (dash) g.setLineDash(dash); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x - ux * 6, b.y - uy * 6); g.stroke(); g.setLineDash([]); g.beginPath(); g.moveTo(b.x - ux * 13 - uy * 6, b.y - uy * 13 + ux * 6); g.lineTo(b.x - ux * 3, b.y - uy * 3); g.lineTo(b.x - ux * 13 + uy * 6, b.y - uy * 13 - ux * 6); g.stroke(); }
   /** What pulling a star brings and what it takes: two lines, same size, same colour. */
-  two(i) { return i ? [{ s: `${t('lever.now', { n: i.now })}　${t('lever.per', { n: +(+i.perSec).toFixed(1) })}`, size: 18 }, { s: t('lever.sooner', { t: mmss(i.sooner / 20) }), size: 18 }] : []; }
+  two(i) { return i ? [{ s: `${t('lever.now', { n: i.now })}　${t('lever.per', { n: +(+i.perSec).toFixed(1) })}`, size: 18 }, this.sooner(i) && { s: this.sooner(i), size: 18 }] : []; }
+  /** Once it could be any moment, that is all there is to say; no number may run out here. */
+  sooner(i) { const S = this.app.session.view.sum; return !S || this.app.noDoor() ? '' : S.etaLo <= 0 ? t('lever.any') : t('lever.sooner', { t: mmss(i.sooner / 20) }); }
 
   hand(a, s, v, I) {
     const g = this.g, M = this.mine, S = this.spot(a.pt), no = () => this.say(S.x, S.y, [{ s: t('hud.cancel'), col: COL.dim }]), secs = n => ({ s: t('hud.secs', { s: n.toFixed(1) }), size: 14, col: '#ffeccb' });
@@ -121,7 +123,7 @@ export class Overlay {
   fling(a, s, v) {
     const g = this.g, c = s.core(); if (!c) return; const p = this.p(c.x, c.y), m = a.star; this.dial(p, a.dir ? 0 : a.leave || 0, 44);
     if (a.dir) { g.lineCap = 'round'; for (let i = 0; i < 9; i++) { g.globalAlpha = 1 - i / 10; g.strokeStyle = COL.rope; g.lineWidth = 3 - i * 0.2; g.beginPath(); g.moveTo(p.x + a.dir.x * (54 + i * 34), p.y + a.dir.y * (54 + i * 34)); g.lineTo(p.x + a.dir.x * (74 + i * 34), p.y + a.dir.y * (74 + i * 34)); g.stroke(); } g.globalAlpha = 1; }
-    const lines = !m ? [{ s: t('lever.none'), col: COL.dim }] : [{ s: t(a.dir ? 'lever.fling' : 'lever.flingHow', { m: m.mass }), size: 14, col: COL.rope }, { s: t('lever.less', { n: +(m.mass / 4).toFixed(1) }), size: 18 }, { s: t('lever.later', { t: mmss(laterBy(v.sum, m.mass)) }), size: 18 }];
+    const lines = !m ? [{ s: t('lever.none'), col: COL.dim }] : [{ s: t(a.dir ? 'lever.fling' : 'lever.flingHow', { m: m.mass }), size: 14, col: COL.rope }, { s: t('lever.less', { n: +(m.mass / 4).toFixed(1) }), size: 18 }, v.sum && !this.app.noDoor() ? { s: laterBy(v.sum, m.mass) === null ? t('lever.any') : t('lever.later', { t: mmss(laterBy(v.sum, m.mass)) }), size: 18 } : null];
     if (v.canLeave && !a.dir) lines.push({ s: t(v.me.leaveAt ? 'lever.stay' : 'lever.leave'), size: 14 }); this.say(p.x, p.y > 200 ? p.y - 56 : p.y + 176, lines);
   }
 }

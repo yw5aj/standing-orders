@@ -35,8 +35,8 @@ export function driftAll(g) {
 export function emit(g, type, data, how = 'at') {
   const e = { tick: g.tick, type, ...data };
   if (typeof how === 'number') { if (how >= 0 && how < g.players.length) g.inbox[how].push(e); return; }
-  let mask = 0;
-  for (const pl of g.players) if (how === 'all' || (how === 'rest' && data.owner !== pl.i) || (how === 'at' && (data.owner === pl.i || data.to === pl.i || looks(g, pl.i, e.x, e.y)))) mask |= 1 << pl.i;
+  let mask = 0; if (typeof how === 'object') { g.pend.push({ e, mask: 1 << how.p, x: e.x, y: e.y }); return; } // {p}: to him alone, but by light
+  for (const pl of g.players) if (how === 'all' || (how === 'at' && (data.owner === pl.i || data.to === pl.i || looks(g, pl.i, e.x, e.y)))) mask |= 1 << pl.i;
   if (mask) g.pend.push({ e, mask, x: e.x, y: e.y });
 }
 export function looks(g, p, x, y) {
@@ -46,7 +46,7 @@ export function looks(g, p, x, y) {
 // ---- squads
 export const hpMaxOf = (s) => UNITS[s.unit].hp * UNITS[s.unit].n;
 export function spawnSquad(g, p, unit, x, y, o = {}) {
-  const U = UNITS[unit], id = ++g.seq, dx = -x, dy = -y;
+  const U = UNITS[unit], own = g.players[p], id = own ? ++own.seq * 4 + p : ++g.seq * 4 + 3, dx = -x, dy = -y;
   const s = { id, p, unit, n: o.n || U.n, hp: (o.n || U.n) * U.hp, x, y, face: face32(dx, dy), ord: null, then: 'fight', home: { x, y }, st: 'idle', tgt: 0, cd: 0, abAt: 0, star: 0,
     screen: 0, pin: 0, pinned: false, sync: 0, close: 0, slow: 0, held: 0, hurtT: -1000, hurtBy: -1, cutT: 0, backT: 0, trig: 0, chargeAt: 0, fly: null, moved: 0, dead: false, keep: false };
   if (o.then) s.then = o.then;
@@ -80,7 +80,7 @@ export function kill(g, s, by = -1, quiet = false) {
 export const linesOf = (pl) => WINCH.lines.filter((m) => massOf(pl) >= m).length;
 export const massOf = (pl) => pl.pulled.reduce((a, q) => a + q.mass, 0);
 export const powerOf = (g, p) => { let a = 0; for (const s of g.squads) if (s.p === p && !s.dead) { const U = UNITS[s.unit]; a += idiv(U.cost * s.hp, U.hp * U.n); } return a; };
-export const costOf = (g, p) => { let a = 0; for (const s of g.squads) if (s.p === p && !s.dead && s.unit !== 'flagship') a += UNITS[s.unit].cost; for (const q of g.players[p].queue) a += UNITS[q.unit].cost; return a; };
+export const costOf = (g, p) => { let a = 0; for (const s of g.squads) if ((s.p === p || (s.p === STRAY && s.from === p)) && !s.dead && s.unit !== 'flagship') a += UNITS[s.unit].cost; for (const q of g.players[p].queue) a += UNITS[q.unit].cost; return a; };
 export function thin(t) { // percent of the grip that is left at this time
   const T = CORE.thin, P = CORE.thinTo;
   if (t <= T[0]) return P[0]; if (t >= T[2]) return P[2];

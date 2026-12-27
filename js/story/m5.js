@@ -11,7 +11,7 @@ rain.push([FIRST, ...BERTH, 'needle', false]);
 for (let i = 1; i < N; i++) { const [x, y] = SPOTS[(i * 7) % SPOTS.length], k = i % 5; rain.push([T5(i), x + [0, 2, -2, 1, -1][k], y + [1, -1, 0, 2, -2][k], ['stone', 'shard', 'needle'][i % 3], i % 7 === 3 || i % 11 === 6]); }
 rain.forEach(([s, x, y, unit, leave], i) => triggers.push({ id: 'f' + i, if: { at: sec(s - 16) }, do: { rain: { id: 'n' + (i + 1), x: U(x), y: U(y), x0: U(47), y0: U(-26 + (i % 9) * 6), ticks: sec(16), shown: sec(i ? 8 : 14), unit, p: 1, dmg: i ? 240 : 700, leave } } }));
 
-talk('start', { at: sec(1) }, [[0, 'plumb', 'sorry'], [0.4, 'plumb', 'count'], [0.4, 'ruta', 'polite'], [1.5, '', 'letter', { kind: 'letter', ms: 9000 }], [0.5, 'feng', 'steady', { vars: { point: 'squad:winch2' } }], [0.3, '', 'tMove']]);
+talk('start', { at: sec(1) }, [[0, 'plumb', 'sorry'], [0.4, 'plumb', 'count'], [0.4, 'ruta', 'polite'], [1.5, 'luo', 'letter', { kind: 'letter', ms: 9000 }], [0.5, 'feng', 'steady', { vars: { point: 'squad:winch2' } }], [0.3, '', 'tMove']]);
 talk('berth', { at: sec(FIRST + 1) }, [[0, 'ding', 'ourBerth', { ...P(...BERTH), look: true }], [0.5, 'ruta', 'exact'], [0.5, 'ruta', 'leak'], [0.3, 'marit', 'welcome'], [1.5, 'plumb', 'two'], [2, 'plumb', 'never'], [1, 'feng', 'luck']]);
 talk('more', { at: sec(96) }, [[0, 'marit', 'again'], [3, 'ding', 'boiled']]);
 T('half', { at: sec(T5(30)) }, [say('ruta', 'half')]);

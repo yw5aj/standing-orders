@@ -2,6 +2,7 @@
 import { UNITS, C, ORDER, CORE, WINCH, REPAIR, MIND, STRAY, LAMP, D, S, BEATS } from './data.js';
 import { squadOf, starOf, near, hostile, emit, hurt, hpMaxOf, massOf, dist, d2, idiv, face32, fac } from './core.js';
 import { eyeOf } from './light.js';
+import { giveBack } from './stars.js';
 
 const foes = (g, s, r) => { // best target within r: near ones first, those it beats count as nearer
   let best = null, bs = Infinity; const U = UNITS[s.unit];
@@ -62,9 +63,9 @@ export function updateSquads(g) {
     if (o && o.type === 'close') s.ord = null;
     if (o && o.type === 'back') { s.st = 'back'; if (step(g, s, o.x, o.y, 110)) { s.ord = null; s.home = { x: s.x, y: s.y }; s.trig = t; } continue; }
     if (o && o.type === 'winch') {
-      const w = starOf(g, o.star); if (!w || (w.st !== 'free' && w.st !== 'winched') || (w.sq && w.sq !== s.id && t > w.since + 5)) { s.ord = null; s.star = 0; s.home = { x: s.x, y: s.y }; continue; }
+      const w = starOf(g, o.star); if (!w || (w.st !== 'free' && w.st !== 'winched') || (w.sq && w.sq !== s.id && t > w.since + 5)) { giveBack(g, s, o.paid, s.p); s.ord = null; s.star = 0; s.home = { x: s.x, y: s.y }; continue; }
       s.star = w.id; s.st = 'winch';
-      if (!near(w, s, WINCH.stand + (w.sq === s.id ? D(1) : 0))) { if (U.speed) step(g, s, w.x, w.y); else if (!near(w, s, WINCH.near)) { s.ord = null; s.star = 0; continue; } s.st = near(w, s, WINCH.near) ? 'winch' : 'move'; }
+      if (!near(w, s, WINCH.stand + (w.sq === s.id ? D(1) : 0))) { if (U.speed) step(g, s, w.x, w.y); else if (!near(w, s, WINCH.near)) { giveBack(g, s, o.paid, s.p); s.ord = null; s.star = 0; continue; } s.st = near(w, s, WINCH.near) ? 'winch' : 'move'; }
       if (e) { if (dist(s.x, s.y, e.x, e.y) <= rangeOf(g, s)) fire(g, s, e); }
       continue;
     }

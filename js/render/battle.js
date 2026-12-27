@@ -16,6 +16,8 @@ export const LOOK = {
 const RANGE = { flagship: 5, picket: 3, frigate: 4, lancer: 7, tug: 3, mote: 3, bulk: 3.5, spine: 7, root: 4, shard: 3, stone: 3.5, needle: 7, anchor: 4 }, WARM = [1, .75, .45], GREY = [.35, .33, .32];
 /** How much quicker the light of the lamp arrives, from the day (tenths). One smooth curve through the physicist's table; nothing happens in it on any particular day. */
 export function blueOf(day10) { const L = Math.max(.8, 3247 - (day10 || 0) / 10); return 1 + 2.6 * Math.pow(L, -.39) * Math.pow(Math.max(0, 1 - L / 3400), 1.1); }
+/** In a skirmish the sky follows the clock on the wall and nothing else: not the sum, not the day, never the door (docs/world/leaks.md 3). One slow curve, no end. */
+export const matchBlue = tick => { const m = Math.max(0, tick) / 1200; return 1.04 + .62 * m / (m + 14); };
 const slot = (u, i, n, gap) => { // place in the squad, forward = +x
   if (n <= 1 || !gap) return [0, 0]; if (LOOK[u].f === 'man') { if (u === 'lancer' || u === 'tug') return [-(i % 2) * gap * .35, (i - (n - 1) / 2) * gap * .92]; const r = Math.ceil(i / 2), s = i % 2 ? 1 : -1; return [gap * (n > 4 ? .8 : .5) - r * gap * .72, s * r * gap * .62]; } const a = i * 2.39996, q = gap * .92 * Math.sqrt(i + (n > 2 ? .15 : .3)); return [Math.cos(a) * q, Math.sin(a) * q]; };
 const sel = p => (p && p.select !== undefined && p.select !== null ? (Array.isArray(p.select) ? p.select : [p.select]) : []);
@@ -41,7 +43,7 @@ export class Battle {
     this.badges.begin(); if (a.badges !== false && !a.quiet && !this.rimT) this.emblems(v, a.preview);
   }
   light(v) {
-    const st = this.st, f = blueOf(v.day), b = 1 - Math.exp(-(f - 1) * .94); st.lamp(0, 2.4, 0, 6 + 2 * b, { R: 17, f }); st.sh.uBlue.value = b; if (this.cam.sees(0, 0, 24)) st.lampBody(0, 0, 0, 1.25, 1, 1);
+    const st = this.st, f = v.mission ? blueOf(v.day) : matchBlue(v.tick), b = 1 - Math.exp(-(f - 1) * .94); st.lamp(0, 2.4, 0, 6 + 2 * b, { R: 17, f }); st.sh.uBlue.value = b; if (this.cam.sees(0, 0, 24)) st.lampBody(0, 0, 0, 1.25, 1, 1);
     const fill = v.mission && v.mission.id === 'm9' ? 1 : .02 + .98 * ss(.16, .72, b), key = Math.round(fill * 50); if (key !== this.key) { this.key = key; st.field.set({ fill, dust: 1.5, snow: 1, R: 110, small: mix(1, .7, fill), gain: mix(.8, 1.1, fill), cap: 9, snowR: 66 }); }
   }
 
