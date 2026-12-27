@@ -27,7 +27,7 @@ export class Hud {
     // timetable
     e.time = h('div.time', null, e.tt = h('canvas.tt'), e.clock = h('b.clock'), e.phase = h('span.phase'));
     e.alert = h('button.alert', { type: 'button', on: { click: () => this.alertTap() } }, e.alertT = h('span')); e.steady = h('button.steady', { type: 'button', on: { click: () => this.steady(this.steadyId) } }, icon('steady', 20), h('span', { text: t('hud.steady') }));
-    e.cores = h('div.cores', { hidden: true }, e.coreA = h('span'), e.coreB = h('span')); e.top = h('div.top', null, e.time, e.cores, e.timer0 = h('div.tm'), e.tip = h('div.tip', { hidden: true }), h('div.alerts', null, e.alert, e.steady, e.beaconA = this.beaconBtn()));
+    e.cores = h('div.cores', { hidden: true }, e.coreA = h('span'), e.gateN = h('span.gn'), e.coreB = h('span')); e.top = h('div.top', null, e.time, e.cores, e.timer0 = h('div.tm'), e.tip = h('div.tip', { hidden: true }), h('div.alerts', null, e.alert, e.steady, e.beaconA = this.beaconBtn()));
     // map
     e.pause = h('button.pausebtn', { type: 'button', 'aria-label': t('hud.pause'), on: { click: () => this.app.togglePause() } }, icon('pause'));
     e.mini = h('canvas.mini', { data: { g: 'mini' }, 'aria-label': t('hud.map') });
@@ -37,7 +37,7 @@ export class Hud {
     for (let i = 0; i < 5; i++) {
       const R = {}; R.sq = h('button.sq', { type: 'button', data: { g: 'squad' } }, R.ic = h('span.ic'), R.n = h('span.no', { text: i + 1 }), R.nm = h('span.nm'), R.hp = h('span.hp', null, R.hpi = h('i')), R.lv = h('span.lv'), R.tag = h('span.tag'), R.fl = h('span.fl'), h('span.pen', null, icon('flag', 13)));
       R.st = h('button.st', { type: 'button', on: { click: () => this.cycleStance(this.order[i]) } }, R.stI = h('span'), R.stT = h('span.lb'));
-      R.plus = h('button.plus', { type: 'button', 'aria-label': t('drawer.newSquad'), on: { click: () => this.toggleDrawer(true, 'squads') } }, icon('plus'));
+      R.plus = h('button.plus', { type: 'button', 'aria-label': t('drawer.newSquad'), on: { click: () => { const r = (this.resv || []).find(x => x.slot === i), d = (this.dead || [])[i]; if (r) return this.toast(r.reborn ? t('hud.reborn', { s: r.s }) : `${t('unit.' + r.unit)} ${t('hud.lostShort', { s: r.s })}`); if (d && !this.gate.buy) return this.toast(`${d.name || t('unit.' + d.unit)} ${t('hud.gone')}`); this.toggleDrawer(true, 'squads'); } } }, icon('plus'));
       R.row = h('div.row', null, R.sq, R.st, R.plus); this.rows.push(R); e.squads.append(R.row);
     }
     e.all = h('button.sq.all', { type: 'button', data: { g: 'all' } }, icon('army', 20), h('span.nm2', { text: t('hud.all') })); e.all.setAttribute('aria-label', t('hud.all')); e.squads.append(h('div.row.rall', null, e.all)); e.beaconW = this.beaconBtn(); e.beaconW.classList.add('world');
@@ -60,17 +60,24 @@ export class Hud {
     this.ctl = { scout: e.scout, strike: e.strike, f0: e.f0, f1: e.f1, unit: e.unit, slow: e.slow, tide: e.tide, build: e.build, lanes: e.lanes, flag: e.flag, retreat: e.retreat }; this.off = new Set(); this.noStance = false;
     const M = s.cfg.mission, only = M && (M.hud || (this.app.simple ? ['f0', 'unit', 'slow'] : null)); if (only) for (const k of [...Object.keys(this.ctl), 'stance']) if (k !== 'retreat' && !only.includes(k) && !s.flags['hud_' + k]) { this.off.add(k); this.show(k, false); }
     if (M && (M.hide || M.peace)) for (const k of [...(M.hide || []), ...(M.peace ? ['res', 'time'] : [])]) { const el = { res: e.res, time: e.time, mini: e.mini, retreat: e.retreat }[k]; if (el) el.style.visibility = 'hidden'; }
-    this.noBuy = !!M && !this.gate.buy && !this.gate.tech && !(M.hud || []).includes('build'); if (this.noBuy) e.res.hidden = true; e.squads.classList.toggle('few', !!M && !this.gate.buy); this.plainHud = !!M;
+    this.noBuy = !!M && !this.gate.buy && !this.gate.tech && !(M.hud || []).includes('build'); if (this.noBuy) e.res.hidden = true; this.plainHud = !!M;
     e.undo = h('button.undo', { type: 'button', hidden: true, on: { pointerdown: ev => { ev.stopPropagation(); this.inp.undo(); }, click: () => this.inp.undo() } }, icon('undo', 20), h('span', { text: t('hud.undo') }));
-    e.drawer = h('div.drawer', { hidden: true }); e.cardBox = h('div.card', { hidden: true }); e.hint = h('div.hint', { hidden: true }, e.hintN = h('i'), e.hintT = h('span')); e.toast = h('div.toast', { hidden: true }); e.radio = h('div.radio', { hidden: true }); e.timer = h('div.timer', { hidden: true }); e.ask = h('div.ask', { hidden: true }); this._tl = false; this._ask = null; this._gk = null; this._co = null;
+    e.drawer = h('div.drawer', { hidden: true }); e.cardBox = h('div.card', { hidden: true }); e.hint = h('div.hint', { hidden: true }, e.hintN = h('i'), e.hintT = h('span')); e.toast = h('div.toast', { hidden: true }); e.radio = h('div.radio', { hidden: true }); e.timer = h('div.timer', { hidden: true }); e.ask = h('div.ask', { hidden: true }); this._tl = false; this._ask = null; this._gk = null; this._co = null; this._gn = false; e.drawer.addEventListener('pointerdown', () => { this.hold = performance.now() + 4000; }, true); for (const n of ['pointerup', 'pointercancel']) e.drawer.addEventListener(n, () => { this.hold = performance.now() + 60; }, true); this.newbies();
     for (const [el, k] of [[e.unit, 'Q'], [e.f0, 'E'], [e.f1, 'R'], [e.strike, 'F'], [e.scout, 'C'], [e.retreat, 'X'], [e.build, 'B'], [e.slow, 'Space'], [e.tide, 'T'], [e.flag, 'V'], [this.laneB.army, '6'], [this.laneB.expand, '7'], [this.laneB.tech, '8']]) if (el) el.dataset.key = k;
     r.append(e.res, e.top, e.right, e.goals, e.squads, e.acts, e.bottom, e.beaconW, e.six, e.drawer, e.cardBox, e.ask, e.hint, e.radio, e.toast, e.undo); this._six = null; if (this.app.press) r.append(this.app.press.veil, this.app.press.el); e.timer0.replaceWith(e.timer); this.lastNo ||= new Map(); this.miniBase = null; this.dirty = true; this.rects = null; this.drawerOpen = false; this.card = null;
   }
 
   // ---------------------------------------------------------------- state
+  /** Rows never move. A squad keeps its row; a dead one stays there, grey, until its successor takes that very row. */
   assign() {
-    const mine = this.s.mine(); for (let i = 0; i < 5; i++) if (this.order[i] !== null && !mine.some(q => q.id === this.order[i])) this.order[i] = null;
-    for (const q of mine) if (!this.order.includes(q.id)) { const i = this.order.indexOf(null); if (i >= 0) this.order[i] = q.id; }
+    const s = this.s, mine = s.mine(), D = this.dead ||= [null, null, null, null, null], V = this.resv ||= [];
+    for (let i = 0; i < 5; i++) { const id = this.order[i]; if (id === null) continue; const q = mine.find(x => x.id === id); if (q) { D[i] = null; (this.kin ||= {})[id] = { unit: q.unit, name: s.nameOf(q), side: q.side }; } else { D[i] = { id, ...(this.kin || {})[id], at: s.view.tick }; this.order[i] = null; } }
+    const free = unit => { const taken = i => this.order[i] !== null || V.some(r => r.slot === i); let k = D.findIndex((d, i) => d && d.unit === unit && !taken(i)); if (k < 0) k = D.findIndex((d, i) => !d && !taken(i)); if (k < 0) { let t = 1e12; D.forEach((d, i) => { if (d && !taken(i) && d.at < t) { t = d.at; k = i; } }); } return k; };
+    for (const q of mine) if (!this.order.includes(q.id)) { const r = V.findIndex(x => x.unit === q.unit); let i; if (r >= 0) { i = V[r].slot; V.splice(r, 1); } else i = free(q.unit); if (i < 0) i = this.order.indexOf(null); if (i >= 0) { this.order[i] = q.id; D[i] = null; } }
+    // what is on its way: training, and for the Reef everything that died
+    const want = []; let sum = 0; const R = s.view.me.rebuild; for (const r of (R && R.list) || []) { const U = s.unit(r.unit), L = s.data.LEVEL, c = (U.power || 100) * ((L && L.power[(r.level || 1) - 1]) || 100) / 100 / ((U.n || [])[(r.level || 1) - 1] || r.need || 1); sum += (r.need - r.n) * c / Math.max(0.1, R.rate); want.push({ unit: r.unit, reborn: true, s: Math.max(1, Math.ceil(sum)) }); }
+    for (const x of s.view.me.training || []) want.push({ unit: x.unit, s: Math.ceil(x.ticksLeft / 20) });
+    const left = V.slice(); V.length = 0; for (const w of want) { const k = left.findIndex(r => r.unit === w.unit && r.reborn === w.reborn); if (k >= 0) V.push({ ...left.splice(k, 1)[0], ...w }); else V.push({ ...w, slot: -1 }); } for (const r of V) if (r.slot < 0) { r.slot = -2; const k = free(r.unit); r.slot = k; }
     this.order.forEach((id, i) => { if (id !== null) this.lastNo.set(id, i + 1); });
   }
   cdOf(slot) {
@@ -88,8 +95,8 @@ export class Hud {
     const s = this.s, v = s.view, m = v.me, e = this.e; this.assign();
     const money = Math.floor(m.money); txt(e.money, money); const inc = m.income ?? 0; txt(e.inc, t('hud.perSec', { n: Math.round(inc * 10) / 10 })); txt(e.pow, Math.round(m.power)); txt(e.cap, '/' + Math.round(m.cap)); cls(e.pow, 'full', m.power >= m.cap - 5);
     txt(e.clock, mmss(v.tick / 20)); txt(e.phase, t('hud.' + v.tide.phase)); cls(e.time, 'flood', v.tide.phase === 'flood'); cls(e.time, 'calm', v.tide.ticksLeft > 6000 || !!s.cfg.mission && v.tide.live === false); if (this.plainHud && e.time._h !== e.time._ccalm) { e.time._h = e.time._ccalm; e.time.hidden = !!e.time._ccalm; }
-    this.training = (m.training || []).slice(); this.order.forEach((id, i) => this.row(this.rows[i], id === null ? null : s.squad(id), i));
-    { const n = this.order.filter(x => x !== null).length; cls(e.all.parentNode, 'gone', n < 2); cls(e.all, 'sel', this.inp.whole); cls(e.all, 'armed', this.inp.whole && this.inp.armed); cls(this.root, 'five', n > 4 || this.gate.buy); }
+    this.order.forEach((id, i) => this.row(this.rows[i], id === null ? null : s.squad(id), i));
+    { const n = this.order.filter(x => x !== null).length; cls(e.all.parentNode, 'gone', n < 2); cls(e.all, 'sel', this.inp.whole); cls(e.all, 'armed', this.inp.whole && this.inp.armed); cls(this.root, 'five', true); }
     this.ab(e.strike, 'strike'); this.ab(e.scout, 'scout'); this.ab(e.f0, 'f0'); this.ab(e.f1, 'f1');
     const q = this.inp.sel !== null ? s.squad(this.inp.sel) : null; cls(e.acts, 'nosel', !q); this.ab(e.unit, 'unit');
     const an = q ? s.unit(q.unit).ability : null; txt(e.unit.querySelector('.lb'), an ? t('ability.' + an) : t('hud.empty')); cls(e.unit, 'ghost', !an);
@@ -101,11 +108,11 @@ export class Hud {
     if (e.tide) cls(e.tide, 'on', this.inp.tide);
     if (this.undoUntil && now > this.undoUntil) this.showUndo(null);
     if (this.toastUntil && now > this.toastUntil) { e.toast.hidden = true; this.toastUntil = 0; }
-    if (this.drawerOpen) this.drawDrawer(); this.mini(); this.timetable();
+    if (this.card && now > this.cardUntil) this.closeCard(); if (this.drawerOpen) this.drawDrawer(); this.mini(); this.timetable();
   }
   row(R, q, i) {
-    const s = this.s, first = q || i === 0 || this.order.slice(0, i).every(x => x !== null) || this.order.indexOf(null) === i; cls(R.row, 'none', !q); cls(R.row, 'off', !q && !(first && !this.app.simple && this.gate.buy));
-    const tr = q ? null : this.training.shift(), tk = tr ? tr.unit + Math.ceil(tr.ticksLeft / 20) : ''; if (tr) { cls(R.row, 'off', false); } if (R.tk !== tk) { R.tk = tk; cls(R.plus, 'busy', !!tr); R.plus.replaceChildren(icon(tr ? s.roleIcon(tr.unit) : 'plus'), tr ? h('span.eta', { text: t('hud.lostShort', { s: Math.ceil(tr.ticksLeft / 20) }) }) : ''); }
+    const s = this.s, rs = q ? null : (this.resv || []).find(r => r.slot === i), dd = !q && !rs ? (this.dead || [])[i] : null, open = !q && !rs && this.gate.buy && !this.app.simple && this.off.has('build') === false; cls(R.row, 'none', !q); cls(R.row, 'off', !q && !rs && !dd && !open);
+    const tk = rs ? rs.unit + rs.s + !!rs.reborn : dd ? 'dead' + dd.id + open : ''; if (R.tk !== tk) { R.tk = tk; cls(R.plus, 'busy', !!rs); cls(R.plus, 'dead', !!dd); R.plus.replaceChildren(icon(rs ? s.roleIcon(rs.unit) : dd ? (open ? 'plus' : s.roleIcon(dd.unit)) : 'plus'), rs ? h('span.eta', { text: rs.reborn ? t('hud.reborn', { s: rs.s }) : t('hud.lostShort', { s: rs.s }) }) : dd ? h('span.eta', { text: (dd.name ? dd.name + ' ' : '') + t('hud.gone') }) : ''); }
     if (!q) { R.sq.dataset.id = ''; R.id = null; return; }
     if (R.id !== q.id || R.unit !== q.unit) { R.id = q.id; R.unit = q.unit; R.sq.dataset.id = q.id; R.ic.replaceChildren(icon(s.roleIcon(q.unit), 28)); R.sq.setAttribute('aria-label', `${i + 1} ${t('unit.' + q.unit)}`); }
     const v0 = s.view.me.flag || {}; const inG = this.inp.sel === q.id || !!this.inp.group && this.inp.group.includes(q.id); cls(R.sq, 'sel', inG); cls(R.sq, 'armed', inG && this.inp.armed); const nm = s.nameOf(q); txt(R.nm, nm); cls(R.sq, 'named', !!nm); cls(R.nm, 'long', nm.length > 8); if (nm) s.names.set(q.id, nm); cls(R.sq, 'lost', !q.linked); cls(R.sq, 'shaken', !!q.shaking); cls(R.sq, 'rout', q.morale === 'rout'); cls(R.sq, 'asleep', !!q.asleep); sty(R.sq, '--mine', q.side && q.side !== s.faction && FCOL[q.side] ? FCOL[q.side] : 'inherit');
@@ -121,8 +128,9 @@ export class Hud {
 
   /** Core health appears once either core has been hurt. */
   cores(v) {
-    const c = v.me.core, f = v.structures.find(k => k.kind === 'core' && k.owner !== this.s.me), a = c ? Math.ceil(c.hp / c.hpMax * 100) : 100, b = f ? Math.ceil(f.hp / f.hpMax * 100) : 100, on = a < 100 || b < 100; if (this._co !== on) { this._co = on; this.e.cores.hidden = !on; }
-    if (on) { const by = o => { const x = this.app.coreBy(o); return x ? ' · ' + x : ''; }; txt(this.e.coreA, `${t('hud.core')} ${a}%${by(this.s.me)}`); cls(this.e.coreA, 'low', a < 50); txt(this.e.coreB, `${t('hud.foeCore')} ${b}%${by(1 - this.s.me)}`); }
+    const c = v.me.core, f = v.structures.find(k => k.kind === 'core' && k.owner !== this.s.me), a = c ? Math.ceil(c.hp / c.hpMax * 100) : 100, b = f ? Math.ceil(f.hp / f.hpMax * 100) : 100, on = a < 100 || b < 100 || !!this._gn; if (this._co !== on) { this._co = on; this.e.cores.hidden = !on; }
+    { const E = v.end, S = this.s, n = [0, 0]; let g = ''; if (E && E.on) { for (const k of v.structures) if (k.kind === 'gate' && k.owner >= 0) n[k.owner]++; g = t('hud.gates', { a: n[S.me], b: n[1 - S.me] }); } txt(this.e.gateN, g); if (g && !this._gn) { this._gn = true; this.e.cores.hidden = false; this._co = true; } }
+    if (on || this._gn) { const by = o => { const x = this.app.coreBy(o); return x ? ' · ' + x : ''; }; txt(this.e.coreA, `${t('hud.core')} ${a}%${by(this.s.me)}`); cls(this.e.coreA, 'low', a < 50); txt(this.e.coreB, `${t('hud.foeCore')} ${b}%${by(1 - this.s.me)}`); }
   }
   /** Where you are. The button says it in words, the pennant on a squad shows it. */
   flag(v) {
@@ -135,7 +143,7 @@ export class Hud {
     if (this._six === st) return; const was = this._six; this._six = st; this.e.six.hidden = !st; if (st) { if (this.e.six.firstChild && was) { this.e.six.firstChild.className = 'six ' + st; this.e.six.querySelector('.od').textContent = t(st === 'rest' ? 'hud.orderRest' : 'hud.orderHold'); } else this.e.six.replaceChildren(six(st)); }
   }
   /** A teaching mission brings controls in one at a time: flag hud_<name>. */
-  reveal() { const F = this.s.flags; for (const k of this.off) if (F['hud_' + k]) { this.off.delete(k); const el = this.ctl[k]; this.show(k, true); if (el && el.classList) { el.classList.add('pulse'); setTimeout(() => el.classList.remove('pulse'), 2600); } this.rects = null; } }
+  reveal() { const F = this.s.flags; for (const k of this.off) if (F['hud_' + k]) { this.off.delete(k); this.present(k); this.introAt = performance.now() + 9000; return; } }
   show(k, on) { if (k === 'stance') { this.noStance = !on; return; } const el = this.ctl[k]; if (!el) return; if (el.classList.contains('ab') || k === 'retreat') el.style.visibility = on ? '' : 'hidden'; else el.hidden = !on; }
   /** A choice the story puts to the player: two or three answers, no clock. */
   ask(v) {
@@ -218,11 +226,13 @@ export class Hud {
 
   // ---------------------------------------------------------------- cards on the map
   openCard(pt, title, note, btns) {
-    const c = this.e.cardBox; c.textContent = ''; c.append(h('b', { text: title }), note ? h('p', { text: note }) : '', btns.length ? h('div.cb', null, btns.map(b => { const x = h('button.' + (b.main ? 'main' : 'sec'), { type: 'button' }, b.icon ? icon(b.icon, 20) : null, h('span', { text: b.text })); if (b.hold) this.holdable(x, b.go); else x.addEventListener('click', () => { this.closeCard(); b.go(); }); return x; })) : '');
-    c.hidden = false; const { w, h: H } = this.app.size(), cw = c.offsetWidth, ch = c.offsetHeight; c.style.left = Math.max(150, Math.min(w - cw - 172, pt.x + 24)) + 'px'; c.style.top = Math.max(96, Math.min(H - ch - 74, pt.y - ch / 2)) + 'px'; this.card = true;
+    const c = this.e.cardBox; c.textContent = ''; this.cardUntil = performance.now() + 7000; c.append(h('b', { text: title }), note ? h('p', { text: note }) : '', btns.length ? h('div.cb', null, btns.map(b => { const x = h('button.' + (b.main ? 'main' : 'sec'), { type: 'button' }, b.icon ? icon(b.icon, 20) : null, h('span', { text: b.text })); if (b.hold) this.holdable(x, b.go); else x.addEventListener('click', () => { this.closeCard(); b.go(); }); return x; })) : '');
+    c.hidden = false; this.card = true;
   }
   holdable(x, go) { x.classList.add('holdb'); let tm = 0; const stop = () => { clearTimeout(tm); x.classList.remove('holding'); }; x.addEventListener('pointerdown', () => { x.classList.add('holding'); tm = setTimeout(() => { this.closeCard(); go(); }, 700); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) x.addEventListener(ev, stop); }
   closeCard() { this.e.cardBox.hidden = true; this.card = null; }
+  /** The next order puts every panel away. */
+  onCommand(type) { if (['buy', 'upgrade', 'repair', 'disband', 'tech', 'priority', 'cancel', 'slowmo'].includes(type)) return; if (this.card) this.closeCard(); if (this.drawerOpen) this.toggleDrawer(false); }
   structCard(k, pt) {
     const s = this.s, mine = k.owner === s.me, foe = !mine && k.owner !== null && k.owner !== undefined && k.owner >= 0, btns = [], sel = this.inp.sel !== null ? s.squad(this.inp.sel) : null;
     const nm = k.kind === 'core' ? t('hud.core') : k.kind === 'gate' ? t('hud.gate') : k.kind === 'well' ? s.word('well') : k.kind === 'relay' ? t('struct.relay') : k.kind === 'tech' ? t('hud.tech') : t('struct.' + k.kind);
@@ -251,14 +261,17 @@ export class Hud {
     const s = this.s, v = s.view, m = v.me, D = s.data, tab = this.tab || 'squads', L = document.documentElement.lang, mine = this.order.map(id => (id === null ? null : s.squad(id)));
     const buy = this.roster().map(id => { const U = s.unit(id), r = s.can({ type: 'buy', unit: id }); return { id, U, r, cost: this.cost(id) }; });
     const ups = mine.filter(Boolean).map(q => ({ q, r: s.can({ type: 'upgrade', squad: q.id }) }));
-    const key = JSON.stringify([tab, L, buy.map(b => [b.id, b.r.ok, b.r.reason, b.r.queued]), ups.map(u => [u.q.id, u.q.level, u.r.ok, u.r.reason, m.late && m.late.on ? [Math.round(u.q.hp / u.q.hpMax * 20), s.can({ type: 'repair', squad: u.q.id }).ok] : 0]), m.tech, JSON.stringify(m.queue || 0), Math.floor(m.cap / 3), m.purse && (tab === 'tech' ? m.purse.tech : m.purse.army), tab === 'tech' ? Math.floor(v.tick / 20) : 0]); if (key === this.dk) return; this.dk = key;
-    const d = this.e.drawer, tabs = h('div.tabs', null, ['squads', 'tech'].filter(k => k !== 'tech' || this.gate.tech).map(k => h('button.tab' + (k === tab ? '.on' : ''), { type: 'button', on: { click: () => { this.tab = k; this.dk = null; this.drawDrawer(); } } }, t('drawer.' + k))), m.purse ? h('span.purse', null, icon('lumen', 16), h('span', { text: t('drawer.purse', { x: t(tab === 'tech' ? 'hud.tech' : 'hud.army'), n: m.purse[tab === 'tech' ? 'tech' : 'army'] }) })) : '', h('button.rly', { type: 'button', on: { click: () => { this.toggleDrawer(false); this.inp.startRelay(); } } }, icon('relay', 20), h('span', { text: `${t('struct.relay')} ${(D.ECON || {}).relay || 50}` })), h('button.x', { type: 'button', 'aria-label': t('hud.close'), on: { click: () => this.toggleDrawer(false) } }, icon('close', 20)));
+    if (this.hold && performance.now() < this.hold) return; if (this.sure && performance.now() > this.sure.until) this.sure = null; const P0 = d => d.querySelector('.purse span'); if (P0(this.e.drawer) && m.purse) P0(this.e.drawer).textContent = t('drawer.purse', { x: t(tab === 'tech' ? 'hud.tech' : 'hud.army'), n: m.purse[tab === 'tech' ? 'tech' : 'army'] });
+    const key = JSON.stringify([tab, L, this.sure && this.sure.id, this.order, (this.resv || []).map(r => r.slot), buy.map(b => [b.id, b.r.ok, b.r.reason, b.r.queued]), ups.map(u => [u.q.id, u.q.level, u.r.ok, u.r.reason, m.late && m.late.on ? [Math.round(u.q.hp / u.q.hpMax * 20), s.can({ type: 'repair', squad: u.q.id }).ok] : 0]), m.tech, JSON.stringify(m.queue || 0), buy.map(b => this.lack(b.r, b.cost, 'army') + this.capIn(b)), tab === 'tech' ? Math.floor(v.tick / 20) : 0]); if (key === this.dk) return; this.dk = key;
+    const d = this.e.drawer, tabs = h('div.tabs', null, ['squads', 'ups', 'tech'].filter(k => k !== 'tech' || this.gate.tech).map(k => h('button.tab' + (k === tab ? '.on' : ''), { type: 'button', on: { click: () => { this.tab = k; this.dk = null; this.drawDrawer(); } } }, t('drawer.' + k))), m.purse ? h('span.purse', null, icon('lumen', 16), h('span', { text: t('drawer.purse', { x: t(tab === 'tech' ? 'hud.tech' : 'hud.army'), n: m.purse[tab === 'tech' ? 'tech' : 'army'] }) })) : '', h('button.rly', { type: 'button', on: { click: () => { this.toggleDrawer(false); this.inp.startRelay(); } } }, icon('relay', 20), h('span', { text: `${t('struct.relay')} ${(D.ECON || {}).relay || 50}` })), h('button.x', { type: 'button', 'aria-label': t('hud.close'), on: { click: () => this.toggleDrawer(false) } }, icon('close', 20)));
     let body;
     if (tab === 'squads') {
-      const full = mine.every(Boolean);
+      const full = mine.every(Boolean), back = !full && (this.resv || []).some(r => r.reborn) && buy.every(b => b.r.reason === 'slots');
       const cards = buy.map(b => { const role = s.role(b.id), beat = { fast: 'ranged', ranged: 'heavy', heavy: 'fast' }[role]; const x = h('button.unit' + (b.r.ok ? '' : '.no'), { type: 'button', on: { click: () => { if (this.inp.send({ type: 'buy', unit: b.id }, null, 'buy')) { this.app.learn('build'); this.dk = null; } } } }, h('span.pic', null, this.portrait(b.id)), h('b', { text: t('unit.' + b.id) }), h('span.what' + (beat ? '.two' : ''), null, h('i', { text: t('role.' + role) }), beat ? h('span', { text: t('drawer.beats', { x: t('role.' + beat).toLowerCase() }) }) : ''), h('span.desc', { text: t('unitd.' + b.id) }), h('span.cost', { text: b.r.ok ? t('drawer.cost', { n: b.cost }) + this.lack(b.r, b.cost, 'army') : b.r.reason === 'money' ? t('drawer.cost', { n: b.cost }) : this.capIn(b) || t('reason.' + (b.r.reason || 'invalid')) })); return x; });
       const ul = ups.map(({ q, r }) => h('div.up', null, icon(s.roleIcon(q.unit), 20), h('b', { text: this.no(q.id) }), q.level >= 3 ? h('span.maxd', { text: t('drawer.max') }) : h('button' + (r.ok ? '' : '.no'), { type: 'button', on: { click: () => { this.inp.send({ type: 'upgrade', squad: q.id }, null, 'buy'); this.dk = null; } } }, h('span', { text: t('drawer.upgrade', { n: q.level + 1 }) }), h('i', { text: this.upCost(q) + this.lack(r, ((D.ECON || {}).upgrade || [])[q.level - 1] || 0, 'army') })), this.repairBtn(q), this.disbandBtn(q)));
-      body = h('div.dbody', null, h('div.units', null, full ? h('p.full', { text: t('drawer.full') }) : cards), h('div.ups', null, ul));
+      body = h('div.dbody', null, h('div.units', null, full || back ? h('p.full', { text: t(full ? 'drawer.full' : 'drawer.reborn') }) : cards));
+    } else if (tab === 'ups') {
+      body = h('div.dbody', null, h('div.ups', null, this.order.map((id, i) => { const u = ups.find(x => x.q.id === id); if (!u) return h('div.up.nil', null, h('b', { text: i + 1 }), h('span', { text: t('drawer.slotEmpty') })); const { q, r } = u; return h('div.up', null, h('div.uh', null, h('b', { text: i + 1 }), icon(s.roleIcon(q.unit), 18), h('span', { text: t('unit.' + q.unit) }), h('i', { text: Math.round(q.hp / Math.max(1, q.hpMax) * 20) * 5 + '%' })), q.level >= 3 ? h('span.maxd', { text: t('drawer.max') }) : h('button' + (r.ok ? '' : '.no'), { type: 'button', on: { click: () => { this.inp.send({ type: 'upgrade', squad: q.id }, null, 'buy'); this.dk = null; } } }, h('span', { text: t('drawer.upgrade', { n: q.level + 1 }) }), h('i', { text: this.upCost(q) + this.lack(r, ((D.ECON || {}).upgrade || [])[q.level - 1] || 0, 'army') })), h('div.ub', null, this.repairBtn(q), this.disbandBtn(q))); })));
     } else {
       const TT = D.TECH || {}, forks = (TT.forks && TT.forks[s.faction]) || [];
       body = h('div.dbody.tech', null, forks.map((f, i) => {
@@ -279,7 +292,21 @@ export class Hud {
   }
   /** Late in the match Lumen may go into hulls. */
   repairBtn(q) { const L = this.s.view.me.late; if (!L || !L.on || q.hp >= q.hpMax && q.n >= q.max) return null; const ok = this.s.can({ type: 'repair', squad: q.id }).ok; return h('button' + (ok ? '' : '.no'), { type: 'button', on: { click: () => { this.inp.send({ type: 'repair', squad: q.id }, null, 'buy'); this.dk = null; } } }, h('span', { text: t('drawer.repair') }), h('i', { text: Math.round(q.hp / q.hpMax * 100) + '%' })); }
-  disbandBtn(q) { const b = h('button.dis', { type: 'button', 'aria-label': t('drawer.disband') }, icon('close', 16)); let armed = 0; b.addEventListener('click', () => { if (performance.now() < armed) { this.inp.send({ type: 'disband', squad: q.id }, null, 'tap'); this.dk = null; } else { armed = performance.now() + 2500; b.replaceChildren(h('span', { text: t('drawer.disband') })); b.classList.add('ask'); } }); return b; }
+disbandBtn(q) { const ask = this.sure && this.sure.id === q.id; return h('button.dis' + (ask ? '.ask' : ''), { type: 'button', 'aria-label': t('drawer.disband'), on: { click: () => { if (ask) { this.sure = null; this.inp.send({ type: 'disband', squad: q.id }, null, 'tap'); } else { this.sure = { id: q.id, until: performance.now() + 3000 }; this.app.sound('tap'); } this.hold = 0; this.dk = null; this.drawDrawer(); } } }, h('span', { text: t(ask ? 'drawer.sure' : 'drawer.disband') })); }
+  /** Controls a player has never seen come in one at a time, each with its one line. */
+  newbies() {
+    const M = this.s.cfg.mission; this.intro = []; if (!M || !this.app.settings.hints) return; const K = this.app.known();
+    for (const k of ['retreat', 'stance', 'slow', 'flag', 'unit', 'f0', 'f1', 'tide', 'strike', 'build', 'lanes', 'scout']) { if (K[k] || this.off.has(k) || (k === 'retreat' && (M.hide || []).includes(k)) || (k !== 'stance' && !this.ctl[k])) continue; if ((k === 'build' || k === 'lanes') && !this.gate.buy && !this.gate.tech) continue; if (k === 'strike' && !this.gate.strike) continue; if (k === 'tide' && !this.ctl.tide) continue; this.intro.push(k); this.show(k, false); }
+    this.introAt = performance.now() + 5000;
+  }
+  introduce(now) {
+    if (!this.intro || !this.intro.length) return; const P = this.app.point, F = this.s.flags, need = this.intro.find(k => F['hud_' + k] || (P && P.kind === k)), quiet = !this.app.storyUp() && !this.inp.aim && !this.inp.main && this.e.tip.hidden; if (!need && (now < this.introAt || !quiet)) return;
+    const k = need || this.intro[0]; if (k === 'unit' && !need && this.inp.sel === null) { if (this.intro.length > 1) { this.intro.push(this.intro.shift()); } return; } this.intro.splice(this.intro.indexOf(k), 1); this.introAt = now + 9000; this.present(k);
+  }
+  present(k) {
+    const first = !this.app.known()[k]; this.show(k, true); this.app.know(k); this.rects = null; const el = this.ctl[k] || (k === 'stance' && this.rows.map(R => R.st).find(x => x.offsetWidth)); if (el && el.classList) { el.classList.add('pulse'); setTimeout(() => el.classList.remove('pulse'), 2600); }
+    const F2 = ((this.s.data.FACTION_ABILITIES || {})[this.s.faction] || []), q = this.inp.sel !== null && this.s.squad(this.inp.sel), id = k === 'f0' ? F2[0] && F2[0].id : k === 'f1' ? F2[1] && F2[1].id : k === 'unit' && q ? this.s.unit(q.unit).ability : null, tx = id ? `${t('ability.' + id)}  ${t('abilityd.' + id)}` : { retreat: 'tip.retreat', stance: 'tip.stance', slow: 'tip.slowmo', flag: 'tip.flag', tide: 'tip.tideOrder', strike: 'tip.strike', build: 'tip.build', lanes: 'tip.army', scout: 'tip.scout' }[k]; if (tx && first && this.app.settings.hints) this.tip(id ? tx : t(tx), 6500);
+  }
   cost(id) { const s = this.s, U = s.unit(id); return s.m.sim.costOf ? s.m.sim.costOf(s.game, s.me, id) : U.cost ?? U.power ?? 100; }
   upCost(q) { const E = this.s.data.ECON || {}; const L = this.s.view.me.late; return t('drawer.cost', { n: ((L && L.on && L.level) || E.upgrade || [150, 150])[q.level - 1] ?? '' }); }
   techState(i) {

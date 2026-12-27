@@ -4,7 +4,7 @@ import { book, at, near, anyNear, go, dead, flag, done, not, P, sec, truce, STIL
 const { triggers, say, T, talk, nag, after, cards, beacon } = book('m5');
 const OURS = ['ada', 'old', 'fire'], home = (t) => near(t, 9, 25, 12);
 
-talk('start', { at: 20 }, [[0.1, 'reef', 'old'], [3.5, 'ada', 'again'], [3, 'ada', 'wayIn', { ...P(38, 36), look: true }], [3.5, '', 'tInner', { vars: { point: 'pt' }, ...P(38, 36) }]]);
+talk('start', { at: 20 }, [[0.1, 'reef', 'old'], [3.5, 'ada', 'again'], [3, 'ada', 'wayIn', { ...P(30, 42), look: true }]]);
 const down = (i) => ({ all: [{ at: 40 }, not({ well: [i, 1] })] });
 triggers.push({ id: 'mend', if: { at: 40 }, repeat: 40, do: { heal: { tag: 'ada', pct: 8 } } });
 T('t1', down(0), [say('reef', 'old2'), { goal: 'south' }, beacon(21, 40), beacon(30, 38), flag('fell1')]);
@@ -37,7 +37,7 @@ after('boom', done('ceased'), 95, []);
 const safe = { all: OURS.map((t) => ({ any: [{ dead: t }, home(t)] })) };
 T('homeAll', { all: [done('ceased'), not(dead(...OURS)), safe, { any: [not(done('tow')), near('lame', 14, 40, 9), done('boom')] }] }, []);
 T('caught', { all: [done('boom'), not({ any: OURS.map(home) })] }, [{ win: 1, reason: 'flash' }]);
-talk('end', { any: [done('homeAll'), { all: [done('boom'), { any: OURS.map(home) }] }] }, [[0.3, 'ada', 'burst', { ...P(38, 25), look: true }], [3.5, 'palm', 'notYet'], [8, { goal: 'out' }, { win: 0, reason: 'heard' }]]);
+talk('end', { any: [done('homeAll'), { all: [done('boom'), { any: OURS.map(home) }] }] }, [[0.1, { timerOff: 'flash' }], [2, 'ada', 'burst', { ...P(38, 25), look: true }], [3.5, 'palm', 'notYet'], [8, { goal: 'out' }, { win: 0, reason: 'heard' }]]);
 
 export default {
   id: 'm5', map: MAPS.disc, teach: true, hud: ['unit', 'retreat', 'slow', 'stance', 'flag'], six: 'grey',
@@ -53,7 +53,7 @@ export default {
       at(1, 'arbalest', 54, 42, { level: 2, stance: 'hold', tag: 'e1' }), at(1, 'piler', 52, 44, { level: 2, stance: 'hold', tag: 'e2' }),
     ],
   },
-  goals: [{ id: 'south', key: 'story.m5.gSouth', at: P(30, 42) }, { id: 'north', key: 'story.m5.gNorth', at: P(38, 6) }, { id: 'last', key: 'story.m5.gLast', at: P(66, 25), from: '_t2' }, { id: 'cease', key: 'story.m5.gCease', from: 'askCease' }, { id: 'out', key: 'story.m5.gOut', at: P(9, 25), from: 'cease' }],
+  goals: [{ id: 'south', key: 'story.m5.gSouth', at: P(30, 42) }, { id: 'north', key: 'story.m5.gNorth', at: [{ ...P(38, 36), off: '_lane' }, P(38, 6)], from: '_t1' }, { id: 'last', key: 'story.m5.gLast', at: P(66, 25), from: '_t2' }, { id: 'cease', key: 'story.m5.gCease', from: 'askCease' }, { id: 'out', key: 'story.m5.gOut', at: P(9, 25), from: 'cease' }],
   names: { ada: 'ada', old: 'old', fire: 'fire', lame: 'lame' }, foe: 'reef', rename: { well: 'story.tower' }, hide: ['res'],
   triggers, lose: { any: [{ all: [dead('ada', 'old', 'fire'), not({ all: [done('close'), not(done('ceased'))] })] }, { all: [longDay(16), not(done('close'))] }] },
   press: [{ id: 'cease', on: 'askCease', mode: 'hold', text: 'story.pressCease', ms: 1000 }],

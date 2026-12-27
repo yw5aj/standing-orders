@@ -10,7 +10,7 @@ export class Overlay {
   resize() { const d = this.d = Math.min(2, devicePixelRatio || 1); this.W = this.c.clientWidth; this.H = this.c.clientHeight; this.c.width = this.W * d; this.c.height = this.H * d; }
   clear() { this.g.setTransform(1, 0, 0, 1, 0, 0); this.g.clearRect(0, 0, this.c.width, this.c.height); }
 
-  frame({ session: s, r, aim, sel, alpha, now, hand, goal, quiet }) {
+  frame({ session: s, r, aim, sel, alpha, now, hand, goal, quiet, shown }) {
     const g = this.g; this.clear(); g.setTransform(this.d, 0, 0, this.d, 0, 0); this.r = r; this.s = s;
     const v = s.view, w = (x, y) => r.worldToScreen(x, y);
     const nat = this.nat = r.native || {}; this.w = w; this.badges.length = 0; // nat: what the 3D view already draws
@@ -18,7 +18,7 @@ export class Overlay {
     this.strikes(v, now);
     if (sel !== null && !aim && !nat.lines) this.order(s.squad(sel));
     const old = new Map(s.prev.squads.map(q => [q.id, q]));
-    const list = v.squads.filter(q => q.state !== 'cargo' && !q.inTransport && !s.aboard(q)).map(q => { const o = old.get(q.id) || q; const lost = !q.linked && q.owner === s.me && q.lastSeen; const X = lost ? q.lastSeen.x : o.x + (q.x - o.x) * alpha, Y = lost ? q.lastSeen.y : o.y + (q.y - o.y) * alpha; const p = w(X, Y); const at = nat.badges && r.badgeAt && p.x > -20 && p.x < this.W + 20 && p.y > -20 && p.y < this.H + 40 && r.badgeAt(q.id); return at ? { q, x: at.x, y: at.y } : { q, x: p.x, y: p.y - 34 }; });
+    const list = v.squads.filter(q => (!shown || shown.has(q.id)) && q.state !== 'cargo' && !q.inTransport && !s.aboard(q)).map(q => { const o = old.get(q.id) || q; const lost = !q.linked && q.owner === s.me && q.lastSeen; const X = lost ? q.lastSeen.x : o.x + (q.x - o.x) * alpha, Y = lost ? q.lastSeen.y : o.y + (q.y - o.y) * alpha; const p = w(X, Y); const at = nat.badges && r.badgeAt && p.x > -20 && p.x < this.W + 20 && p.y > -20 && p.y < this.H + 40 && r.badgeAt(q.id); return at ? { q, x: at.x, y: at.y } : { q, x: p.x, y: p.y - 34 }; });
     // Keep badges from sitting on top of each other: push the lower one aside.
     list.sort((a, b) => a.y - b.y); this.now = list;
     if (!nat.badges) for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) { const a = list[j], b = list[i]; if (Math.abs(a.x - b.x) < 30 && Math.abs(a.y - b.y) < 34) b.x = a.x + (b.x >= a.x ? 31 : -31); }
@@ -137,7 +137,9 @@ export class Overlay {
       g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(c.x - 7, c.y); g.lineTo(c.x + 7, c.y); g.moveTo(c.x, c.y - 7); g.lineTo(c.x, c.y + 7); g.stroke(); }
       if (a.kind === 'strike' && !a.cancel) this.lead();
     }
-    if (a.pt && a.text) this.label(a.text, a.pt.x, a.pt.y < 170 && (a.pt.x > this.W - 230 || a.pt.x < 230) ? a.pt.y + 58 : a.pt.y < 110 ? a.pt.y + 58 : a.pt.y - (a.touch ? 62 : 34), { size: 14, bar: a.cancel ? COL.dim : a.bad || a.match === -1 ? COL.bad : a.match === 1 ? COL.good : COL.call });
+    // a label must not slip under the map and the objectives, nor under the squads
+    if ((a.kind === 'node' || a.kind === 'structure') && !a.cancel && !a.st) for (const k of s.view.structures) if (k.owner === s.me && k.kind !== 'gate' && k.kind !== 'centre' && (a.kind === 'node' || k.kind !== 'core')) this.circle(k.x, k.y, 1.6 * C, 'rgba(201,222,255,.8)', null, [5, 5], 2);
+    if (a.pt && a.text) this.label(a.text, a.pt.x > this.W - 235 ? this.W - 300 : a.pt.x < 175 ? 250 : a.pt.x, a.pt.y < 170 && (a.pt.x > this.W - 230 || a.pt.x < 230) ? a.pt.y + 58 : a.pt.y < 110 ? a.pt.y + 58 : a.pt.y - (a.touch ? 62 : 34), { size: 14, bar: a.cancel ? COL.dim : a.bad || a.match === -1 ? COL.bad : a.match === 1 ? COL.good : COL.call });
   }
   /** Where each visible enemy ends up in 20 s if nothing changes. A straight guess, clearly marked as one. */
   lead() {

@@ -49,6 +49,6 @@ export class Alerts {
       }
     }
     const E = (this.s.data.END) || { notice: 8400, start: 9600 };
-    if (!this.s.cfg.mission) { if (view.tick === E.notice) A('endSoon', 5, null, null, { hold: 6000 }); if (view.tick === E.start) A('endNow', 5, null, null, { hold: 6000 }); }
+    if (!this.s.cfg.mission) { if (view.tick === E.notice) { A('endSoon', 5, null, null, { hold: 9000 }); this.explain && this.explain(t('tip.gates')); } if (view.tick === E.start) A('endNow', 5, null, null, { hold: 6000 }); }
   }
 }

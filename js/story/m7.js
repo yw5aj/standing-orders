@@ -5,10 +5,21 @@ const { triggers, say, T, talk, nag, after, cards } = book('m7');
 const S = ['s1', 's2', 's3'], home = (t) => near(t, 9, 23, 9), pair = [[0, 1], [0, 2], [1, 2]];
 
 talk('start', { at: 20 }, [[0.1, 'ting', 'other'], [3.5, 'ting', 'cross'], [3.5, '', 'tPick', { vars: { point: 'pt' }, ...P(32, 34) }]]);
+// Ting stopping beside a squad is enough; so is Ting coming home. The marker follows: the sleepers while she is empty, home while she carries
+const order = (tag, type, o) => ({ order: { tag, type, ...o } }), empty = not({ flag: 'full' });
+S.forEach((t, i) => {
+  const [x, y] = [[32, 34], [53, 11], [75, 34]][i];
+  triggers.push({ id: 'take' + i, if: { all: [{ at: 40 }, empty, { asleep: t }, near('ting', x, y, 4), { idle: 'ting' }] }, repeat: 40, delay: 20, do: order(t, 'pickup', { transportTag: 'ting' }) });
+  triggers.push({ id: 'on' + i, if: { event: { type: 'boarded', tag: t } }, repeat: 1, do: [flag('full'), flag('got' + i), flag('free', 0)] }, { id: 'off' + i, if: { event: { type: 'unloaded', tag: t } }, repeat: 1, do: [flag('full', 0), flag('free'), (q) => (q.near(t, 9 * 256, 23 * 256, 9 * 256) ? {} : flag('got' + i, 0))] });
+});
+triggers.push({ id: 'free', do: flag('free') }, { id: 'set', if: { all: [{ flag: 'full' }, near('ting', 9, 23, 5)] }, repeat: 60, do: order('ting', 'land', P(9, 23)) });
+triggers.push({ id: 'takeP', if: { all: [done('tower'), empty, near('ting', 14, 30, 3.5), { idle: 'ting' }] }, repeat: 40, delay: 20, do: order('plug', 'pickup', { transportTag: 'ting', home: false }) });
+triggers.push({ id: 'onP', if: { event: { type: 'boarded', tag: 'plug' } }, repeat: 1, do: [flag('full'), flag('gotP')] }, { id: 'offP', if: { event: { type: 'unloaded', tag: 'plug' } }, repeat: 1, do: [flag('full', 0), flag('gotP', 0)] });
+triggers.push({ id: 'setP', if: { all: [{ flag: 'gotP' }, near('ting', 57, 23, 3)] }, repeat: 60, do: order('ting', 'land', P(57, 23)) });
 triggers.push({ id: 'mend', if: { at: 40 }, repeat: 40, do: { heal: { tag: 'ting', pct: 3 } } });
 T('up', { event: { type: 'boarded' } }, [say('ting', 'light'), say('', 'tLand', { vars: { point: 'pt' }, ...P(9, 23) })]);
 S.forEach((t, i) => T('h' + (i + 1), { all: [{ at: 40 }, home(t)] }, [{ wake: { tag: t } }]));
-T('knot1', { any: S.map((_, i) => done('h' + (i + 1))) }, [say('ting', 'knot1')]);
+T('knot1', { any: S.map((_, i) => done('h' + (i + 1))) }, [flag('knots', 1), say('ting', 'knot1')]);
 after('harrow1', done('knot1'), 6, [say('harrow', 'boats'), { spawn: [at(1, 'tinder', 45, 30, { tag: 'x1', n: 6 })] }, go('x1', [[22, 27], [11, 24]])]);
 T('knot2', { any: pair.map(([a, b]) => ({ all: [done('h' + (a + 1)), done('h' + (b + 1))] })) }, [say('ting', 'knot2'), { goal: 'two' }]);
 talk('choose', { all: [done('knot2'), not(done('all'))] }, [[4, 'ting', 'third'], [3.5, flag('askTie'), say('', 'tTie')], [8, { spawn: [at(1, 'tinder', 45, 12, { tag: 'x2', n: 8 })] }, go('x2', [[22, 15], [11, 22]])]]);
@@ -32,7 +43,7 @@ talk('come', done('down'), [
   [5, say('harrow', 'dont'), { spawn: [at(1, 'tinder', 70, 12, { tag: 'x4', n: 6 })] }, go('x4', [[57, 22]])],
   [14, { spawn: [at(1, 'tinder', 70, 36, { tag: 'x5', n: 6 }), at(1, 'thrower', 56, 40, { tag: 'x6', n: 3 })] }, go('x5', [[57, 24]]), go('x6', [[57, 26]])],
 ]);
-T('shut', { timer: 'root' }, [{ goal: 'plug' }, say('reef', 'takes')]);
+T('shut', { timer: 'root' }, [{ timerOff: 'root' }, { goal: 'plug' }, say('reef', 'takes')]);
 talk('end', done('shut'), [[4, ground(0, [62, 1, 68, 44]), say('ting', 'narrow', { ...P(65, 23), look: true })], [4, 'ting', 'oneLeft'], [4.5, (q) => ({ win: 0, reason: q.flags._all ? 'three' : 'two' })]]);
 
 export default {
@@ -48,8 +59,8 @@ export default {
       at(1, 'thrower', 74, 20, { n: 4, stance: 'hold', tag: 'k4' }), at(1, 'hulk', 73, 23, { n: 2, stance: 'hold', tag: 'k5' }),
     ],
   },
-  goals: [{ id: 'two', key: 'story.m7.gTwo', at: [{ ...P(32, 34), off: '_h1' }, { ...P(53, 11), off: '_h2' }] }, { id: 'three', key: 'story.m7.gThree', at: P(75, 34), from: '_knot2' }, { id: 'plug', key: 'story.m7.gPlug', at: P(57, 23), from: '_tower' }],
-  names: { ting: 'ting', s1: 'sleepers', s2: 'sleepers', s3: 'sleepers', plug: 'plug' }, foe: 'harrow', hide: ['res'],
+  goals: [{ id: 'two', key: 'story.m7.gTwo', at: [{ ...P(9, 23), off: 'free' }, { ...P(32, 34), off: 'got0' }, { ...P(53, 11), off: 'got1' }], count: { flag: 'knots', of: 2 } }, { id: 'three', key: 'story.m7.gThree', at: [{ ...P(75, 34), off: 'got2' }, P(9, 23)], from: '_knot2' }, { id: 'plug', key: 'story.m7.gPlug', at: [{ squad: 'plug', ...P(14, 30), off: 'gotP' }, P(57, 23)], from: '_tower' }],
+  names: { ting: 'ting', s1: 'sleep1', s2: 'sleep2', s3: 'sleep3', plug: 'plug' }, foe: 'harrow', hide: ['res'],
   triggers, lose: { any: [{ all: [dead('ting'), not(done('down'))] }, { all: [done('tower'), dead('plug')] }, { all: [{ any: pair.map(([a, b]) => dead(S[a], S[b])) }, not(done('knot2'))] }] },
   press: [{ id: 'tie', on: 'askTie', mode: 'hold', text: 'story.pressTie', ms: 1200 }],
   open: cards('open', [['rope'], ['dam'], ['rope']]), close: cards('close', [['rope'], ['dam'], ['river']]),

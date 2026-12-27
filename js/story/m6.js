@@ -23,22 +23,27 @@ T('came', { any: [['ada', 'tom'], ['ada', 'nadia'], ['tom', 'nadia']].map((q) =>
 // Harrow is in the wheat. Who hears it first is up to the player, and Harrow notices.
 T('field', { all: [you(34, 23, 5), not(talking)] }, [say('harrow', 'h1')]);
 T('told', { all: [{ flag: '_field' }, not(CAPTAINS)] }, [flag('told')]);
-talk('harrow', done('field'), [[4, 'harrow', 'h2'], [4.5, 'harrow', 'h3'], [4, 'harrow', 'never'], [4, 'harrow', 'h4'], [4, (q) => (q.flags.told ? say('harrow', 'told') : say('harrow', 'hid'))], [3.5, { goal: 'harrow' }, say('harrow', 'clock'), timer('port', 150, 'story.m6.timer')]]);
-after('minute', done('harrow'), 90, [say('harrow', 'minute')]);
-after('shut', done('harrow'), 150, []);
+talk('harrow', done('field'), [[4, 'harrow', 'h2'], [4.5, 'harrow', 'h3'], [4, 'harrow', 'never'], [4, 'harrow', 'h4'], [4, (q) => (q.flags.told ? say('harrow', 'told') : say('harrow', 'hid'))], [3.5, { goal: 'harrow' }, (q) => (q.flags._came ? [say('harrow', 'clock1'), timer('port', 90, 'story.m6.timer')] : [say('harrow', 'clock'), timer('port', 150, 'story.m6.timer'), flag('long')])]]);
+// an old captain cannot say it for you
+nag('notYou', { all: [done('start'), not(done('field')), not(talking), anyNear(0, 34, 23, 5), not(you(34, 23, 5))] }, 3, '', 'tSelf', { vars: { point: 'squad:you' } });
+after('minute', { all: [done('harrow'), { flag: 'long' }] }, 90, [say('harrow', 'minute')]);
+T('shut', { timer: 'port' }, []);
 T('late', { all: [{ any: [done('shut'), longDay(25)] }, not(done('mouth'))] }, [{ win: 1, reason: 'shut' }]);
 T('lead', { all: [{ since: ['harrow~', 1] }, done('harrow'), not(talking), { any: [done('came'), { since: ['harrow~', sec(40)] }] }] }, [say('', 'tLead', { vars: { point: 'pt' }, ...P(57, 21) })]);
 T('empty', { all: [done('harrow'), not(done('came')), you(60, 21, 5)] }, [say('harrow', 'nobody')]);
-T('mouth', { all: [done('harrow'), done('came'), you(58, 21, 5), ...[['ada', 'gun'], ['tom', 'dock'], ['nadia', 'relief']].map(([who, ship]) => ({ any: [not(done(who)), near(ship, 57, 21, 9)] }))] }, [
-  { spawn: [at(1, 'hulk', 64, 12, { level: 3, stance: 'hold' }), at(1, 'thrower', 66, 16, { level: 3, stance: 'hold' }), at(1, 'thrower', 66, 26, { level: 3, stance: 'hold' }), at(1, 'hulk', 64, 30, { level: 3, stance: 'hold' })] }, { goal: 'out' }]);
-talk('end', done('mouth'), [[1, '', 'line2'], [4, 'harrow', 'pass'], [4, 'harrow', 'fire'], [4.5, { win: 0, reason: 'out' }]]);
+T('mouth', { all: [done('harrow'), done('came'), you(58, 21, 5), ...[['ada', 'gun'], ['tom', 'dock'], ['nadia', 'relief']].map(([who, ship]) => ({ any: [not(done(who)), near(ship, 57, 21, 9)] }))] }, [{ timerOff: 'port' },
+  { spawn: [at(1, 'hulk', 63, 13, { level: 3, stance: 'hold' }), at(1, 'thrower', 66, 16, { level: 3, stance: 'hold' }), at(1, 'thrower', 66, 26, { level: 3, stance: 'hold' }), at(1, 'hulk', 64, 30, { level: 3, stance: 'hold' })] }]);
+// and then you sail between them yourself
+talk('pass', done('mouth'), [[1, '', 'line2'], [4, 'harrow', 'pass', { ...P(68, 21) }]]);
+T('through', { all: [done('pass'), { any: [you(68, 21, 2.5), { since: ['mouth', sec(90)] }] }] }, [{ goal: 'out' }]);
+talk('end', done('through'), [[0.5, 'harrow', 'fire'], [4.5, { win: 0, reason: 'out' }]]);
 
 export default {
   id: 'm6', map: MAPS.city, teach: true, peace: true, hud: [], hide: ['res', 'time', 'retreat'], six: 'grey',
   players: [{ faction: 'wane', controller: 'human', team: 0 }, { faction: 'wane', controller: 'bot', team: 1, passive: true }],
   options: { link: false, tech: false, strike: false, endgame: false, units5: false },
   start: { tide: STILL, players: [{ money: 0 }, { money: 0 }], flag: 'you', squads: [at(0, 'hulk', 10, 23, { tag: 'you' }), ...[['thrower', 24, 13, 2, 'gun'], ['furnace', 24, 35, 1, 'dock'], ['hulk', 44, 36, 3, 'luoShip'], ['hulk', 48, 16, 2, 'relief']].map(([u, x, y, level, tag]) => at(1, u, x, y, { level, stance: 'hold', tag }))] },
-  goals: [{ id: 'captain', key: 'story.m6.gCaptain', at: [{ ...P(24, 13), off: '_ada' }, { ...P(24, 35), off: '_tom' }, { ...P(48, 16), off: '_nadia' }, { ...P(44, 36), off: '_luo' }] }, { id: 'harrow', key: 'story.m6.gHarrow', at: P(34, 23) }, { id: 'out', key: 'story.m6.gOut', at: P(58, 21), from: '_harrow' }],
+  goals: [{ id: 'captain', key: 'story.m6.gCaptain', at: [{ ...P(24, 13), off: '_ada' }, { ...P(24, 35), off: '_tom' }, { ...P(48, 16), off: '_nadia' }, { ...P(44, 36), off: '_luo' }] }, { id: 'harrow', key: 'story.m6.gHarrow', at: P(34, 23) }, { id: 'out', key: 'story.m6.gOut', at: [{ ...P(58, 21), off: '_mouth' }, P(68, 21)], from: '_harrow' }],
   names: { you: 'you', gun: 'ada', dock: 'tom', luoShip: 'luo', relief: 'nadia' }, foe: 'harrow',
   triggers, open: cards('open', [['city'], ['wheat'], ['disc']]), close: cards('close', [['fleet'], ['wheat'], ['river']]),
 };

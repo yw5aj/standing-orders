@@ -1,14 +1,21 @@
 // Finds the one moment that decided a match. Pure: samples and events in, one record out.
 const W = { minersKilled: 1.2, squadLost: 1.1, strikeLand: 1.3, gate: 0.9, techLost: 0.9, relayLost: 0.8, wellLost: 0.7, claimed: 0.6, rout: 0.7 };
 export class Recorder {
-  constructor(me) { this.me = me; this.samples = []; this.events = []; this.st = new Map(); }
+  constructor(me) { this.me = me; this.samples = []; this.events = []; this.deaths = []; this.prev = null; this.st = new Map(); }
   sample(view, foe) {
     const pw = [0, 0]; for (const s of view.squads) { const p = s.power ?? (s.hpMax ? (s.hp / s.hpMax) * 120 * (1 + (s.level - 1) * 0.5) : 0); pw[s.owner === this.me ? 0 : 1] += p; }
     let w = 0; for (const s of view.structures) if (s.kind === 'well') { if (s.owner === this.me) w++; }
     const lost = view.squads.filter(s => s.owner === this.me && !s.linked).length;
     const F = foe ? foe() : null; this.samples.push({ tick: view.tick, a: view.me.power ?? pw[0], b: F ? F.power : pw[1], ia: view.me.income || 0, ib: F ? F.income || 0 : 0, w, lost });
   }
-  tick(view, foe) {
+  /** Why one of your squads died, from what you could see just before. */
+  cause(view, e, unit) {
+    const me = this.me, C = 256, P = this.prev || view, near = r => q => Math.hypot(q.x - e.x, q.y - e.y) < r * C, pw = q => (q.power ?? 100) * (q.hpMax ? q.hp / q.hpMax : 1), foes = P.squads.filter(q => q.owner >= 0 && q.owner !== me && q.visible !== false && near(9)(q)), own = P.squads.filter(q => q.owner === me && near(9)(q)), was = P.squads.find(q => q.id === e.squad);
+    if ((view.events || []).some(x => x.type === 'strikeLand' && x.owner !== me && near(6)(x))) return 'strike'; if (P.structures.some(k => k.kind === 'core' && k.owner >= 0 && k.owner !== me && near(9)(k))) return 'core'; if (was && !was.linked) return 'alone';
+    if (foes.reduce((a, q) => a + pw(q), 0) > 1.4 * Math.max(60, own.reduce((a, q) => a + pw(q), 0))) return 'many'; const beat = { heavy: 'ranged', ranged: 'fast', fast: 'heavy' }, cl = u => (unit(u) || {}).cls; if (foes.length && foes.filter(q => cl(q.unit) === beat[cl(e.unit)]).length * 2 > foes.length) return 'counter'; return 'worn';
+  }
+  tick(view, foe, unit) {
+    if (unit) { for (const e of view.events || []) if (e.type === 'squadLost' && (e.owner === undefined || e.owner === this.me) && !this.deaths.some(d => d.id === e.squad)) this.deaths.push({ id: e.squad, tick: view.tick, unit: e.unit, why: this.cause(view, e, unit) }); if (view.tick % 20 === 0) this.prev = view; }
     if (view.tick % 40 === 0) this.sample(view, foe);
     for (const e of view.events || []) {
       const mine = e.owner === this.me || e.p === this.me;

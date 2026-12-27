@@ -24,7 +24,7 @@ T('four', { all: [0, 1, 2, 3, 4].map((i) => done('b' + i)) }, [{ goal: 'all' }])
 // whoever was lost is replaced once by the next in line on the rope
 const KIT = { shield: 'warden', mirror: 'slinger', eddy: 'caller', ferry: 'ferry' };
 const more = (q) => CREW.filter((t) => !q.alive(t) && !q.flags['new_' + t]).flatMap((t, i) => [flag('new_' + t), { spawn: at(0, KIT[t], 13, 19 + i * 3, { level: 2, tag: t }) }]);
-triggers.push({ id: 'sleep', if: EBB, repeat: 40, do: [truce(1), { sleep: { p: 0 } }, { heal: { p: 0, pct: 60 } }, (q) => ({ tide: q.flags._ebb1 ? 300 : 520 })] });
+triggers.push({ id: 'sleep', if: EBB, repeat: 40, do: [truce(1), { sleep: { p: 0 } }, { heal: { p: 0, pct: 60 } }, (q) => ({ tide: q.flags._ebb1 ? 200 : 520 })] });
 triggers.push({ id: 'wake', if: FLOOD, repeat: 40, do: [truce(1, false), { wake: { p: 0 } }, more] });
 // the first time already a pillar walks up to the sleepers, stands among them, and goes away again
 talk('ebb1', EBB, [
@@ -45,7 +45,7 @@ after('tide', { at: 1 }, 34, [flag('hud_tide'), say('', 'tTide', { vars: { point
 talk('end', done('four'), [[1.5, truce(1), { tide: 60 }, say('ting', 'early')], [4, { sleep: { p: 0 } }, say('ting', 'allDown')], [5, 'ting', 'alone'], [7, { win: 0, reason: 'rope' }]]);
 
 export default {
-  id: 'm3', map: MAPS.swell, teach: true, hud: ['unit', 'retreat', 'slow', 'stance', 'flag', 'f1'], six: 'grey',
+  id: 'm3', map: MAPS.swell, teach: true, hud: ['unit', 'retreat', 'slow', 'f1'], six: 'grey',
   players: [{ faction: 'ebb', controller: 'human', team: 0 }, { faction: 'chord', controller: 'bot', team: 1, passive: true }],
   options: { tech: false, strike: false, endgame: false, units5: false },
   start: {
