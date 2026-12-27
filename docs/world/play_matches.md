@@ -27,3 +27,32 @@ Snapshot 6f3af2b9, seed 5.
 **Falling stars and door**: falling star yes, at once. The door never: 5 min left at the end, the sum never changed anything I did.
 **Money**: 339 at 1:36, 1122 at 2:45. Army cap stops buying, so half of the match the four build plates are grey.
 **Again?** Yes, once. The one change: let money do something at the cap (or raise the cap with money), so that the greed pays in the fight.
+
+## 2. man (me) v slow, level 2, seed 6: **won at 4:49**. Sum 36 : 18 (theirs flung to 0). Door 3 min away.
+The best one so far: I nearly threw it away twice.
+**Timeline**
+- 0:29 flagship and second picket straight to the lamp; both heavy stars mine by 1:48. Proud: nobody contested the middle at all, so also too cheap.
+- 1:30 a tug sent alone to a falling 6 in the south. Beautiful picture, real greed.
+- 1:36 sent three pickets forward as bait-scouts, 1:41 into five squads that had been one blob. Regret.
+- 1:48 pulled back; **the flagship would not go** (misread 1). It died at 1:56, and I watched it die six seconds later in old light. Terrible and wonderful: the light rule's finest moment, spoiled because the cause was a bug.
+- 2:32 whole army, both fronts meet, two motes gone in 5 s. Proud.
+- 3:20 three hooks on, "slipping", and then they stand: four spines, five of my squads dead in 7 s. I had seen the last stand the match before and still walked in. **Regret, and exactly the kind that makes one play again.**
+- 3:50 rebuilt eight squads from idle money in 25 s, home side of the lamp, turned round and won. Good comeback for both sides.
+**No decision over 15 s**: 0:53 to 1:09 (cap looked full, see below); 4:35 to 4:49 (it is over, they slip).
+**Misread orders**
+1. **A flagship in sight of an enemy cannot be ordered away.** Its standing order is `hold` from birth; a plain move is cancelled one tick later (order at tick 2258, `trig` 2259, `ord` = hold where it stood; squads.js `if (!s.trig) standing(...)`). Twice. It has no wheel, so the player cannot change that either. The same for any squad: with `hold` it stops, with `fight` it turns to the enemy within its leash. Dragging away does not break off a fight. A hold on the squad (0.5 s = retreat) would have; in two matches nothing on the screen told me it exists.
+2. **Dragging a card out diagonally takes the neighbours along.** `cardsBetween` counts rows; dragging the lancer card also took the tug off its star, a picket and the flagship. Then dragging any of them moves all four until one taps empty space.
+3. "Screen" pressed, "Flag" done: the column shifted because my last drag had changed the selection. The flag went to a squad about to die, and every order was 6 to 7 s late in the middle of the battle. Worst single slip of the match.
+4. "All" dragged, view moved: two squads had died and the button had gone up a row under my finger. The retreat never went out.
+5. "All" always takes the hauling squad off its star too.
+6. A star I had left: held 0.9 s, twice, 45 s apart: "On your rope. The squad must stay." There was no squad. It could not be pulled again. (input.js hold: `winched` and `by === s.me` returns at once; and the rules answer `busy` as long as the last light from it says so.)
+**Could not read**
+- **The army number lies.** It shows strength with the flagship in it (600/620), the check uses cost without it. At 600/620 I could buy 170 more; at 497/920 with 1025 in the bank a frigate was refused, because hurt squads count whole. I sat on money because of that number.
+- Whose move it is after "care": hurt squads leave by themselves, also from hooks; a small word says so for a second.
+- Half-ring on the heavy stars (they come half-pulled and cost nothing): found out from my purse.
+- What the four diamonds are. Hex, sun, fern, fork: after two matches I know them by the bodies, not by the badge. No counter hint anywhere.
+- Ten cards in two columns plus "All" cover the left sixth, and that is where my own squads stand when I look at the enemy.
+**Light delay**: strong. See 1:48. "-6s" over a dying ship is the best thing in the interface.
+**Falling stars**: greedy three times. **Door**: no. I looked at the time once, to see whether I could ignore it.
+**Money** 1757 at the end.
+**Again?** Yes, at once. The one change: a squad that is told to leave, leaves.
