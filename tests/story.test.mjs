@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { i18n, missions } from '../js/story/index.js';
-import { play, PLANS, text, without } from './story_play.mjs';
+import { squadOf } from '../js/sim/core.js';
+import { play, PLANS, text, without, order } from './story_play.mjs';
 const flat = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? flat(v, p + k + '.') : [p + k]));
 test('both languages say the same things', () => assert.deepEqual(flat(i18n.zh).sort(), flat(i18n.en).sort()));
 for (const m of missions) {
@@ -47,3 +48,17 @@ for (const id of ['m6', 'm7', 'm8', 'm9']) test(`${id}: wins, and says the right
 });
 test('m8: throwing as fast as the game asks to does not lose it', () => { const m = missions.find((q) => q.id === 'm8'); let next = 30; const r = play(m, (v, s) => { const q = s >= next && v.mission.flags.sum >= 970 && v.me.pulled.find((w) => !w.fling); if (!q) return []; next = s + 14; return [{ p: 0, type: 'fling', star: q.id, x: -6656, y: 10240 }]; }); assert.equal(r.winner, 0, `ended ${r.seconds} s`); });
 test('m4: the hint about the threads comes twice at most, the second time in other words', () => { const k = play(missions.find((q) => q.id === 'm4'), () => []).keys.filter((q) => /^tCut/.test(q)); assert.deepEqual(k, ['tCut', 'tCut2']); });
+
+// m6 -> m7: whichever order he hangs on the Seventh Boats, they carry it out themselves, the lines name it, and a change of mind comes too late by distance, not by refusal
+const LINE = { fight: 'seven', hold: 'sevenHold', surround: 'sevenRound', back: 'sevenBack' };
+for (const pick of Object.keys(LINE)) test(`m6 to m7: the Seventh Boats with "${pick}"`, () => {
+  const m6 = missions.find((q) => q.id === 'm6'), m7 = missions.find((q) => q.id === 'm7'), p6 = PLANS.m6('cr_pull', pick), a = play(m6, p6);
+  assert.equal(a.winner, 0, `m6 ended ${a.seconds} s`); const F = Object.fromEntries(m6.keepFlags.filter((k) => a.g.mission.flags[k]).map((k) => [k, a.g.mission.flags[k]])); assert.deepEqual(Object.keys(F).filter((k) => /^eng_/.test(k)), ['eng_' + pick]);
+  for (const change of [false, true]) {
+    const p7 = PLANS.m7(), shots = []; let sent = false, came = 0; const b = play(m7, (v, s, g) => { const id = g.mission.tags.seven; for (const e of g.now) { if (e.type === 'shot' && e.squad === id) shots.push(s); if (e.type === 'orderHere' && e.squad === id) came = s; } const o = p7(v, s, g); if (change && !sent && v.mission.tags.seven) { sent = true; o.push(...order(v, 'seven', 0, 0, 'ignore')); } return o; }, { flags: F });
+    assert.equal(b.winner, 0, `m7 ended ${b.seconds} s`); for (const k in LINE) assert.equal(b.keys.includes(LINE[k]), k === pick, k); assert.ok(b.keys.includes('asTold')); assert.equal(b.keys.includes('tooLate'), change); assert.equal(b.keys.includes('buildBack'), pick === 'back'); assert.equal(b.keys.includes('build'), pick !== 'back');
+    if (pick === 'back') assert.ok(!shots.some((s) => s < 340), 'they fell back and did not fire'); else assert.ok(shots.length && shots[0] < 328, `fired at ${shots[0]}`); if (change) assert.ok(came >= 328, `the change came at ${came}`);
+    const said = b.said.find((e) => e[2].endsWith('.' + LINE[pick])); assert.ok(b.g.mission.flags.shotDay < 2265 && said[0] > 320);
+  }
+});
+test('m7: an order that has just reached one of Largo\'s squads is not overwritten', () => { const m = missions.find((q) => q.id === 'm7'), p = PLANS.m7(); let sent = false, bad = 0, till = 0; play(m, (v, s, g) => { if (s > 150) return []; if (!sent && s > 72) { sent = true; return [{ p: 0, type: 'move', squad: g.mission.tags.la, x: -20 * 256, y: -20 * 256, then: 'ignore' }]; } const q = squadOf(g, g.mission.tags.la); if (g.now.some((e) => e.type === 'orderHere' && e.squad === q.id)) till = s + 10; if (s < till && q.ord && q.ord.x !== -20 * 256) bad++; return []; }, { max: 3000 }); assert.ok(till > 0); assert.equal(bad, 0); });

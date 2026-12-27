@@ -8,14 +8,15 @@ import sys, os, json, base64, threading, http.server, functools
 import numpy as np
 from scipy import signal
 from scipy.io import wavfile
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.environ.get('SO_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.environ.get('SO_AUDIO_OUT', '/tmp/audio_out'); os.makedirs(OUT, exist_ok=True)
 
 # target loudness (LUFS, loudest 400 ms) for one play at centre
 TARGET = {'ui.': -31, 'ui.back': -29.5, 'ui.open': -28.5, 'ui.close': -29.5, 'ui.deny': -29, 'ui.confirm': -29.5, 'ack.': -27.5, 'ack.slow': -25, 'light.sent': -27.5, 'light.here': -26.5, 'light.run': -38, 'standing': -25.5, 'seen': -29,
-  'shot.': -31, 'shot.man.heavy': -29, 'shot.slow.heavy': -29, 'shot.fall.heavy': -29, 'hit': -34, 'hull': -25.5, 'death': -29, 'squadLost': -23, 'winch.': -24.5, 'winch.stop': -26, 'star.in': -21.5, 'star.fling': -21, 'star.out': -26, 'star.hit': -22.5, 'lamp.on': -18, 'lamp.off': -25, 'screen': -22,
-  'sling.release': -27, 'sling.land': -22.5, 'sling.many': -18, 'slow.think': -28, 'slow.act': -20.5, 'slow.cut': -20.5, 'slow.weak': -27, 'slow.back': -25, 'hook.on': -22.5, 'hook.off': -24, 'grip.low': -21, 'core.out': -13, 'leave.start': -24,
-  'flag.lift': -28, 'flag.set': -25, 'flag.lost': -20, 'trained': -27, 'goal': -25, 'radio': -30, 'air': -36}
+  'shot.': -25, 'shot.man.heavy': -22.5, 'shot.slow.heavy': -22.5, 'shot.fall.heavy': -22.5, 'winch.': -24.5, 'winch.stop': -26, 'star.in': -20, 'star.fling': -19, 'star.out': -25, 'lamp.on': -15, 'lamp.off': -25, 'screen': -19.5,
+  'sling.release': -23, 'slow.think': -28, 'slow.act': -18, 'slow.weak': -27, 'slow.back': -25, 'hook.on': -20, 'hook.off': -21, 'grip.low': -17, 'leave.start': -24, 'flag.lift': -28, 'flag.set': -25, 'flag.lost': -15, 'trained': -26, 'goal': -25, 'radio': -30, 'air': -36,
+  # destruction, in order of size
+  'hit': -26, 'hull': -20.5, 'death': -18.5, 'star.fell': -18, 'death.heavy': -15, 'sling.land': -14.5, 'star.hit': -14.5, 'squadLost': -13.5, 'sling.two': -12.5, 'slow.cut': -13, 'star.torn': -11.5, 'sling.many': -10.5, 'core.stand': -10.5, 'core.out': -8.5}
 # music stems, integrated loudness. A match is a hum with things happening in it: the full mix stays near -26 in a fight, near -33 in peace.
 STEM = {'bed': -35, 'theme': -30, 'theme2': -32, 'kettle': -38, 'tension': -32, 'battle': -27.5, 'lead': -27.5, 'fury': -29, 'piece': -28, 'tone': -39}
 PIECE = {'win': -23, 'lose': -25, 'after': -31, 'report': -26, 'letter': -27, 'lamp': -23, 'crossings': -28, 'm1': -26, 'm2': -28, 'm3': -26, 'm4': -26, 'm5': -25, 'm6': -22, 'm7': -26, 'm8': -26}
@@ -83,6 +84,17 @@ def cmd_trim():
         sr, x = load(k); t[k] = round(target(k) - (loud_max(x, sr) if k[0] == 's' else loud_int(x, sr)), 1)
     open(os.path.join(ROOT, 'js/audio/levels.js'), 'w').write('// Written by tools/audio_check.py: dB that brings each finished buffer to its target loudness. Do not edit by hand.\nexport const TRIM = ' + json.dumps(t, indent=0).replace('\n"', '\n  "') + ';\n')
     print(len(t), 'trims, range', min(t.values()), max(t.values()))
+def cmd_bang(sub=''):
+    """per event, mean of its variants: peak, loudest 400 ms, crest (peak over the rms of the loudest 50 ms after it), share between 200 and 900 Hz, phone loudness; all at the level the engine gives it (sfx 0.8)"""
+    T = trims(); fam = {}
+    for k in keys():
+        if k[:2] == 's/' and sub in k: fam.setdefault(k[2:].split('~')[0], []).append(k)
+    for n, K in sorted(fam.items(), key=lambda q: target(q[1][0])):
+        R = []
+        for k in K:
+            sr, x = load(k); x = x * 10 ** (T[k] / 20) * .64 * 2; m = x if x.ndim > 1 else np.stack([x, x], 1); w = int(.05 * sr); e = np.sqrt(np.convolve((m ** 2).mean(1), np.ones(w) / w, 'valid')).max(); mono = m.mean(1); f, p = signal.welch(mono, sr, nperseg=min(2048, len(mono))); ph = phone(m, sr)
+            R.append([db(np.abs(m).max()), loud_max(m, sr), db(np.abs(m).max() / e), 100 * p[(f > 200) & (f < 900)].sum() / p.sum(), 100 * p[f < 120].sum() / p.sum(), loud_max(ph, sr), db(np.abs(ph).max()), len(m) / sr])
+        r = np.mean(R, 0); print(f'{n:14} x{len(K)} peak {r[0]:6.1f} dBFS  loud {r[1]:6.1f} LUFS  crest {r[2]:5.1f} dB  200-900 Hz {r[3]:3.0f} %  <120 Hz {r[4]:3.0f} %  phone {r[5]:6.1f} LUFS, peak {r[6]:6.1f}  {r[7]:.1f} s')
 def cmd_report():
     T = trims(); print(f"{'key':26}{'sec':>6}{'trim':>7}{'peak':>7}{'loud':>7}{'phone':>7}{'loss':>6}{'centr':>7}{'>4k%':>6}  start/end")
     for k in keys():
@@ -209,6 +221,21 @@ def cmd_phone(rate='4'):
           for(const [f,m] of [['man',null],['slow',null],['fall',null],['man','m5'],['man','m9']]){const c0=a.ready.cpu,t=performance.now(),q={};let k=0;const V=()=>({tick:k++,me:{id:0,faction:f},players:[{faction:f},{faction:f==='man'?'slow':'man'}],squads:[],mission:m?{id:m}:null});a.scene('silence');a.setMood({intensity:0,faction:f});a.onEvents([],V(),{x:0,y:0,zoom:1});await until(`m/${f}/bed`);q.first=el(t);while(a.ready.waiting)await w(10);q.all=el(t);q.cpu=a.ready.cpu-c0;let mb=0;for(const b of a.bank.values())mb+=b.length*b.numberOfChannels*4/1048576;q.MB=Math.round(mb);out[m||f]=q;}
           out.workers=a.ready.workers;a.dispose();await w(200);out.long=long.sort((x,y)=>y[0]-x[0]).slice(0,6);return out}''')
         print(json.dumps(r)); print('\n'.join(pg.errors))
+MATCHJS = """async ({frames,fac,secs,sr=24000})=>{ const c=new OfflineAudioContext(2,sr*secs,sr),log=[],felt=[],F=JSON.parse(frames),a=SO.createAudio({context:c,log,random:()=>.5,vibrate:p=>felt.push([+c.currentTime.toFixed(2),p])}); let most=0; const cam={x:F[0].v.squads[0]?.x||0,y:F[0].v.squads[0]?.y||0,zoom:1,halfW:4600}; a.unlock(); a.setVolume({music:.6,sfx:.8}); a.scene('silence'); await Promise.all([a.prepare(fac)]); a.scene('match',{faction:fac}); a.onEvents([],{...F[0].v,tick:0},cam); while(a.ready.waiting) await new Promise(r=>setTimeout(r,20)); const states={};
+ F.forEach((f,k)=>{ if(k/20<secs) c.suspend(Math.max(k/20,.001)).then(async()=>{ const w=f.v.squads.filter(s=>s.owner===0),m=w.find(s=>s.state==='fight')||w[0]; if(m&&k%10===0){cam.x+=(m.x-cam.x)*.4;cam.y+=(m.y-cam.y)*.4} if(k%20===0)a.setMood({intensity:Math.min(1,w.filter(s=>s.state==='fight').length*.3),faction:fac}); a.onEvents(f.e,f.v,cam); most=Math.max(most,a.ready.voices); if(k%20===0)states[a.ready.state]=(states[a.ready.state]||0)+1; if(k%40===0) await new Promise(r=>setTimeout(r,0)); c.resume(); }) });
+ const o=pack(await c.startRendering()); o.log=log; o.felt=felt; o.states=states; o.most=most; return o }"""
+def cmd_match(file, tag='after', secs='600'):
+    """a match the bots really played (tools/audio_frames.mjs writes FILE), heard from player 0 at the game's own default volumes"""
+    J = json.load(open(file)); fac = J['fac']; secs = min(int(secs), len(J['frames']) // 20)
+    with Page() as pg:
+        r = pg.p.evaluate(MATCHJS, {'frames': json.dumps(J['frames']), 'fac': fac, 'secs': secs}); x = pg.save(f'match/{tag}_{fac}', r); sr = r['sr']; B = lu(blocks(x, sr)); P = lu(blocks(phone(x, sr), sr)); n = {}
+        for t, name, g, p in r['log']: q = '.'.join(name.split('.')[:2]); n[q] = n.get(q, 0) + 1
+        print(f"MATCH {tag} {fac}: {secs} s, peak {db(np.abs(x).max()):.1f} dBFS, samples over 0.95: {(np.abs(x) > .95).sum()}, integrated {loud_int(x, sr):.1f} LUFS; quiet (10 %) {np.quantile(B[50:], .1):.1f}, middle {np.quantile(B[50:], .5):.1f}, loud (99 %) {np.quantile(B, .99):.1f}, loudest {B.max():.1f}; phone {np.quantile(P[50:], .1):.1f} / {np.quantile(P, .99):.1f} / {P.max():.1f}; voices up to {r['most']}")
+        print('  states', r['states'], ' played', dict(sorted(n.items()))); print('  felt', len(r['felt']), r['felt'][:12]); print('\n'.join(pg.errors[:8]))
+        by = {}
+        for t, name, g, p in r['log']:
+            if name.split('.')[0] in ('death', 'squadLost', 'sling', 'core', 'star') or name == 'slow.cut': i = int(t * 10); by.setdefault(name, []).append(B[i:i + 7].max() - np.median(B[max(0, i - 25):max(1, i - 4)]))
+        print('  rise above the 2.5 s before, LU:', {k: (len(v), round(float(np.mean(v)), 1)) for k, v in by.items()})
 def live_report(fac):
     sr, x = load('live/' + fac); J = json.load(open(f'{OUT}/live_{fac}.json')); B = lu(blocks(x, sr)); m = np.abs(x).max()
     print(f'\nLIVE {fac}: peak {db(m):.1f} dBFS, samples over 0.9: {(np.abs(x)>.9).sum()}, integrated {loud_int(x,sr):.1f} LUFS, most voices {max(t[3] for t in J["trace"])}')
@@ -218,6 +245,6 @@ def live_report(fac):
     print('  LUFS each 2 s:', ' '.join(f'{B[i:i+20].max():.0f}' for i in range(0, len(B), 20)))
     P = lu(blocks(phone(x, sr), sr))
     for t, n, g, p in J['log']:
-        if n.split('.')[0] in ('shot', 'hit', 'death', 'hull'): continue
+        if n.split('.')[0] in ('shot', 'hit', 'hull'): continue
         i = int(t * 10); before = np.median(P[max(0, i - 25):max(1, i - 4)]); print(f'  {t:6.2f} {n:16} gain {g:.2f} | phone loudness before {before:6.1f}, during {P[i:i+8].max():6.1f}')
 if __name__ == '__main__': globals()['cmd_' + sys.argv[1]](*sys.argv[2:])
