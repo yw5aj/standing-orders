@@ -11,4 +11,7 @@ import m9 from './m9.js';
 export const missions = [m1, m2, m3, m4, m5, m6, m7, m8, m9];
 // labels: tag -> i18n key of the name the story gives a squad
 for (const m of missions) { m.labels = {}; for (const t in m.names || {}) m.labels[t] = `story.label.${m.names[t]}`; }
+// the UI looks a goal's words up as story.<mission>.goal_<id>
+const word = (d, k) => k.split('.').reduce((o, q) => o && o[q], d);
+export const withGoals = (d) => { for (const m of missions) for (const g of m.goals || []) d.story[m.id]['goal_' + g.id] = word(d, g.key); return d; };
 export default missions;
