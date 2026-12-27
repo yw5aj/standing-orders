@@ -8,7 +8,8 @@ import m6 from './m6.js';
 import m7 from './m7.js';
 import m8 from './m8.js';
 import m9 from './m9.js';
-export const missions = [m1, m2, m3, m4, m5, m6, m7, m8, m9];
+import { aboard } from './kit.js';
+export const missions = [m1, m2, m3, m4, m5, m6, m7, m8, m9].map(aboard);
 // labels: tag -> i18n key of the name the story gives a squad
 for (const m of missions) { m.labels = {}; for (const t in m.names || {}) m.labels[t] = `story.label.${m.names[t]}`; }
 // the UI looks a goal's words up as story.<mission>.goal_<id>
