@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { createGame, step, view, hash, canDo, aim, trace, STAR, D, S, LIGHT, SKIRMISH_MAPS, getMap, UNITS, pullInfo, sidesOf } from '../js/sim/index.js';
+import { createGame, step, view, hash, canDo, aim, trace, STAR, D, S, LIGHT, SKIRMISH_MAPS, getMap, UNITS, pullInfo, sidesOf, THROW } from '../js/sim/index.js';
 import { sumOf } from '../js/sim/stars.js'; import { kill } from '../js/sim/core.js'; import { player } from '../tools/players.mjs';
 const man2 = [{ faction: 'man' }, { faction: 'man' }], bots = (f, st, seed) => f.map((_, i) => player({ style: st[i % st.length], seed: seed * 10 + i }));
 function run({ f = ['man', 'man'], st = ['normal'], seed = 1, look = true, each, prep, max = 20000 }) {
@@ -179,4 +179,11 @@ test('the Slow can leave a part behind: it guards the place, obeys nobody, keeps
   let back = 0; for (const s of L) if (s !== a) { s.x = a.x + D(2); s.y = a.y + s.id % 5 * 200; s.home = { x: s.x, y: s.y }; } run4(g, 1700, () => { if (a.p === 0) back ||= g.tick; }); assert.ok(back - t0 >= S(60) && back - t0 < S(72), `back after ${(back - t0) / 20} s`); assert.equal(used(), u0);
   const h = createGame({ seed: 5, players: [{ faction: 'slow' }, { faction: 'man' }], options: { arrivals: false, cut: false } }), s = h.squads.find((q) => q.p === 0 && q.unit === 'spine'), e = h.squads.find((q) => q.p === 1 && q.unit === 'picket'); s.x = D(-4); s.y = D(24); s.home = { x: s.x, y: s.y }; run4(h, 300); const v = view(h, 0).squads.find((q) => q.id === s.id), was = view(h, 0).me.used; step(h, [{ p: 0, type: 'will', act: 'hold', x: v.x, y: v.y, r: D(1.5), tx: v.x, ty: v.y }]); run4(h, 700); assert.equal(s.p, 3); assert.equal(view(h, 0).me.used, was, 'out of sight it still takes room');
   e.x = s.x + D(4); e.y = s.y; e.home = { x: e.x, y: e.y }; const hp = e.hp; run4(h, 90); assert.ok(e.hp < hp, 'it guards'); kill(h, s, 1); const k0 = h.tick, eye = view(h, 0).eye, way = Math.hypot(eye.x - s.x, eye.y - s.y) / LIGHT; let freed = 0; run4(h, 260, () => { if (view(h, 0).me.used < was) freed ||= h.tick; }); assert.ok(freed - k0 >= Math.floor(way) - 2 && freed - k0 < way + 12, `room free after ${freed - k0} of ${way}`);
+});
+test('whatever aim finds may be thrown, short hops too; and a hop on the spot may not', () => {
+  let n = 0, short = 0; for (let seed = 1; seed < 6; seed++) { const g = createGame({ seed, players: [{ faction: 'fall' }, { faction: 'man' }] }); run4(g, 60); const v = view(g, 0);
+    for (const s of v.squads.filter((q) => q.owner === 0)) for (const r of [2.5, 4, 6, 8, 11, 15, 25, 40]) for (let k = 0; k < 8; k++) for (const speed of [THROW.min, THROW.max]) { const x = s.x + Math.round(Math.cos(k * Math.PI / 4) * D(r)), y = s.y + Math.round(Math.sin(k * Math.PI / 4) * D(r)), a = aim(v, { squad: s.id, x, y, speed }); if (!a) continue; n++; if (r < 9) short++; const c = canDo(g, 0, { type: 'launch', squad: s.id, vx: a.vx, vy: a.vy, ticks: a.ticks }); assert.ok(c.ok, `${r} cells, ${JSON.stringify(a)}: ${c.reason}`); }
+    const s = v.squads.find((q) => q.owner === 0), w = v.stars.filter((q) => q.state === 'free').sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0], a = aim(v, { squad: s.id, x: w.x + D(1), y: w.y, speed: THROW.max }); assert.ok(a, 'the first star next to home');
+    for (const ticks of [50, 100, 240]) { const c = { squad: s.id, vx: 0, vy: 0, ticks }, T = trace(v, c); if (ticks > 60 || Math.hypot(T.x - s.x, T.y - s.y) < 200) assert.equal(canDo(g, 0, { type: 'launch', ...c }).ok, false, `on the spot, ${ticks}`); } }
+  assert.ok(n > 1500 && short > 1000, `${n} throws, ${short} short`);
 });

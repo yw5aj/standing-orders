@@ -4,7 +4,7 @@ import { squadOf, starOf, emit, idiv, dist } from './core.js';
 import { etaTo, sendOrder, eyeOf, seenAt, delay, gap } from './light.js';
 import { stand, roped, lineCount, linesKnown, letGo, giveBack } from './stars.js';
 import { think, drop, willDelay, inCircle } from './slow.js';
-import { launch } from './throw.js';
+import { launch, hangs, trace, skyOf, SPOT } from './throw.js';
 import { depart, screenUp, sidesOf } from './squads.js';
 import { capOf } from './view.js';
 
@@ -71,7 +71,8 @@ export function canDo(g, p, c) {
     case 'unwill': return pl.will ? { ok: true } : no('off');
     case 'launch': {
       if (!s) return no('noSquad'); if (!num(c.vx, c.vy, c.ticks)) return no('noTarget'); if (s.st === 'fly' || pl.rings.some((r) => r.squad === c.squad)) return no('busy'); if ((s.landAt || -999) + THROW.rest > t) return no('cooldown');
-      const v = Math.sqrt(c.vx * c.vx + c.vy * c.vy) / 16; if (v > THROW.max * 1.4 || v < THROW.min * 0.7 || c.ticks < THROW.minTicks || c.ticks > THROW.maxTicks || v * c.ticks > THROW.reach * 1.1) return no('tooFar'); return { ok: true, eta: etaTo(g, p, real) };
+      const v = Math.sqrt(c.vx * c.vx + c.vy * c.vy) / 16; if (v > THROW.max * 1.4 || hangs(c.vx, c.vy, c.ticks) || c.ticks < THROW.minTicks || c.ticks > THROW.maxTicks || v * c.ticks > THROW.reach * 1.1) return no('tooFar'); if (v < THROW.min * 0.7) { const T = trace(skyOf(g, pl, c.squad, s), c); if (!T || dist(T.x, T.y, s.x, s.y) < SPOT / 2) return no('tooFar', { near: true }); } // near: it would come down where it stands
+      return { ok: true, eta: etaTo(g, p, real) };
     }
     default: return no('off');
   }

@@ -9,6 +9,7 @@ export function setupWorker(app) {
   navigator.serviceWorker.addEventListener('message', e => {
     if (e.data && e.data.type === 'version') { app.offlineReady = true; if (e.data.version !== VERSION && !app.session && !had && app.screens.cur === 'title') return location.reload(); title(); } // first visit straddled a release
   });
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); } catch { /* the browser decides */ } // ask it not to clear the game away
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
     const wait = w => { if (!w) return; const chk = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { app.updateReady = true; title(); } else if (w.state === 'activated') w.postMessage({ type: 'version?' }); }; chk(); w.addEventListener('statechange', chk); };
     wait(reg.waiting); wait(reg.installing); if (reg.active) reg.active.postMessage({ type: 'version?' });
