@@ -343,6 +343,14 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
       if (n >= 2 && best.id !== s.focus && bv > cur + 0.5) want(80, { type: 'focusFire', squad: s.id, target: best.id }, () => { j.foc = t; j.sig = ''; });
     }
   }
+  function wedge() { // heavies holding a post against a gun line: wedged in, they hardly feel fire from afar
+    if (level < 2 || no.has('wedge')) return;
+    for (const s of live) {
+      if (cls(s.unit) !== 'heavy' || !s.linked || s.order || s.keep || s.rooted || s.state === 'rout' || t - (job(s).keep || -999) < 200 || !own.some((q) => near(q, s, 5)) && !V.structures.some((q) => (q.kind === 'gate' || q.kind === 'centre') && near(q, s, 4))) continue;
+      let far = 0, all = 0, close = 0; for (const f of foes.values()) if (t - f.seen < 40 && near(f, s, 9)) { const v = strOf(f); all += v; if (cls(f.unit) === 'ranged' || cls(f.unit) === 'siege') far += v; if (near(f, s, 3.5)) close += v; }
+      if (all > 60 && far > all * 0.65 && close < 40) want(88, { type: 'keep', squad: s.id, on: true }, () => { const j = job(s); j.keep = t; j.hold = t + 160; j.sig = 'keep'; });
+    }
+  }
   function lostOnes() { // a courier home for those who are being ground down out there
     if (level < 2 || no.has('lost') || st.flee <= 0 || t > END.start - 600) return;
     for (const s of live) if (!s.linked && t - job(s).at > 130 && s.state === 'fight' && t - s.lastSeen.tick < 100 && s.hp < s.hpMax * 0.4) want(71, { type: 'retreat', squad: s.id }, () => { const j = job(s); j.sig = 'back'; j.at = t; });
@@ -511,7 +519,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
     { const d = dist(front, foeHome) || 1; front = { id: front.id, x: front.x + (foeHome.x - front.x) * 2 / d, y: front.y + (foeHome.y - front.y) * 2 / d }; }
     for (const id of jobs.keys()) if (!mine.some((s) => s.id === id)) jobs.delete(id);
     if (me.ceasefire || (me.flag && me.flag.silentUntil > t)) return out;
-    abilities(); factionTricks(); survive(); lostOnes(); focus(); defend(); claims(); raids(); march(); money(); strike(); scouting(); stances(); flag();
+    abilities(); factionTricks(); survive(); lostOnes(); wedge(); focus(); defend(); claims(); raids(); march(); money(); strike(); scouting(); stances(); flag();
     wish.sort((a, b) => b.w - a.w);
     const used = new Set();
     for (const q of wish) {

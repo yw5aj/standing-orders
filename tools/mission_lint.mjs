@@ -5,7 +5,7 @@ const { missions } = await import('../js/story/index.js');
 const W = (s) => new Set(s.split(' '));
 const COND = W('any all not at flag is fired since timer tide money rescued core side dead wiped fewer linked lost keeps asleep hp idle towing flagOn well gate relay area prop left out event');
 const ACT = W('say who kind ms vars x y look ask flag value goal win reason timer timerOff tide spawn order command ai keep release mute unmute sleep wake remove give hurt heal kill flagTo control p money well gate relay ruin prop propOff exit exitOff reveal wave terrain');
-const SQ = W('p unit level x y tag n hpPct stance order aboard linked keep mute sleep ai aiOff'), TR = W('id if do delay repeat times until');
+const SQ = W('p unit level x y tag n hpPct stance order aboard linked keep mute sleep ai aiOff label'), TR = W('id if do delay repeat times until');
 const START = W('standard tide players squads wells gates relays tech flags flag props exits timers control carry'), arr = (v) => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
 let bad = 0;
 for (const m of missions) {

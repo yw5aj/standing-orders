@@ -42,7 +42,7 @@ export const COMBAT = {
   dmgScale: 100,          // percent on all unit damage; the global fight-length knob
   triangle: 25,           // fast > ranged > heavy > fast, percent
   flank: 15, flankWindow: S(1.5),
-  highGround: 15, cover: 15, coverMinDist: D(2.5),
+  highGround: 15, quick: 15, cover: 15, coverMinDist: D(2.5),
   maxBonus: 50, maxCut: 35,
   siegeVsStruct: 350, vsStruct: 55, minerDmg: 100,
   fireStop: 10, meleeStop: 2, // 0.5 s rooted after a shot; blows are struck on the run
@@ -104,10 +104,10 @@ export const TIDE = {
 export const ECON = {
   split: [70, 15],                   // chosen lane / each other lane
   laneCap: 240,                      // a lane that holds this much passes the rest on to the chosen lane
-  start: { ebb: 340, wane: 475, chord: 220 },
+  start: { ebb: 320, wane: 475, chord: 220 },
   startSplit: { army: 50, expand: 35, tech: 15 },
   waneReserve: 560, waneReserveTime: S(240),
-  core: { ebb: 290, wane: 100, chord: 200 },      // 1/100 per second
+  core: { ebb: 275, wane: 100, chord: 200 },      // 1/100 per second
   well: {                            // 1/100 per second, low ground at flood / ebb, high ground
     ebb:   { lowFlood: 300, lowEbb: 110, high: 150 },
     wane:  { lowFlood: 150, lowEbb: 150, high: 150 },
@@ -157,7 +157,7 @@ export const TECH = {
 // aim: 'self' or 'point'. range from the squad centre to the point.
 export const ABILITIES = {
   brace:  { aim: 'self', cd: S(28), time: S(6), cut: 35, slow: 50 },
-  volley: { aim: 'point', cd: S(26), range: D(9), r: D(2.5), warn: S(1.2), dmg: 220 },
+  volley: { aim: 'point', cd: S(26), range: D(9), r: D(2.5), warn: S(1.5), dmg: 220 },
   surge:  { aim: 'self', cd: S(24), time: S(4), speed: 160 },
   vortex: { aim: 'point', cd: S(32), range: D(7), r: D(5), warn: S(1.5), pull: S(1), stun: S(1), dmg: 130, minerDmg: 2000 },
   jet:    { aim: 'point', cd: S(26), range: D(5), r: D(3.5), push: D(4), pushTime: 10, dmg: 120 },

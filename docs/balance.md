@@ -1,3 +1,14 @@
+# RULES CHANGED 27 Dec 05:30 (sim owner). Bots must learn this; every win rate below this box is from before it
+- Openings (js/sim/openings.js, skirmish only): Swell ferry 1 + caller 1; Wheatport hulk level 2 with the flag already aboard + thrower 1; Reef arbalest 1 + glider 1 and its third beacon (map.relays, own third place) already growing. Money (ECON.start) is unchanged. `players:[{squads:[ids]}]` still replaces the opening.
+- Orders to squads out of link always go (boat, 2 to 6 s, newer replaces older of the same sort). No courierBusy.
+- A held well is always in link and carries its circle, on the cables or not. Relays touching it join (Wheatport, Swell).
+- buildRelay{squad}: beacon where the squad stands, linked or not, 50 from expand at the tap. canDo says `joins`.
+- Flagship lost = 3 s, orders wait and go. Any living squad can take the flag.
+- Hold = 2.5 cells and no farther (was 6 plus stretch).
+- Army gone (no squad, none in training or rebuild): `buy` may draw on all purses (view.me.troops). Purses with nothing left to buy flow to army every 5 s.
+- Late sink (view.me.late): with five squads or at the cap, `upgrade` passes the cap (price +30 % per late purchase) and `repair{squad}` refills hulls and members.
+Level 3 bots, first looks: caller at level 2 (90 games) Swell 62, Reef 45, Wheatport 43 %; caller at level 1, as it is now (120 games) Swell 46, Reef 61, Wheatport 43 %, median about 8:35. Samples are small: per map and pair they swing by 30 points.
+
 # Balance process (owner's steer: diversity and counterplay first, numbers last)
 Order of levers when a faction loses too much:
 1. Teach: coach agents look for new tactics for the weak side (10 rounds).

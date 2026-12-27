@@ -16,7 +16,8 @@
                                                       Every win puts result.carry = [{tag,unit,level,n,x,y,stance,keep}] (player `hero`) in the view. No carry given = fallback.
    SQUAD    { p, unit, level, x, y, tag, n (members), hpPct, stance, order: COMMAND without squad, aboard: transport's tag, linked:false,
               keep:true  = the long-pressed order: holds its place for ever, never routs, never walks home, until another order reaches it or {release}
-              mute:true  = out of reach for good: no link, no reports, no courier; view shows its last known state and frozen:true. The badge stays even when it dies.
+                         (wedged in: shots from more than 2.5 cells beyond its own reach lose 90 %). stance:'hold' alone = steps at most 2.5 cells aside, but can rout
+              mute:true  = out of reach for good: no link, no reports, no boat (the only squads an order cannot reach); view shows its last known state and frozen:true. The badge stays even when it dies.
               sleep: ticks | true, ai: AI (an ally or a scripted foe: obeys nobody but triggers and AI, always in link, needs no slot; view: ally:true) }
               `unit` may be of any people, whatever the player's faction.
    AI       { mode:'path', path:[{x,y}..], loop, then: AI, move:'attack'|'move' } | { mode:'guard', x, y, r (cells, 9) } | { mode:'hunt' } (nearest enemy squad, else building)

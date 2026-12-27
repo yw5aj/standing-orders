@@ -5,7 +5,7 @@ import { putFlag } from './light.js';
 
 export const OPENING = {
   // The Swell: a transport and the caster it can drop on somebody's tugs, on a rising river
-  ebb: { squads: [['ferry', 1], ['caller', 2]] },
+  ebb: { squads: [['ferry', 1], ['caller', 1]] },
   // Wheatport: one old flagship with the flag already aboard, a gun line, and the fullest purse (ECON.start)
   wane: { squads: [['hulk', 2], ['thrower', 1]], flag: 0 },
   // The Reef: ranged and fast, and a third beacon already growing (map.relays, own third place), so the net opens a second line

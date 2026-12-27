@@ -170,7 +170,7 @@ function crest() {
   k.frame();
   return {
     w: W, h: H, terrain: k.t, sym: 'turn',
-    wells: neutral([pt(8, 16, { main: 0 }), pt(17, 46), pt(29, 9), pt(41.5, 35)]),
+    wells: neutral([pt(8, 16, { main: 0 }), pt(17, 46), pt(29, 9), pt(39.5, 35)]),
     gates: [pt(48, 8), pt(48, 46)], centre: pt(48, 27), starts: [pt(8, 27), pt(88, 27)],
     relays: both(W, H, [pt(23, 21), pt(33, 21), pt(25, 34), pt(37, 32)]),
     techSites: [[pt(4, 23), pt(4, 31)], [pt(92, 31), pt(92, 23)]],
