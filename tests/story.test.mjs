@@ -164,3 +164,23 @@ test('every mission ends, however people wander about in it', () => {
     assert.ok(r.result, `${m.id} seed ${seed}`);
   }
 });
+test('m3: an order to everybody, given at any second around a fire-fall, is carried out within five seconds of waking', () => {
+  // from 6 s before each fall to 2 s after waking. Moving = nearer by half a cell, or closing in during the fifth second (a squad may first have to turn round), or there already, or stopped by a fight on an attack order.
+  const CREW = ['shield', 'mirror', 'eddy', 'ferry'], M = missions[2], bad = []; let n = 0;
+  for (const [base, script] of [['plays', () => scripts.m3.win(3)], ['waits', () => () => []]]) {
+    const falls = [], w0 = script(); let phase = 'flood', fall = 0;
+    play(M, (a) => { const p = a.v.tide.phase, t = a.v.tick; if (p !== phase) { phase = p; if (p === 'ebb') fall = a.flag('_four') ? 0 : t; else if (fall) falls.push([fall, t]); } return w0(a); }, { max: 6000 });
+    assert.ok(falls.length >= 2, `${base}: ${falls.length} ebbs`);
+    for (const [k, [down, up]] of falls.entries()) for (const [mode, X] of [['attack', [69, 22]], ['move', [22, 22]]]) for (let at = down - 120; at <= up + 40; at += 20) {
+      const w = script(), crew = {}, end = Math.max(up, at) + 100;
+      play(M, (a) => {
+        const t = a.v.tick; if (t < down - 130) return w(a);
+        if (t === at) { const S = CREW.filter((c) => a.sq(c)); for (const c of S) crew[c] = { id: a.sq(c).id }; return S.map((c) => a.move(c, ...X, mode)); }
+        if (t > at) for (const c in crew) { const q = a.sq(c), o = crew[c]; if (!q || q.id !== o.id) { delete crew[c]; continue; } const d = Math.hypot(q.x / 256 - X[0], q.y / 256 - X[1]); if (d <= 4) o.there = 1; if (t >= up) { o.from ??= d; o.best = Math.min(o.best ?? d, d); if (mode === 'attack' && q.state === 'fight') o.fight = 1; } if (t === end - 20) o.late = d; if (t === end) o.end = d; }
+        return [];
+      }, { max: end + 2 });
+      for (const c in crew) { const o = crew[c]; if (o.end === undefined) continue; n++; if (!(o.there || o.from - o.best >= 0.5 || o.late - o.end >= 0.3 || o.fight)) bad.push(`${base}, fall ${k + 1}, order ${(at - down) / 20} s after it (waking at ${(up - down) / 20} s), ${mode}, ${c}`); }
+    }
+  }
+  assert.ok(n > 500, `${n} cases`); assert.deepEqual(bad, []);
+});
