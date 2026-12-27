@@ -1,0 +1,6 @@
+# Test bench on Shawn's MacBook (12 cores, real GPU)
+Reached through the Claude in Chrome tools (load with ToolSearch: select:mcp__claude-in-chrome__tabs_context_mcp,mcp__claude-in-chrome__tabs_create_mcp,mcp__claude-in-chrome__navigate,mcp__claude-in-chrome__javascript_tool,mcp__claude-in-chrome__computer,mcp__claude-in-chrome__tabs_close_mcp).
+If the tools are missing or the extension does not answer after two tries, go back to this machine; tell main. It is his own computer: only your own tab, only yw5aj.github.io/standing-orders/lab/ , never look at or touch other tabs, close yours when done. No more than 10 workers at once in all.
+1. Snapshot your tree: `tools/lab_push.sh [dir]` prints a commit hash (its own throwaway branch; it does not touch branch or index). jsDelivr serves it at once.
+2. Matches: open https://yw5aj.github.io/standing-orders/lab/ in your own tab, then javascript: `await lab.start('HASH','--mode mix --n 40')` (same arguments as tools/balance.mjs), wait, `lab.out()` gives an array of lines, `lab.busy`, `lab.error`. 120 matches take 8 s. In one javascript call wait at most 25 s.
+3. The real game with real 3D: https://yw5aj.github.io/standing-orders/lab/?play=HASH&skirmish=man,slow,1&seed=5 (all parameters of the game work; no fake=render needed). Touch: dispatch PointerEvents from javascript, or drag with the computer tool.

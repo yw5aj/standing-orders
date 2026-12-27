@@ -119,7 +119,7 @@ export class Mind {
   // the landing place worth being at when it comes down. slow: cells per second of whoever would go
   race(from, speed, ahead = 5) {
     if (this.no.has('race') || this.P.quota === 0 || this.P.home) return null; let b = null, bv = 4;
-    for (const q of this.drops) { const d = dist(q, from), wait = (q.land - this.t) / TPS; if (wait > d / speed + ahead || !this.mayPull(q.mass, true)) continue; const k = 10 + q.mass * 2.4 - Math.max(0, d / speed - wait) * 0.8 - d * 0.35 - Math.max(0, this.foeAt(q, 9) - this.power * 0.7) * 0.05; if (k > bv) { bv = k; b = q; } }
+    for (const q of this.drops) { const d = dist(q, from), wait = (q.land - this.t) / TPS; if (wait > d / speed + ahead || !this.mayPull(q.mass, true)) continue; const k = 10 + q.mass * 2.4 - Math.max(0, d / speed - wait) * 0.8 - d * 0.35 - (this.rival ? Math.max(0, dist(q, this.home) - dist(q, this.rival) - 4) * 0.8 : 0) - Math.max(0, this.foeAt(q, 9) - this.power * 0.7) * 0.05; if (k > bv) { bv = k; b = q; } }
     return b;
   }
   // a landed star nobody should have: whoever stands at it throws it out of the field, and the door moves away

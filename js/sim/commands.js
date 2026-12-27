@@ -46,7 +46,8 @@ export function canDo(g, p, c) {
       if (c.type === 'fling' && !num(c.x, c.y)) return no('noTarget');
       if (!g.opt.winch) return no('off'); const w = starOf(g, c.star), k = pl.know, m = k.seen[c.star]; if (!w || !m || k.in[w.id]) return no('noTarget'); if (m.st === 'falling') return no('early');
       if ((m.by === p && m.on) || k.sent[w.id]) return no('busy'); if (lineCount(g, p) >= linesKnown(g, p)) return no('lines');
-      const cost = c.type === 'fling' || m.by === p || (w.roped && m.by < 0) || w.land ? 0 : WINCH.cost * w.mass; // what fell in by itself costs nothing but the squad if (pl.money < cost * 100) return no('money', { cost });
+      const cost = c.type === 'fling' || m.by === p || (w.roped && m.by < 0) || w.land ? 0 : WINCH.cost * w.mass; // what fell in by itself costs nothing but the squad
+      if (pl.money < cost * 100) return no('money', { cost });
       const id = guardFor(g, p, c), q = id && k.squads[id]; if (!q || q.unit === 'flagship') return no('noSquad'); if (dist(q.x, q.y, m.x, m.y) > reachOf(pl.faction)) return no('tooFar');
       return q.st === 'fly' ? no('busy') : { ok: true, cost, eta: etaTo(g, p, squadOf(g, id)), squad: id };
     }
