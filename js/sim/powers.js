@@ -9,7 +9,7 @@ import { giveOrder, uproot, homeOf, centre } from './squads.js';
 import { cutLine, covered } from './link.js';
 import { capOf, powerOf, slotsOf, destroy, earn } from './economy.js';
 
-const zone = (g, z) => { z.id = ++g.znSeq; g.zones.push(z); return z; };
+const zone = (g, z) => { z.id = 40000 * (z.p + 1) + (++g.players[z.p].znSeq); g.zones.push(z); return z; };
 export const cdOf = (g, sq) => {
   let cd = ABILITIES[UNITS[sq.unit].ability].cd;
   if (sq.unit === 'caller' && has(g, sq.p, 'deepVortex')) cd = idiv(cd * TECH.fx.deepVortex.cd, 100);
@@ -102,7 +102,7 @@ export function updateZones(g) {
     if (z.quiet && t === z.quiet) emit(g, 'strikeWarning', { x: z.x, y: z.y, r: z.r, at: z.t1, owner: z.p });
     if (t === z.t1) {
       const from = z.from ? squadOf(g, z.from) : null;
-      emit(g, z.kind === 'strike' ? 'strikeLand' : 'zoneLand', { kind: z.kind, x: z.x, y: z.y, r: z.r, owner: z.p }, z.kind === 'strike' ? undefined : { x: z.x, y: z.y, p: z.p });
+      if (z.kind !== 'strike') emit(g, 'zoneLand', { kind: z.kind, x: z.x, y: z.y, r: z.r, owner: z.p }, { x: z.x, y: z.y, p: z.p });
       if (z.kind === 'volley') { areaHurt(g, z.x, z.y, z.r, en, ABILITIES.volley.dmg, from); areaMiners(g, z.x, z.y, z.r, en, ABILITIES.volley.dmg); }
       if (z.kind === 'vortex') {
         const A = ABILITIES.vortex; let n = 0;
@@ -140,6 +140,8 @@ function strikeLand(g, z) {
     }
   }
   for (const st of g.structs) if (st.p >= 0 && st.hpMax && d2(st.x, st.y, z.x, z.y) <= z.r * z.r) { st.dmg += idiv(STRIKE.dmg * STRIKE.structPct, 100); if (st.miners > 0) st.mdmg += STRIKE.dmg; }
+  // the flash is seen from everywhere, the dead only by those with eyes there
+  for (const pl of g.players) emit(g, 'strikeLand', { kind: 'strike', x: z.x, y: z.y, r: z.r, owner: z.p, kills: pl.fog[cellAt(g, z.x, z.y)] === 2 ? dead : 0 }, pl.i);
   g.log.push({ tick: g.tick, type: 'strike', p: z.p, x: z.x, y: z.y, n: dead });
 }
 export function callStrike(g, p, x, y) {
@@ -172,6 +174,7 @@ export function unboard(g, tr, at) {
     u.x = u.nx = u.mx = x; u.y = u.ny = u.my = y; u.mv = 0; u.tk = 0; u.dmg = 0; u.stop = 0; u.cd = g.tick + 6;
   }
   centre(c); c.ax = q.x; c.ay = q.y; c.eng = false; c.conT = g.tick; c.rest = 0;
+  emit(g, 'unloaded', { squad: c.id, transport: tr.id, x: c.x, y: c.y, owner: c.p }, c.linked ? c.p : -1);
   emit(g, 'dropped', { squad: c.id, x: c.x, y: c.y, owner: c.p }, { x: c.x, y: c.y, p: c.p });
   if (c.landCast) { const k = c.landCast; c.landCast = null; if (c.cdA <= g.tick) doCast(g, c, k.x, k.y); }
 }

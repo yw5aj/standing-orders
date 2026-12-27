@@ -33,7 +33,7 @@ export const ownSquads = (g, p) => g.squads.filter((s) => s.p === p);
 export function emit(g, type, data, to) {
   let mask = 3;
   if (to === undefined) mask = 3;
-  else if (typeof to === 'number') mask = 1 << to;
+  else if (typeof to === 'number') mask = to < 0 ? 0 : 1 << to;
   else { // at a place: whoever has eyes there, plus an optional owner
     const c = cellAt(g, to.x, to.y);
     mask = (g.players[0].fog[c] === 2 ? 1 : 0) | (g.players[1].fog[c] === 2 ? 2 : 0);
@@ -83,7 +83,7 @@ export function spawnSquad(g, p, unit, level, x, y) {
   const c = snap(g._nav, kind, x, y); x = c.x; y = c.y;
   const sq = {
     id: 1000 * (p + 1) + (++pl.sSeq), p, unit, level, units: [], max: n, x, y,
-    linked: true, outT: 0, inT: 0, lostAt: 0, reportAt: 0, relinkAt: -MORALE.relinkEvery,
+    linked: true, cov: false, outT: 0, inT: 0, lostAt: 0, reportAt: 0, relinkAt: -MORALE.relinkEvery,
     stance: 'skirmish', order: null, ax: x, ay: y, focus: 0, manual: 0,
     morale: MORALE.max, routTo: 0, calm: 0, shake: 0, reason: '', why: [0, 0, 0, 0, 0],
     cdA: 0, cdLen: 1, brace: 0, rage: 0, surge: 0, frenzy: 0, burst: 0, fall: 0, hot: 0, regroup: 0, stunT: 0, dash: 0, dx: 0, dy: 0,
@@ -111,10 +111,10 @@ export function addMember(g, sq) {
   spawnUnit(g, sq, sq.x + o[0], sq.y + o[1], unitHp(sq.unit, sq.level));
 }
 
-// ---- structures
+// ---- structures. One row of numbers per side: gaps must not tell what the other one does.
 export function newStruct(g, kind, p, x, y, extra) {
   const hp = STRUCT[kind] ? STRUCT[kind].hp : 0;
-  const s = { id: ++g.stSeq, kind, p, x, y, hp, hpMax: hp, dmg: 0, hurt: -9999, conn: false, lr: 0, done: true, prog: 0, cd: 0, high: highAt(g, x, y), miners: 0, mhp: 0, mdmg: 0, minerAlarm: -9999, stop: 0, immune: 0, ruin: 0, away: false, over: 0, by: -1, fresh: true, temp: 0, ...extra };
+  const s = { id: g.tick === 0 ? ++g.stSeq : 10000 * (p + 1) + (++g.players[p].idSeq), kind, p, x, y, hp, hpMax: hp, dmg: 0, hurt: -9999, conn: false, lr: 0, done: true, prog: 0, cd: 0, high: highAt(g, x, y), miners: 0, mhp: 0, mdmg: 0, minerAlarm: -9999, stop: 0, immune: 0, ruin: 0, away: false, over: 0, by: -1, fresh: true, temp: 0, ...extra };
   g.structs.push(s); g.linkDirty = true;
   return s;
 }

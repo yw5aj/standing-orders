@@ -40,7 +40,7 @@ export function makeNav(map) {
     }
     return a;
   });
-  const nav = { w, h, n, cost, cover, area, cache: new Map(), free: [], buckets: Array.from({ length: 128 }, () => []), built: 0 };
+  const nav = { w, h, n, cost, cover, area, cache: new Map(), free: [], prof: null, buckets: Array.from({ length: 128 }, () => []), built: 0 };
   Object.defineProperty(map, '_nav', { value: nav });
   return nav;
 }
@@ -55,6 +55,7 @@ export function field(nav, kind, cell) {
     let k = LIMIT / 3;
     for (const [q, old] of nav.cache) { nav.free.push(old); nav.cache.delete(q); if (--k <= 0) break; }
   }
+  const P = nav.prof; if (P) P.start('path');
   f = nav.free.pop() || new Uint16Array(nav.n);
   f.fill(FAR); nav.built++;
   const { w, cost: all, buckets } = nav, cost = all[kind];
@@ -75,6 +76,7 @@ export function field(nav, kind, cell) {
     b.length = 0;
   }
   nav.cache.set(key, f);
+  if (P) P.stop('path');
   return f;
 }
 

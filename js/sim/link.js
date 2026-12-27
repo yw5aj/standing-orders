@@ -14,7 +14,7 @@ export function relink(g) {
   for (const pl of g.players) {
     const p = pl.i, before = g._snap || (g._snap = []); before.length = 0;
     const chord = pl.faction === 'chord';
-    if (chord) for (const sq of g.squads) if (sq.p === p && !sq.dead && sq.linked && covered(g, p, sq.x, sq.y)) before.push(sq);
+    if (chord) for (const sq of g.squads) if (sq.p === p && !sq.dead && sq.linked && sq.cov && !sq.sling) before.push(sq);
     let pct = 100;
     if (pl.faction === 'ebb') pct = isFlood(g) ? LINK.flood : has(g, p, 'longReach') ? TECH.fx.longReach.linkEbb : LINK.ebb;
     const nodes = [];
@@ -57,7 +57,7 @@ function relines(g, p, nodes) { // keep every node on the net, with one spare li
   const merge = (a, b) => { const x = group.get(a), y = group.get(b); if (x !== y) for (const [k, v] of group) if (v === y) group.set(k, x); };
   for (const l of mine) merge(l.a, l.b);
   const add = (a, b, fresh) => {
-    const l = { id: 5000 + (++g.lnSeq), p, a: a.id, b: b.id, x0: a.x, y0: a.y, x1: b.x, y1: b.y, down: fresh ? 0 : g.tick + LINE.repair, cut: 0, by: '' };
+    const l = { id: 5000 + 1000 * p + (++g.players[p].lnSeq), p, a: a.id, b: b.id, x0: a.x, y0: a.y, x1: b.x, y1: b.y, down: fresh ? 0 : g.tick + LINE.repair, cut: 0, by: '' };
     g.lines.push(l); mine.push(l); merge(a.id, b.id); if (!fresh) l.by = 'lost';
   };
   const linked = (a, b) => mine.some((l) => (l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id));
@@ -127,11 +127,12 @@ export function report(g, sq) {
 export function updateLink(g) {
   for (const sq of g.squads.slice()) {
     if (sq.dead) {
+      if (sq.cour && g.tick >= sq.cour.t1) { emit(g, 'courierLost', { squad: sq.id, x: sq.cour.x, y: sq.cour.y }, sq.p); sq.cour = null; }
       if (g.tick >= sq.notify) { emit(g, 'squadLost', { squad: sq.id, unit: sq.unit, x: sq.known.x, y: sq.known.y }, sq.p); queueRebuild(g, sq); removeSquad(g, sq); }
       continue;
     }
     if (!g.opt.link) { sq.linked = true; if (g.tick % 2 === 0) report(g, sq); courier(g, sq); continue; }
-    const inside = sq.sling ? true : covered(g, sq.p, sq.x, sq.y);
+    const inside = sq.sling ? true : covered(g, sq.p, sq.x, sq.y); sq.cov = inside;
     if (sq.linked) {
       sq.outT = inside ? 0 : sq.outT + 1;
       if (sq.outT >= LINK.lostAfter) {
@@ -220,6 +221,9 @@ export function updateFog(g) {
       for (const u of sq.units) { const c = cellAt(g, u.x, u.y); if (seen[c] === key) continue; seen[c] = key; stamp(g, f, u.x, u.y, r); }
     }
     if (pl.scout.state === 'out') stamp(g, f, pl.scout.x, pl.scout.y, SCOUT.sight);
+    for (const sq of g.squads) if (sq.p === p && !sq.linked && !sq.dead && !sq.inTr) for (const u of sq.units) if (f[cellAt(g, u.x, u.y)] === 2) { // other eyes on a lost squad
+      const k = sq.known; k.x = sq.x; k.y = sq.y; k.tick = g.tick; k.n = sq.units.length; k.hp = sumHp(sq); k.unc = 0; break;
+    }
     // what this side now remembers
     const mem = pl.mem;
     for (const e of g.squads) {
@@ -236,7 +240,7 @@ export function updateFog(g) {
     for (const s of g.structs) {
       if (s.p === p || f[cellAt(g, s.x, s.y)] !== 2) continue;
       if (s.kind === 'tech' && !ms[s.id] && s.p >= 0) emit(g, 'seenTech', { id: s.id, x: s.x, y: s.y }, p);
-      ms[s.id] = { kind: s.kind, p: s.p, x: s.x, y: s.y, hp: s.hp, hpMax: s.hpMax, done: s.done, prog: s.prog, miners: s.miners || 0, stop: s.stop || 0, ruin: s.ruin || 0, tick: g.tick, over: s.over || 0 };
+      ms[s.id] = { kind: s.kind, p: s.p, x: s.x, y: s.y, hp: s.hp, hpMax: s.hpMax, done: s.done, prog: s.prog, miners: s.miners || 0, stop: s.stop || 0, ruin: s.ruin || 0, tick: g.tick, over: s.over || 0, high: s.high };
     }
     for (const id in ms) { const m = ms[id]; if (m.tick < g.tick && f[cellAt(g, m.x, m.y)] === 2 && (!structOf(g, +id) || structOf(g, +id).p === p)) delete ms[id]; }
   }
