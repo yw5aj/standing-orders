@@ -5,7 +5,7 @@ import { HEAD, FHEAD, NOISE } from './glsl.js';
 
 const FS = 'in vec3 position; out vec2 vUv; void main(){ vUv = position.xy*0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const triGeo = () => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); return g; };
-export const NLENS = 6;
+export const NLENS = 8;
 
 export class Pipe {
   constructor(gl, shared, tier) {
@@ -23,7 +23,7 @@ void main(){ vec3 c = texture(tA, vUv).rgb + texture(tB, vUv).rgb*uBloom; vec2 v
     const lm = m(FHEAD + `uniform sampler2D tA; uniform vec4 uL[${NLENS}], uR[${NLENS}]; uniform vec3 uRC[${NLENS}]; uniform int uNL; uniform float uOn; in vec2 vUv; out vec4 o;
 void main(){ float asp = uRes.x/uRes.y, dark = 1.0; vec2 p = vec2(vUv.x*asp, vUv.y), q = p; vec3 add = vec3(0.0);
   // beta = theta - thetaE^2/theta: outside the ring the world is pushed away, inside it stands on its head
-  for(int i = 0; i < uNL; i++){ vec4 L = uL[i], K = uR[i]; vec2 d = p - L.xy; float r2 = dot(d,d), e2 = L.z*L.z; if(r2 > e2*81.0) continue; float r = sqrt(r2), px = 1.0/uRes.y, w = smoothstep(9.0, 3.5, r/L.z); dark *= mix(0.55, 1.0, smoothstep(0.55, 1.0, r/L.z)); q -= d*e2/max(r2, e2*0.02)*w;
+  for(int i = 0; i < uNL; i++){ vec4 L = uL[i], K = uR[i]; vec2 d = p - L.xy; float r2 = dot(d,d), e2 = L.z*L.z; if(r2 > e2*81.0) continue; float r = sqrt(r2), px = 1.0/uRes.y, w = smoothstep(9.0*K.z, 3.5*K.z, r/L.z); dark *= mix(0.55, 1.0, smoothstep(0.55, 1.0, r/L.z)); q -= d*e2/max(r2, e2*0.02)*w;
     // the ring itself: the lamp's light come round every side at once, thickest where the lamp stands, a second thin image across from it
     float an = atan(d.y, d.x) - K.x, ca = cos(an), t = r/L.z - 1.0; float to = pow(0.5 + 0.5*ca, 5.0), ag = pow(0.5 - 0.5*ca, 9.0); float th = 0.006 + 0.016*to + 0.55*px/L.z; float off = 0.035*to - 0.045*ag;
     float g = (t - off)/th, line = exp(-g*g), h2 = (t - off)/(0.05 + 0.10*to), halo = t > off ? exp(-h2) : exp(h2*2.2); float fine = exp(-pow((t + 0.115 - 0.02*to)/(0.004 + 0.55*px/L.z), 2.0))*0.16; float br = 0.10 + 1.9*to + 0.75*ag;
@@ -43,7 +43,7 @@ void main(){ float asp = uRes.x/uRes.y, dark = 1.0; vec2 p = vec2(vUv.x*asp, vUv
   free() { if (this.rt) { this.rt.dispose(); this.bk.dispose(); } for (const [a, b] of this.bl) { a.dispose(); b.dispose(); } this.bl = []; this.rt = null; }
   /** back: what lies behind and is bent; scene: everything else. lens: [{x, y (0..1, y up), e, s (picture heights), a, k, c}] */
   render(back, scene, cam, lens, look = {}) {
-    const gl = this.gl, sh = this.sh, L = this.lu, asp = sh.uRes.value.x / sh.uRes.value.y; gl.info.reset(); let n = 0; for (const l of lens || []) if (n < NLENS) { L.uL.value[n].set(l.x * asp, l.y, l.e, l.s || 0); L.uR.value[n].set(l.a || 0, l.k ?? 0, 0, 0); L.uRC.value[n++].set(...(l.c || [1, .4, .15])); } L.uNL.value = n; L.uOn.value = this.on ? 1 : 0; this.lensMesh.visible = this.on || n > 0;
+    const gl = this.gl, sh = this.sh, L = this.lu, asp = sh.uRes.value.x / sh.uRes.value.y; gl.info.reset(); let n = 0; for (const l of lens || []) if (n < NLENS) { L.uL.value[n].set(l.x * asp, l.y, l.e, l.s || 0); L.uR.value[n].set(l.a || 0, l.k ?? 0, l.win ?? 1, 0); L.uRC.value[n++].set(...(l.c || [1, .4, .15])); } L.uNL.value = n; L.uOn.value = this.on ? 1 : 0; this.lensMesh.visible = this.on || n > 0;
     if (!this.on) { sh.uTM.value = 1; const e = sh.uExpo.value; sh.uExpo.value = e * (look.fade ?? 1); gl.setRenderTarget(null); gl.render(back, cam); gl.autoClear = false; gl.render(scene, cam); gl.autoClear = true; sh.uExpo.value = e; return; }
     this.size(sh.uRes.value.x, sh.uRes.value.y); sh.uTM.value = 0; gl.setRenderTarget(this.bk); gl.render(back, cam); L.tA.value = this.bk.texture; gl.setRenderTarget(this.rt); gl.render(scene, cam);
     gl.autoClear = false; let src = this.rt; this.bl.forEach(([a], i) => { const d = this.down.uniforms; d.tA.value = src.texture; d.uT.value.set((i ? .75 : 1.6) / src.width, (i ? .75 : 1.6) / src.height); d.uFirst.value = i ? 0 : 1; this.pass(this.down, a); src = a; });

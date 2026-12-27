@@ -20,6 +20,10 @@ export const STAR = {
 };
 export const WINCH = { near: D(4), stand: D(2.2), cost: 10, now: 20, income: 25, cap: 15, lines: [0, 0, 12, 28], armour: 75, keep: S(10), back: 2, rate: { man: 100, slow: 115, fall: 130 }, reach: D(20), tug: 160 }; // income: hundredths per s and mass
 // lines: a third rope from 12 pulled mass on, a fourth from 28. armour: percent of damage a squad takes while it pulls, dug in at its star
+// Everything falls: all match long more dead stars come in from the rim. `first` = when the first one lands, `every` = from one to the next, `seen` = how long before
+// its landing it crosses the rim, for everybody to see. mass0 + grow x number; every second time two of half that mass, one on each side. pull: ticks per mass.
+// Half of its mass counts from the landing on, whoever has it; the other half when it is pulled in. crew: energy worth of squads that come with each mass.
+export const ARRIVE = { first: S(70), every: S(40), seen: S(30), mass0: 6, grow: 1, most: 16, pull: S(3), crew: 25, out: 2 };
 export const FLING = { time: S(12), cost: 10, speed: V(6), r: D(1.3), dmg: 55, grip: 12, coreR: D(2) };
 export const ECON = { start: 100, income: 400, cap: 500, queue: 5, reward: 200, yards: [0, 14, 30] }; // yards: a second and a third squad are built at the same time from this mass on
 export const CORE = {
@@ -54,13 +58,13 @@ export const ROSTER = {
   man: ['picket', 'frigate', 'lancer', 'tug'], slow: ['mote', 'bulk', 'spine', 'root'], fall: ['shard', 'stone', 'needle', 'anchor'],
 };
 export const START = { man: ['flagship', 'picket', 'frigate'], slow: ['mote', 'mote', 'spine', 'root'], fall: ['shard', 'stone', 'needle', 'anchor'] };
-export const START_AT = { man: D(3.4), slow: D(10), fall: D(3.4) }; // how far in front of the core they stand at the start: the Slow has let its body out before it let go
+export const START_AT = { man: D(3.4), slow: D(14), fall: D(3.4) }; // how far in front of the core they stand at the start: the Slow has let its body out before it let go
 export const ORDER = {
   chase: D(8), idle: D(6), body: D(3), stray: D(1), back: D(12), holdR: D(3), holdArmour: 80,
   pincer: S(6), pincerDmg: 125, pincerHurt: 125,
 };
 export const SCREEN = { time: S(6), cd: S(30), pct: 40 };
-export const LAMP = { r: D(14), time: S(60), cd: S(90), need: 2, range: D(2) };
+export const LAMP = { near: D(9), r: D(14), time: S(60), cd: S(90), need: 2, range: D(2) }; // near: whoever is this close to the red lamp in the middle is seen by everybody
 export const FLAG = { board: S(3), silent: S(3) };
 export const MIND = { link: D(12), root: D(20), cut: S(20), weak: S(8), back: S(5), backR: D(6), sync: 3, syncDmg: 130, strike: 27, strikeReach: D(3), strikeR: D(2.5), strikeCd: S(12), close: S(6), closeArmour: 60, slowR: D(4), slowPct: 65 }; // strike: tenths of a volley
 // feed: the Falling live on what drops: landing beside a dead star (or at home) gives back this many percent of full health, twice that at a heavy one; less after a short fall

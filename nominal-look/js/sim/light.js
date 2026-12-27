@@ -1,5 +1,5 @@
 // Light. What was seen (history), what is told (events), what is ordered (rings). All of it at LIGHT units per tick.
-import { LIGHT, UNITS, CORE, FLAG, D } from './data.js';
+import { LIGHT, UNITS, CORE, FLAG, LAMP, D } from './data.js';
 import { squadOf, starOf, emit, looks, near } from './core.js';
 import { idiv } from './fx.js';
 
@@ -29,14 +29,14 @@ export function record(g, t = g.tick) {
   for (const s of g.squads) {
     if (s.dead) { if (!s.gone) { s.gone = true; put(g, s.id, { t, x: s.x, y: s.y, dead: true, p: s.p, m: maskAt(g, s.x, s.y, s.p) }); } continue; }
     const fx = (s.screen > g.tick ? 1 : 0) | (s.close > g.tick ? 2 : 0) | (s.slow > g.tick || s.held > g.tick ? 4 : 0) | (s.pin > g.tick ? 8 : 0) | (s.think ? 16 : 0) | (lit(g, s) ? 32 : 0) | (s.sync > g.tick ? 64 : 0);
-    const c = Math.abs(s.x) < D(6) && Math.abs(s.y) < D(6) ? 7 : 0; // under the lamp everybody sees you
+    const c = s.x * s.x + s.y * s.y < LAMP.near * LAMP.near ? 7 : 0; // under the lamp everybody sees you
     put(g, s.id, { t, p: s.p, unit: s.unit, n: s.n, hp: s.hp, x: s.x, y: s.y, face: s.face, st: s.fly ? 'fly' : s.st, fx, fly: s.fly ? { vx: s.fly.vx, vy: s.fly.vy, t0: s.fly.t0, t1: s.fly.t1 } : null, m: maskAt(g, s.x, s.y, s.p) | (s.from !== undefined && s.p === 3 ? 0 : 0) | (s.lent !== undefined ? 1 << s.lent : 0) | c,
       ord: s.ord ? { type: s.ord.type, x: s.ord.x, y: s.ord.y, star: s.ord.star || 0 } : null, then: s.then, star: s.star, abAt: s.abAt, chargeAt: s.chargeAt, landAt: s.landAt, cutT: s.cutT });
   }
   for (const s of g.stars) {
     if (s.st === 'gone') { if (!s.told) { s.told = true; put(g, s.id, { t, x: s.x, y: s.y, st: 'gone', m: 7 }); } continue; }
     if (s.st === 'core') { if (!s.told) { s.told = true; put(g, s.id, { t, x: s.x, y: s.y, st: 'core', by: s.by, m: 7 }); } continue; }
-    s.told = false; put(g, s.id, { t, x: s.x, y: s.y, st: s.st, by: s.by, on: !!s.sq, prog: s.prog, vx: s.vx || 0, vy: s.vy || 0, m: s.st === 'fling' ? 7 : maskAt(g, s.x, s.y, s.by) });
+    s.told = false; put(g, s.id, { t, x: s.x, y: s.y, st: s.st, by: s.by, on: !!s.sq, prog: s.prog, vx: s.vx || 0, vy: s.vy || 0, tx: s.tx || 0, ty: s.ty || 0, m: s.st === 'fling' || s.st === 'falling' || t - s.land < 9 ? 7 : maskAt(g, s.x, s.y, s.by) });
   }
   for (const c of g.cores) put(g, c.id, { t, x: c.x, y: c.y, grip: c.grip, max: c.max, hooks: c.hooks.map((h) => ({ ...h })), out: c.out, leaveAt: g.players[c.p].leaveAt, m: 7 });
 }
@@ -51,7 +51,7 @@ const GHOST = 400;
 export function look(g) { // what each player has seen by now; only this writes his memory, view() only reads it
   for (const pl of g.players) {
     const eye = eyeOf(g, pl.i), k = pl.know, bit = 1 << pl.i;
-    for (const w of g.stars) { if (k.in[w.id]) continue; const s = seenAt(g, w.id, eye); if (s && s.m & bit && s.st !== 'gone') { const m = k.seen[w.id]; if (s.t < m.t) continue; m.t = s.t; m.x = s.x; m.y = s.y; m.st = s.st; m.by = s.by; m.on = !!s.on; m.prog = s.prog || 0; } }
+    for (const w of g.stars) { if (k.in[w.id]) continue; const s = seenAt(g, w.id, eye); if (s && s.m & bit && s.st !== 'gone') { const m = k.seen[w.id] || (k.seen[w.id] = { t: -1, prog: 0 }); if (s.t < m.t) continue; m.t = s.t; if (s.st === 'falling') { m.tx = s.tx; m.ty = s.ty; } m.x = s.x; m.y = s.y; m.st = s.st; m.by = s.by; m.on = !!s.on; m.prog = s.prog || 0; } }
     for (const s of g.squads) { const a = seenAt(g, s.id, eye); if (!a) continue; const vis = !!(a.m & bit), old = k.squads[s.id]; if (a.dead && vis) { delete k.squads[s.id]; continue; } if (vis) k.squads[s.id] = { ...a, vis: true }; else if (old) { old.vis = false; if (g.tick - old.t > GHOST) delete k.squads[s.id]; } }
     for (const id in k.sent) { const m = k.seen[id], q = k.sent[id]; if (!m || k.in[id] || (m.by === pl.i && m.on && m.t >= q.t) || (g.tick - q.t > 200 && !g.flights.some((f) => f.p === pl.i && f.cmd.star === +id) && !(k.squads[q.sq] && k.squads[q.sq].ord && k.squads[q.sq].ord.star === +id))) delete k.sent[id]; }
     pl.rings = pl.rings.filter((r) => { const s = k.squads[r.squad]; return s && !reached(g, r, s, r.t0); });
@@ -67,10 +67,11 @@ export function deliverEvents(g) {
 }
 function learn(g, p, e) { // what a player now knows for good, and what is paid when the news comes
   const pl = g.players[p], k = pl.know, off = (id) => { for (const L of k.stars) { const i = L.indexOf(id); if (i >= 0) L.splice(i, 1); } delete k.fling[id]; };
-  if (e.type === 'starIn') { off(e.star); k.log.push({ t: e.tick, dm: e.mass }); k.stars[e.owner].push(e.star); k.in[e.star] = 1; pl.fresh = true; if (e.owner === p) { pl.money += e.pay || 0; soon(g, pl, e.mass); } }
+  if (e.type === 'starIn') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); k.stars[e.owner].push(e.star); k.in[e.star] = 1; pl.fresh = true; if (e.owner === p) { pl.money += e.pay || 0; soon(g, pl, e.dm); } }
   if (e.type === 'flingStart') k.fling[e.star] = 1; if (e.type === 'flingStop') delete k.fling[e.star];
-  if (e.type === 'starOut') { off(e.star); k.log.push({ t: e.tick, dm: -e.mass }); k.in[e.star] = 1; pl.fresh = true; if (e.owner === p) soon(g, pl, -e.mass); }
-  if (e.type === 'starTorn') { off(e.star); k.log.push({ t: e.tick, dm: -e.mass }); delete k.in[e.star]; k.seen[e.star] = { t: e.tick, x: e.x, y: e.y, st: 'free', by: -1, on: false, prog: 0 }; pl.fresh = true; if (e.owner === p) soon(g, pl, -e.mass); }
+  if (e.type === 'starFell') { k.log.push({ t: e.tick, dm: e.dm }); k.fell[e.star] = 1; pl.fresh = true; }
+  if (e.type === 'starOut') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); k.in[e.star] = 1; pl.fresh = true; if (e.owner === p) soon(g, pl, e.dm); }
+  if (e.type === 'starTorn') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); delete k.in[e.star]; k.seen[e.star] = { t: e.tick, x: e.x, y: e.y, st: 'free', by: -1, on: false, prog: 0 }; pl.fresh = true; if (e.owner === p) soon(g, pl, e.dm); }
   if (e.type === 'coreOut') { k.log.push({ t: e.tick, dm: -e.mass }); k.out[e.owner] = 1; k.stars[e.owner] = []; pl.fresh = true; }
   if (e.type === 'reward' && e.to === p) pl.money += e.pay;
 }

@@ -20,13 +20,13 @@ export default {
   lever: { now: '＋{n} 现在', per: '＋{n}/秒', sooner: '门 约早 {t}', later: '门 约晚 {t}', any: '门 随时', less: '收入 －{n}/秒', pull: '拉进 {m}', release: '松手就拉', cost: '先付 {n}，要 {s} 秒，那队不能走', do: '拉进来', fling: '甩出 {m}', flingHow: '往外拖，甩出 {m}', none: '还没有拉进来的星', leave: '再按住：松手离开', stay: '再按住：不走了' },
   hud: {
     oneWay: '单程', asks: '还来得及问答', days: '{n} 天', times: '{n} 次', all: '全队', whole: '全身', close: '关闭', cancel: '算了', go: '去这里', attack: '打它', hook: '去挂索', retreat: '撤回旗舰', light: '令要走 {s} 秒', inRing: '圈住 {n} 队', secs: '{s} 秒后动', slingBack: '往后拉', lands: '{s} 秒后落地', together: '{n} 队同时到', ruler: '落点尺：几秒后落地',
-    screen: '张盾', ignite: '点灯', board: '移旗', igniteAim: '点一处，两颗小星在那里撞亮', pickFrigate: '先选一队护舰', pulling: '{f} 正在拉 {m}', left: '走了', gone: '甩掉了', fast: '四倍速', normal: '原速', hookOn: '索挂上了', torn: '一颗 {m} 被扯掉了', gripLow: '我方核心快撑不住了', cutOff: '断开的那块，开始自己想了', tookBack: '接回来了', outYou: '你被甩出去了', outFoe: '{f}被甩出去了', outLeft: '{f}松手走了',
+    screen: '张盾', ignite: '点灯', board: '移旗', igniteAim: '点一处，两颗小星在那里撞亮', pickFrigate: '先选一队护舰', pulling: '{f} 正在拉 {m}', left: '走了', gone: '甩掉了', hauling: '有颗星正被拖走 {m}', hauled: '拖走了一颗', fast: '四倍速', normal: '原速', hookOn: '索挂上了', torn: '一颗 {m} 被扯掉了', gripLow: '我方核心快撑不住了', cutOff: '断开的那块，开始自己想了', tookBack: '接回来了', outYou: '你被甩出去了', outFoe: '{f}被甩出去了', outLeft: '{f}松手走了',
     stale: '很久没去看过，也许已经不在', mineRope: '绳在你手里，那队别走开', old: '这是 {s} 秒前的样子', coreMine: '你的核心', coreOf: '{f} 的核心', grip: '握力 {a}/{b}', massOf: '已拉进 {m}', coreHold: '按住，再往外拖：甩掉一颗', coreHoldLeave: '按住：甩掉一颗，或松手离开', coreHook: '派队停在旁边，十秒挂上一根索',
   },
   tip: { all: '全队　下一道命令给所有人', whole: '全身　圈住所有人', screen: '张盾　六秒，挨打少六成', ignite: '点灯　撞掉两颗小星，照亮一片六十秒，也暴露自己', board: '移旗　搬到这队，命令从那里出发', act_go: '行进　一起去，路上照打', act_strike: '齐射　同一瞬间打同一处', act_close: '收拢　靠紧，更硬，不开火', act_hold: '原地　守住不动' },
   teach: {
     l0: '拉星，挂索', l1: '总数', l2: '看清，甩出', l3: '迟：画圈', l4: '垂：同时到',
-    order: '拖一队，去那边。', winch: '按住一颗星，拉进来。', buy: '买一队。', far: '远的，听见得晚。', then: '拖过去，停住，选一条。', hook: '三队，停到对方核心旁。', sum: '总数够了，门就关。', band: '亮带越窄，日子越准。', fling: '按住核心，往外拖。', circle: '从一队往外拉。', will: '再指一处。', small: '圈越小，动得越快。', throw: '往后拉，放手。', together: '同一处，再来一队。',
+    order: '拖一队，去那边。', winch: '按住一颗星，拉进来。', buy: '买一队。', far: '远的，听见得晚。', then: '拖过去，停住，选一条。', hook: '三队，停到对方核心旁。', sum: '总数够了，门就关。', band: '亮带越窄，日子越准。', fling: '按住核心，往外拖。', circle: '从一队往外拉。', will: '再指一处。', small: '圈越小，动得越快。', throw: '往后拉，放手。', together: '两队，扔到同一处。',
   },
   reason: { money: '钱不够', cap: '兵力到顶，多拉星才能多养兵', queue: '队列满了', notYours: '不是你的', noTarget: '那里没有目标', noSquad: '附近没有空着的队', thinking: '还在想上一个念头', tooFar: '太远', cooldown: '还没好', busy: '正忙着', lines: '两根绳都在用', early: '五分钟后才能松手', off: '这局不能用', dead: '已经没了', faction: '这一族不会', light: '要两颗已拉进来的小星', out: '你已经不在场上', paused: '暂停中', over: '已经结束', empty: '圈里没有人', ceasefire: '停火中', invalid: '不行', reload: '还没歇过来' },
   pause: { title: '已暂停', resume: '继续', restart: '重打', quit: '退出这局', quitAsk: '退出后这局不保存。', yes: '退出', no: '不退' },

@@ -1,8 +1,9 @@
 // What one player may legally know. Bots, HUD and renderer see the match only through this.
-import { UNITS, STAR, ECON, WINCH, LEAVE, CORE, DOOR, STALE, LIGHT, FIELD, SCREEN, MIND, THROW, D } from './data.js';
+import { ARRIVE, UNITS, STAR, ECON, WINCH, LEAVE, CORE, DOOR, STALE, LIGHT, FIELD, SCREEN, MIND, THROW, D } from './data.js';
 import { squadOf, starOf, near, radiusAt, carry, idiv, dist } from './core.js';
 import { eyeOf, seenAt, delay, etaTo, ownMass, massOfIds } from './light.js';
-import { FULL, rate, lineCount, linesKnown } from './stars.js';
+import { doorFrom } from './arrive.js';
+import { rate, lineCount, linesKnown } from './stars.js';
 import { linksOf } from './slow.js';
 import { usedBy } from './commands.js';
 import { missionView, ringsView } from './mission.js';
@@ -21,18 +22,19 @@ export function updateGuess(g, all) {
     let now = k.sum, a = now, b = now; for (const q of k.log) { now += q.dm; a = Math.min(a, now); b = Math.max(b, now); }
     let more = 0, less = 0, stale = 0; const eye = eyeOf(g, pl.i), done = new Set(); // stars that could have come in since the light that I have: as many as he has ropes
     for (const r of g.players) if (!k.out[r.i]) {
-      const L = []; for (const w of g.stars) { const m = k.seen[w.id]; if (k.in[w.id] || done.has(w.id) || (r.i === pl.i) !== (m.by === pl.i)) continue; if (m.prog + (t - m.t) * WINCH.tug >= w.max) L.push(w); }
-      const have = massOfIds(g, k.stars[r.i]), ropes = have >= 12 ? 4 : 3; L.sort((x, y) => y.mass - x.mass).slice(0, ropes).forEach((w) => { more += w.mass; done.add(w.id); });
+      const L = []; for (const w of g.stars) { const m = k.seen[w.id]; if (!m || k.in[w.id] || done.has(w.id) || (r.i === pl.i) !== (m.by === pl.i) || (w.land && w.land > t)) continue; if (m.prog + (t - Math.max(m.t, w.land)) * (WINCH.tug + (w.land ? 130 : 0)) >= w.max) L.push(w); }
+      const have = massOfIds(g, k.stars[r.i]), ropes = have >= 12 ? 4 : 3; L.sort((x, y) => y.mass - x.mass).slice(0, ropes).forEach((w) => { more += w.mass; if (w.land) less += idiv(w.mass, 2); done.add(w.id); });
     }
+    for (const w of g.stars) if (w.land && w.land <= t && k.seen[w.id] && !k.in[w.id] && !k.fell[w.id]) more += idiv(w.mass, 2); // it has landed by now, the light of it is on its way
     // and what could have been lost: a star being thrown out, one torn off by hooks, or everything
     for (const r of g.players) if (!k.out[r.i]) {
       const L = k.stars[r.i], M = (id) => starOf(g, id).mass; for (const id of L) if (k.fling[id]) less += M(id);
       const c = seenAt(g, g.cores[r.i].id, eye); if (!c) continue; const lag = t - c.t;
       if (c.hooks.length || c.leaveAt) { if (L.length) less += M(L[L.length - 1]) + (c.hooks.length > 1 && L.length > 1 ? M(L[L.length - 2]) : 0); if (c.grip <= lag * CORE.hookRate * CORE.hooks || (c.leaveAt && c.leaveAt <= t)) less = Math.max(less, L.reduce((a, id) => a + M(id), 0) + DOOR.core); }
     }
-    for (const w of g.stars) if (!k.in[w.id] && t - k.seen[w.id].t > STALE) stale++;
+    for (const w of g.stars) if (!k.in[w.id] && k.seen[w.id] && t - k.seen[w.id].t > STALE) stale++;
     const win = Math.min(t, DOOR.lag), lo = now - off - less, hi = now + off + more, pLo = k.lo + win * rate(g, 2 * (a - off - less)), pHi = k.hi + win * rate(g, 2 * (b + off + more)), mid = now + idiv(more, 4);
-    pl.guess = { mass: mid, lo, hi, a: t + Math.ceil((FULL - pHi) / rate(g, 2 * hi)), b: t + Math.ceil((FULL - pLo) / rate(g, 2 * lo)), at: t + Math.ceil((FULL - idiv(pLo + pHi, 2)) / rate(g, 2 * mid)), stale };
+    pl.guess = { mass: mid, lo, hi, a: t + doorFrom(g, pHi, hi, t), b: t + doorFrom(g, pLo, lo, t), at: t + doorFrom(g, idiv(pLo + pHi, 2), mid, t), stale };
   }
 }
 export const ghostOf = (g, m, t) => (g.still ? { x: m.x, y: m.y } : { x: carry(m.x, m.t + g.clock, t + g.clock), y: carry(m.y, m.t + g.clock, t + g.clock) });
@@ -53,8 +55,8 @@ export function view(g, p) {
       if (o >= 0) { const c = seenAt(g, g.cores[o].id, eye) || g.cores[o], q = ringPlace(k.stars[o].indexOf(w.id), t); stars.push({ ...base, x: c.x + q.x, y: c.y + q.y, slot: k.stars[o].indexOf(w.id), state: 'core', by: o, prog: w.max, age: 0, stale: false, visible: true }); } else if (a && a.st === 'fling') { stars.push({ ...base, x: a.x, y: a.y, state: 'fling', by: a.by, prog: 0, age: t - a.t, stale: false, visible: true }); flying.push({ id: w.id, owner: a.by, unit: 'star', n: 1, x: a.x, y: a.y, vx: a.vx * 16, vy: a.vy * 16, age: t - a.t }); }
       continue;
     }
-    const m = k.seen[w.id], live = t - m.t <= Math.ceil(dist(eye.x, eye.y, m.x, m.y) / LIGHT) + 12, pos = live ? m : ghostOf(g, m, t), won = m.st === 'winched';
-    stars.push({ ...base, x: pos.x, y: pos.y, state: won ? 'winched' : 'free', by: won ? m.by : -1, prog: m.prog, age: live ? t - m.t : 0, stale: t - m.t > STALE, visible: live, seen: m.t, sent: !!k.sent[w.id] });
+    const m = k.seen[w.id]; if (!m) continue; const live = t - m.t <= Math.ceil(dist(eye.x, eye.y, m.x, m.y) / LIGHT) + 12, pos = live ? m : ghostOf(g, m, t), won = m.st === 'winched', high = m.st === 'falling', L = w.land && high ? { land: w.land, tx: m.tx, ty: m.ty } : w.land ? { land: w.land } : null;
+    stars.push({ ...base, x: pos.x, y: pos.y, ...L, state: high ? 'falling' : won ? 'winched' : 'free', by: won ? m.by : -1, prog: m.prog, age: live ? t - m.t : 0, stale: t - m.t > STALE, visible: live, seen: m.t, sent: !!k.sent[w.id] });
   }
   for (const c of g.cores) { if (k.out[c.p]) continue; const a = seenAt(g, c.id, eye) || { t, x: c.x, y: c.y, grip: c.grip, max: c.max, hooks: c.hooks, leaveAt: 0 }; cores.push({ id: c.id, owner: c.p, x: a.x, y: a.y, grip: Math.max(1, idiv(a.grip, 20)), gripMax: idiv(a.max, 20), r: CORE.r, hooks: a.hooks.map((h) => ({ squad: h.squad, owner: h.owner, prog: h.prog, progMax: CORE.hookTime, on: h.on })), age: t - a.t, out: false, leaveAt: a.leaveAt || 0 }); }
   const lit = (z, t0) => near(z, eye, (t - t0) * LIGHT + 1), into = (z) => sight.some((e) => near(e, z, e.r)), zones = [];
@@ -104,6 +106,6 @@ export function shipsOf(s) {
   return out;
 }
 export function pullInfo(v, id) { // the two lines under the finger
-  const w = v.stars.find((q) => q.id === id); if (!w) return null; const left = v.sum ? Math.max(0, v.sum.at - v.tick) : 0, T = Math.round((STAR[w.kind].time * 100 - w.prog) / WINCH.rate[v.me.faction]);
-  return { cost: w.by === v.me.id || (w.roped && w.by < 0) ? 0 : WINCH.cost * w.mass, now: WINCH.now * w.mass, perSec: WINCH.income * w.mass / 100, cap: WINCH.cap * w.mass, ticks: T, sooner: v.sum && v.sum.etaLo > 0 ? Math.round(Math.max(0, left - T) * (1 - Math.sqrt(v.sum.mass / (v.sum.mass + w.mass)))) : 0 };
+  const w = v.stars.find((q) => q.id === id); if (!w) return null; const left = v.sum ? Math.max(0, v.sum.at - v.tick) : 0, dm = w.land ? w.mass / 2 : w.mass, T = Math.round((w.progMax - w.prog) / WINCH.rate[v.me.faction]);
+  return { cost: w.by === v.me.id || w.land || (w.roped && w.by < 0) ? 0 : WINCH.cost * w.mass, now: w.land ? 0 : WINCH.now * w.mass, crew: w.land ? Math.max(1, Math.round(w.mass * ARRIVE.crew / 100)) : 0, perSec: WINCH.income * w.mass / 100, cap: WINCH.cap * w.mass, ticks: T, sooner: v.sum && v.sum.etaLo > 0 ? Math.round(Math.max(0, left - T) * (1 - Math.sqrt(v.sum.mass / (v.sum.mass + dm)))) : 0 };
 }
