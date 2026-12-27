@@ -234,7 +234,7 @@ def cmd_match(file, tag='after', secs='600'):
         print('  states', r['states'], ' played', dict(sorted(n.items()))); print('  felt', len(r['felt']), r['felt'][:12]); print('\n'.join(pg.errors[:8]))
         by = {}
         for t, name, g, p in r['log']:
-            if name.split('.')[0] in ('death', 'squadLost', 'sling', 'core', 'star') or name == 'slow.cut': i = int(t * 10); by.setdefault(name, []).append(B[i:i + 7].max() - np.median(B[max(0, i - 25):max(1, i - 4)]))
+            if name.split('.')[0] in ('death', 'squadLost', 'sling', 'core', 'star') or name == 'slow.cut': i = min(int(t * 10), len(B) - 8); by.setdefault(name, []).append(B[i:i + 7].max() - np.median(B[max(0, i - 25):max(1, i - 4)]))
         print('  rise above the 2.5 s before, LU:', {k: (len(v), round(float(np.mean(v)), 1)) for k, v in by.items()})
 def live_report(fac):
     sr, x = load('live/' + fac); J = json.load(open(f'{OUT}/live_{fac}.json')); B = lu(blocks(x, sr)); m = np.abs(x).max()

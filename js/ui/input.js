@@ -14,7 +14,7 @@ export class Input {
   }
   dispose() { this.off.forEach(f => f()); this.off = []; }
   get s() { return this.app.session; }
-  buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch { /* not allowed */ } }
+  buzz(p) { if (this.app.buzz === false) return; try { navigator.vibrate && navigator.vibrate(p); } catch { /* not allowed */ } }
 
   // ---------------------------------------------------------------- what is under the finger
   /** Nearest thing on the ground within reach; f filters. */
@@ -34,7 +34,7 @@ export class Input {
       const st = this.app.size(), edge = p.x < 28 || p.x > st.w - 28 || p.y > st.h - 20;
       if (!edge && this.s.live && !(this.aim && this.aim.armed)) this.grab(P);
     }
-    if (kind === 'card') P.squad = Number(g.dataset.id); if (kind === 'all' && !this.s.live) return;
+    if (kind === 'card') { P.squad = Number(g.dataset.id); P.group = this.app.hud.groupOf(P.squad); } if (kind === 'all' && !this.s.live) return;
     this.ptrs.set(P.id, P); this.capture(e); g.classList.add('down'); if (kind === 'mini') this.miniTo(p);
   }
   /** Decide, once, what this finger holds. */
@@ -74,8 +74,8 @@ export class Input {
   /** Down the strip with one finger: everybody it passes comes along; leave the strip sideways and it is an order. */
   swipe(P) {
     const z = this.app.hud.stripRect(); if (!z || this.s.faction !== 'man') { P.out = true; return; } const inside = this.app.lefty ? P.p.x > z.x - 10 : P.p.x < z.x + z.w + 10;
-    if (inside) { const ids = this.app.hud.cardsBetween(P.p0.y, P.p.y, P.p0.x); if (ids.length > 1) { P.swept = ids; this.select(ids); } return; }
-    P.out = true; if (!P.swept && !this.sel.includes(P.squad)) this.select([P.squad]); if (!this.s.live) return; this.main = P; this.aim = { kind: 'order', lead: P.squad, pt: P.p }; this.app.hud.closeCard();
+    if (inside) { const ids = this.app.hud.cardsBetween(P.p0.y, P.p.y, P.p0.x); if (ids.length > P.group.length) { P.swept = ids; this.select(ids); } return; }
+    P.out = true; if (!P.swept && !P.group.some(id => this.sel.includes(id))) this.select(P.group); if (!this.s.live) return; this.main = P; this.aim = { kind: 'order', lead: this.sel.includes(P.squad) ? P.squad : this.sel[0], pt: P.p }; this.app.hud.closeCard();
   }
 
   up(e) {
@@ -95,8 +95,8 @@ export class Input {
   select(ids) { this.sel = ids; this.whole = false; this.app.hud.touch(); }
   tapSquad(id, now, card) {
     const s = this.s, q = s.squad(id); if (!q) return; const dbl = this.lastTap && this.lastTap.id === id && now - this.lastTap.at < 380; this.lastTap = { id, at: now }; this.app.sound('select');
-    if (dbl) { if (card) return this.app.jump(q); return this.select(s.mine().filter(o => o.unit === q.unit).map(o => o.id)); }
-    if (card && s.faction !== 'man') { this.select([id]); return this.app.jump(q); } this.select(this.sel.length === 1 && this.sel[0] === id ? [] : [id]);
+    if (dbl && !(card && this.app.hud.groupOf(id).length > 1)) { if (card) return this.app.jump(q); return this.select(s.mine().filter(o => o.unit === q.unit).map(o => o.id)); }
+    const G = card ? this.app.hud.groupOf(id) : [id], at = this.sel.length === 1 ? G.indexOf(this.sel[0]) : -1; if (card && s.faction !== 'man') { const n = G[(at + 1) % G.length]; this.select([n]); return this.app.jump(s.squad(n) || q); } if (G.length > 1) { const all = this.sel.length === G.length && G.every(x => this.sel.includes(x)); return this.select(all ? [G[0]] : at >= 0 && at < G.length - 1 ? [G[at + 1]] : at >= 0 ? [] : G); } /* all of a kind, then one after the other, then nobody */ this.select(this.sel.length === 1 && this.sel[0] === id ? [] : [id]);
   }
   tapAll() { if (this.s.faction === 'slow') return this.ringAll(); const ids = this.free().map(q => q.id); this.select(this.sel.length === ids.length ? [] : ids); this.whole = this.sel.length > 1; }
   tapMap(P, now) {
