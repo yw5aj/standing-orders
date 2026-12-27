@@ -17,7 +17,7 @@ export function createRenderer(canvas, { quality = 'auto' } = {}) {
   const ppc = () => H / ROWS * camera.zoom, dist = () => H / ppc() / 2 / TAN;
   function keep() { camera.zoom = clamp(camera.zoom || 1, camera.minZoom, camera.maxZoom); const d = Math.hypot(camera.x, camera.y), m = limit * C; if (d > m) { camera.x *= m / d; camera.y *= m / d; } }
   function place() { keep(); const d = dist(), c = st.cam; c.fov = FOV; c.aspect = W / H; c.near = Math.max(1, d * .35); c.far = d * 2.2 + 170; c.up.set(0, 1, 0); c.position.set(camera.x / C, SP * d, camera.y / C + Math.cos(PITCH) * d); c.rotation.set(-PITCH, 0, 0); st.camDone(); }
-  const _r = new T.Vector3();
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; const _r = new T.Vector3();
   function screenToWorld(sx, sy) { place(); const o = st.cam.position; _r.set(sx / W * 2 - 1, 1 - sy / H * 2, .5).unproject(st.cam).sub(o); const t = o.y / Math.max(1e-4, -_r.y); return { x: Math.round((o.x + _r.x * t) * C), y: Math.round((o.z + _r.z * t) * C) }; }
   /** Points far off or behind the camera come out on the correct side of the picture, never mirrored. */
   function toScreen(X, Y, Z) { _r.set(X, Y, Z).applyMatrix4(st.cam.matrixWorldInverse); const dep = -_r.z, near = dist() * .3, k = H / 2 / TAN / Math.max(dep, near), x = W / 2 + _r.x * k, y = dep < near ? H * 1.5 : H / 2 - _r.y * k; return { x, y, on: dep > 0, inside: dep > near && x >= 0 && y >= 0 && x <= W && y <= H }; }
@@ -36,7 +36,7 @@ export function createRenderer(canvas, { quality = 'auto' } = {}) {
   function setGame() { battle.reset(); args = null; }
   function frame(a = {}) {
     if (disposed || lost || !a.view) return; args = a; const dt = clamp(a.dt ?? 1 / 60, 0, .25); if (films) { films.dispose(); films = null; battle.reset(); } frames++; if (auto) pace(a.real ?? dt); if (a.camera && a.camera !== camera) { camera.x = a.camera.x; camera.y = a.camera.y; camera.zoom = a.camera.zoom ?? camera.zoom; }
-    limit = Math.max(12, a.view.field ? a.view.field.r / C + 2 : 48); st.begin(Math.max(0, (a.view.tick - 1 + (a.alpha ?? 1)) / 20)); place(); const w = battle.wide(a.view); if (w > 0) { const c = st.cam, d = dist(); wide(st, w, { p: c.position.toArray(), l: [camera.x / C, 0, camera.y / C], f: FOV }); battle.far = true; } else battle.far = false; battle.draw(a, dt); st.end({ vig: .55 }); badges.draw(gl, ratio, dt);
+    limit = Math.max(12, a.view.field ? a.view.field.r / C + 2 : 48); st.begin(Math.max(0, (a.view.tick - 1 + (a.alpha ?? 1)) / 20)); place(); const w = battle.wide(a.view); if (w > 0) { const c = st.cam, d = dist(); wide(st, w, { p: c.position.toArray(), l: [camera.x / C, 0, camera.y / C], f: FOV }); battle.far = true; } else battle.far = false; battle.draw({ ...a, calm: a.calm ?? still }, dt); const k = battle.kick; if (k[0] || k[1]) { const c = st.cam, q = dist() / 26 * .32; c.position.x += k[0] * q; c.position.z += k[1] * q; st.camDone(); } st.end({ vig: .55 }); badges.draw(gl, ratio, dt);
   }
 
   // ---------------------------------------------------------------- portraits: the same models in the same light

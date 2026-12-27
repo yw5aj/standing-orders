@@ -46,16 +46,16 @@ const u = (faction, cls, name, o) => ({ id: name, faction, cls, sight: D(cls ===
 export const UNITS = {
   picket: u('man', 'fast', 'picket', { cost: 80, n: 6, hp: 80, dmg: 6, cd: 18, range: D(3), speed: V(4), time: S(8) }),
   frigate: u('man', 'heavy', 'frigate', { cost: 120, n: 4, hp: 190, dmg: 14, cd: 24, range: D(4), speed: V(2.4), time: S(12) }),
-  lancer: u('man', 'far', 'lancer', { cost: 110, n: 4, hp: 105, dmg: 23, cd: 40, range: D(7), speed: V(2.8), time: S(11) }),
+  lancer: u('man', 'far', 'lancer', { cost: 110, n: 4, hp: 105, dmg: 23, cd: 40, range: D(5.5), speed: V(2.8), time: S(11) }),
   tug: u('man', 'special', 'tug', { cost: 90, n: 2, hp: 210, dmg: 6, cd: 24, range: D(3), speed: V(3.2), time: S(9) }),
   flagship: u('man', 'flag', 'flagship', { cost: 150, n: 1, hp: 800, dmg: 36, cd: 24, range: D(5), speed: V(3), time: S(16) }),
   mote: u('slow', 'fast', 'mote', { cost: 85, n: 8, hp: 66, dmg: 5, cd: 20, range: D(3), speed: V(3.4), time: S(8) }),
   bulk: u('slow', 'heavy', 'bulk', { cost: 130, n: 2, hp: 430, dmg: 34, cd: 28, range: D(3.5), speed: V(2.1), time: S(13) }),
-  spine: u('slow', 'far', 'spine', { cost: 110, n: 3, hp: 145, dmg: 34, cd: 44, range: D(7), speed: V(2.4), time: S(11) }),
+  spine: u('slow', 'far', 'spine', { cost: 110, n: 3, hp: 145, dmg: 34, cd: 44, range: D(5.5), speed: V(2.4), time: S(11) }),
   root: u('slow', 'special', 'root', { cost: 100, n: 1, hp: 560, dmg: 14, cd: 24, range: D(4), speed: V(2.4), time: S(10) }),
   shard: u('fall', 'fast', 'shard', { cost: 85, n: 7, hp: 68, dmg: 6, cd: 21, range: D(3), speed: V(1), time: S(8), blast: 133 }),
   stone: u('fall', 'heavy', 'stone', { cost: 130, n: 3, hp: 260, dmg: 18, cd: 25, range: D(3.5), speed: V(1), time: S(13), blast: 168 }),
-  needle: u('fall', 'far', 'needle', { cost: 110, n: 3, hp: 135, dmg: 30, cd: 40, range: D(7), speed: V(1), time: S(11), blast: 150 }),
+  needle: u('fall', 'far', 'needle', { cost: 110, n: 3, hp: 135, dmg: 30, cd: 40, range: D(5.5), speed: V(1), time: S(11), blast: 150 }),
   anchor: u('fall', 'special', 'anchor', { cost: 100, n: 1, hp: 480, dmg: 12, cd: 24, range: D(4), speed: V(1), time: S(10), blast: 84 }),
 };
 export const ROSTER = {

@@ -2,7 +2,7 @@
 import { book, P, U, at, sec, flag, done, all, any, not, dead, mend, choose, timer } from './kit.js';
 const { triggers, say, T, talk, nag, story, key } = book('m8');
 const OWN = 7, CREW = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7']; // every star thrown out takes a squad with it: there is nothing left to keep it on. The last two stay: whoever throws as fast as he is asked to must still be able to hold a minute
-const down = (n) => (q) => flag('sum', q.flags.sum - n);
+const down = (n) => (q) => (q.flags.under ? [] : flag('sum', q.flags.sum - n)); // once it is down it stays at the number Ruta says, and the card after it
 const raid = (p, unit, x, y, n) => at(p, unit, x, y, { ...(n ? { n } : {}), ai: { mode: 'core', p: 0 } });
 
 talk('start', { at: sec(1) }, [[0, 'ruta', 'plan'], [0.4, 'feng', 'house'], [0.3, 'marit', 'say'], [0.3, '', 'tFling', { vars: { point: 'pulled' } }]]);
@@ -18,7 +18,7 @@ const theirs = [[30, 'largo', 'i', 3, 34, -14], [52, 'plumb', 'we', 3, 34, 16], 
 theirs.forEach(([s, who, k, n, x, y], i) => triggers.push({ id: 'th' + i, if: { at: sec(s) }, do: [down(n), ...(who ? [say(who, k, { ...P(x, y), look: true })] : [])] }));
 T('three', all({ flag: 'rest_free' }, { at: sec(100) }), [down(3), say('rest', 'three')]);
 talk('was', { since: ['three', sec(12)] }, [[0, 'largo', 'was', { ...P(34, -14) }], [0.8, 'rest', 'metoo']]);
-[[994, 'n994'], [988, 'n988'], [982, 'n982'], [976, 'n976']].forEach(([n, k]) => T(k, (q) => q.flags.sum <= n, [say('ruta', k)]));
+[[994, 'n994'], [988, 'n988'], [982, 'n982'], [976, 'n976']].forEach(([n, k]) => T(k, (q) => q.flags.sum <= n, [(q) => (q.flags.sum === n ? say('ruta', k) : [])]));
 talk('post', { at: sec(66) }, [[0, 'ding', 'post'], [3, 'marit', 'leave']]);
 T('n973', all({ flag: 'sum', is: 973 }, done('his.')), [say('ruta', 'n973')]);
 // the last one that has to go is the one he had put by for himself
@@ -28,14 +28,15 @@ talk('ship', all({ flag: 'ship' }, { at: sec(92) }), [[0, { spawn: [at(0, 'tug',
 // they come and try, more boldly the emptier we get
 [[40, [raid(1, 'mote', 30, -12, 5)]], [70, [raid(2, 'shard', -8, 13)]], [104, [raid(1, 'mote', 30, -12), raid(1, 'bulk', 32, -10, 1)]], [140, [raid(2, 'needle', -10, -12), raid(1, 'mote', 30, 12)]], [180, [raid(1, 'spine', 30, 12), raid(1, 'mote', 32, 10)]], [225, [raid(1, 'bulk', 30, -12), raid(1, 'mote', 32, -10), raid(2, 'shard', -9, 12)]], [275, [raid(1, 'mote', 30, 0), raid(1, 'mote', 31, 3), raid(1, 'spine', 33, 1)]]]
   .forEach(([s, spawn], i) => triggers.push({ id: 'raid' + i, if: all({ at: sec(s) }, not(done('minute'))), do: { spawn } }));
-T('under', (q) => q.flags.sum < 970, [say('ruta', 'n969'), { goal: 'sum' }, flag('under'), timer('minute', 60, key('timer'))]);
-[[8, [raid(1, 'mote', 24, -14), raid(1, 'bulk', 26, -12, 1)]], [26, [raid(2, 'shard', -10, 12), raid(1, 'mote', 24, 12)]], [42, [raid(1, 'spine', 22, 0, 2), raid(1, 'mote', 24, 3)]]].forEach(([s, spawn], i) => triggers.push({ id: 'late' + i, if: { since: ['under', sec(s)] }, do: { spawn } }));
+T('kept', done('mine'), [say('ruta', 'kept')], { delay: sec(0.6) });
+T('under', (q) => q.flags.sum < 970, [flag('sum', 969), { deny: ['fling'] }, say('ruta', 'n969'), { goal: 'sum' }, flag('under'), timer('minute', 60, key('timer'))]);
+[[8, [raid(1, 'mote', 24, -14), raid(1, 'bulk', 26, -12, 1)]], [20, [raid(2, 'shard', -10, 12), raid(1, 'mote', 20, 12)]], [32, [raid(1, 'mote', 18, -10, 5), raid(2, 'needle', -12, -10, 2)]], [43, [raid(1, 'spine', 16, 0, 2), raid(1, 'mote', 18, 3)]]].forEach(([s, spawn], i) => triggers.push({ id: 'late' + i, if: { since: ['under', sec(s)] }, do: { spawn } }));
 T('minute', all(done('under'), { timer: 'minute' }), [{ timerOff: 'minute' }, { goal: 'minute' }, flag('bigWon'), { win: 0, why: 'under' }]);
 triggers.push({ id: 'pay', if: { at: sec(1) }, repeat: sec(1), do: { money: [0, 6] } }, mend(3));
 
 export default {
-  id: 'm8', teach: true, hud: ['then', 'numbers', 'res', 'bigsum'], hide: ['winch', 'buy'], keepFlags: ['telegram'],
-  map: { id: 'm8', seats: 3, cores: [P(-26, 0), P(36, -14), P(36, 16)], stars: [...Array.from({ length: OWN }, (_, i) => [-30 + i, 10]), [2, -8], [4, 9], [14, 0]].map(([x, y]) => ({ kind: 'neutron', ...P(x, y), home: -1 })) },
+  id: 'm8', teach: true, noTips: true, hud: ['then', 'numbers', 'bigsum'], hide: ['winch', 'buy', 'res'], keepFlags: ['telegram'],
+  map: { id: 'm8', seats: 3, cores: [P(-26, 0), P(36, -14), P(36, 16)], stars: [...Array.from({ length: OWN }, (_, i) => [-30 + i, 10]), [2, -8], [4, 9], [14, 0]].map(([x, y]) => ({ kind: 'neutron', mass: 3, ...P(x, y), home: -1 })) },
   players: [{ faction: 'man', controller: 'human', team: 0 }, { faction: 'slow', controller: 'bot', team: 1, passive: true }, { faction: 'fall', controller: 'bot', team: 1, passive: true }],
   options: { door: false, winch: false, buy: false, leave: false, thin: false, cut: false },
   start: {
