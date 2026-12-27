@@ -5,6 +5,7 @@ import { h, icon } from './dom.js';
 import { settings, progress, saveProgress } from './settings.js';
 import { s, pencilPath, pencilWidth, linePath, graphite, rnd, live, desk, pen, meter, tally, road, still, dwarfs } from './campaign_art.js';
 import { seen, after } from './awake.js';
+import { mmss } from './geom.js';
 register({
   zh: { cm: { day: '第 {d} 天', way: '单程 {n} 天', sent: '第 {d} 天写', road: '路上 {n} 天', got: '第 {d} 天到', outpost: '外岗', table: '时刻表', lamp: '四十瓦' } },
   en: { cm: { day: 'Day {d}', way: 'One way: {n} days', sent: 'Written day {d}', road: '{n} days on the road', got: 'In on day {d}', outpost: 'Outpost', table: 'Timetable', lamp: 'Forty Watts' } },
@@ -55,9 +56,9 @@ export function table({ text }) {
 const timetable = (p, small) => h('div.cm-say.tt', null, h('div.cm-tt', null, h('b', { text: t('cm.table') }), h('div', null, h('i', { text: '0' }), h('span', { text: t('story.m1.title') })), h('div', null, h('i', { text: '3750' }), h('span', { text: t('cm.lamp') })), h('small', { text: small })), p);
 // ---------------------------------------------------------------- Ruta's ledger
 /** page: 'm3'..'m9'. only: just that day's line, as in the hour it was signed. Returns {el, sign(done)}. */
-export function ledger(page, { edge, only, press } = {}) {
+export function ledger(page, { edge, only, press, bare } = {}) {
   const P = PAGES.indexOf(page), W = 640, HD = 58, RH = [], rows = only ? [page] : PAGES.slice(0, P + 1), N = PAGES.length; let y = HD; for (let i = 0; i < N; i++) { const k = only ? i === 0 : i === P; RH.push([y, k ? 41 : 26]); y += k ? 41 : 26; }
-  const end = y, last = page === 'm9', H = end + (last ? 1 : 46), foot = has('story.ledger.foot.' + page) ? t('story.ledger.foot.' + page) : '', pr = [], pc = [], head = arr('story.ledger.head');
+  const end = y, last = page === 'm9', H = end + (last ? 1 : 46), foot = !bare && has('story.ledger.foot.' + page) ? t('story.ledger.foot.' + page) : '', pr = [], pc = [], head = arr('story.ledger.head');
   const T = (x, yy, c, text, a) => s('text', { x, y: yy, class: c, 'text-anchor': a }, text); // printed: lines and words
   pr.push(T(14, 24, 'who', has('story.who.ruta') ? t('story.who.ruta') : ''), T(420, 24, 'who', t('story.signed').replace(/　/g, ' '), 'end')); pr.push(s('path', { class: 'dot', d: 'M430 27H626' }));
   head.forEach((q, i) => { const m = zh() ? null : /^(.*?) (\(.*\))$/.exec(q), cx = (X[i] + X[i + 1]) / 2; pr.push(m ? s('text', { x: cx, y: 50, class: 'th', 'text-anchor': 'middle' }, m[1], s('tspan', { class: 'un' }, ' ' + m[2])) : T(cx, 50, 'th', q, 'middle')); });
@@ -120,10 +121,10 @@ export function record(S, { upTo, fresh, onNone } = {}) {
 /** The end of a mission: what happened in one line, the next line of the table, on. */
 export function epilogue(S, R) {
   const a = S.app, m = R.mission, no = a.missionNo(m), next = R.won ? a.nextMission(m) : null, own = R.won && (m.wonKey || []).find(w => [w.if].flat().every(f => (R.flags || {})[f])), line = (own && t(own.key)) || (!R.won && R.reason && a.mText(m, 'lost_' + R.reason, true)) || a.mText(m, R.won ? 'won' : 'lost', true) || a.mText(m, 'title');
-  return h('div.scr.cam.cm-epi', null, h('div.l', null, h('h1', { text: line }), h('div.btns', null, next ? S.b('go', t('result.goOn'), () => a.startMission(next)) : !R.won ? S.b('go', t('result.again'), () => a.restart()) : null, S.b('sec', t('result.title'), () => a.toTitle()))), R.won ? record(S, { upTo: no, fresh: true }).el : null);
+  return h('div.scr.cam.cm-epi', null, h('div.l', null, h('h1', { text: line }), h('div.btns', null, next ? S.b('go', t('result.goOn'), () => a.startMission(next)) : !R.won && R.redo ? S.b('go', t('result.againFrom', { t: mmss(R.redo.tick / 20) }), () => a.start(R.redo.cfg, R.redo)) : null, R.won ? null : S.b(R.redo ? 'sec' : 'go', t(R.redo ? 'result.fromStart' : 'result.again'), () => a.restart()), S.b('sec', t('result.title'), () => a.toTitle()))), R.won ? record(S, { upTo: no, fresh: true }).el : null);
 }
 /** The page signed long ago, laid over what is there. No word, no sound; a tap puts it away. */
-function signedPage(root) { if (root.querySelector('.cm-over')) return; const o = h('div.cm-over', { on: { click: e => { e.stopPropagation(); o.classList.add('off'); setTimeout(() => o.remove(), 260); } } }, ledger('m3', { only: true }).el); o.querySelector('.cm-sheet').dataset.lock = 1; root.append(o); }
+function signedPage(root) { if (root.querySelector('.cm-over')) return; const o = h('div.cm-over', { on: { click: e => { e.stopPropagation(); o.classList.add('off'); setTimeout(() => o.remove(), 260); } } }, ledger('m3', { only: true, bare: true }).el); o.querySelector('.cm-sheet').dataset.lock = 1; root.append(o); }
 /** After the campaign, from the list of missions. */
 export function recordScreen(S, { then }) { const root = h('div.scr.cam.cm-out', { on: { click: () => then() } }, h('div.cm-mid', null, record(S, { upTo: 9, onNone: () => signedPage(root) }).el)); return root; }
 
@@ -155,7 +156,7 @@ export function ending(S, { then }) {
       } else if (x.choice) {
         await wait(1.5); if (!on) return; const f = h('canvas.cm-film'), D = { born: seen(), gap: 0 }, w = h('div.cm-last'); box.replaceChildren(f, w); films = dwarfs(f, D); await wait(2.4, false); const o = await new Promise(r => { w.append(h('p', { text: t(x.key) }), h('div.cm-opts', null, x.options.map(q => h('button.cm-slipb', { type: 'button', on: { click: e => { e.stopPropagation(); r(q); } } }, h('span', { text: t(q.key) }))))); }); if (!on) return;
         for (const q of x.options) delete F[q.id]; F[x.choice] = o.id; F[o.id] = 1; saveProgress(); w.classList.add('off'); a.sound('confirm'); D.how = o.film; D.at = seen(); if (o.film === 'lamp') { await wait(2.6, false); call(S, 'cue', 'lamp'); await wait(6, false); if (!on) return; box.append(h('p.cm-cap', { text: t(o.then) })); await wait(22.5); } else { call(S, 'cue', 'dark'); await wait(9, false); if (!on) return; a.sound('close'); const [d, place, ok] = t(o.then).split(/[。.]\s*/); box.replaceChildren(report({ day: num(d), place, big: ok, by: t('story.who.luo') }, { quiet: true })); await wait(12); }
-      } else if (x.end) { await wait(1.6); if (!on) return; call(S, 'cue', 'dark'); const Q = readLetter(t(x.end)), lid = h('div.cm-case', null, h('p', { text: Q.body }), h('div.cm-ins', null, instruments(Q)), h('u')); box.replaceChildren(lid); await wait(8); if (!on) return; lid.classList.add('shut'); await wait(4); }
+      } else if (x.end) { await wait(1.6); if (!on) return; call(S, 'cue', 'dark'); const Q = readLetter(t(x.end)), lid = h('div.cm-case', null, h('p', { text: Q.body }), h('div.cm-ins', null, instruments(Q)), h('u')); box.replaceChildren(lid); await wait(8); if (!on) return; lid.classList.add('shut'); await wait(1); /* the lid is down: out, no empty plate */ }
     }
     if (!on) return; root.classList.add('fade'); await wait(1.6, false); if (!on) return; F.lampOut = 1; saveProgress(); /* only here: seen to the end */ then();
   })(); return root;

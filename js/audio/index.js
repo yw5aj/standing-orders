@@ -53,7 +53,7 @@ const RULE = {
 const SIZE = { heavy: 3 / 4, far: 1, special: 1, fast: 4 / 3 };
 const UI = { retreat: 'back', cancel: 'close', cast: 'tap', strike: 'tap', tide: 'confirm', buy: 'confirm' };
 // What the hand feels: [wait, on, off, on ...] in ms, on the beats of the sound. Own losses, and the blows nobody could miss.
-const BUZZ = { death: [0, 28], 'death.heavy': [60, 55, 95, 45], squadLost: [60, 90, 40, 80], 'sling.land': [0, 45], 'sling.two': [60, 50, 40, 90], 'sling.many': [80, 45, 25, 50, 30, 260], 'slow.cut': [0, 25, 45, 25, 35, 25, 85, 120], 'star.torn': [70, 110, 80, 220], 'core.stand': [80, 300], 'core.out': [80, 260, 80, 340, 140, 500], 'grip.low': [0, 60, 80, 60] };
+const BUZZ = { death: [0, 28], 'death.heavy': [60, 55, 95, 45], squadLost: [60, 90, 40, 80], 'sling.land': [0, 45], 'star.hit': [0, 70], 'sling.two': [60, 50, 40, 90], 'sling.many': [80, 45, 25, 50, 30, 260], 'slow.cut': [0, 25, 45, 25, 35, 25, 85, 120], 'star.torn': [70, 110, 80, 220], 'core.stand': [80, 300], 'core.out': [80, 260, 80, 340, 140, 500], 'grip.low': [0, 60, 80, 60] };
 const RARE = ['core.out', 'core.stand', 'star.torn', 'star.fell', 'slow.cut']; // five of each exist, one at a time is in memory: the next is made when one has been used
 const HEAVY = new Set(['frigate', 'bulk', 'stone', 'flagship']);
 /** the effect behind a name the interface uses; null if there is none */
@@ -112,7 +112,7 @@ export function createAudio(opts = {}) {
       make(p.key).catch(e => { console.warn('[so] audio render', p.key, e); return null; }).then(b => { busy--; if (pending.get(p.key) === p) { pending.delete(p.key); if (b && !dead) bank.set(p.key, b); } p.done(b); pump(); });
     }
   }
-  const load = (names, pr) => Promise.all(names.map(n => want('s/' + n, pr + (starts(n, LATE) ? 8 : 0))));
+  const load = (names, pr) => Promise.all(names.map(n => want('s/' + n, pr + (starts(n, LATE) ? 8 : 0) + (/~[2-9]$/.test(n) ? 9 : 0))));
   const drop = keep => { for (const k of bank.keys()) if (k[0] !== 's' && !keep(k)) bank.delete(k); for (let i = queue.length - 1; i >= 0; i--) { const q = queue[i]; if (q.key[0] !== 's' && !keep(q.key)) { queue.splice(i, 1); pending.delete(q.key); q.done(null); } } };
   const STEM_ORDER = ['piece', 'bed', 'theme', 'tension', 'battle', 'lead', 'fury', 'kettle', 'theme2'], keyOf = (set, n) => (n.includes('/') ? 'm/' + n : `m/${set}/${n}`);
   const stemsOf = set => { const n = Object.keys(SETS[set].stems).sort((a, b) => STEM_ORDER.indexOf(a) - STEM_ORDER.indexOf(b)); return mission === 'm9' && set !== 'title' ? [...n.filter(x => x !== 'kettle' && x !== 'theme2'), ...LAST] : n; };
@@ -151,11 +151,11 @@ export function createAudio(opts = {}) {
   /** The music steps back by d dB. With `dark` seconds it first goes away altogether, and so does every small sound: the breath before the blow. */
   function dip(d, hold, rel = 0.45, attack = 0.02, dark = 0) {
     const t = now(); if (t < dipUntil && d > dipDepth) return;
-    dipDepth = d; dipUntil = t + hold; const p = G.dip.gain; if (dark) { glide(p, db(-40), t, 0.011); p.setTargetAtTime(db(d), t + dark, 0.012); const q = G.small.gain; glide(q, db(-40), t, 0.011); q.setTargetAtTime(db(-8), t + dark, 0.012); q.setTargetAtTime(1, t + dark + hold * 0.4, 0.25); } else glide(p, db(d), t, attack);
+    dipDepth = d; dipUntil = t + hold; const p = G.dip.gain; if (dark) { glide(p, db(-40), t, 0.011); p.setTargetAtTime(db(d), t + dark, 0.012); const q = G.small.gain; glide(q, db(-40), t, 0.011); q.setTargetAtTime(db(-8), t + dark, 0.012); q.setTargetAtTime(1, t + dark + hold * 0.4, 0.25); } else { glide(p, db(d), t, attack); if (d < -1.5) { const q = G.small.gain; glide(q, db(-5), t, 0.01); q.setTargetAtTime(1, t + 0.12, 0.15); } }
     p.setTargetAtTime(1, t + dark + hold, rel);
   }
   let shake = opts.haptics !== false, shaken = 0, shakenBy = 0;
-  function buzz(name) { const b = BUZZ[name], size = rule(name).boom ?? 5; if (!b || !shake || suspended || want_ !== 'match') return; const t = now(); if (t < shaken && size <= shakenBy) return; shakenBy = size; shaken = t + b.reduce((x, y) => x + y, 0) / 1000 + 0.12; try { (opts.vibrate ?? (p => globalThis.navigator?.vibrate?.(p)))(b[0] ? [0, ...b] : b.slice(1)); } catch (e) { /* not allowed */ } }
+  function buzz(name) { const b = BUZZ[name], size = rule(name).boom ?? 5; if (!b || !shake || suspended || want_ !== 'match') return; const t = now(); if (t < shaken && size <= shakenBy) return; shakenBy = size; shaken = t + b.reduce((x, y) => x + y, 0) / 1000 + (size < 4 ? 0.6 : 0.12); try { (opts.vibrate ?? (p => globalThis.navigator?.vibrate?.(p)))(b[0] ? [0, ...b] : b.slice(1)); } catch (e) { /* not allowed */ } }
   function muffle(f, hold, rel) { const t = now(), p = G.lp.frequency; p.cancelScheduledValues(t); p.setTargetAtTime(f, t, 0.03); p.setTargetAtTime(slow ? 1100 : 9500, t + hold, rel); }
 
   // ------------------------------------------------------------ effects
@@ -177,7 +177,7 @@ export function createAudio(opts = {}) {
       if (over > 0.05 && !floor) cut = 7000 / (1 + over * 6);
     }
     if (theirs) { g *= db(-5); cut = Math.min(cut || 9e9, 3800); } // it happened to somebody else's hull
-    if (r.max && r.pr < 4) { const h = heat.get(fam) || { t, n: 0 }; h.n = h.n * Math.exp(-(t - h.t) / 0.6) + 1; h.t = t; heat.set(fam, h); g *= 1 / (1 + 0.09 * h.n); } // a big fight gets denser, not louder
+    if (r.max && r.pr < 4) { const h = heat.get(fam) || { t, n: 0 }; h.n = h.n * Math.exp(-(t - h.t) / 0.6) + 1; h.t = t; heat.set(fam, h); g *= 1 / (1 + 0.15 * h.n); } // a big fight gets denser, not louder
     const same = voices.filter(v => v.fam === fam); if (r.max && same.length >= r.max) { if (r.pr < 4 && same[0].gain > g * 1.6) return false; stopVoice(same[0]); }
     if (r.boom) { // the biggest wins
       const loud = voices.filter(v => v.boom && t - v.t0 < 0.12 + 0.09 * v.boom); if (loud.some(v => v.boom > r.boom + 1)) g *= 0.4;
@@ -186,7 +186,7 @@ export function createAudio(opts = {}) {
     const lift = r.boom || fam === 'shot' ? 1 : mood.state === 'battle' ? db(3) : mood.state === 'fury' ? db(5) : 1; // one raises one's voice when it is loud
     const live = voices.filter(v => v.end > t);
     if (live.length >= MAX_VOICES) { const v = live.reduce((a, b) => b.pr < a.pr || (b.pr === a.pr && b.end < a.end) ? b : a); if (v.pr > r.pr) return false; stopVoice(v); }
-    let id = list[turn++ % list.length], b = bank.get('s/' + id); if (!b) { const k = list.find(n => bank.has('s/' + n)); if (k) b = bank.get('s/' + (id = k)); }
+    let id = list[turn++ % list.length], b = bank.get('s/' + id); if (!b) { const k = list.find(n => bank.has('s/' + n)); if (k) { if (!RARE.includes(name)) want('s/' + id, 9); b = bank.get('s/' + (id = k)); } }
     if (!b) { want('s/' + id, 1); return false; }
     if (RARE.includes(name)) want('s/' + list[(list.indexOf(id) + 1) % list.length], 3).then(n => { if (n && list.length > 1) bank.delete('s/' + id); });
     const s = ctx.createBufferSource(), gn = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; const level = g * lift * db(TRIM['s/' + id] ?? 0); gn.gain.value = level;
@@ -194,7 +194,7 @@ export function createAudio(opts = {}) {
     n = n.connect(gn); if (pan) { const p = ctx.createStereoPanner(); p.pan.value = pan; n = n.connect(p); }
     n.connect(r.boom || fam === 'ui' ? G.sfx : G.small); s.onended = () => { n.disconnect(); }; s.start(t);
     lastAt.set(name, t); voices.push({ s, g: gn, fam, pr: r.pr, gain: g, boom: r.boom || 0, level, t0: t, end: t + b.duration / rate });
-    if (r.dip) dip(r.dip * Math.min(1, g + 0.2), r.hold, r.rel, 0.02, g > 0.5 && r.boom > 4 ? BEATS[name][0] / 1000 : 0);
+    if (r.dip) dip(r.dip * Math.min(1, g + 0.2), r.hold, r.rel, 0.02, g > 0.5 && r.boom > 4 ? (BEATS[name]?.[0] ?? 0) / 1000 : 0);
     log?.push([+t.toFixed(3), name, +g.toFixed(3), +pan.toFixed(2)]);
     return true;
   }
@@ -312,8 +312,8 @@ export function createAudio(opts = {}) {
   function answers(view, me) {
     let quiet = false; // one voice answers for a group
     for (const s of view.squads || []) {
-      if (s.owner !== me) continue; const o = s.order, end = o && (o.path?.[o.path.length - 1] ?? o), sig = !o ? '' : typeof o === 'string' ? o : `${o.type}|${o.mode ?? ''}|${end.x ?? ''},${end.y ?? ''}`, was = orders.get(s.id);
-      orders.set(s.id, sig); if (was === undefined || !sig || sig === was || quiet) continue;
+      if (s.owner !== me) continue; const o = s.order, was = orders.get(s.id), is = o ? { k: `${o.type ?? o}|${o.star ?? ''}`, x: o.x, y: o.y } : null; orders.set(s.id, is);
+      if (was === undefined || !is || (was && was.k === is.k && !(Math.hypot(was.x - is.x, was.y - is.y) > 2 * C)) || quiet) continue; // the goal drifts inward with the field all the time; that is not a new order
       quiet = true; ack(s.unit, ['retreat', 'back'].includes(o.type ?? o) ? 'back' : 'go', { x: s.x, y: s.y });
     }
   }
