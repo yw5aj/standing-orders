@@ -151,11 +151,11 @@ export function createAudio(opts = {}) {
   /** The music steps back by d dB. With `dark` seconds it first goes away altogether, and so does every small sound: the breath before the blow. */
   function dip(d, hold, rel = 0.45, attack = 0.02, dark = 0) {
     const t = now(); if (t < dipUntil && d > dipDepth) return;
-    dipDepth = d; dipUntil = t + hold; const p = G.dip.gain; if (dark) { glide(p, db(-40), t, 0.011); p.setTargetAtTime(db(d), t + dark, 0.012); const q = G.small.gain; glide(q, db(-40), t, 0.011); q.setTargetAtTime(db(-8), t + dark, 0.012); q.setTargetAtTime(1, t + dark + hold * 0.4, 0.25); } else glide(p, db(d), t, attack);
+    dipDepth = d; dipUntil = t + hold; const p = G.dip.gain; if (dark) { glide(p, db(-40), t, 0.011); p.setTargetAtTime(db(d), t + dark, 0.012); const q = G.small.gain; glide(q, db(-40), t, 0.011); q.setTargetAtTime(db(-8), t + dark, 0.012); q.setTargetAtTime(1, t + dark + hold * 0.4, 0.25); } else { glide(p, db(d), t, attack); if (d < -1.5) { const q = G.small.gain; glide(q, db(-5), t, 0.01); q.setTargetAtTime(1, t + 0.12, 0.15); } }
     p.setTargetAtTime(1, t + dark + hold, rel);
   }
   let shake = opts.haptics !== false, shaken = 0, shakenBy = 0;
-  function buzz(name) { const b = BUZZ[name], size = rule(name).boom ?? 5; if (!b || !shake || suspended || want_ !== 'match') return; const t = now(); if (t < shaken && size <= shakenBy) return; shakenBy = size; shaken = t + b.reduce((x, y) => x + y, 0) / 1000 + 0.12; try { (opts.vibrate ?? (p => globalThis.navigator?.vibrate?.(p)))(b[0] ? [0, ...b] : b.slice(1)); } catch (e) { /* not allowed */ } }
+  function buzz(name) { const b = BUZZ[name], size = rule(name).boom ?? 5; if (!b || !shake || suspended || want_ !== 'match') return; const t = now(); if (t < shaken && size <= shakenBy) return; shakenBy = size; shaken = t + b.reduce((x, y) => x + y, 0) / 1000 + (size < 4 ? 0.6 : 0.12); try { (opts.vibrate ?? (p => globalThis.navigator?.vibrate?.(p)))(b[0] ? [0, ...b] : b.slice(1)); } catch (e) { /* not allowed */ } }
   function muffle(f, hold, rel) { const t = now(), p = G.lp.frequency; p.cancelScheduledValues(t); p.setTargetAtTime(f, t, 0.03); p.setTargetAtTime(slow ? 1100 : 9500, t + hold, rel); }
 
   // ------------------------------------------------------------ effects
@@ -177,7 +177,7 @@ export function createAudio(opts = {}) {
       if (over > 0.05 && !floor) cut = 7000 / (1 + over * 6);
     }
     if (theirs) { g *= db(-5); cut = Math.min(cut || 9e9, 3800); } // it happened to somebody else's hull
-    if (r.max && r.pr < 4) { const h = heat.get(fam) || { t, n: 0 }; h.n = h.n * Math.exp(-(t - h.t) / 0.6) + 1; h.t = t; heat.set(fam, h); g *= 1 / (1 + 0.09 * h.n); } // a big fight gets denser, not louder
+    if (r.max && r.pr < 4) { const h = heat.get(fam) || { t, n: 0 }; h.n = h.n * Math.exp(-(t - h.t) / 0.6) + 1; h.t = t; heat.set(fam, h); g *= 1 / (1 + 0.15 * h.n); } // a big fight gets denser, not louder
     const same = voices.filter(v => v.fam === fam); if (r.max && same.length >= r.max) { if (r.pr < 4 && same[0].gain > g * 1.6) return false; stopVoice(same[0]); }
     if (r.boom) { // the biggest wins
       const loud = voices.filter(v => v.boom && t - v.t0 < 0.12 + 0.09 * v.boom); if (loud.some(v => v.boom > r.boom + 1)) g *= 0.4;
@@ -312,8 +312,8 @@ export function createAudio(opts = {}) {
   function answers(view, me) {
     let quiet = false; // one voice answers for a group
     for (const s of view.squads || []) {
-      if (s.owner !== me) continue; const o = s.order, end = o && (o.path?.[o.path.length - 1] ?? o), sig = !o ? '' : typeof o === 'string' ? o : `${o.type}|${o.mode ?? ''}|${end.x ?? ''},${end.y ?? ''}`, was = orders.get(s.id);
-      orders.set(s.id, sig); if (was === undefined || !sig || sig === was || quiet) continue;
+      if (s.owner !== me) continue; const o = s.order, was = orders.get(s.id), is = o ? { k: `${o.type ?? o}|${o.star ?? ''}`, x: o.x, y: o.y } : null; orders.set(s.id, is);
+      if (was === undefined || !is || (was && was.k === is.k && !(Math.hypot(was.x - is.x, was.y - is.y) > 2 * C)) || quiet) continue; // the goal drifts inward with the field all the time; that is not a new order
       quiet = true; ack(s.unit, ['retreat', 'back'].includes(o.type ?? o) ? 'back' : 'go', { x: s.x, y: s.y });
     }
   }

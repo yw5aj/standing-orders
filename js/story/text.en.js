@@ -189,7 +189,7 @@ export default { story: {
     slot: '22:31, to the rim', oFling: 'Throw', oLeave: 'Go on leave', oLetGo: 'Let go',
     going: 'Don\'t ask. I\'m out of this. Going, by myself. Outwards.', twenty: '22.8 light-days. We have passed it. There is still ammunition.', landed: 'Now. The one from day three. Down. Dead centre.',
     bright: 'All well here. Is it bright where you are? 0.94. Seventeen, all present.', bright12: 'All well here. Is it bright where you are? 0.94. Twelve, all present.',
-    gone: 'Day 3239, one minute past eleven at night. They\'re off. Both of them.', days: 'Yes. How many days?', loose: 'Day 3239, one minute past eleven at night. She\'s loose.', gFight: 'Hold the middle', won: '', lost: 'Our star came loose. We are the ones thrown out.',
+    gone: 'They\'re off. Both of them.', days: 'Yes. How many days?', loose: 'She\'s loose.', gFight: 'Hold the middle', won: '', lost: 'Our star came loose. We are the ones thrown out.',
     checked: 'I have checked it. On 3221 the rim is at 25.7 light-days. It is moving in as well, so light needs only eighteen days.',
     heft: 'The pull comes out of our own stars. Brake a few and let them sink.',
   },
