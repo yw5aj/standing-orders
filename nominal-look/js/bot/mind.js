@@ -18,17 +18,17 @@ export const beats = (a, b) => { const x = U(a).cls, y = U(b).cls; if (DATA.BEAT
 // every: ticks between thoughts. delay: thought to touch. idle: chance to be looking elsewhere. slip: chance to miss a good moment.
 export const LEVELS = {
   1: { every: 80, delay: 34, apm: 6, burst: 2, idle: 0.45, slip: 0.8, from: 270, bold: 1.8, lead: 0, slots: 3, lines: 1 },
-  2: { every: 44, delay: 20, apm: 12, burst: 3, idle: 0.2, slip: 0.45, from: 170, bold: 1.4, lead: 0.5, slots: 5, lines: 1 },
+  2: { every: 30, delay: 16, apm: 20, burst: 4, idle: 0.1, slip: 0.35, from: 80, bold: 1.2, lead: 0.6, slots: 7, lines: 2 },
   3: { every: 10, delay: 6, apm: 40, burst: 6, idle: 0, slip: 0, from: 0, bold: 1, lead: 1, slots: 99, lines: 9 },
 };
 // How a character holds the lever.
 // floor: seconds to the door below which it stops pulling. save: seconds below which it flings one out if that buys a win.
 // quota: mass it allows itself beyond what the others have. trust: how it reads the band (0 = the early end, 1 = the late end).
+// steal: how much it prefers what others are pulling to what lies about. shy: how much stronger it must be to stay in a fight. stand: at what share of its grip it makes the last stand.
 export const PERSONAS = {
-  greedy: { floor: 90, save: 30, quota: 99, trust: 0.8, bold: 1.15, from: 120, spite: 0.2 },
-  careful: { floor: 150, save: 80, quota: 8, trust: 0.15, bold: 1.05, from: 70, spite: 0 },
-  spiteful: { floor: 100, save: 40, quota: 12, trust: 0.5, bold: 0.9, from: 55, spite: 1 },
-  trusting: { floor: 110, save: 60, quota: 4, trust: 0.5, bold: 1.1, from: 95, spite: 0, copies: 1 },
+  greedy: { floor: 80, save: 25, quota: 99, trust: 0.8, bold: 1.2, from: 130, spite: 0.2, steal: 0, stand: 0.45 },   // builds first, and is dangerous late
+  careful: { floor: 150, save: 90, quota: 8, trust: 0.15, bold: 1, from: 75, spite: 0, steal: 0.2, stand: 0.6 },     // believes the early end of the band, throws stars out, finishes in good time
+  thief: { floor: 100, save: 45, quota: 10, trust: 0.5, bold: 0.95, from: 45, spite: 0.6, steal: 1, stand: 0.5 },    // lets others do the pulling and comes when the star is nearly in
 };
 // One idea each, for testing the rules. None may win more than 55 % against the four above.
 export const NASTY = {
@@ -37,21 +37,35 @@ export const NASTY = {
   turtle: { floor: 45, save: 0, quota: 99, trust: 1, bold: 99, from: 99999, spite: 0, home: 1 },
   rush: { floor: 9999, save: 0, quota: 0, trust: 0, bold: 0, from: 60, spite: 0, rush: 1 },
   spite: { floor: 110, save: 0, quota: 99, trust: 0.5, bold: 1, from: 60, spite: 3 },
+  // the standing suite (veteran.md): everything at once from the first second, stars and nothing else, never let them pull, one kind of squad
+  all0: { floor: 9999, save: 0, quota: 0, trust: 0, bold: 0, from: 0, spite: 0, rush: 1, begin: 0 },
+  stars: { floor: 0, save: 0, quota: 99, trust: 1, bold: 99, from: 99999, spite: 0, calm: 1 },
+  harass: { floor: 60, save: 0, quota: 4, trust: 0.5, bold: 1.3, from: 240, spite: 0, steal: 2, begin: 6 },
+  fast: { floor: 80, save: 25, quota: 12, trust: 0.5, bold: 1, from: 70, spite: 0, steal: 0.5, only: 'fast' },
+  heavy: { floor: 80, save: 25, quota: 12, trust: 0.5, bold: 1, from: 70, spite: 0, steal: 0.5, only: 'heavy' },
+  far: { floor: 80, save: 25, quota: 12, trust: 0.5, bold: 1, from: 70, spite: 0, steal: 0.5, only: 'far' },
   centre: { floor: 45, save: 0, quota: 99, trust: 0.5, bold: 1.1, from: 110, spite: 0, centre: 1 },
   peace: { floor: 100, save: 60, quota: 8, trust: 0.5, bold: 99, from: 99999, spite: 0, home: 1 },
+};
+// Two really different first minutes for everybody, chosen by the seed. Level 1 has none: it does the plain thing.
+export const OPENINGS = {
+  man: ['heavies', 'raid'],     // the heavy stars beside the lamp | small stars at home, and two fast squads that let nobody else pull
+  slow: ['centre', 'home'],     // the whole body to the lamp, a heavy star in each hand | near stars first, then forward with a heavy third squad
+  fall: ['heavies', 'ambush'],  // the first two throws are for the heavy stars | wait until somebody is tied to one, then all of us on his head
 };
 const massOf = (q) => (q.pulled || []).length ? (typeof q.pulled[0] === 'object' ? q.pulled.reduce((a, s) => a + s.mass, 0) : q.mass || 0) : q.mass || 0;
 
 export class Mind {
-  constructor({ faction, level = 2, persona, style, seed = 1, apm, off = [] }) {
+  constructor({ faction, level = 2, persona, style, opening, seed = 1, apm, off = [] }) {
     let r = (Math.imul(seed | 0, 2654435761) ^ 0x5bd1e995) | 0 || 1;
     this.rnd = () => { r ^= r << 13; r ^= r >>> 17; r ^= r << 5; return (r >>> 0) / 4294967296; };
     for (let i = 0; i < 4; i++) this.rnd();
     const names = Object.keys(PERSONAS); this.persona = persona || style || names[Math.floor(this.rnd() * names.length)];
     this.P = PERSONAS[this.persona] || NASTY[this.persona] || PERSONAS.careful;
     this.L = LEVELS[level] || LEVELS[2]; this.level = level; this.faction = faction; this.no = new Set(off); this.rate = (apm || this.L.apm) / 1200;
+    const O = OPENINGS[faction] || ['']; this.opening = opening || (level > 1 && PERSONAS[this.persona] ? O[Math.floor(this.rnd() * O.length)] : level > 1 ? O[0] : '');
     this.tokens = this.L.burst; this.last = -99; this.pipe = []; this.foes = new Map(); this.jobs = new Map(); this.bad = new Map(); this.hooked = new Map(); this.graves = []; this.wish = [];
-    this.lastPull = -999; this.lastFling = -9999; this.bought = 0; this.asked = new Map();
+    this.kills = 0; this.lastPull = -999; this.lastFling = -9999; this.bought = 0; this.asked = new Map();
   }
   // ------------------------------------------------------------ knowing
   read(v) {
@@ -66,13 +80,14 @@ export class Mind {
     }
     for (const [id, f] of this.foes) if (this.t - f.at > 1500) this.foes.delete(id);
     for (const e of v.events) {
-      if (e.type === 'squadLost') { this.foes.delete(e.squad); if (e.owner === this.p) { this.graves.push({ x: e.x, y: e.y, t: this.t }); if (this.graves.length > 10) this.graves.shift(); } }
+      if (e.type === 'squadLost') { this.foes.delete(e.squad); if (e.by === this.p) this.kills++; if (e.owner === this.p) { this.graves.push({ x: e.x, y: e.y, t: this.t }); if (this.graves.length > 10) this.graves.shift(); } }
       if (e.type === 'rejected') this.bad.set(e.cmd, { t: this.t, why: e.reason });
       if (e.type === 'hookOn' && e.owner !== this.p) this.hooked.set(e.owner, (this.hooked.get(e.owner) || 0) + 1);
     }
     this.home = v.cores.find((c) => c.owner === this.p) || { x: 0, y: 0, grip: 1, gripMax: 1, r: 256, hooks: [] };
     this.others = v.cores.filter((c) => c.owner !== this.p && c.owner >= 0 && c.owner < 3 && !c.out);
     this.stars = v.stars.filter((s) => s.state === 'free' || s.state === 'winched');
+    this.drops = v.stars.filter((s) => s.state === 'falling' && s.land > this.t).map((s) => ({ id: s.id, mass: s.mass, x: s.tx, y: s.ty, land: s.land, drop: true })); // on their way down
     this.power = this.live.reduce((a, s) => a + worth(s), 0);
     this.left = v.sum && v.sum.etaHi !== undefined ? (v.sum.etaLo + (v.sum.etaHi - v.sum.etaLo) * this.P.trust) / TPS : 600; // seconds this character believes it still has
     this.mass = massOf(this.me); this.theirs = Math.max(0, ...v.players.map((q, i) => (i === this.p || q.out ? 0 : massOf(q))));
@@ -89,48 +104,94 @@ export class Mind {
   pickRival() { // whose core: the weakest grip, the nearest, and for some the one who started it
     let b = null, bv = -INF;
     for (const c of this.others) {
-      const k = -dist(c, this.home) * 0.5 + 60 * (1 - c.grip / (c.gripMax || 1)) - this.foePower(c.owner) * 0.08 + massOf(this.v.players[c.owner] || {}) * 0.5 + (this.P.spite * 8 + 3) * Math.min(4, this.hooked.get(c.owner) || 0) + (this.rival && this.rival.owner === c.owner ? 12 : 0);
+      const k = -dist(c, this.home) * 0.5 + 60 * (1 - c.grip / (c.gripMax || 1)) - this.foePower(c.owner) * (this.others.length > 1 ? 0.14 : 0.08) + massOf(this.v.players[c.owner] || {}) * 0.5 + (this.P.spite * 8 + 3) * Math.min(4, this.hooked.get(c.owner) || 0) + (this.rival && this.rival.owner === c.owner ? 12 : 0);
       if (k > bv) { bv = k; b = c; }
     }
     return b;
   }
   // ------------------------------------------------------------ the lever
   behind() { return !!this.rival && this.home.grip < this.home.gripMax * 0.5 && this.foePower() > this.power * 1.4; }
-  mayPull(mass = 2) {
-    const { P, me } = this, lines = me.lines || { used: 0, max: 2 }; if (this.no.has('winch') || lines.used >= Math.min(lines.max, this.L.lines) || me.money < (mass >= 8 ? 0 : mass * 10)) return false; // old ropes hang on the heavy ones: they cost nothing
+  mayPull(mass = 2, landed = false) { // a star that fell in by itself is free, and half of it counts already
+    const { P, me } = this, lines = me.lines || { used: 0, max: 2 }; if (this.no.has('winch') || lines.used >= Math.min(lines.max, this.L.lines) || me.money < (mass >= 8 || landed ? 0 : mass * 10)) return false; // old ropes hang on the heavy ones: they cost nothing
     if (P.spite >= 1 && this.behind()) return true; const quota = P.quota === 99 ? 999 : P.quota === 0 ? 0 : (P.copies ? this.theirs : Math.max(6, this.theirs)) + P.quota;
+    if (landed) return P.quota > 0 && this.left > Math.min(P.floor, 70) * 0.6 + mass * 2 && this.mass + mass * 0.5 <= quota + 14;
     return this.left > P.floor + mass * 4 && this.mass + mass <= quota;
   }
   starValue(s, from) { // mass now, the way there, who else is there
     const P = this.P, c = Math.sqrt(s.x * s.x + s.y * s.y) / C; if (P.centre && s.mass < 8) return -INF;
-    return s.mass * 3.2 - dist(s, from) * 0.75 - dist(s, this.home) * 0.25 - this.foeAt(s, 8) * 0.12 - this.grave(s, 8) * 0.12 + (s.prog && s.by !== this.p ? 6 : 0) + (P.centre ? 20 - c * 0.2 : 0) + (s.mass >= 8 && this.t < sec(45) && this.L.lead ? 16 : 0); // the race for the roped ones in the middle
+    if ((this.opening === 'raid' && U(from.unit).cls !== 'fast' || this.opening === 'home') && this.t < sec(40) && s.mass >= 8 && !s.land) return -INF; // that is the other opening
+    return s.mass * 3.2 + (s.land ? 8 + s.mass : 0) - dist(s, from) * 0.75 - dist(s, this.home) * 0.25 - this.foeAt(s, 8) * 0.12 - this.grave(s, 8) * 0.12 + (s.prog && s.by !== this.p ? 6 : 0) + (P.centre ? 20 - c * 0.2 : 0) + (s.mass >= 8 && this.t < sec(45) && this.L.lead && (this.faction !== 'man' || !this.stars.some((q) => q.mass >= 8 && q !== s && (q.sent || q.by === this.p))) ? 16 : 0); // the race for the roped ones in the middle
   }
   // the best star for one of these squads. reach: how far a squad may go for it
-  pickStar(list, reach = 99) {
+  pickStar(list, reach = 99, ok = null) {
     let b = null, bv = -INF; for (const q of this.stars) {
-      if (q.by === this.p && q.state === 'winched' || q.sent || this.t - (this.asked.get(q.id) || -999) < 300 || !this.mayPull(q.mass)) continue;
-      for (const s of list) { if (this.rope(s) || dist(s, q) > reach || this.foeAt(q, 7) > worth(s) * 0.7) continue; const k = this.starValue(q, s) + (U(s.unit).pull > 100 ? 5 : 0) - (s.unit === 'flagship' ? 6 : 0); if (k > bv) { bv = k; b = { q, s }; } }
+      if (q.by === this.p && q.state === 'winched' || q.sent || this.t - (this.asked.get(q.id) || -999) < 300 || !this.mayPull(q.mass, !!q.land)) continue;
+      for (const s of list) { if (this.rope(s) || dist(s, q) > reach || (ok && !ok(q, s)) || this.foeAt(q, 7) > worth(s) * 0.7) continue; const k = this.starValue(q, s) + (U(s.unit).pull > 100 ? 5 : 0) - (s.unit === 'flagship' ? 6 : 0); if (k > bv) { bv = k; b = { q, s }; } }
     }
     return b;
   }
   pull(w, b) { this.want(w, { type: 'winch', star: b.q.id, squad: b.s.id }, () => { this.asked.set(b.q.id, this.t); const j = this.job(b.s); j.rope = b.q.id; j.ropeAt = this.t; j.sig = 'rope'; }); }
+  // the landing place worth being at when it comes down. slow: cells per second of whoever would go
+  race(from, speed, ahead = 5) {
+    if (this.no.has('race') || this.P.quota === 0 || this.P.home) return null; let b = null, bv = 4;
+    for (const q of this.drops) { const d = dist(q, from), wait = (q.land - this.t) / TPS; if (wait > d / speed + ahead || !this.mayPull(q.mass, true)) continue; const k = 10 + q.mass * 2.4 - Math.max(0, d / speed - wait) * 0.8 - d * 0.35 - (this.rival ? Math.max(0, dist(q, this.home) - dist(q, this.rival) - 4) * 0.8 : 0) - Math.max(0, this.foeAt(q, 9) - this.power * 0.7) * 0.05; if (k > bv) { bv = k; b = q; } }
+    return b;
+  }
+  // a landed star nobody should have: whoever stands at it throws it out of the field, and the door moves away
+  heave(list, reach) {
+    if (this.no.has('heave') || this.level < 2 || this.P.quota === 99 && this.left > 60) return null;
+    const short = this.left < Math.max(this.P.floor, 60) * 0.8; if (!short) return null; let b = null, bv = 0;
+    for (const q of this.stars) { if (!q.land || q.state === 'winched' && q.by === this.p || q.sent || this.t - (this.asked.get(q.id) || -999) < 300) continue; for (const s of list) { if (this.rope(s) || s.unit === 'flagship' || dist(s, q) > reach || this.foeAt(q, 6) > worth(s) * 0.7) continue; const k = 20 + q.mass * 2 - dist(s, q); if (k > bv) { bv = k; b = { q, s }; } } }
+    if (b) { const q = b.q, l = Math.sqrt(q.x * q.x + q.y * q.y) || 1, k = 60 * C / l; this.want(81, { type: 'fling', star: q.id, squad: b.s.id, x: Math.round(q.x * k), y: Math.round(q.y * k) }, () => { this.asked.set(q.id, this.t); const j = this.job(b.s); j.rope = q.id; j.ropeAt = this.t; j.sig = 'heave'; }); }
+    return b;
+  }
+  // of the ropes of others: which one to hit. The thief waits until most of the work is done
+  prey(c, my) {
+    let b = null, bv = 0; const st = this.P.steal || 0; if (this.P.calm) return { b, bv };
+    for (const q of this.stars) if (q.state === 'winched' && q.by !== this.p && q.by >= 0) { const done = q.prog / (q.progMax || 1), k = 26 + q.mass * 2 + st * (6 + 14 * done) - dist(q, c) * (0.6 - st * 0.2) - Math.max(0, this.foeAt(q, 8) - my * 0.8) * 0.4; if (k > bv) { bv = k; b = q; } }
+    // somebody of theirs all alone: a body that has lost a limb, a flagship left behind, a root without its guard
+    if (!this.no.has('hunt') && this.L.lead) for (const f of this.foes.values()) {
+      if (f.owner === this.p || f.owner > 2 || this.t - f.at > 160) continue; const at = this.where(f, 20), g = this.foeAt(at, 6.5, 240); if (g > my * 0.6 || (this.rival && near(at, this.rival, 7) && !this.ready())) continue;
+      const k = 21 + st * 4 + (f.unit === 'flagship' ? 10 : f.unit === 'root' ? 8 : 0) + 8 * (1 - f.hp / (f.hpMax || 1)) - dist(at, c) * 0.6; if (k > bv) { bv = k; b = { id: 'f' + f.id, x: at.x, y: at.y, mass: 0 }; }
+    }
+    return { b, bv };
+  }
+  // how far from home somebody has to be met: the further off the army stands, the earlier it turns back. Not when they fall first
+  watch(c) {
+    const { home, rival } = this, d = dist(c, home); if (d < 16 || this.no.has('watch')) return 12; if (rival && dist(c, rival) < 9 && rival.grip < rival.gripMax * 0.45) return 12;
+    const r = clamp(d * 0.9, 12, 27); return this.foeAt(home, r, 160) > Math.max(140, this.ourAt(home, 13) * 1.1) ? r : 12;
+  }
+  // when it first goes for somebody
+  begun(late) { const { P, L, t } = this; return !P.calm && t > sec(P.begin !== undefined ? P.begin : L.lead ? late : L.from * 0.6); }
+  // what the house does by itself once it is told
+  chores(front) {
+    const { me, t } = this; if (this.no.has('chores') || this.level < 2 || !front) return;
+    if (me.faction === 'man' && !me.escort && t > 20 && !this.P.home) this.want(50, { type: 'escort', on: true });
+    if ((!me.rally || dist(me.rally, front) > 7) && t - (this.rallied === undefined ? -999 : this.rallied) > 300) this.want(48, { type: 'rally', ...int(front) }, () => { this.rallied = t; });
+  }
   lever() {
     const { P, me, t } = this, spite = P.spite >= 1 && this.behind(), r = this.rival;
     if (!spite && P.save && this.left < P.save && (me.pulled || []).length && t - this.lastFling > sec(20) && r && !this.no.has('fling')) { // winning, and the day is too short: throw one out, at the rival
       const big = me.pulled.filter((q) => !q.fling).sort((a, b) => b.mass - a.mass)[0], winning = this.power > this.foePower(r.owner) * 0.8 || r.grip < r.gripMax * 0.6;
       if (winning && big && !me.pulled.some((q) => q.fling) && me.money >= big.mass * 10) this.want(74, { type: 'fling', star: big.id, ...int(r) }, () => { this.lastFling = t; });
     }
+    // the last stand: while there are still stars to burn and somebody close enough to be hit by it
+    if (me.canStand && !this.no.has('stand')) { const share = this.home.grip / this.home.gripMax, f = this.foeAt(this.home, 8, 120), o = this.ourAt(this.home, 9), line = this.level === 1 ? 0.25 : P.stand || 0.5; if (f > 150 && f > o * 1.2 && (share < line || this.home.slip) && this.mass >= 8) this.want(97, { type: 'stand' }); }
     if (this.v.canLeave && !me.leaveAt && this.level > 1 && !P.spite && !P.home && this.home.grip < this.home.gripMax * 0.35 && this.power < this.foePower() * 0.35 && !this.no.has('leave')) this.want(91, { type: 'leave', on: true });
   }
   // how much we want to end it now: 0 not yet, 1 everything goes
-  urge() { const { t, P, L } = this; if (P.home) return 0; if (t < sec(Math.max(P.from, L.from))) return 0; if (P.rush || (this.left < 200 && this.level > 1)) return 1; return 0.5; }
+  urge() { const { t, P, L } = this; if (P.home) return 0; if (t < sec(Math.max(P.from, L.from))) return 0; if (P.rush || (this.left < 200 && this.level > 1) || this.open()) return 1; return 0.5; }
+  // somebody is beaten and does not know it yet: finish him before he has bought himself new squads
+  open() { const r = this.rival, L = this.L; return !!r && !this.P.calm && L.lead > 0 && this.t > sec(90) && this.power > 250 && this.foePower(r.owner) < this.power * 0.4 && (this.fresh(r.owner) || r.grip < r.gripMax * 0.8); }
+  fresh(owner) { let k = 0; for (const f of this.foes.values()) if (f.owner === owner && this.t - f.at < 400) k++; return k > 0 || this.graves.length + this.kills > 2; } // have we looked lately
   ready() { const r = this.rival, u = this.urge(); if (!r || !u) return false; if (u === 1) return true; return this.power > Math.max(this.foePower(r.owner), this.power * 0.5) * this.P.bold * this.L.bold; }
   // ------------------------------------------------------------ hands
   want(w, cmd, tag, at) { this.wish.push({ w, cmd, tag, at }); }
   miss() { return this.L.slip > 0 && this.rnd() < this.L.slip; }
+  due(t) { return t - this.last >= this.L.every || this.pipe.some((q) => q.at <= t); } // for test runs: nothing would happen before
   think(v, plan) {
     this.read(v); const { t, L } = this, out = [];
-    this.tokens = Math.min(L.burst, this.tokens + this.rate);
+    this.tokens = Math.min(L.burst, this.tokens + this.rate * Math.max(1, t - (this.seen || 0))); this.seen = t;
     for (let i = 0; i < this.pipe.length;) if (this.pipe[i].at <= t) out.push(this.pipe.splice(i, 1)[0].cmd); else i++;
     if (v.result || this.me.out || t - this.last < L.every) return out;
     this.last = t; this.wish = []; if (L.idle && this.rnd() < L.idle) return out;
@@ -145,6 +206,7 @@ export class Mind {
   }
   // buy so that the army keeps the shares asked for, leaning against what has been seen
   buy(mix, open = []) {
+    if (this.P.only) mix = Object.fromEntries(Object.keys(mix).filter((u) => U(u).cls === this.P.only).map((u) => [u, 1]));
     const { me } = this, slots = this.mine.length + (me.queue || []).length; if (!me.queue || me.queue.length >= (this.L.lead >= 1 ? 4 : 1) || slots >= this.L.slots || this.no.has('buy')) return;
     if (this.bad.has('buy') && this.t - this.bad.get('buy').t < 60) return;
     const have = {}; for (const s of this.mine.concat(me.queue)) have[s.unit] = (have[s.unit] || 0) + 1;

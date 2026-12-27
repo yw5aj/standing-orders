@@ -28,7 +28,8 @@ export function driftAll(g) {
   for (const s of g.stars) if (s.st !== 'gone') { at(s); if (s.st === 'fling' || s.st === 'falling') { s.tx = f(s.tx); s.ty = f(s.ty); } }
   for (const c of g.cores) at(c);
   for (const z of g.zones) at(z);
-  for (const pl of g.players) { if (pl.will) { at(pl.will); pl.will.tx = f(pl.will.tx); pl.will.ty = f(pl.will.ty); } for (const q of pl.pulled) if (q.at) { q.tx = f(q.tx); q.ty = f(q.ty); } }
+  for (const z of g.thoughts) at(z);
+  for (const pl of g.players) { at(pl.rally); if (pl.rallyNext) at(pl.rallyNext.at); if (pl.will) { at(pl.will); pl.will.tx = f(pl.will.tx); pl.will.ty = f(pl.will.ty); } for (const q of pl.pulled) if (q.at) { q.tx = f(q.tx); q.ty = f(q.ty); } }
   for (const q of g.flights) if (q.cmd.x !== undefined && q.cmd.type === 'move') at(q.cmd);
 }
 // ---- events. how: a player number = told at once; 'at' = by light to whoever looks there; 'all' = bright, by light to everybody
@@ -48,7 +49,7 @@ export const hpMaxOf = (s) => UNITS[s.unit].hp * UNITS[s.unit].n;
 export function spawnSquad(g, p, unit, x, y, o = {}) {
   const U = UNITS[unit], own = g.players[p], id = own ? ++own.seq * 4 + p : ++g.seq * 4 + 3, dx = -x, dy = -y;
   const s = { id, p, unit, n: o.n || U.n, hp: (o.n || U.n) * U.hp, x, y, face: face32(dx, dy), ord: null, then: 'fight', home: { x, y }, st: 'idle', tgt: 0, cd: 0, abAt: 0, star: 0,
-    screen: 0, pin: 0, pinned: false, sync: 0, close: 0, slow: 0, held: 0, hurtT: -1000, hurtBy: -1, cutT: 0, backT: 0, trig: 0, chargeAt: 0, fly: null, moved: 0, dead: false, keep: false };
+    screen: 0, pin: 0, side: 0, ax: 0, ay: 0, met: [], sync: 0, close: 0, slow: 0, held: 0, hurtT: -1000, hurtBy: -1, cutT: 0, backT: 0, trig: 0, chargeAt: 0, care: true, sick: false, fly: null, moved: 0, dead: false, keep: false };
   if (o.then) s.then = o.then;
   g.squads.push(s); g._sq.set(id, s);
   return s;
@@ -61,7 +62,6 @@ export function hurt(g, t, dmg, by, unit) { // by = player, unit = who shot (for
   if (t.close > g.tick) dmg = idiv(dmg * MIND.closeArmour, 100);
   if (t.st === 'hold' && t.ord && t.ord.type === 'hold') dmg = idiv(dmg * ORDER.holdArmour, 100);
   if (t.st === 'winch') dmg = idiv(dmg * WINCH.armour, 100);
-  if (t.pin > g.tick) dmg = idiv(dmg * ORDER.pincerHurt, 100);
   dmg = Math.max(1, dmg);
   t.hp -= dmg; t.hurtT = g.tick; t.hurtBy = by;
   if (by >= 0 && by < g.players.length) g.players[by].dealt += dmg;
@@ -75,6 +75,7 @@ export function kill(g, s, by = -1, quiet = false) {
   if (s.ord && s.ord.paid) emit(g, 'reward', { amount: idiv(s.ord.paid, 100), pay: s.ord.paid, why: 'back', x: s.x, y: s.y, to: s.p }, { p: s.p });
   s.dead = true; s.n = 0; s.hp = 0; s.fly = null; g.anyDead = true;
   if (!quiet) emit(g, 'squadLost', { squad: s.id, unit: s.unit, owner: s.p, by, x: s.x, y: s.y });
+  if (s.p === STRAY && g.players[s.from]) emit(g, 'apartLost', { squad: s.id, unit: s.unit, x: s.x, y: s.y }, { p: s.from });
   if (s.p < g.players.length) g.players[s.p].lost++;
   if (by >= 0 && by < g.players.length && by !== s.p) g.players[by].killed++;
 }

@@ -1,6 +1,8 @@
 // The Slow: one thought at a time, the same instant for everybody, and what is too far away becomes somebody else.
 import { MIND, LIGHT, UNITS, STRAY, BEATS, S } from './data.js';
 import { eyeOf, gap } from './light.js';
+import { depart } from './squads.js';
+import { giveBack } from './stars.js';
 import { squadOf, near, hostile, emit, hurt, dist, d2, idiv } from './core.js';
 // light has to cross the circle, and before that to come from the middle of the body to its far side. far = distance from view.eye to the centre of the circle
 export const willDelay = (r, far = 0) => Math.ceil(Math.max(2 * r, far + r) / LIGHT);
@@ -8,15 +10,16 @@ export const willDelay = (r, far = 0) => Math.ceil(Math.max(2 * r, far + r) / LI
 export const inCircle = (g, p, q) => { const K = g.players[p].know.squads; return Object.keys(K).filter((id) => K[id].p === p && near(K[id], q, q.r)).map(Number); };
 export function think(g, p, c) {
   const ids = inCircle(g, p, c), L = ids.map((id) => squadOf(g, id)).filter((s) => s && s.p === p && !s.dead), t0 = g.tick, t1 = t0 + (g.opt.light ? willDelay(c.r, gap(eyeOf(g, p), c)) : 1);
-  g.players[p].will = { x: c.x, y: c.y, r: c.r, act: c.act, tx: c.tx, ty: c.ty, t0, t1, ids };
+  g.players[p].will = { x: c.x, y: c.y, r: c.r, act: c.act, tx: c.tx, ty: c.ty, t0, t1, ids, n: ++g.players[p].thought };
   for (const s of L) s.think = true;
   emit(g, 'willStart', { x: c.x, y: c.y, r: c.r, act: c.act, t1, owner: p }, 'at');
 }
-export function drop(g, p) { const w = g.players[p].will; if (!w) return; for (const id of w.ids) { const s = squadOf(g, id); if (s) s.think = false; } g.players[p].will = null; }
+export function drop(g, p) { const w = g.players[p].will; if (!w) return; for (const id of w.ids) { const s = squadOf(g, id); if (s) s.think = false; } g.players[p].will = null; g.thoughts.push({ x: w.x, y: w.y, r: w.r, t0: w.t0, t1: w.t1, n: w.n, p, end: g.tick }); } // whoever is far away still sees it: its light is under way
 function act(g, p, w) {
   const L = w.ids.map((id) => squadOf(g, id)).filter((s) => s && !s.dead && s.p === p), sync = L.length >= MIND.sync, t = g.tick;
-  let n = 0;
+  const tied = (s) => s.star && s.st === 'winch', some = L.some((s) => !tied(s)); let n = 0;
   for (const s of L) {
+    if (some && tied(s) && (w.act === 'go' || w.act === 'close')) continue; // whoever holds a rope keeps it, unless the thought is for ropes alone
     s.trig = 0;
     if (w.act === 'strike') {
       if (s.chargeAt > t) continue; const U = UNITS[s.unit];
@@ -27,10 +30,10 @@ function act(g, p, w) {
       if (best) { let d = idiv(s.n * U.dmg * MIND.strike * 24, U.cd * 10); if (sync) d = idiv(d * MIND.syncDmg, 100); hurt(g, best, d, p, s.unit); }
       continue;
     }
-    n++; s.star = 0;
-    if (w.act === 'hold') s.ord = { type: 'hold', x: s.x, y: s.y };
+    n++; if (s.ord && s.ord.paid) { giveBack(g, s, s.ord.paid, s.p); s.ord.paid = 0; } s.star = 0;
+    if (w.act === 'hold') { cutOff(g, s, true); continue; }
     if (w.act === 'close') { s.close = t + MIND.close; s.ord = { type: 'close', x: w.tx + idiv(s.x - w.x, 4), y: w.ty + idiv(s.y - w.y, 4) }; s.home = { x: s.ord.x, y: s.ord.y }; }
-    if (w.act === 'go') { s.ord = { type: 'go', x: w.tx + idiv((s.x - w.x) * 3, 5), y: w.ty + idiv((s.y - w.y) * 3, 5) }; s.home = { x: s.x, y: s.y }; s.then = 'fight'; if (sync) s.sync = t + S(12); }
+    if (w.act === 'go') { s.ord = { type: 'go', x: w.tx + idiv((s.x - w.x) * 3, 5), y: w.ty + idiv((s.y - w.y) * 3, 5) }; s.home = { x: s.x, y: s.y }; s.then = 'fight'; depart(g, s); if (sync) s.sync = t + S(12); }
   }
   emit(g, 'willDone', { act: w.act, n, sync, x: w.x, y: w.y, r: w.r, owner: p }, 'at');
 }
@@ -41,7 +44,7 @@ export function updateSlow(g) {
   for (const s of g.squads) {
     if (s.dead) continue;
     if (s.p === STRAY) { // it stays where it is. Two of the old body beside it for five seconds, and it is taken back
-      let n = 0; if (s.from !== undefined && !g.cores[s.from].out && !s.free) for (const q of g.squads) if (q.p === s.from && !q.dead && near(q, s, MIND.backR)) n++;
+      let n = 0; if (s.from !== undefined && !(s.stayT > t) && !g.cores[s.from].out) for (const q of g.squads) if (q.p === s.from && !q.dead && near(q, s, MIND.backR)) n++;
       s.backT = n >= 2 ? s.backT + 10 : 0;
       if (s.backT >= MIND.back) { s.p = s.from; s.backT = 0; s.cutT = 0; s.ord = null; s.home = { x: s.x, y: s.y }; emit(g, 'tookBack', { squad: s.id, owner: s.p, x: s.x, y: s.y }); }
       continue;
@@ -54,7 +57,7 @@ export function updateSlow(g) {
     if (s.cutT >= MIND.cut) cutOff(g, s);
   }
 }
-export function cutOff(g, s) { s.from = s.p; s.p = STRAY; s.ord = null; s.star = 0; s.cutT = 0; s.think = false; s.home = { x: s.x, y: s.y }; emit(g, 'cutOff', { squad: s.id, owner: s.from, x: s.x, y: s.y }, 'at'); }
+function cutOff(g, s, left) { s.from = s.p; s.p = STRAY; s.stayT = left ? g.tick + MIND.stay : 0; s.backT = 0; s.trig = 0; s.ord = null; s.star = 0; s.cutT = 0; s.think = false; s.home = { x: s.x, y: s.y }; emit(g, 'cutOff', { squad: s.id, owner: s.from, unit: s.unit, left: !!left, x: s.x, y: s.y }, 'at'); }
 export function linksOf(squads) { // the threads, for the eye: each body to its nearest two
   const out = [], seen = new Set(), R = (a, b) => (a.unit === 'root' || b.unit === 'root' ? MIND.root : MIND.link);
   for (const s of squads) {

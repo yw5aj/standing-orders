@@ -28,7 +28,7 @@ export function createRenderer(canvas, { quality = 'auto' } = {}) {
 
   // ---------------------------------------------------------------- size and pace
   function resize(w, h) { W = Math.max(1, w || canvas.clientWidth || canvas.width); H = Math.max(1, h || canvas.clientHeight || canvas.height); ratio = Math.min(ratio, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1, MAXR[tier]); size(); }
-  function size() { gl.setPixelRatio(ratio); gl.setSize(W, H, false); st.resize(canvas.width, canvas.height); }
+  function size() { gl.setPixelRatio(ratio); gl.setSize(W, H, false); st.resize(canvas.width, canvas.height, ratio); }
   function setTier(t) { if (t === tier) return; tier = t; tear(); build(); ratio = 9; frames = 0; resize(W, H); }
   function pace(dt) { const ms = Math.min(dt * 1000, 60); if (ms <= 0 || dt > .25) return; if (frames < 90) return; ema += (ms - ema) * .04; /* hitches while things load prove nothing */ const dev = Math.min(devicePixelRatio || 1, MAXR[tier]); if (ema > 21) { slow++; fast = 0; } else if (ema < 17.4) { fast++; slow = 0; } else slow = fast = 0; if (slow > 110) { slow = 0; if (ratio > .85) { ratio = Math.max(.8, ratio * .86); size(); } else if (tier > 0) setTier(tier - 1); } else if (fast > 600 && ratio < dev - .02) { ratio = Math.min(dev, ratio * 1.08); fast = 0; size(); } }
 
@@ -54,6 +54,6 @@ export function createRenderer(canvas, { quality = 'auto' } = {}) {
 
   const onLost = e => { e.preventDefault(); lost = true; }, onBack = () => { lost = false; frames = 0; st.pipe.baked = null; st.pipe.t2 = null; st.pipe.bake(); size(); if (args && !films) frame({ ...args, dt: 0 }); };
   canvas.addEventListener('webglcontextlost', onLost, false); canvas.addEventListener('webglcontextrestored', onBack, false); resize();
-  return { setGame, setTerrain() {}, frame, title, titleReset() { titleT = 0; }, cinema, cinemaPrepare: n => !!LENGTH[n], cinemaLength: LENGTH, screenToWorld, worldToScreen, camera, resize, portrait, setQuality(q) { auto = q === 'auto'; setTier(TIERS[q] ?? 1); }, labels: () => battle.labels, badgeAt: id => battle.badgePos.get(id), stats: () => ({ calls: gl.info.render.calls, tris: gl.info.render.triangles, ratio, ms: ema, tier }), get lost() { return lost; }, native: { badges: true, lines: true, circles: true, strikes: true, field: true }, debug: { gl, get st() { return st; }, get battle() { return battle; } },
+  return { setGame, setTerrain() {}, frame, title, titleReset() { titleT = 0; }, cinema, cinemaPrepare: n => !!LENGTH[n], cinemaLength: LENGTH, screenToWorld, worldToScreen, camera, resize, portrait, setQuality(q) { auto = q === 'auto'; setTier(TIERS[q] ?? 1); }, labels: () => battle.labels, badgeAt: id => battle.badgePos.get(id), squadBox: id => battle.box(id), stats: () => ({ calls: gl.info.render.calls, tris: gl.info.render.triangles, ratio, ms: ema, tier }), get lost() { return lost; }, native: { badges: true, lines: true, circles: true, strikes: true, field: true }, debug: { gl, get st() { return st; }, get battle() { return battle; } },
     dispose() { disposed = true; canvas.removeEventListener('webglcontextlost', onLost); canvas.removeEventListener('webglcontextrestored', onBack); tear(); gl.dispose(); } };
 }
