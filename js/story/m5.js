@@ -1,61 +1,39 @@
-// m5 What They Said. A battle that is won by stopping it.
-import { MAPS } from './maps.js';
-import { book, at, near, anyNear, go, dead, flag, done, not, P, sec, truce, STILL, timer, calm, hunt, longDay } from './kit.js';
-const { triggers, say, T, talk, nag, after, cards, beacon } = book('m5');
-const OURS = ['ada', 'old', 'fire'], home = (t) => near(t, 9, 25, 12);
+// m5 Rain. Sixty-one stones thrown three years ago. They cannot be stopped, only left. The first goes through the berth the flagship left in m2.
+import { book, P, U, at, sec, flag, done, all, any, not, dead, mend, choose, timer } from './kit.js';
+import { BERTH, NEXT } from './m2.js';
+const { triggers, say, T, talk, nag, story, key } = book('m5');
+const FIRST = 44, LAST = 292, N = 60;
+// where they thought we would be: round the core, round the winch, round the stars; closer together towards the end
+const SPOTS = [[-15, 2], [-4, 4], [-8, -7], [3, -3], [-20, 6], [-2, 11], [8, 5], [-12, 9], [1, -12], [-18, -9], [6, 13], [-7, 1], [12, -6], [-22, 0], [-5, -14], [4, 7], [-13, -4], [10, 0], [-9, 14], [0, 1]];
+const T5 = (i) => FIRST + 8 + (LAST - FIRST - 8) * (i / (N - 1)) ** 0.8;
+const rain = []; // [second, x, y, unit, leaves a squad]
+rain.push([FIRST, ...BERTH, 'needle', false]);
+for (let i = 1; i < N; i++) { const [x, y] = SPOTS[(i * 7) % SPOTS.length], k = i % 5; rain.push([T5(i), x + [0, 2, -2, 1, -1][k], y + [1, -1, 0, 2, -2][k], ['stone', 'shard', 'needle'][i % 3], i % 7 === 3 || i % 11 === 6]); }
+rain.forEach(([s, x, y, unit, leave], i) => triggers.push({ id: 'f' + i, if: { at: sec(s - 16) }, do: { rain: { id: 'n' + (i + 1), x: U(x), y: U(y), x0: U(47), y0: U(-26 + (i % 9) * 6), ticks: sec(16), shown: sec(i ? 8 : 14), unit, p: 1, dmg: i ? 240 : 700, leave } } }));
 
-talk('start', { at: 20 }, [[0.1, 'reef', 'old'], [3.5, 'ada', 'again'], [3, 'ada', 'wayIn', { ...P(30, 42), look: true }]]);
-const down = (i) => ({ all: [{ at: 40 }, not({ well: [i, 1] })] });
-triggers.push({ id: 'mend', if: { at: 40 }, repeat: 40, do: { heal: { tag: 'ada', pct: 8 } } });
-T('t1', down(0), [say('reef', 'old2'), { goal: 'south' }, beacon(21, 40), beacon(30, 38), flag('fell1')]);
-T('t2', down(1), [say('palm', 'badly'), { goal: 'north' }]);
-nag('nagSouth', { all: [done('t2'), not(done('t1'))] }, 8, 'ada', 'southStill', { ...P(30, 42) });
-after('gap', { all: [done('t1'), done('t2')] }, 3, [{ spawn: [at(1, 'glider', 56, 24, { tag: 'e3', n: 5, stance: 'hold' }), at(1, 'arbalest', 57, 27, { tag: 'e4', n: 4, stance: 'hold' })] }, say('ada', 'gate', { ...P(52, 25), look: true })]);
-// while the player is inside, the towers of the outer lane start to come round
-after('turn', done('lane'), 14, [go('n1', [[24, 14], [22, 25], [24, 40], [38, 40]]), ...hunt('n1'), say('ada', 'turning')]);
-T('lane', { any: OURS.map((t) => near(t, 38, 34, 3)) }, [say('ada', 'fast')]);
-T('palm1', { all: [done('lane'), { any: OURS.map((t) => near(t, 45, 31, 5)) }] }, [say('palm', 'know')]);
-T('close', { all: [done('t1'), done('t2'), done('gap'), { any: [anyNear(0, 66, 25, 9), { all: [dead('e3', 'e4'), anyNear(0, 62, 25, 11)] }] }] }, [truce(1), ...calm('n1', 'n2', 'e1', 'e2', 'e3', 'e4'), ...OURS.map((tag) => go(tag, [[53, 25]], 'move')), flag('_heard')]);
-talk('hear', done('close'), [
-  [0.5, 'reef', 'old3'], [3, 'palm', 'missing'], [3.5, 'ada', 'which'], [2, 'palm', 'please'],
-  [6.5, 'ada', 'flash', { ...P(38, 25), look: true }], [3.5, 'palm', 'full'], [4, 'palm', 'howFar'], [2.5, flag('askCease'), say('', 'tCease')],
-]);
-nag('nagCease', { all: [done('hear'), not({ flag: 'cease' })] }, 12, 'palm', 'please2');
-// the last tower cannot fall and nobody can lose here: the player alone decides when to press
-triggers.push({ id: 'stands', if: down(2), repeat: 5, do: { well: [2, 1] } });
-T('ceased', { flag: 'cease' }, [truce(0), { goal: 'last' }, { goal: 'cease' }, timer('flash', 95, 'story.m5.timer')]);
-talk('run', done('ceased'), [
-  [2.6, 'ada', 'quiet'],
-  [2.5, 'ada', 'out', { ...P(9, 25) }],
-  [0.2, go('n1', [[30, 8], [6, 14]], 'move'), go('n2', [[30, 8], [6, 17]], 'move'), go('e1', [[44, 43], [6, 34]], 'move'), go('e2', [[44, 43], [6, 36]], 'move'), { spawn: [at(1, 'bell', 45, 41, { n: 1, hpPct: 40, tag: 'lame', ai: null })] }],
-  [2.5, '', 'tOut', { vars: { point: 'pt' }, ...P(9, 25) }],
-  [6, 'palm', 'lame', { ...P(45, 41) }],
-]);
-nag('nagOut', { all: [done('run'), not(done('homeAll')), not(done('boom'))] }, 25, 'ada', 'hurry');
-T('tow', { all: [done('run'), { any: OURS.map((t) => near(t, 45, 41, 4)) }] }, [go('lame', [[24, 43], [8, 38]], 'move'), say('palm', 'heavy'), { goal: 'tow' }]);
-after('boom', done('ceased'), 95, []);
-const safe = { all: OURS.map((t) => ({ any: [{ dead: t }, home(t)] })) };
-T('homeAll', { all: [done('ceased'), not(dead(...OURS)), safe, { any: [not(done('tow')), near('lame', 14, 40, 9), done('boom')] }] }, []);
-T('caught', { all: [done('boom'), not({ any: OURS.map(home) })] }, [{ win: 1, reason: 'flash' }]);
-talk('end', { any: [done('homeAll'), { all: [done('boom'), { any: OURS.map(home) }] }] }, [[0.1, { timerOff: 'flash' }], [2, 'ada', 'burst', { ...P(38, 25), look: true }], [3.5, 'palm', 'notYet'], [8, { goal: 'out' }, { win: 0, reason: 'heard' }]]);
+talk('start', { at: sec(1) }, [[0, 'plumb', 'sorry'], [0.4, 'plumb', 'count'], [0.4, 'ruta', 'polite'], [1.5, '', 'letter', { kind: 'letter', ms: 9000 }], [0.5, 'feng', 'steady', { vars: { point: 'squad:winch2' } }], [0.3, '', 'tMove']]);
+talk('berth', { at: sec(FIRST + 1) }, [[0, 'ding', 'ourBerth', { ...P(...BERTH), look: true }], [0.5, 'ruta', 'exact'], [0.5, 'ruta', 'leak'], [0.3, 'marit', 'welcome'], [1.5, 'plumb', 'two'], [2, 'plumb', 'never'], [1, 'feng', 'luck']]);
+talk('more', { at: sec(96) }, [[0, 'marit', 'again'], [3, 'ding', 'boiled']]);
+T('half', { at: sec(T5(30)) }, [say('ruta', 'half')]);
+talk('ship', { at: sec(178) }, [[0, 'ding', 'form'], [0.6, 'feng', 'ship'], [0.4, 'ruta', 'days'], [0.4, 'feng', 'kick'], [0.6, choose('call', key('ask'), [{ id: 'ship', key: key('call') }, { id: 'noship', key: key('leave') }])]]);
+T('sent', { flag: 'ship' }, [{ ring: { id: 'ship', ticks: sec(40), ...P(-20, 0) } }, say('ding', 'sent')]);
+T('fine', any({ flag: 'noship' }, all({ at: sec(LAST - 8) }, not({ flag: 'ship' }))), [say('feng', 'fine')]);
+T('last', { at: sec(LAST + 2) }, [say('ruta', 'last'), { goal: 'last' }, { goal: 'keep' }]);
+triggers.push({ id: 'win', if: done('last'), delay: sec(4), do: { win: 0, reason: 'over' } }, mend(2));
+for (let i = 0; i < 4; i++) triggers.push({ id: 'hunt' + i, if: { at: sec(110 + i * 45) }, do: { spawn: [at(1, ['shard', 'needle'][i % 2], [12, 10, 8, 6][i], [-14, 14, -10, 10][i], { tag: 'x' + i })] } });
 
 export default {
-  id: 'm5', map: MAPS.disc, teach: true, hud: ['unit', 'retreat', 'slow', 'stance', 'flag'], six: 'grey',
-  players: [{ faction: 'wane', controller: 'human', team: 0 }, { faction: 'chord', controller: 'bot', team: 1, passive: true }],
-  options: { tech: false, strike: false, endgame: false, units5: false },
+  id: 'm5', teach: true, hud: ['then', 'numbers', 'buy', 'res'], hide: ['sum', 'winch'], keepFlags: ['ship'],
+  map: { id: 'm5', seats: 2, cores: [P(-24, 0), P(46, -10)], stars: [[-14, 13], [4, -8], [12, 8], [22, -4]].map(([x, y]) => ({ kind: 'white', ...P(x, y), home: -1 })) },
+  players: [{ faction: 'man', controller: 'human', team: 0 }, { faction: 'fall', controller: 'bot', team: 1, passive: true }],
+  options: { door: false, winch: false, leave: false, thin: false },
   start: {
-    tide: STILL, players: [{ money: { army: 350, expand: 200, tech: 0 } }, { money: 0 }], flag: 'ada', relays: [{ p: 0, ...P(17, 18) }, { p: 0, ...P(17, 32) }],
-    wells: [{ i: 0, p: 1, miners: 0 }, { i: 1, p: 1, miners: 0 }, { i: 2, p: 1, miners: 0 }],
-    squads: [
-      at(0, 'thrower', 11, 22, { level: 3, tag: 'ada' }), at(0, 'hulk', 12, 28, { level: 3, tag: 'old' }), at(0, 'tinder', 9, 30, { level: 2, tag: 'fire' }),
-      at(1, 'arbalest', 30, 41, { n: 6, stance: 'hold', tag: 's1' }), at(1, 'piler', 28, 44, { n: 5, stance: 'hold', tag: 's2' }), at(1, 'glider', 38, 18, { n: 6, stance: 'hold', tag: 'i1' }),
-      at(1, 'arbalest', 40, 5, { n: 4, stance: 'hold', tag: 'n3' }), at(1, 'piler', 28, 7, { n: 5, stance: 'hold', tag: 'n1' }), at(1, 'arbalest', 31, 6, { level: 2, stance: 'hold', tag: 'n2' }),
-      at(1, 'arbalest', 54, 42, { level: 2, stance: 'hold', tag: 'e1' }), at(1, 'piler', 52, 44, { level: 2, stance: 'hold', tag: 'e2' }),
-    ],
+    still: true, day: 14430, fall: true, deny: ['winch', 'fling', 'ignite', 'leave', 'ceasefire'], flag: 'flag', players: [{ money: 150 }, { money: 0 }],
+    squads: [at(0, 'flagship', ...NEXT, { tag: 'flag', then: 'hold' }), at(0, 'tug', -4, 4, { tag: 'winch2', then: 'ignore' }), at(0, 'picket', 2, -3, { tag: 'marit' }), at(0, 'frigate', -2, 9, { tag: 'first' }), at(0, 'lancer', -7, -2, { tag: 'second' })],
   },
-  goals: [{ id: 'south', key: 'story.m5.gSouth', at: P(30, 42) }, { id: 'north', key: 'story.m5.gNorth', at: [{ ...P(38, 36), off: '_lane' }, P(38, 6)], from: '_t1' }, { id: 'last', key: 'story.m5.gLast', at: P(66, 25), from: '_t2' }, { id: 'cease', key: 'story.m5.gCease', from: 'askCease' }, { id: 'out', key: 'story.m5.gOut', at: P(9, 25), from: 'cease' }],
-  names: { ada: 'ada', old: 'old', fire: 'fire', lame: 'lame' }, foe: 'reef', rename: { well: 'story.tower' }, hide: ['res'],
-  triggers, lose: { any: [{ all: [dead('ada', 'old', 'fire'), not({ all: [done('close'), not(done('ceased'))] })] }, { all: [longDay(16), not(done('close'))] }] },
-  press: [{ id: 'cease', on: 'askCease', mode: 'hold', text: 'story.pressCease', ms: 1000 }],
-  open: cards('open', [['disc'], ['dam'], ['city']]), close: cards('close', [['disc'], ['city'], ['wheat']]),
+  names: { flag: 'flagship', winch2: 'winch2', marit: 'marit', first: 'first', second: 'second' }, foe: 'plumb',
+  goals: [{ id: 'last', key: key('gLast') }, { id: 'keep', key: key('gKeep') }],
+  triggers, lose: any(dead('flag'), dead('winch2'), { out: 0 }),
+  open: [{ kind: 'report', day: 1443, oneWay: 309 }, story('open1', { scene: 'fall' }), { kind: 'ledger', page: 'm5' }],
+  close: [story('close1', { scene: 'lamp' })],
 };

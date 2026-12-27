@@ -1,7 +1,7 @@
 // How it runs on this very phone: frames per second, one step down by itself when it is too slow, and a report the owner can paste.
 import { VERSION } from './version.js';
 import { settings, progress } from './settings.js';
-const KEY = 'so.diag', SLOW = 40, HOLD = 3000, NAMES = ['low', 'med', 'high'];
+const KEY = 'an.diag', SLOW = 40, HOLD = 3000, NAMES = ['low', 'med', 'high'];
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 export class Perf {
   constructor(app) {
@@ -24,11 +24,11 @@ export class Perf {
     if (avg < SLOW && i > 0) { this.auto = NAMES[i - 1]; this.steps.push([Math.round(performance.now() / 1000), Math.round(avg), this.auto]); this.apply(); this.save(); }
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify({ auto: this.auto, now: { version: VERSION, at: new Date().toISOString(), last: this.where(), hist: this.hist.slice(-30), steps: this.steps, errors: this.errors.slice(0, 8), lost: this.lost } })); } catch { /* private mode */ } }
-  where() { const a = this.app, s = a.session, c = a.cfg; if (!c) return 'title'; const n = c.mission ? c.mission.id : `skirmish ${c.me}-${c.foe} L${c.level} ${c.map}`; return `${n} seed ${c.seed} tick ${s ? s.view.tick : a.lastResult ? a.lastResult.ticks : '?'}${s ? '' : a.lastResult ? (a.lastResult.won ? ' won' : ' lost') : ''}`; }
+  where() { const a = this.app, s = a.session, c = a.cfg; if (!c) return 'title'; const n = c.mission ? c.mission.id : `skirmish ${c.me}-${(c.foes || []).join('-')} L${c.level} ${c.map}`; return `${n} seed ${c.seed} tick ${s ? s.view.tick : a.lastResult ? a.lastResult.ticks : '?'}${s ? '' : a.lastResult ? (a.lastResult.won ? ' won' : ' lost') : ''}`; }
   gpu() { try { const c = document.createElement('canvas'), g = c.getContext('webgl'); if (!g) return 'no webgl'; const x = g.getExtension('WEBGL_debug_renderer_info'), n = g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER); const L = g.getExtension('WEBGL_lose_context'); L && L.loseContext(); return n; } catch (e) { return String(e); } }
   report() {
     const a = this.app, n = navigator, st = a.r && a.r.stats ? a.r.stats() : null, h = x => x.map(q => `${q[0]}/${q[1]}${q[2]}`).join(' ') || '-', er = x => (x && x.length ? x.map(e => `  ${e.at}s x${e.n} ${e.s}`).join('\n') : '  none'), P = this.prev;
-    return ['Standing Orders report', `version ${VERSION}  ${new Date().toISOString()}`, `device ${n.userAgent}`, `screen ${innerWidth}x${innerHeight} @${devicePixelRatio}  cores ${n.hardwareConcurrency || '?'}  memory ${n.deviceMemory || '?'}GB  installed ${matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches}  online ${n.onLine}  offline-ready ${!!a.offlineReady}`, `gpu ${this.gpu()}`,
+    return ['All Nominal report', `version ${VERSION}  ${new Date().toISOString()}`, `device ${n.userAgent}`, `screen ${innerWidth}x${innerHeight} @${devicePixelRatio}  cores ${n.hardwareConcurrency || '?'}  memory ${n.deviceMemory || '?'}GB  installed ${matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches}  online ${n.onLine}  offline-ready ${!!a.offlineReady}`, `gpu ${this.gpu()}`,
       `quality ${settings.quality} -> ${this.tier}  fps ${this.fps}${st ? `  ratio ${(+st.ratio).toFixed(2)}  ms ${(+st.ms).toFixed(1)}  calls ${st.calls}  tris ${st.tris}` : ''}`, `step-downs (s, fps, to) ${JSON.stringify(this.steps)}  context lost ${this.lost}`, `fps per 10 s (average/worst ms, tier) ${h(this.hist)}`, `last ${this.where()}`, `done ${Object.keys(progress.done).join(',') || '-'}  matches ${progress.matches}`, `options ${JSON.stringify(settings)}`, 'errors', er(this.errors),
       ...(P ? ['', `previous visit ${P.version} ${P.at}  last ${P.last}`, `fps ${h(P.hist || [])}  step-downs ${JSON.stringify(P.steps || [])}  context lost ${P.lost || 0}`, er(P.errors)] : [])].join('\n');
   }

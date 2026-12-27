@@ -26,7 +26,7 @@ export function player({ style = 'normal', seed = 1, every = 12 } = {}) {
     if (wantsStar && (army.length > (t < S(60) ? 0 : 1) || f !== 'man')) {
       let best = null, bs = 1e9; for (const w of v.stars) {
         if (w.state !== 'free' && w.state !== 'winched') continue; if (w.by === me.id && all.some((s) => s.star === w.id)) continue; if (me.money < w.mass * 10) continue;
-        const near = army.slice().sort((a, b) => dist(a, w) - dist(b, w))[0]; if (!near) break; if (f !== 'man' && dist(near, w) > (f === 'slow' ? D(7) : D(3.6))) continue; if (dist(w, core) > dist(w, foe) * 1.1 && st.pull < 5) continue;
+        const near = army.slice().sort((a, b) => dist(a, w) - dist(b, w))[0]; if (!near) break; if (f !== 'man' && dist(near, w) > (f === 'slow' ? D(11.5) : D(3.6))) continue; if (dist(w, core) > dist(w, foe) * 1.1 && st.pull < 5) continue;
         const danger = eny.filter((e) => e.visible && dist(e, w) < D(9)).length, sc = dist(near, w) / 256 + dist(w, core) / 256 * 0.9 - w.mass * (1.2 + t / S(200)) + danger * 14 - w.prog / w.progMax * 12; if (sc < bs) { bs = sc; best = { w, near }; }
       }
       if (best) { const tug = mine.find((s) => s.unit === 'tug' && !s.star && !s.pending), q = tug && dist(tug, best.w) < D(16) ? tug : best.near; out.push({ type: 'winch', star: best.w.id, squad: q.id }); army = army.filter((s) => s !== q); }
@@ -34,7 +34,7 @@ export function player({ style = 'normal', seed = 1, every = 12 } = {}) {
     // ---- buy
     const cls = { fast: 0, heavy: 0, far: 0 }; for (const e of foes.values()) { const c = UNITS[e.unit].cls; if (cls[c] !== undefined) cls[c] += val(e); }
     const worth = (u) => { const U = UNITS[u], have = all.filter((s) => s.unit === u).length; if (U.cls === 'special') return have ? -9 : t > S(50) ? 0.55 : -1; const b = BEATS[U.cls], bad = Object.keys(BEATS).find((k) => BEATS[k] === U.cls); return 1 + (cls[b] - cls[bad]) / (200 + cls.fast + cls.heavy + cls.far) - have * 0.12 + rnd() * 0.25; };
-    if (me.queue.length < 2) { const u = ROSTER[f].map((k) => [worth(k), k]).sort((a, b) => b[0] - a[0])[0][1]; if (me.money >= UNITS[u].cost + (wantsStar ? 30 : 0) && me.used + UNITS[u].cost <= me.cap) out.push({ type: 'buy', unit: u }); if (f === 'man' && !flag && me.money > 220) out.push({ type: 'buy', unit: 'flagship' }); }
+    if (me.queue.length < 3) { const u = ROSTER[f].map((k) => [worth(k), k]).sort((a, b) => b[0] - a[0])[0][1]; if (me.money >= UNITS[u].cost + (wantsStar ? 30 : 0) && me.used + UNITS[u].cost <= me.cap) out.push({ type: 'buy', unit: u }); if (f === 'man' && !flag && me.money > 220) out.push({ type: 'buy', unit: 'flagship' }); }
     if (f === 'man') for (const s of mine) if (s.unit === 'frigate' && !s.cd && (s.state === 'fight' || s.state === 'hook') && s.hp < s.hpMax * 0.85) out.push({ type: 'ability', squad: s.id });
     // ---- the army
     const near = eny.filter((e) => e.visible && dist(e, core) < D(13)), own = v.cores.find((c) => c.owner === me.id), guards = eny.filter((e) => e.visible && e.state === 'winch' && dist(e, core) < dist(core, foe) * 0.85).sort((a, b) => dist(a, core) - dist(b, core)); let goal = null, then = 'fight';
@@ -71,10 +71,13 @@ export function player({ style = 'normal', seed = 1, every = 12 } = {}) {
       if (s && dist(s, w) > D(3.6)) { const a = aim(v, { squad: s.id, x: w.x + D(1.5), y: w.y, speed: THROW.max }); if (a) { out.push({ type: 'launch', squad: s.id, ...a }); last.pull = t; last['w' + w.id] = t; L.splice(L.indexOf(s), 1); } }
     }
     const tgt = v.squads.filter((e) => e.owner !== me.id && e.visible && dist(e, goal) < D(9)).sort((a, b) => dist(a, goal) - dist(b, goal))[0], p = tgt || goal, hit = !!tgt || mode === 'attack';
-    const go = L.filter((s) => s.state !== 'hook' && dist(s, p) > D(hit ? 2.8 : 6)); if (go.length < (mode === 'attack' ? 2 : 1) || t - (last.salvo || -999) < S(3)) return;
-    const plan = go.map((s) => { const a = aim(v, { squad: s.id, x: p.x, y: p.y, speed: THROW.max }); return a && { s, need: a.ticks + (s.eta || 0), eta: s.eta || 0 }; }).filter(Boolean); if (!plan.length) return;
+    const own = v.squads.filter((q) => q.owner === me.id && q.star).length, short = (s) => { if (UNITS[s.unit].cls !== 'far' || !hit) return p; const d = Math.max(1, dist(s, p)), k = Math.max(0, d - D(5.5)) / d; return d < D(7) ? null : { x: Math.round(s.x + (p.x - s.x) * k), y: Math.round(s.y + (p.y - s.y) * k) }; };
+    // hurt ones leave the fight through the air
+    for (const s of L) if (s.state === 'fight' && s.hp < s.hpMax * 0.35 && dist(s, me.core) > D(9) && mode !== 'defend') { const a = aim(v, { squad: s.id, x: Math.round(me.core.x * 0.95), y: Math.round(me.core.y * 0.95), speed: THROW.max }); if (a) { out.push({ type: 'launch', squad: s.id, ...a }); s.used = 1; } }
+    const go = L.filter((s) => !s.used && s.state !== 'hook' && short(s) && dist(s, short(s)) > D(hit ? 2.8 : 6) && !(s.state === 'fight' && UNITS[s.unit].cls === 'far')); if (go.length < (mode === 'attack' ? Math.min(3, Math.max(2, army.length - own - 1)) : 1) || t - (last.salvo || -999) < S(3)) return;
+    const plan = go.map((s) => { const p = short(s), a = aim(v, { squad: s.id, x: p.x, y: p.y, speed: THROW.max }); return a && { s, need: a.ticks + (s.eta || 0), eta: s.eta || 0 }; }).filter(Boolean); if (!plan.length) return;
     const T = Math.max(...plan.map((q) => q.need)); last.salvo = t; // together: everybody lands when the slowest does
-    for (const q of plan) { const ticks = T - q.eta, a = ticks <= THROW.maxTicks && aim(v, { squad: q.s.id, x: p.x, y: p.y, ticks }); if (a) out.push({ type: 'launch', squad: q.s.id, ...a }); }
+    for (const q of plan) { const ticks = T - q.eta, z = short(q.s), a = ticks <= THROW.maxTicks && aim(v, { squad: q.s.id, x: z.x, y: z.y, ticks }); if (a) out.push({ type: 'launch', squad: q.s.id, ...a }); }
   }
   return { style, get mode() { return mode; }, think };
 }

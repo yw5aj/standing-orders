@@ -36,7 +36,7 @@ export function emit(g, type, data, how = 'at') {
   const e = { tick: g.tick, type, ...data };
   if (typeof how === 'number') { if (how >= 0 && how < g.players.length) g.inbox[how].push(e); return; }
   let mask = 0;
-  for (const pl of g.players) if (how === 'all' || data.owner === pl.i || data.to === pl.i || looks(g, pl.i, e.x, e.y)) mask |= 1 << pl.i;
+  for (const pl of g.players) if (how === 'all' || (how === 'rest' && data.owner !== pl.i) || (how === 'at' && (data.owner === pl.i || data.to === pl.i || looks(g, pl.i, e.x, e.y)))) mask |= 1 << pl.i;
   if (mask) g.pend.push({ e, mask, x: e.x, y: e.y });
 }
 export function looks(g, p, x, y) {

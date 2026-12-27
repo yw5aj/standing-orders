@@ -15,7 +15,7 @@ OUT = os.environ.get('SO_AUDIO_OUT', '/tmp/audio_out'); os.makedirs(OUT, exist_o
 TARGET = {'ui.': -31, 'ui.back': -29.5, 'ui.open': -28.5, 'ui.close': -29.5, 'ui.deny': -29, 'ui.confirm': -29.5, 'ack.': -27.5, 'ack.slow': -25, 'light.sent': -27.5, 'light.here': -26.5, 'light.run': -38, 'standing': -25.5, 'seen': -29,
   'shot.': -31, 'shot.man.heavy': -29, 'shot.slow.heavy': -29, 'shot.fall.heavy': -29, 'hit': -34, 'hull': -25.5, 'death': -29, 'squadLost': -23, 'winch.': -24.5, 'winch.stop': -26, 'star.in': -21.5, 'star.fling': -21, 'star.out': -26, 'star.hit': -22.5, 'lamp.on': -18, 'lamp.off': -25, 'screen': -22,
   'sling.release': -27, 'sling.land': -22.5, 'sling.many': -18, 'slow.think': -28, 'slow.act': -20.5, 'slow.cut': -20.5, 'slow.weak': -27, 'slow.back': -25, 'hook.on': -22.5, 'hook.off': -24, 'grip.low': -21, 'core.out': -13, 'leave.start': -24,
-  'flag.lift': -28, 'flag.set': -25, 'flag.lost': -20, 'trained': -27, 'goal': -25, 'radio': -30, 'air': -30}
+  'flag.lift': -28, 'flag.set': -25, 'flag.lost': -20, 'trained': -27, 'goal': -25, 'radio': -30, 'air': -36}
 # music stems, integrated loudness. A match is a hum with things happening in it: the full mix stays near -26 in a fight, near -33 in peace.
 STEM = {'bed': -35, 'theme': -30, 'theme2': -32, 'kettle': -38, 'tension': -32, 'battle': -27.5, 'lead': -27.5, 'fury': -29, 'piece': -28, 'tone': -39}
 PIECE = {'win': -23, 'lose': -25, 'after': -31, 'report': -26, 'letter': -27, 'lamp': -23, 'crossings': -28, 'm1': -26, 'm2': -28, 'm3': -26, 'm4': -26, 'm5': -25, 'm6': -22, 'm7': -26, 'm8': -26}

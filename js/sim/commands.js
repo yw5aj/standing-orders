@@ -1,8 +1,8 @@
 // Orders of the players: what is legal, what it costs, and what it does when its light arrives.
-import { UNITS, ROSTER, THEN, ACTS, WINCH, FLING, ECON, LEAVE, LAMP, FLAG, SCREEN, THROW, LIGHT, D, S } from './data.js';
+import { UNITS, ROSTER, THEN, ACTS, WINCH, FLING, ECON, LEAVE, LAMP, FLAG, SCREEN, THROW, LIGHT, MIND, D, S } from './data.js';
 import { squadOf, starOf, near, emit, costOf, idiv, dist } from './core.js';
 import { etaTo, sendOrder, eyeOf } from './light.js';
-import { lineCount, letGo } from './stars.js';
+import { lineCount, sentTo, letGo } from './stars.js';
 import { think, drop } from './slow.js';
 import { launch } from './throw.js';
 import { capOf } from './view.js';
@@ -10,8 +10,8 @@ import { capOf } from './view.js';
 const no = (reason, more) => ({ ok: false, reason, ...more });
 const num = (...v) => v.every((x) => Number.isFinite(x) && Math.abs(x) < 1e6);
 const ONLY = { move: 'man', retreat: 'man', ability: 'man', flag: 'man', ignite: 'man', will: 'slow', unwill: 'slow', launch: 'fall' };
-const mine = (g, p, id) => { const s = squadOf(g, id); return s && s.p === p && !s.dead ? s : null; };
-const reachOf = (f) => (f === 'man' ? 1e9 : f === 'slow' ? D(8) : WINCH.near); // the Slow and the Falling pull only what they stand at
+const mine = (g, p, id) => { const s = squadOf(g, id); return s && (s.p === p || s.lent === p) && (!s.dead || g.players[p].know.squads[id]) ? s : null; };
+const reachOf = (f) => (f === 'man' ? 1e9 : f === 'slow' ? MIND.link : WINCH.near); // the Slow and the Falling pull only what they stand at
 function guardFor(g, p, c) { // which squad goes to that star
   const w = starOf(g, c.star); if (c.squad) return mine(g, p, c.squad);
   let best = null, bs = Infinity; const reach = reachOf(g.players[p].faction);
@@ -23,7 +23,9 @@ export function canDo(g, p, c) {
   const M = g.mission; if (M && M.deny[c.type]) return no('off');
   const s = c.squad ? squadOf(g, c.squad) : null, lent = s && s.lent === p;
   if (ONLY[c.type] && pl.faction !== ONLY[c.type] && !lent && !(M && M.may[c.type])) return no('faction');
-  if (c.squad && !s) return no('noSquad'); if (s && s.p !== p && !lent) return no('notYours'); if (s && s.dead) return no('dead'); if (s && (s.ai || s.asleep)) return no('off');
+  if (c.squad && !s) return no('noSquad'); if (s && s.p !== p && !lent) return no('notYours');
+  if (s && s.dead && !g.players[p].know.squads[s.id]) return no('dead'); // a death nobody has heard of yet is not told by a refusal
+  if (s && (s.ai || s.asleep)) return no('off');
   switch (c.type) {
     case 'buy': {
       const U = UNITS[c.unit]; if (!g.opt.buy || !U || !(ROSTER[pl.faction].includes(c.unit) || (c.unit === 'flagship' && pl.faction === 'man'))) return no('off');
@@ -33,8 +35,8 @@ export function canDo(g, p, c) {
     }
     case 'cancel': return pl.queue[c.i || 0] ? { ok: true } : no('noTarget');
     case 'winch': {
-      if (!g.opt.winch) return no('off'); const w = starOf(g, c.star); if (!w || (w.st !== 'free' && w.st !== 'winched')) return no('noTarget');
-      if ((w.by === p && w.sq) || pl.sent.includes(w.id)) return no('busy'); if (lineCount(g, p) >= WINCH.lines) return no('lines');
+      if (!g.opt.winch) return no('off'); const w = starOf(g, c.star); if (!w || pl.know.in[w.id]) return no('noTarget'); // only what he knows; the squad may find the place empty
+      if ((w.by === p && w.sq) || sentTo(g, p).has(w.id)) return no('busy'); if (lineCount(g, p) >= WINCH.lines) return no('lines');
       const cost = w.by === p ? 0 : WINCH.cost * w.mass; if (pl.money < cost * 100) return no('money', { cost });
       const q = guardFor(g, p, c); if (!q || q.unit === 'flagship') return no('noSquad'); if (!near(q, w, reachOf(pl.faction))) return no('tooFar');
       return q.fly ? no('busy') : { ok: true, cost, eta: etaTo(g, p, q), squad: q.id };
@@ -77,7 +79,7 @@ export function apply(g, p, c, free = false) { // free = by a mission: at once, 
     }
     case 'will': think(g, p, { act: c.act, x: Math.round(c.x), y: Math.round(c.y), r: Math.round(c.r), tx: Math.round(c.tx === undefined ? c.x : c.tx), ty: Math.round(c.ty === undefined ? c.y : c.ty) }); break;
     case 'unwill': drop(g, p); break;
-    case 'winch': { const s = guardFor(g, p, c); if (!s) break; if (free) deliver(g, s, { type: 'winch', star: c.star }); else { pl.sent.push(c.star); sendOrder(g, s, { type: 'winch', star: c.star }, p); } break; }
+    case 'winch': { const s = guardFor(g, p, c); if (!s) break; if (free) { deliver(g, s, { type: 'winch', star: c.star }); s.gratis = true; } else sendOrder(g, s, { type: 'winch', star: c.star }, p); break; }
     case 'move': {
       const L = c.squads ? c.squads.map((id) => mine(g, p, id)).filter((q) => q && !q.ai) : [squadOf(g, c.squad)]; let mx = 0, my = 0; for (const q of L) { mx += q.x; my += q.y; } mx = idiv(mx, L.length); my = idiv(my, L.length);
       const cl = (v) => (L.length > 1 ? Math.max(-D(3), Math.min(D(3), v)) : 0);

@@ -4,7 +4,7 @@ import { squadOf, near, radiusAt, carry, massOf, powerOf, costOf, idiv, dist } f
 import { eyeOf, seenAt, delay, etaTo } from './light.js';
 import { FULL, rate, lineCount } from './stars.js';
 import { linksOf } from './slow.js';
-import { missionView } from './mission.js';
+import { missionView, ringsView } from './mission.js';
 
 export const capOf = (pl) => ECON.cap + pl.capPlus + WINCH.cap * massOf(pl);
 export const incomeOf = (pl) => ECON.income + pl.incomePlus + WINCH.income * massOf(pl); // hundredths per second
@@ -16,7 +16,7 @@ export function updateGuess(g) {
   const t = g.tick, off = g.off;
   for (const pl of g.players) {
     const k = pl.know, end = t - DOOR.lag; // everything older than the longest way of light is known for good
-    while (k.at < end) { k.at++; for (const q of k.log) if (q.t === k.at) k.sum += q.dm; if (k.log.length && k.log[0].t <= k.at) k.log = k.log.filter((q) => q.t > k.at); k.lo += rate(g, 2 * (k.sum - off)); k.hi += rate(g, 2 * (k.sum + off)); }
+    while (k.at < end) { k.at++; for (const q of k.log) if (q.t === k.at) k.sum += q.dm; if (k.log.some((q) => q.t <= k.at)) k.log = k.log.filter((q) => q.t > k.at); k.lo += rate(g, 2 * (k.sum - off)); k.hi += rate(g, 2 * (k.sum + off)); }
     let now = k.sum, a = now, b = now; for (const q of k.log) { now += q.dm; a = Math.min(a, now); b = Math.max(b, now); }
     let more = 0, stale = 0; // stars a rival could have pulled in since the light that I have: two ropes each
     for (const r of g.players) if (r.i !== pl.i && !k.out[r.i]) {
@@ -69,7 +69,7 @@ export function view(g, p) {
   return {
     tick: t, clock: g.clock, still: g.still, day: Math.floor(g.day0 + t * DAY), field: { r: radiusAt(t + g.clock), r0: FIELD.r0, light: LIGHT }, eye: { x: eye.x, y: eye.y, squad: eye.squad }, me,
     players: g.players.map((q) => ({ faction: q.faction, team: q.team, ceasefire: q.ceasefire, out: !!k.out[q.i], pulled: k.stars[q.i].slice(), mass: k.stars[q.i].reduce((a, id) => a + g.stars.find((w) => w.id === id).mass, 0) })),
-    squads, stars, cores, flying: flying.concat(rainView(g, p)), links: linksOf(squads.filter((s) => s.visible && s.state !== 'fly' && s.owner < 3 && UNITS[s.unit].faction === 'slow')), zones, orders: ordersView(g, p), sight: g.eyes[p].map((e) => ({ ...e })),
+    squads, stars, cores, flying: flying.concat(rainView(g, p)), links: linksOf(squads.filter((s) => s.visible && s.state !== 'fly' && s.owner < 3 && UNITS[s.unit].faction === 'slow')), zones, orders: ordersView(g, p), rings: ringsView(g), sight: g.eyes[p].map((e) => ({ ...e })),
     sum: g.opt.door && G ? { mass: G.mass, lo: G.lo, hi: G.hi, etaLo: Math.max(0, G.a - t), etaHi: Math.max(0, G.b - t), at: G.at, stale: G.stale } : null,
     oneWay: one, asks: g.asks >= 0 ? g.asks : G ? Math.max(0, Math.floor((G.at + DOOR.after - t) / (2 * one))) : 0,
     canLeave: g.opt.leave !== false && t >= LEAVE.from && !pl.gone, events: g.inbox[p].slice(), mission: g.mission ? missionView(g, p) : null, result: g.result ? JSON.parse(JSON.stringify(g.result)) : null,

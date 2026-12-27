@@ -11,7 +11,7 @@ export const ACTS = ['go', 'strike', 'close', 'hold'];
 
 export const FIELD = { r0: D(48), half: S(720), min: 0.36 };
 // The door: progress += sqrt(M / M0) every tick; full after `time` at M0. The law of a free fall (fall.js).
-export const DOOR = { time: S(750), unit: 100000, base: { 2: 40, 3: 60 }, off: { 2: 4, 3: 6 }, after: S(43), core: 10, lag: S(10.5) };
+export const DOOR = { time: S(750), unit: 100000, base: { 2: 40, 3: 60 }, off: { 2: 3, 3: 4 }, after: S(43), core: 10, lag: S(10.5) };
 
 export const STAR = {
   iron: { mass: 2, r: D(0.7), time: S(16) },
@@ -20,7 +20,7 @@ export const STAR = {
 };
 export const WINCH = { near: D(4), stand: D(2.2), cost: 10, now: 20, income: 25, cap: 15, lines: 2, keep: S(10), back: 2, rate: { man: 100, slow: 125, fall: 100 }, tug: 160 }; // income: hundredths per s and mass
 export const FLING = { time: S(12), cost: 10, speed: V(6), r: D(1.3), dmg: 55, grip: 12, coreR: D(2) };
-export const ECON = { start: 100, income: 400, cap: 500, queue: 5, reward: 200 };
+export const ECON = { start: 100, income: 400, cap: 500, queue: 5, reward: 200, yards: [0, 14, 30] }; // yards: a second and a third squad are built at the same time from this mass on
 export const CORE = {
   r: D(1.6), grip: 1000, perMass: 5, calm: S(8), regen: 6, hookR: D(5), hookTime: S(10), hookRate: 10, hooks: 3, hookCut: S(3), sight: D(12), at: D(38),
   thin: [S(360), S(600), S(840)], thinTo: [100, 50, 25], // percent of the grip at those times

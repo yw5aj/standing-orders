@@ -21,6 +21,8 @@ SKIRMISH_MAPS, getMap(id)         js/sim/data.js: UNITS, ROSTER, ACTS, THEN, STA
 p = 0, 1, (2). **Owner 3 = STRAY**, the part of the Slow that thinks for itself. Owner -1 = nobody. Factions `man` | `slow` | `fall`.
 Call `view()` after every step or you lose events. view objects are fresh. `SKIRMISH_MAPS` = ids, `getMap(id).seats` = 2 or 3.
 
+Tools: `node tools/match.mjs man man normal greed 7` prints a match, `node tools/runs.mjs man,man normal,rush 40` runs many, tools/players.mjs = test players (view only).
+
 ## 3. Commands ({p, type, ...}); illegal ones come back as event `rejected {cmd, reason}`
 Everybody
 - `buy {unit}` (energy taken at once, up to 5 in the queue), `cancel {i}` (money back).
@@ -53,10 +55,12 @@ links: [{a, b, x0, y0, x1, y1, weak}]     threads of the Slow
 zones: [{id, kind:'lamp'|'burst'|'thought', x, y, r, t0, t1, owner}]
 orders: [{id, squad, x0, y0, x1, y1, t0, t1, r, kind, then}]    own light rings in flight
 sight: [{x, y, r}]
+rings: [{id, x, y, r, max, t0, t1}]     free circles of light (missions)
 sum: {mass, lo, hi, etaLo, etaHi, at, stale}      eta in ticks from now, 0 = "any time". at = best guess (tick)
 oneWay (ticks, lamp to rim), asks (questions and answers that still fit before the END of the fall, 43 s after the guessed door; computed from this player's own guess, never from the true door)
-canLeave, events, mission, result
+canLeave, clock, still (for trace and aim), events, mission, result
 ```
+A squad of yours whose death light has not told you yet still stands in view and still takes orders (they arrive nowhere). Same for a star that somebody has already pulled in.
 **Nothing in view() tells that the door has closed.** No event, no field, no change of rhythm. UI, audio, renderer: no reaction to etaLo = 0 beyond the word.
 `result` (only when over): `{winner (-1 = nobody), reason:'flung'|'left'|'noRecord'|'mission', apparent (who looked like the winner, -1), record}`.
 `record = {doorTick|null, endTick, base, sum:[[tick, mass]...], mass:[[tick, m0, m1, m2]...], power:[[tick, p0, p1, p2]...], pulls:[{tick, p, star, mass, kind:'in'|'out'|'gone', sooner (ticks)}], outs:[{tick, p, how:'flung'|'left'}], firstShot, flings, hooks, ranks:['won'|'flung'|'left'|'noRecord'...]}`. Only here `doorTick` is told.
@@ -73,8 +77,10 @@ shot {squad, target, owner, x1, y1, unit}, death {unit, owner}, squadLost {squad
 
 Man also has one `flagship`. Core: grip 1000 + 5 x mass; any squad that stands within 5 cells for 10 s hangs a hook, 10 grip per s each, 3 at most; 3 s under fire cuts it. From 6:00 to 10:00 every grip shrinks to half.
 
-## 7. Missions
-Grammar at the top of js/sim/mission.js: `{id, map, players, options, start:{squads, stars, pulled, players, sum, day, clock, flags, timers}, goals, triggers:[{id, if, do, delay, repeat, times, until}], win, lose, hero}`. Conditions: at, flag, fired, since, any/all/not, dead, wiped, fewer, area, hp, pulled, sum, core, out, money, event, timer, oneWay, asks. Actions: say, ask, flag, goal, timer, spawn, order, command, remove, give, hurt, heal, kill, ai, star, money, sum, day, clock, field, door, reveal, win. `view.mission` = {id, goals, flags, tags, timers, ask}.
+## 7. Missions (live)
+The full grammar is the comment at the top of js/sim/mission.js. Everything of docs/world/story_needs.md "Rules" is in: `ring` + `ringPast` (`view.rings:[{id,x,y,r,max,t0,t1}]`), api functions, tagged stars (`start.bare:true` + `start.stars:[{kind,x,y,tag,p}]`), tags instead of ids in `order` and `command`, free scripted pulls, `ceasefire` per player, `lend:{tag,p}` / p:-1, `throw:{p,unit,x0,y0,x,y,ticks,land,known}`, `standing`, `keep`, `spare`, `start.campaign` (tenths of a day; day, oneWay and asks then come from fall.js and there is no sum and no door), `start.end` (cut), `win` with `why` (`result.why`).
+`view.mission` = {id, goals, flags, tags, stars, timers, ask, deny, rain:[{id,name,key,x,y,r,p,ticksLeft}] (announced stones)}. Own or lent squads carry `lent`. In a campaign mission `view.sum` is null.
+Timed order of mission 9: `if:{day:32216.05}, do:{ring:{id:'last', ticks:600}}`, then `if:{ring:'last'}` when it has reached the rim.
 
 ## 8. Physics (`js/sim/fall.js`, owner: physicist)
 Used for the campaign, the letters and the record; the match uses its square-root law in integers. In missions view.oneWay and view.asks may come from it (start.clock).
