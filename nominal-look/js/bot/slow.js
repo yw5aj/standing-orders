@@ -1,0 +1,52 @@
+// The Slow: one thought at a time, for everybody inside one circle. A small body thinks fast; a scattered one falls apart.
+import { DATA, U, C, dist, near, mid, toward, worth, sec, INF, clamp } from './mind.js';
+
+const wait = (r) => 2 * r / (DATA.LIGHT || 123);       // ticks light needs to cross a circle
+const ring = (list) => { const c = mid(list); let r = 0; for (const s of list) r = Math.max(r, dist(s, c) + (s.state === 'move' ? 1.6 + (s.age || 0) * 0.01 : 0)); return { ...c, r: r + 1.2 }; }; // who walks is no longer quite where the light shows it
+const reachOf = (s) => (s.unit === 'root' ? 18 : 10.5); // how far from the others before a thread frays
+export function slow(m) {
+  const { t, me, live, home, L, P } = m; if (!live.length) { m.buy({ bulk: 1, spine: 1 }); return; }
+  m.buy({ bulk: 2.6, spine: 3, mote: 2, root: live.some((s) => s.unit === 'root') ? 0.3 : t > sec(60) ? 1.5 : 0.4 }, P.rush ? ['mote', 'bulk'] : []);
+  const say = (w, list, act, to) => {
+    if (me.will && !(w >= 92 && me.will.act === 'go')) return false; const c = ring(list), cmd = { type: 'will', x: Math.round(c.x), y: Math.round(c.y), r: Math.round(clamp(c.r, 1.5, 48) * C), act, tx: Math.round(to.x), ty: Math.round(to.y) };
+    if (me.will) { m.want(w + 1, { type: 'unwill' }); return false; }
+    m.want(w, cmd, () => { for (const s of list) { const j = m.job(s); j.sig = act; j.at = t; j.to = to; } }); return true;
+  };
+  // the body: everybody within reach of everybody. The largest lump is me; the others are on their way back
+  const lumps = []; for (const s of live) { const hit = lumps.filter((q) => q.some((x) => near(x, s, 7.5))); if (!hit.length) lumps.push([s]); else { hit[0].push(s); for (const h of hit.slice(1)) { hit[0].push(...h); lumps.splice(lumps.indexOf(h), 1); } } }
+  const sumOf = (l) => l.reduce((a, s) => a + worth(s), 0); lumps.sort((a, b) => sumOf(b) - sumOf(a));
+  const all = lumps[0], body = all.filter((s) => !m.rope(s)), c = mid(all), my = sumOf(all), end = m.ready() && m.urge() === 1;
+  // --- a thread is fraying: draw together before that part starts to think for itself
+  const fray = live.filter((s) => s.cutIn > 0 && s.cutIn < 300).sort((a, b) => a.cutIn - b.cutIn)[0];
+  if (fray && t - (m.job(fray).back || -999) > 120) { const lump = lumps.find((l) => l.includes(fray)).filter((s) => !m.rope(s) || s.cutIn < 120), near1 = live.filter((s) => s !== fray).sort((a, b) => dist(a, fray) - dist(b, fray))[0]; if (lump.length && near1 && say(94, lump, 'go', toward(near1, fray, 5))) m.job(fray).back = t; }
+  else { const far = lumps.slice(1).filter((l) => !l.some((s) => m.rope(s)) && dist(mid(l), c) > 9)[0]; if (far && t - m.job(far[0]).at > 160) say(72, far, 'go', c); }
+  // --- the stray part: a circle over it and two of ours takes it back
+  const lost = [...m.foes.values()].find((f) => f.owner === 3 && t - f.at < 300 && near(f, c, 16)); if (lost && body.length > 1 && !end) { if (!near(lost, c, 5)) say(70, body, 'go', lost); else say(80, body.concat([lost]), 'close', lost); }
+  // --- one blow: as many as can reach, aimed where they will be when light has crossed us
+  const guns = all.filter((s) => !s.cd), foes = [...m.foes.values()].filter((f) => t - f.at < 140);
+  if (guns.length >= Math.min(3, all.length) && !m.miss() && !m.no.has('strike')) {
+    const q = ring(guns), lead = wait(q.r * C) + 4; let b = null, bv = 60;
+    for (const f of foes) { const at = m.where(f, lead), n = guns.filter((s) => dist(s, at) < (U(s.unit).range || 1500) / C + 0.5).length; let k = 0; for (const g of foes) if (near(m.where(g, lead), at, 2)) k += worth(g); k *= n / guns.length * (0.7 + 0.15 * n); if (n >= 2 && k > bv) { bv = k; b = { at, l: guns.filter((s) => dist(s, at) < (U(s.unit).range || 1500) / C + 0.5) }; } }
+    if (b && ring(b.l).r < 11) say(93, b.l, 'strike', b.at);
+  }
+  // --- losing: close up towards home. Something falling on us: the same
+  const f = m.foeAt(c, 10, 160), falling = (m.v.flying || []).some((q) => q.owner !== m.p && near({ x: q.x + q.vx / 16 * 30, y: q.y + q.vy / 16 * 30 }, c, 6));
+  if (!P.rush && t - (m.closed || -999) > 180 && ((f > my * 1.6 && !near(c, home, 6)) || (falling && ring(all).r < 7 && !m.miss()))) { if (say(91, body.length ? body : all, 'close', falling ? c : toward(c, home, 6))) m.closed = t; }
+  const go = (w, list, to, again = 220) => { if (!list.length) return false; const stale = list.filter((s) => { const j = m.job(s); return !(j.to && j.sig === 'go' && near(j.to, to, 2.5) && t - j.at < again); }); if (stale.length < Math.max(1, list.length * 0.5) || list.every((s) => near(s, to, 2.6))) return false; return say(w, list, 'go', to); };
+  // --- somebody at our core or at a rope
+  const post = [home, ...m.stars.filter((q) => q.by === m.p && q.state === 'winched')].map((h) => ({ h, f: m.foeAt(h, h === home ? 12 : 8, 200) })).filter((q) => q.f > 25).sort((a, b) => b.f - a.f)[0];
+  if (post && body.length && (post.h === home || post.f < my * 1.6)) { const x = foes.filter((q) => near(q, post.h, 12)).sort((a, b) => dist(a, post.h) - dist(b, post.h))[0]; go(85, body, x ? m.where(x, 30) : post.h, 140); return; }
+  // --- ropes cost no thought, but whoever holds one is a limb: only what the body can keep in reach
+  if (!P.rush && (!end || m.left < 60)) {
+    const can = m.stars.filter((q) => body.length < 2 || dist(q, c) < reachOf(body.find((s) => s.unit === 'root') || {}) + 1), b = m.pickStar(body, end ? 6 : 11);
+    if (b && can.includes(b.q) && (body.length > 1 || t < sec(70) || near(b.q, home, 12))) { m.pull(82, b); return; }
+    const far = !me.lines || me.lines.used === 0 ? m.pickStar(body, 40) : null; if (far && !end) { go(75, body, toward(far.q, c, 3), 260); return; }
+  }
+  // --- while a rope runs, the body stays close to that limb
+  const limb = live.filter((s) => m.rope(s)); if (limb.length && !end && m.urge() < 1) { const l = mid(limb); if (dist(l, c) > 6 && body.length) go(66, body, l, 300); if (!m.stars.some((q) => q.state === 'winched' && q.by !== m.p && q.by >= 0 && near(q, l, 14))) return; }
+  if (!body.length) return; if (P.home) { go(38, body, toward(home, { x: 0, y: 0 }, 3), 900); return; }
+  // --- forward, as one
+  let b = null, bv = 0; if (t > sec(L.lead ? 30 : L.from * 0.6)) for (const q of m.stars) if (q.state === 'winched' && q.by !== m.p && q.by >= 0) { const k = 26 + q.mass * 2 - dist(q, c) * 0.6 - Math.max(0, m.foeAt(q, 8) - my * 0.8) * 0.4; if (k > bv) { bv = k; b = q; } }
+  if (m.rival && m.ready()) { const k = (end ? 200 : 32) + 40 * (1 - m.rival.grip / m.rival.gripMax) - dist(m.rival, c) * 0.3 - Math.max(0, m.foeAt(m.rival, 12) - my) * (end ? 0 : 0.4); if (k > bv) { bv = k; b = m.rival; } }
+  if (b) go(63, body, b === m.rival ? toward(b, c, 2.5) : b, 260); else go(40, body, toward(home, m.rival || { x: 0, y: 0 }, t < sec(150) ? 8 : 13), 700);
+}

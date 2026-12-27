@@ -1,0 +1,90 @@
+// State helpers shared by all rules: the falling field, who is whose enemy, events, damage.
+import { FIELD, UNITS, BEATS, MATCHUP, ORDER, SCREEN, MIND, CORE, WINCH, STRAY } from './data.js';
+import { d2, dist, isqrt, clamp, idiv, face32, rnd } from './fx.js';
+
+export const squadOf = (g, id) => g._sq.get(+id) || null;
+export const starOf = (g, id) => { const M = g._star; if (M.size !== g.stars.length) { M.clear(); for (const s of g.stars) M.set(s.id, s); } return M.get(+id) || null; }; // _star: a memo, not state
+export const near = (a, b, r) => { const x = a.x - b.x, y = a.y - b.y; return x * x + y * y <= r * r; };
+export const fac = (g, p) => (p === STRAY ? 'slow' : p >= 0 && g.players[p] ? g.players[p].faction : '');
+export function hostile(g, a, b) {
+  if (a === b || a < 0 || b < 0) return false;
+  if (a === STRAY || b === STRAY) return true;
+  const A = g.players[a], B = g.players[b];
+  return A.team !== B.team && !(A.ceasefire && B.ceasefire);
+}
+// ---- the fall of the field. Radius as a share of the first one; only + - * / so it is the same everywhere
+export function shareAt(t) { const x = Math.max(0, t) / FIELD.half, f = 1 - 0.32 * x - 0.18 * x * x; return f < FIELD.min ? FIELD.min : f; }
+export const radiusAt = (t) => Math.floor(FIELD.r0 * shareAt(t));
+const dither = (t) => ((t * 40503) % 65536) / 65536;
+export function drifter(t) { // from tick t - 1 to t; the dither keeps the average exact
+  const k = shareAt(t) / shareAt(t - 1) - 1, u = dither(t);
+  return (v) => v + Math.floor(v * k + u);
+}
+export function carry(v, t0, t1) { return Math.round(v * shareAt(t1) / shareAt(t0)); } // a point left alone from t0 to t1
+export function driftAll(g) {
+  if (g.still) return;
+  const f = drifter(g.tick + g.clock), at = (o) => { if (o) { o.x = f(o.x); o.y = f(o.y); } };
+  for (const s of g.squads) { at(s); at(s.ord); at(s.home); if (s.fly) { s.fly.X = s.x * 16; s.fly.Y = s.y * 16; } }
+  for (const s of g.stars) if (s.st !== 'gone') { at(s); if (s.st === 'fling') { s.tx = f(s.tx); s.ty = f(s.ty); } }
+  for (const c of g.cores) at(c);
+  for (const z of g.zones) at(z);
+  for (const pl of g.players) { if (pl.will) { at(pl.will); pl.will.tx = f(pl.will.tx); pl.will.ty = f(pl.will.ty); } for (const q of pl.pulled) if (q.at) { q.tx = f(q.tx); q.ty = f(q.ty); } }
+  for (const q of g.flights) if (q.cmd.x !== undefined && q.cmd.type === 'move') at(q.cmd);
+}
+// ---- events. how: a player number = told at once; 'at' = by light to whoever looks there; 'all' = bright, by light to everybody
+export function emit(g, type, data, how = 'at') {
+  const e = { tick: g.tick, type, ...data };
+  if (typeof how === 'number') { if (how >= 0 && how < g.players.length) g.inbox[how].push(e); return; }
+  let mask = 0; if (typeof how === 'object') { g.pend.push({ e, mask: 1 << how.p, x: e.x, y: e.y }); return; } // {p}: to him alone, but by light
+  for (const pl of g.players) if (how === 'all' || (how === 'at' && (data.owner === pl.i || data.to === pl.i || looks(g, pl.i, e.x, e.y)))) mask |= 1 << pl.i;
+  if (mask) g.pend.push({ e, mask, x: e.x, y: e.y });
+}
+export function looks(g, p, x, y) {
+  for (const c of g.eyes[p]) { const a = c.x - x, b = c.y - y; if (a * a + b * b <= c.r * c.r) return true; }
+  return false;
+}
+// ---- squads
+export const hpMaxOf = (s) => UNITS[s.unit].hp * UNITS[s.unit].n;
+export function spawnSquad(g, p, unit, x, y, o = {}) {
+  const U = UNITS[unit], own = g.players[p], id = own ? ++own.seq * 4 + p : ++g.seq * 4 + 3, dx = -x, dy = -y;
+  const s = { id, p, unit, n: o.n || U.n, hp: (o.n || U.n) * U.hp, x, y, face: face32(dx, dy), ord: null, then: 'fight', home: { x, y }, st: 'idle', tgt: 0, cd: 0, abAt: 0, star: 0,
+    screen: 0, pin: 0, pinned: false, sync: 0, close: 0, slow: 0, held: 0, hurtT: -1000, hurtBy: -1, cutT: 0, backT: 0, trig: 0, chargeAt: 0, fly: null, moved: 0, dead: false, keep: false };
+  if (o.then) s.then = o.then;
+  g.squads.push(s); g._sq.set(id, s);
+  return s;
+}
+export function hurt(g, t, dmg, by, unit) { // by = player, unit = who shot (for the triangle)
+  if (t.dead || t.fly || dmg <= 0) return 0;
+  const T = UNITS[t.unit];
+  if (unit && BEATS[UNITS[unit].cls] === T.cls) dmg = idiv(dmg * MATCHUP, 100);
+  if (t.screen > g.tick) dmg = idiv(dmg * SCREEN.pct, 100);
+  if (t.close > g.tick) dmg = idiv(dmg * MIND.closeArmour, 100);
+  if (t.st === 'hold' && t.ord && t.ord.type === 'hold') dmg = idiv(dmg * ORDER.holdArmour, 100);
+  if (t.st === 'winch') dmg = idiv(dmg * WINCH.armour, 100);
+  if (t.pin > g.tick) dmg = idiv(dmg * ORDER.pincerHurt, 100);
+  dmg = Math.max(1, dmg);
+  t.hp -= dmg; t.hurtT = g.tick; t.hurtBy = by;
+  if (by >= 0 && by < g.players.length) g.players[by].dealt += dmg;
+  const n = Math.max(0, idiv(t.hp + T.hp - 1, T.hp));
+  if (n < t.n) { for (let i = 0; i < Math.min(3, t.n - n); i++) emit(g, 'death', { unit: t.unit, owner: t.p, x: t.x, y: t.y, squad: t.id }); t.n = n; }
+  if (t.hp <= 0) kill(g, t, by);
+  return dmg;
+}
+export function kill(g, s, by = -1, quiet = false) {
+  if (s.dead) return;
+  if (s.ord && s.ord.paid) emit(g, 'reward', { amount: idiv(s.ord.paid, 100), pay: s.ord.paid, why: 'back', x: s.x, y: s.y, to: s.p }, { p: s.p });
+  s.dead = true; s.n = 0; s.hp = 0; s.fly = null; g.anyDead = true;
+  if (!quiet) emit(g, 'squadLost', { squad: s.id, unit: s.unit, owner: s.p, by, x: s.x, y: s.y });
+  if (s.p < g.players.length) g.players[s.p].lost++;
+  if (by >= 0 && by < g.players.length && by !== s.p) g.players[by].killed++;
+}
+export const linesOf = (pl) => WINCH.lines.filter((m) => massOf(pl) >= m).length;
+export const massOf = (pl) => pl.pulled.reduce((a, q) => a + q.mass, 0);
+export const powerOf = (g, p) => { let a = 0; for (const s of g.squads) if (s.p === p && !s.dead) { const U = UNITS[s.unit]; a += idiv(U.cost * s.hp, U.hp * U.n); } return a; };
+export const costOf = (g, p) => { let a = 0; for (const s of g.squads) if ((s.p === p || (s.p === STRAY && s.from === p)) && !s.dead && s.unit !== 'flagship') a += UNITS[s.unit].cost; for (const q of g.players[p].queue) a += UNITS[q.unit].cost; return a; };
+export function thin(t) { // percent of the grip that is left at this time
+  const T = CORE.thin, P = CORE.thinTo;
+  if (t <= T[0]) return P[0]; if (t >= T[2]) return P[2];
+  const i = t < T[1] ? 0 : 1; return P[i] - (P[i] - P[i + 1]) * (t - T[i]) / (T[i + 1] - T[i]);
+}
+export { d2, dist, isqrt, clamp, idiv, face32, rnd };

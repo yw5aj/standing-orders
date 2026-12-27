@@ -1,0 +1,116 @@
+// What a squad does by itself, every tick: see, decide by its standing order, march, shoot.
+import { UNITS, C, ORDER, CORE, WINCH, REPAIR, MIND, STRAY, LAMP, D, S, BEATS } from './data.js';
+import { squadOf, starOf, near, hostile, emit, hurt, hpMaxOf, massOf, dist, d2, idiv, face32, fac } from './core.js';
+import { eyeOf } from './light.js';
+import { giveBack } from './stars.js';
+
+const foes = (g, s, r) => { // best target within r: near ones first, those it beats count as nearer
+  let best = null, bs = Infinity; const U = UNITS[s.unit];
+  for (const q of g.squads) {
+    if (q.dead || q.fly || q.spare || !hostile(g, s.p, q.p) || (s.p < 3 && q.p === STRAY && fac(g, s.p) === 'slow') || (s.p === STRAY && fac(g, q.p) === 'slow')) continue;
+    const d = d2(s.x, s.y, q.x, q.y); if (d > r * r) continue;
+    let w = d; if (BEATS[U.cls] === UNITS[q.unit].cls) w = w * 0.6; if (q.id === s.tgt) w = w * 0.6; if (q.id === s.mark) w = 0; if (UNITS[q.unit].cls === 'special') w = w * 0.85;
+    if (w < bs) { bs = w; best = q; }
+  }
+  return best;
+};
+function step(g, s, x, y, pct = 100) {
+  const U = UNITS[s.unit]; let v = U.speed; if (!v || s.held > g.tick) return false;
+  if (s.slow > g.tick) v = idiv(v * MIND.slowPct, 100); v = idiv(v * pct, 100);
+  const dx = x - s.x, dy = y - s.y, d = Math.sqrt(dx * dx + dy * dy); if (d < 2) return true;
+  s.face = face32(dx, dy); s.moved = g.tick;
+  if (d <= v) { s.x = x; s.y = y; return true; }
+  s.x += Math.round(dx * v / d); s.y += Math.round(dy * v / d); return false;
+}
+export function rangeOf(g, s) { const U = UNITS[s.unit]; let r = U.range; if (U.cls === 'far' && U.faction === 'man') for (const z of g.zones) if (z.kind === 'lamp' && z.owner === s.p && z.t0 <= g.tick && z.t1 > g.tick && near(z, s, z.r)) { r += LAMP.range; break; } return r; }
+function fire(g, s, t) {
+  const U = UNITS[s.unit]; if (s.cd > g.tick || !t || t.dead) return;
+  s.cd = g.tick + U.cd; s.face = face32(t.x - s.x, t.y - s.y);
+  let dmg = s.n * U.dmg;
+  if (s.pin > g.tick) dmg = idiv(dmg * ORDER.pincerDmg, 100);
+  if (s.sync > g.tick) { dmg = idiv(dmg * MIND.syncDmg, 100); s.sync = 0; }
+  const c = g.cores[s.p]; if (c && !c.out && near(c, s, CORE.home)) dmg = idiv(dmg * (CORE.homeDmg + idiv(massOf(g.players[s.p]), CORE.homeMass)), 100);
+  if (!g.firstShot) g.firstShot = g.tick;
+  emit(g, 'shot', { squad: s.id, target: t.id, owner: s.p, unit: s.unit, x: s.x, y: s.y, x1: t.x, y1: t.y });
+  if (UNITS[s.unit].id === 'bulk') t.slow = g.tick + S(1.5);
+  hurt(g, t, dmg, s.p, s.unit);
+}
+// close in to its range, and shoot
+function attack(g, s, t, stand = false) {
+  const r = rangeOf(g, s), d = dist(s.x, s.y, t.x, t.y);
+  if (d <= r) { fire(g, s, t); s.st = 'fight'; if (d > r - 40 && !stand && t.moved === g.tick) step(g, s, t.x, t.y, 100); return true; }
+  if (!stand) { step(g, s, t.x, t.y); s.st = 'fight'; }
+  return false;
+}
+function standing(g, s, t) { // the standing order goes off
+  s.trig = g.tick; s.home = { x: s.x, y: s.y };
+  if (s.p < 3 && fac(g, s.p) === 'man' && s.then !== 'fight') emit(g, 'standing', { squad: s.id, then: s.then, target: t.id, x: s.x, y: s.y }, 'at');
+  if (s.then === 'back') { const e = eyeOf(g, s.p), dx = e.x - s.x, dy = e.y - s.y, d = Math.max(1, dist(e.x, e.y, s.x, s.y)); const run = Math.min(d, ORDER.back); s.ord = { type: 'back', x: s.x + idiv(dx * run, d), y: s.y + idiv(dy * run, d) }; }
+  if (s.then === 'hold') s.ord = { type: 'hold', x: s.x, y: s.y };
+  if (s.then === 'surround') s.pinned = false;
+}
+export function hookCore(g, s) { for (const c of g.cores) if (!c.out && hostile(g, s.p, c.p) && near(c, s, CORE.hookR)) return c; return null; }
+export function updateSquads(g) {
+  const t = g.tick;
+  for (const s of g.squads) {
+    if (s.dead || s.fly) continue;
+    if (s.asleep) { s.st = 'idle'; continue; }
+    const U = UNITS[s.unit], slow = U.faction === 'slow', o = s.ord;
+    if ((t + s.id) % 5 === 0 || (s.tgt && (!squadOf(g, s.tgt) || squadOf(g, s.tgt).dead))) { const e = foes(g, s, s.unit === 'needle' || U.cls === 'far' ? Math.max(U.sight, rangeOf(g, s)) : U.sight); s.tgt = e ? e.id : 0; if (!e && s.trig && t - s.trig > 40) s.trig = 0; }
+    let e = s.tgt ? squadOf(g, s.tgt) : null; if (e && (e.dead || e.fly)) e = null;
+    s.st = 'idle';
+    if (s.close > t) { if (o && o.type === 'close') { if (step(g, s, o.x, o.y, 130)) s.ord = null; s.st = 'move'; } continue; }
+    if (o && o.type === 'close') s.ord = null;
+    if (o && o.type === 'back') { s.st = 'back'; if (step(g, s, o.x, o.y, 110)) { s.ord = null; s.home = { x: s.x, y: s.y }; s.trig = t; } continue; }
+    if (o && o.type === 'winch') {
+      const w = starOf(g, o.star); if (!w || (w.st !== 'free' && w.st !== 'winched') || (w.sq && w.sq !== s.id && t > w.since + 5)) { giveBack(g, s, o.paid, s.p); s.ord = null; s.star = 0; s.home = { x: s.x, y: s.y }; continue; }
+      s.star = w.id; s.st = 'winch';
+      if (!near(w, s, WINCH.stand + (w.sq === s.id ? D(1) : 0))) { if (U.speed) step(g, s, w.x, w.y); else if (!near(w, s, WINCH.near)) { giveBack(g, s, o.paid, s.p); s.ord = null; s.star = 0; continue; } s.st = near(w, s, WINCH.near) ? 'winch' : 'move'; }
+      if (e) { if (dist(s.x, s.y, e.x, e.y) <= rangeOf(g, s)) fire(g, s, e); }
+      continue;
+    }
+    s.star = 0;
+    const hk = hookCore(g, s);
+    if (hk && !(o && o.type === 'go' && s.then === 'ignore' && !near(hk, o, CORE.hookR))) { // at a foreign core: stay, shoot, hang on
+      if (!near(hk, s, CORE.hookR - D(1.5))) step(g, s, hk.x, hk.y);
+      if (e && dist(s.x, s.y, e.x, e.y) <= rangeOf(g, s)) { fire(g, s, e); s.st = 'fight'; } else s.st = 'hook';
+      if (o && o.type === 'go' && near(hk, o, CORE.hookR)) { s.ord = null; s.home = { x: s.x, y: s.y }; }
+      if (!o || o.type !== 'go') continue; if (s.ord === null) continue;
+    }
+    if (o && o.type === 'go') {
+      if (e && s.then !== 'ignore') {
+        if (!s.trig) { standing(g, s, e); if (!s.ord || s.ord.type !== 'go') continue; }
+        if (s.then === 'surround') pincer(g, s, e);
+        const reach = ORDER.chase; // the leash moves on with the march: from where it saw them
+        if (dist(e.x, e.y, s.home.x, s.home.y) <= reach + rangeOf(g, s)) { attack(g, s, e); continue; }
+      }
+      s.st = 'move'; if (step(g, s, o.x, o.y)) { s.ord = null; s.home = { x: s.x, y: s.y }; s.trig = 0; }
+      continue;
+    }
+    if (o && o.type === 'hold') { s.st = 'hold'; if (e) { const d = dist(s.x, s.y, e.x, e.y), r = rangeOf(g, s); if (d <= r) fire(g, s, e); else if (dist(o.x, o.y, e.x, e.y) <= r + ORDER.holdR && !s.keep) step(g, s, e.x, e.y); else if (!near(s, o, 40)) step(g, s, o.x, o.y); } else if (!near(s, o, 40)) step(g, s, o.x, o.y); continue; }
+    // no order: its place is `home`
+    const leash = s.keep ? 0 : s.p === STRAY ? ORDER.stray : slow ? ORDER.body : s.then === 'hold' ? ORDER.holdR : ORDER.idle;
+    if (e) {
+      if (!s.trig && !slow && s.p !== STRAY && U.speed && (s.then === 'back' || s.then === 'surround')) { standing(g, s, e); if (s.ord) continue; }
+      if (s.then === 'surround') pincer(g, s, e);
+      const d = dist(s.x, s.y, e.x, e.y), r = rangeOf(g, s);
+      if (d <= r) attack(g, s, e, false); else if (!s.keep && dist(s.home.x, s.home.y, e.x, e.y) <= leash + r && U.speed) attack(g, s, e); else if (!near(s, s.home, 60) && U.speed) step(g, s, s.home.x, s.home.y);
+      if (d > r && s.st === 'idle' && !U.speed) s.st = 'idle';
+    } else if (!near(s, s.home, 60)) { if (U.speed) { step(g, s, s.home.x, s.home.y); s.st = 'move'; } else s.home = { x: s.x, y: s.y }; }
+  }
+  apart(g);
+}
+function pincer(g, s, e) { if (!s.pinned && dist(s.x, s.y, e.x, e.y) <= rangeOf(g, s) + C) { s.pinned = true; s.pin = g.tick + ORDER.pincer; } }
+function apart(g) { // nobody stands in one point
+  const R = 230, L = g.squads;
+  for (let i = 0; i < L.length; i++) { const a = L[i]; if (a.dead || a.fly) continue; for (let j = i + 1; j < L.length; j++) { const b = L[j]; if (b.dead || b.fly) continue; const dx = b.x - a.x, dy = b.y - a.y; if (dx > R || dx < -R || dy > R || dy < -R) continue; const d = dx * dx + dy * dy; if (d >= R * R) continue; const q = Math.sqrt(d) || 1, f = Math.min(12, (R - q) / 6), ux = d ? dx / q : (a.id & 1 ? 1 : -1), uy = d ? dy / q : 0; const mx = Math.round(ux * f), my = Math.round(uy * f); if (!a.star && a.st !== 'winch') { a.x -= mx; a.y -= my; } if (!b.star && b.st !== 'winch') { b.x += mx; b.y += my; } } }
+}
+export function repair(g) { // once a second
+  for (const s of g.squads) {
+    const M = hpMaxOf(s); if (s.dead || s.fly || s.hp >= M || g.tick - s.hurtT < REPAIR.calm) continue;
+    const c = g.cores[s.p]; let ok = c && !c.out && near(c, s, REPAIR.core); const pct = REPAIR.pct + (ok ? REPAIR.home * massOf(g.players[s.p]) : 0);
+    if (!ok) for (const q of g.squads) if (q.p === s.p && !q.dead && !q.fly && q !== s && (q.unit === 'tug' || q.unit === 'root') && near(q, s, REPAIR.near)) { ok = true; break; }
+    if (!ok) continue;
+    s.hp = Math.min(M, s.hp + idiv(M * pct, 1000)); s.n = Math.min(UNITS[s.unit].n, idiv(s.hp + UNITS[s.unit].hp - 1, UNITS[s.unit].hp));
+  }
+}
