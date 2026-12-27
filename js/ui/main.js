@@ -16,13 +16,14 @@ import { setupWorker } from './offline.js';
 import { Press } from './press.js';
 import { reliableTaps } from './taps.js';
 import { Tips } from './tips.js';
+import { Perf } from './perf.js';
 
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 
 class App {
   constructor() {
-    this.stage = $('stage'); this.session = null; this.input = null; this.r = null; this.map = null; this.rot = false; this.keyboard = matchMedia('(hover:hover)').matches; this.W = 1; this.H = 1; this.stopped = 0;
+    this.perf = new Perf(this); this.stage = $('stage'); this.session = null; this.input = null; this.r = null; this.map = null; this.rot = false; this.keyboard = matchMedia('(hover:hover)').matches; this.W = 1; this.H = 1; this.stopped = 0;
     this.screens = new Screens(this, $('screen')); this.hints = new Hints(this, progress, saveProgress); this.tips = new Tips(this);
   }
   get lefty() { return settings.lefty; }
@@ -77,7 +78,7 @@ class App {
   storyUp() { return !!this.radioUntil || !!(this.press && this.press.live); }
   learn(k) { this.hints.learn(k); }
   setLang(l) { setSetting('lang', l); setLang(l); document.title = t('app.name'); this.screens.redraw(); if (this.session && this.hud) this.hud.build(); this.resize(); }
-  setOption(k, v) { setSetting(k, v); if (k === 'lefty') this.resize(); if (k === 'music' || k === 'sfx') this.audio && this.audio.setVolume({ music: settings.music, sfx: settings.sfx }); if (k === 'quality' && this.r && this.r.setQuality) this.r.setQuality(v); }
+  setOption(k, v) { setSetting(k, v); if (k === 'lefty') this.resize(); if (k === 'music' || k === 'sfx') this.audio && this.audio.setVolume({ music: settings.music, sfx: settings.sfx }); if (k === 'quality') this.perf.apply(); }
   unlock() { if (!this.audio && this.m && this.m.audio) { try { this.audio = this.m.audio.createAudio(); this.audio.setVolume({ music: settings.music, sfx: settings.sfx }); } catch (e) { console.warn('[so] audio', e); } } try { this.audio && this.audio.unlock(); } catch (e) { console.warn('[so] audio', e); } }
   fullscreen() { if (!matchMedia('(pointer:coarse)').matches || document.fullscreenElement || matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches) return; const d = document.documentElement; try { const p = d.requestFullscreen && d.requestFullscreen({ navigationUI: 'hide' }); p && p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch { /* not allowed here */ } }
 
@@ -95,10 +96,10 @@ class App {
   cardsOf(m, kind) { const v = m[kind]; if (Array.isArray(v)) return v; const out = []; for (let i = 1; has(`story.${m.id}.${kind}${i}`); i++) out.push(`story.${m.id}.${kind}${i}`); return out; }
 
   /** One renderer for the title and every match. */
-  ensureRenderer() { return (this.rp ||= makeRenderer($('gl'), { quality: settings.quality }).then(R => { this.r = R.r; if (R.lite) this.liteNote = true; this.r.resize(this.W, this.H); return this.r; })); }
+  ensureRenderer() { return (this.rp ||= makeRenderer($('gl'), { quality: settings.quality }).then(R => { this.r = R.r; if (settings.quality === 'auto' && this.perf.tier !== 'med') this.perf.apply(); this.perf.grace(4000); if (R.lite) this.liteNote = true; this.r.resize(this.W, this.H); return this.r; })); }
   /** The renderer's title shot runs under the menu once it is ready. onUp fires after its first picture. Returns a stop function. */
   titleShot(onUp) {
-    let on = true, last = 0, up = false; const loop = n => { if (!on || this.session) return; requestAnimationFrame(loop); if (document.hidden) { last = 0; return; } try { this.r.title(last ? Math.min(0.1, (n - last) / 1000) : 0.016, { skip: !!this.titleSeen }); last = n; if (!up && this.lit()) { up = true; onUp(); } } catch (e) { on = false; console.warn('[so] title', e); } };
+    let on = true, last = 0, up = false; const loop = n => { if (!on || this.session) return; requestAnimationFrame(loop); if (document.hidden) { last = 0; return; } try { this.perf.frame(n); this.r.title(last ? Math.min(0.1, (n - last) / 1000) : 0.016, { skip: !!this.titleSeen }); last = n; if (!up && this.lit()) { up = true; onUp(); } } catch (e) { on = false; console.warn('[so] title', e); } };
     this.ensureRenderer().then(r => { if (on && r.title && r.titleReady !== false) requestAnimationFrame(loop); }).catch(e => console.warn('[so] title', e)); return () => { on = false; this.titleSeen = true; };
   }
 
@@ -115,7 +116,7 @@ class App {
       this.cfg = { ...cfg, seed: cfg.seed ?? (Q.has('seed') ? Number(Q.get('seed')) : (Date.now() ^ (Math.random() * 1e9)) >>> 0) };
       await this.ensureRenderer(); const s = new Session({ mods: this.m, cfg: this.cfg, settings }); this.map = mapInfo(this.m, s);
       this.session = s; const me = s.faction; this.stage.style.setProperty('--mine', FCOL[me]); { const M = s.cfg.mission, O = s.game.options || {}; this.simple = !!M && (M.simple ?? (O.tech === false && O.units5 === false)); }
-      this.resize(); this.rev = undefined; this.r.setGame(this.map, this.gameInfo());
+      this.resize(); this.rev = undefined; this.r.setGame(this.map, this.gameInfo()); this.perf.grace(4000);
       this.overlay = new Overlay($('ov')); this.alerts = new Alerts(s, id => this.hud.no(id)); this.rec = new Recorder(s.me);
       $('hud').hidden = false; this.hud = new Hud(this, $('hud')); this.input = new Input(this); this.press = new Press(this); this.point = null; this.radioUntil = 0; this.radioQ = []; this.look = null; this.movedAt = -1e9; this.goalId = null; this.goalPulse = 0; this.coreHit = {}; this.coreHp = {}; this.askLine = null; this.cine = null; this.seen = new Set(); this.prepared = false; this.scene(false); this.alerts.hold = () => { const F = s.flags; return this.storyUp() || this.quietScene || !!(F._close && !F.cease) || !!F.reached; }; this.alerts.name = id => this.hud.name(id); this.alerts.onChange = a => this.hud.setAlert(a);
       s.onTick = (v, p) => this.onTick(v, p); const c = s.mine()[0] || s.view.structures.find(k => k.owner === s.me); if (c) this.r.camera.jumpTo(c.x + (c.x < this.map.w * 128 ? 6 : -6) * 256, c.y, true);
@@ -148,7 +149,7 @@ class App {
   changeSides() { const f = this.session.faction; this.colors[this.session.me] = FCOL[f]; this.stage.style.setProperty('--mine', FCOL[f]); this.input.abort(); this.input.sel = null; this.hud.order = [null, null, null, null, null]; this.hud.build(); }
   missionEvent(e) { const text = e.key || e.line || e.radio; if (text) { this.radioQ ||= []; this.radioQ.push({ kind: e.kind, look: e.look && e.x !== undefined ? { x: e.x, y: e.y } : null, who: e.who ? this.who(e.who) : '', text: t(text, e.vars), ms: e.ms, point: e.vars && e.vars.point ? { kind: e.vars.point, x: e.vars.x ?? e.x, y: e.vars.y ?? e.y } : null }); } }
   radio(now) { if (this.radioUntil && (now < this.radioUntil || (this.askShown && this.press && this.press.id !== null && !this.press.given))) return; this.askShown = false; // her question stays as long as the finger does
-    const q = this.radioQ && this.radioQ.shift(); if (q) { this.hud.radio(q.who, q.text, q.kind); this.point = q.point; this.pointUntil = now + 9000; if (q.look) this.glance(q.look); if (this.press && this.press.id !== null && !this.press.given && (!this.askLine || this.askLine === q)) { this.askLine = q; this.askShown = true; } this.radioUntil = now + (q.ms ? Math.max(2600, q.ms) : Math.max(3800, q.text.length * (settings.lang === 'zh' ? 240 : 80))); } else if (this.radioUntil) { this.radioUntil = 0; this.hud.radio(null, null); } }
+    const q = this.radioQ && this.radioQ.shift(); if (q) { this.line = q; this.hud.radio(q.who, q.text, q.kind); this.point = q.point; this.pointUntil = now + 9000; if (q.look) this.glance(q.look); if (this.press && this.press.id !== null && !this.press.given && (!this.askLine || this.askLine === q)) { this.askLine = q; this.askShown = true; } this.radioUntil = now + (q.ms ? Math.max(2600, q.ms) : Math.max(3800, q.text.length * (settings.lang === 'zh' ? 240 : 80))); } else if (this.radioUntil) { this.radioUntil = 0; this.hud.radio(null, null); } }
   /** During the long press, its question and its answer there is only the ring, the words and the scene. */
   scene(on) { this.quietScene = on; this.sceneAt = performance.now(); if (this.hud) { this.hud.root.classList.toggle('scene', on); if (on) { this.hud.e.toast.hidden = true; this.hud.tip(null, 0); this.hud.hint(null); this.hud.showUndo(null); this.alerts.clear(); } } }
   /** The answer to a press must not wait behind small talk. */
@@ -165,7 +166,7 @@ class App {
   wake() { if (!this.raf) { this.last = 0; this.raf = requestAnimationFrame(n => this.frame(n)); } }
   frame(now) {
     this.raf = 0; const s = this.session; if (!s) return; this.raf = requestAnimationFrame(n => this.frame(n));
-    const dt = this.last ? Math.min(250, now - this.last) : 16; this.last = now;
+    const dt = this.last ? Math.min(250, now - this.last) : 16; this.last = now; this.perf.frame(now);
     try {
       if (this.cine && !s.paused) { const free = this.cine.hold; if (free) s.advance(dt); if (this.film(now)) { if (s.over() && this.cine.done) this.finish(); return; } }
       const alpha = s.advance(dt); this.input.frame(dt);
@@ -180,11 +181,12 @@ class App {
     } catch (e) { if (!this.errs) console.error('[so] frame', e); this.errs = (this.errs || 0) + 1; }
   }
   /** Two moments the 3D view plays as a film. No HUD, no words; a tap after two seconds ends the first. */
-  cinema(name) { if (!this.r.cinema || (this.seen ||= new Set()).has(name)) return; this.seen.add(name); this.cine = { name, t0: 0, done: false, hold: name === 'm9_end' }; this.input.abort(); this.look = null; this.hud.root.classList.add('cine'); this.scene(true); this.overlay.clear(); $('hand').hidden = true; }
+  cinema(name) { if (!this.r.cinema || (this.seen ||= new Set()).has(name)) return; this.seen.add(name); this.cine = { name, t0: 0, done: false, hold: name === 'm9_end' }; this.perf.grace(3000); if (this.radioUntil && this.line && this.radioUntil - performance.now() > 1200) (this.radioQ ||= []).unshift({ ...this.line, look: null }); this.radioUntil = 0; this.hud.radio(null, null); // no words over a film: a line cut short comes again afterwards
+    this.input.abort(); this.look = null; this.hud.root.classList.add('cine'); this.scene(true); this.overlay.clear(); $('hand').hidden = true; }
   /** A tap ends the film, but not in its first two seconds. */
   skipFilm() { const c = this.cine; if (c && c.t0 && performance.now() - c.t0 > 2000) c.skip = true; }
   film(now) {
-    const c = this.cine; c.t0 ||= now; let on = false; try { on = this.r.cinema(c.name, (now - c.t0) / 1000); } catch (e) { console.warn('[so] cinema', e); } this.radio(now); if (on && !c.skip) return true;
+    const c = this.cine; c.t0 ||= now; let on = false; try { on = this.r.cinema(c.name, (now - c.t0) / 1000); } catch (e) { console.warn('[so] cinema', e); } if (on && !c.skip) return true;
     if (c.hold) { c.done = true; return true; } this.cine = null; this.hud.root.classList.remove('cine'); this.scene(false); return false;
   }
   goalMark(now) { const g = this.session.cfg.mission && this.goalNow(); return g ? { ...this.session.goalPos(g), more: this.session.goalPlaces(g).slice(1), pulse: now - this.goalPulse < 4000 } : null; }

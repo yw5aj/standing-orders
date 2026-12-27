@@ -174,7 +174,7 @@ function crest() {
     gates: [pt(48, 8), pt(48, 46)], centre: pt(48, 27), starts: [pt(8, 27), pt(88, 27)],
     relays: both(W, H, [pt(23, 21), pt(33, 21), pt(25, 34), pt(37, 32)]),
     techSites: [[pt(4, 23), pt(4, 31)], [pt(92, 31), pt(92, 23)]],
-    flow: flowOf((X, Y, x, y) => { const a = Math.abs(X), s = X < 0 ? -1 : 1, t = k.t[y * W + x]; return t === DEEP ? [s * 10, 0] : t === HIGH && a > 1 ? [s * (a < 12 ? 6 : 4), 0] : null; }),
+    flow: flowOf((X, Y, x, y) => { const a = Math.abs(X), s = X < 0 ? -1 : 1, t = k.t[y * W + x]; return t === DEEP ? [s * 10, 0] : t === HIGH && a > 1 ? [s * (a < 12 ? 10 : 7), 0] : null; }),
   };
 }
 
@@ -198,7 +198,7 @@ function ford() {
   k.frame();
   return {
     w: W, h: H, terrain: k.t, ford: wet, bank, sym: 'turn',
-    wells: neutral([pt(8, 16, { main: 0 }), pt(17, 45), pt(30, 8), pt(31.5, 27)]),
+    wells: neutral([pt(8, 16, { main: 0 }), pt(17, 47), pt(33, 7), pt(34, 28)]),
     gates: [pt(44, 10), pt(52, 44)], centre: pt(48, 27), starts: [pt(8, 27), pt(88, 27)],
     relays: both(W, H, [pt(20, 26), pt(30, 21), pt(24, 43), pt(34, 40)]),
     techSites: [[pt(4, 23), pt(4, 31)], [pt(92, 31), pt(92, 23)]],
@@ -212,7 +212,7 @@ function disc() {
     const X = 2 * x + 1 - W, Y = 2 * y + 1 - H, r = R(X, Y), ax = Math.abs(X), ay = Math.abs(Y), i = y * W + x;
     if (r < 24) k.t[i] = HIGH;
     else if (r < 46) k.t[i] = ax <= 5 ? LOW : DEEP;             // two spokes lead in, from the north and the south
-    else if (r >= 80 && r < 88 && !(ax <= 9 || Math.abs(ax - 31) <= 5)) k.t[i] = CLIFF; // a broken wall of wrecks with eight gaps
+    else if (r >= 80 && r < 88 && !(ay <= 5 || ax <= 9 || Math.abs(ax - 31) <= 5)) k.t[i] = CLIFF; // a broken wall of wrecks with eight gaps
   }
   k.oval(33.5, 30.5, 2.5, 2.5, HIGH); k.oval(12, 46, 4, 3, HIGH); k.oval(17, 11, 2, 2, CLIFF); k.oval(16, 35, 1.5, 2, CLIFF);
   k.frame();

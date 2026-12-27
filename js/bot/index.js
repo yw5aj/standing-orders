@@ -68,7 +68,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
   const edge = (s, at, rad) => { let a = 0, b = 0; for (const f of foes.values()) if (t - f.seen < 200 && near(f, at, rad)) { const v = strOf(f); a += v * tri(s.unit, f.unit); b += v; } return b ? 1 + 0.25 * a / b : 1; };
   // the ground: fords that burn at flood, currents that carry off whoever stands still
   const cellOf = (q) => clamp(q.y >> 8, 0, map.h - 1) * map.w + clamp(q.x >> 8, 0, map.w - 1);
-  const flows = (q) => !!(map && map.flow) && Math.abs(map.flow.x[cellOf(q)]) + Math.abs(map.flow.y[cellOf(q)]) > 0;
+  const flows = (q) => !!(map && map.flow) && Math.abs(map.flow.x[cellOf(q)]) + Math.abs(map.flow.y[cellOf(q)]) > 5;
   const shut = (s, at) => { // may this squad still get across before the river burns
     if (!map || !map.ford || UNITS[s.unit].hover || no.has('ford')) return false;
     const a = map.bank[cellOf(s)], b = map.bank[cellOf(at)];
@@ -483,8 +483,8 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
     if (level < 2) return;
     for (const s of live) {
       if (!s.linked || t - (job(s).st || -999) < 160) continue;
-      const f = st.stance || (raid && raid.s === s.id ? 'preserve' : (cls(s.unit) === 'siege' && army.state === 'gather') || (!s.order && s.state !== 'fight' && flows(s)) ? 'hold' : !s.order && s.state !== 'fight' && s.stance === 'hold' ? 'hold' : 'skirmish');
-      if (s.stance !== f) { want(30, { type: 'stance', squad: s.id, stance: f }, () => { job(s).st = t; }); return; }
+      const f = st.stance || (raid && raid.s === s.id ? 'preserve' : (cls(s.unit) === 'siege' && army.state === 'gather') || (!s.order && s.state !== 'fight' && flows(s)) ? 'hold' : !s.order && s.state !== 'fight' && s.stance === 'hold' && flows(s) ? 'hold' : 'skirmish');
+      if (s.stance !== f) { want(f === 'skirmish' && (s.state === 'fight' || s.order) ? 79 : 30, { type: 'stance', squad: s.id, stance: f }, () => { job(s).st = t; }); return; }
     }
   }
   function flag() { // light delay: fly the flag with the army when orders from the core would come too late

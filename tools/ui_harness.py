@@ -12,6 +12,7 @@ class S(socketserver.ThreadingMixIn, http.server.HTTPServer): daemon_threads = T
 def serve(root=ROOT, port=0):
     s = S(('127.0.0.1', port), functools.partial(H, directory=root)); threading.Thread(target=s.serve_forever, daemon=True).start(); return s
 def wait_turn(limit=600):
+    if os.environ.get('NOWAIT'): return # other people's browsers are running for long: share the machine
     t = time.time()
     while time.time() - t < limit:
         if not subprocess.run(['pgrep', '-f', 'google-chrome|chrome/chrome|chrome-headless'], capture_output=True).stdout: return
