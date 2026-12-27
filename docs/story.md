@@ -1,4 +1,6 @@
 # 《天还亮着》 / Standing Orders — story bible (chosen 27 Dec, replaces the Sirius version)
+
+> Names, 27 Dec 08:50, chosen by Shawn: the race `wane` is now 穗 / The Sheaf. 麦埠 / Wheatport is their city only.
 Lead's notes come first and win over the draft below.
 
 **Heart of the game.** Your own first order comes back to you. In mission 1 the player long-presses "hold" on Squad Six under Xiaoman 小满. The river closes, contact is lost, the grey emblem stays in the corner of the HUD for the whole campaign, thirty years. In mission 9 the player presses that same order and lifts the finger: "守到什么时候？" "到今天。" Nothing else may compete with this. Never explain it in text.

@@ -31,7 +31,7 @@ const only = (...on) => { for (const box of ['scenes', 'story']) for (const x of
 function match(faction, m = null, o = {}) { run++; tick = 0; $('min').value = 0; mission = m; st = { intensity: 0, tide: 'flood', faction, ...o }; a.scene('match', { faction, mission: m }); a.setMood(st); step([]); return run; }
 const stop = n => { run++; st.faction = null; mission = null; a.scene(n); };
 const ready = async () => { for (let i = 0; i < 100 && a.ready.waiting; i++) await wait(0.05); };
-for (const [t, n] of [['标题 Title', 'title'], ['麦埠 Wheatport', 'wane'], ['礁 The Reef', 'chord'], ['汐 The Swell', 'ebb'], ['胜 Victory', 'win'], ['败 Defeat', 'lose'], ['停 Stop', 'silence']]) btn('scenes', t, b => { only(b); if (['wane', 'chord', 'ebb'].includes(n)) match(n); else { stop('silence'); a.scene(n); } });
+for (const [t, n] of [['标题 Title', 'title'], ['穗 The Sheaf', 'wane'], ['礁 The Reef', 'chord'], ['汐 The Swell', 'ebb'], ['胜 Victory', 'win'], ['败 Defeat', 'lose'], ['停 Stop', 'silence']]) btn('scenes', t, b => { only(b); if (['wane', 'chord', 'ebb'].includes(n)) match(n); else { stop('silence'); a.scene(n); } });
 for (const [t, v] of [['平静 Calm', 0], ['紧张 Tense', 0.4], ['交战 Battle', 0.9]]) btn('moods', t, () => { st.intensity = v; a.setMood({ intensity: v }); }); // quietens only after 12 s, as in a match
 for (const [t, v] of [['涨 Flood', 'flood'], ['落（汐全体睡着）Ebb', 'ebb']]) btn('moods', t, () => { st.tide = v; fire({ type: 'tideTurn', phase: v }); });
 $('min').oninput = e => { audio(); tick = Math.max(1, e.target.value * 1200 | 0); if (st.faction) step([]); };
