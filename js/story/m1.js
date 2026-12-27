@@ -16,10 +16,9 @@ STARS.forEach(([, x, y], i) => {
   triggers.push({ id: 'g' + i, if: ours, repeat: 10, do: flag('g' + i) }, { id: 'u' + i, if: not(ours), repeat: 10, do: flag('g' + i, 0) });
   triggers.push({ id: 'got' + i, if: { star: { i, state: 'core', by: 1 } }, do: [flag('got' + i), (q) => flag('lost', (q.flags.lost || 0) + 1)] });
 });
-const T0 = sec(9), rAt = (s) => U(FAR * s / RING); // the ring leaves at T0
+const T0 = sec(9); // the ring leaves about then
 TUGS.forEach(([tag, wx, wy, route], k) => {
-  const steps = []; for (let s = 60; s <= RING; s += 5) steps.push({ at: T0 + sec(s), area: { tag, ...P(...HOME), r: rAt(s) } });
-  T('stop_' + tag, any(...steps), [{ order: { tag, type: 'retreat' } }, flag('off_' + tag)]);
+  T('stop_' + tag, { ringPast: ['stop', tag] }, [{ order: { tag, type: 'retreat' } }, flag('off_' + tag)]);
   triggers.push({ id: 'work_' + tag, if: all({ at: sec([12, 70, 120][k]) }, not({ flag: 'off_' + tag })), repeat: 20, do: (q) => {
     const F = q.flags, now = F['on_' + tag] || 0, out = []; // on_: 1 + the star it is at
     if (now && (F['got' + (now - 1)] || F['g' + (now - 1)])) {
@@ -35,11 +34,11 @@ TUGS.forEach(([tag, wx, wy, route], k) => {
 });
 
 // ---- what is said
-talk('start', { at: sec(1) }, [[0, 'ding', 'level'], [0.4, 'feng', 'ours'], [0.3, ring('stop', RING, ...HOME), timer('stop', RING, key('timer')), say('feng', 'stop')], [0.3, '', 'tDrag', { vars: { point: 'squad:marit', to: 'star:' + star(0) }, ...P(17, -6), look: true }]]);
+talk('start', { at: sec(1) }, [[0, 'ding', 'level'], [0.4, 'feng', 'ours'], [0.3, ring('stop', RING, ...HOME, FAR), timer('stop', RING, key('timer')), say('feng', 'stop')], [0.3, '', 'tDrag', { vars: { point: 'squad:marit', to: 'star:' + star(0) }, ...P(17, -6), look: true }]]);
 nag('nagDrag', all(done('start.'), not(done('sent')), not(near('marit', 17, -6, 4))), 12, '', 'tDrag', { vars: { point: 'squad:marit', to: 'star:' + star(0) }, ...P(17, -6) });
 T('sent', { event: { type: 'orderHere', tag: 'marit' } }, []);
 talk('yes', done('sent'), [[0.2, 'marit', 'yes'], [0.6, 'marit', 'late']]);
-talk('gave', { flag: 'gave' }, [[0.2, 'marit', 'horn'], [0.4, 'feng', 'yield'], [0.4, '', 'tStay']]);
+talk('gave', all({ flag: 'gave' }, done('yes.')), [[0.2, 'marit', 'horn'], [0.4, 'feng', 'yield'], [0.4, '', 'tStay']]);
 talk('sink', all(done('start.'), { at: sec(38) }), [[0, 'ruta', 'sink'], [0.5, 'feng', 'lighter']]);
 // the escorts have guns
 const E1 = ['esc1', 'esc2'];
@@ -61,7 +60,7 @@ triggers.push({ id: 'mend', repeat: 40, if: { at: 40 }, do: { heal: { p: 0, pct:
 const off = all(...TUGS.map(([t]) => ({ flag: 'off_' + t })));
 T('off', off, [{ timerOff: 'stop' }, { goal: 'stop' }, { goal: 'keep' }, truce(2), { ai: ['esc1', 'esc2', 'esc3', 'esc4', 'esc5'].map((tag) => ({ tag, mode: 'guard' })) }]);
 talk('end', done('off'), [
-  [1, 'feng', 'quiet'], [0.8, 'marit', 'owed'], [2.5, 'ding', 'still', { ms: 5200 }], [0.5, flag('rimFalls')], [3, 'ding', 'three'], [0.8, 'ruta', 'which'], [0.8, 'ding', 'same'], [3, { win: 0, reason: 'stopped' }],
+  [1, 'feng', 'quiet'], [0.8, 'marit', 'owed'], [2.5, 'ding', 'still', { ms: 5200 }], [0.5, flag('rimFalls')], [3, 'ding', 'three'], [0.8, 'ruta', 'which'], [0.8, 'ding', 'same'], [3, { win: 0, why: 'stopped' }],
 ]);
 
 export default {

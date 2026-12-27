@@ -1,6 +1,6 @@
 // What a squad does by itself, every tick: see, decide by its standing order, march, shoot.
 import { UNITS, C, ORDER, CORE, WINCH, REPAIR, MIND, STRAY, LAMP, D, S, BEATS } from './data.js';
-import { squadOf, starOf, near, hostile, emit, hurt, hpMaxOf, dist, d2, idiv, face32, fac } from './core.js';
+import { squadOf, starOf, near, hostile, emit, hurt, hpMaxOf, massOf, dist, d2, idiv, face32, fac } from './core.js';
 import { eyeOf } from './light.js';
 
 const foes = (g, s, r) => { // best target within r: near ones first, those it beats count as nearer
@@ -28,7 +28,7 @@ function fire(g, s, t) {
   let dmg = s.n * U.dmg;
   if (s.pin > g.tick) dmg = idiv(dmg * ORDER.pincerDmg, 100);
   if (s.sync > g.tick) { dmg = idiv(dmg * MIND.syncDmg, 100); s.sync = 0; }
-  const c = g.cores[s.p]; if (c && !c.out && near(c, s, CORE.home)) dmg = idiv(dmg * CORE.homeDmg, 100);
+  const c = g.cores[s.p]; if (c && !c.out && near(c, s, CORE.home)) dmg = idiv(dmg * (CORE.homeDmg + idiv(massOf(g.players[s.p]), CORE.homeMass)), 100);
   if (!g.firstShot) g.firstShot = g.tick;
   emit(g, 'shot', { squad: s.id, target: t.id, owner: s.p, unit: s.unit, x: s.x, y: s.y, x1: t.x, y1: t.y });
   if (UNITS[s.unit].id === 'bulk') t.slow = g.tick + S(1.5);
@@ -107,9 +107,9 @@ function apart(g) { // nobody stands in one point
 export function repair(g) { // once a second
   for (const s of g.squads) {
     const M = hpMaxOf(s); if (s.dead || s.fly || s.hp >= M || g.tick - s.hurtT < REPAIR.calm) continue;
-    const c = g.cores[s.p]; let ok = c && !c.out && near(c, s, REPAIR.core);
+    const c = g.cores[s.p]; let ok = c && !c.out && near(c, s, REPAIR.core); const pct = REPAIR.pct + (ok ? REPAIR.home * massOf(g.players[s.p]) : 0);
     if (!ok) for (const q of g.squads) if (q.p === s.p && !q.dead && !q.fly && q !== s && (q.unit === 'tug' || q.unit === 'root') && near(q, s, REPAIR.near)) { ok = true; break; }
     if (!ok) continue;
-    s.hp = Math.min(M, s.hp + idiv(M * REPAIR.pct, 1000)); s.n = Math.min(UNITS[s.unit].n, idiv(s.hp + UNITS[s.unit].hp - 1, UNITS[s.unit].hp));
+    s.hp = Math.min(M, s.hp + idiv(M * pct, 1000)); s.n = Math.min(UNITS[s.unit].n, idiv(s.hp + UNITS[s.unit].hp - 1, UNITS[s.unit].hp));
   }
 }

@@ -22,9 +22,9 @@ T('choice', any({ flag: 'block' }, { flag: 'let' }), []);
 T('reach', { flag: 'block' }, [{ spawn: [at(1, 'bulk', 34, -8, { tag: 'arm1' }), at(1, 'mote', 32, -10, { tag: 'arm2' }), at(1, 'spine', 36, -10, { tag: 'arm3' }), at(1, 'mote', 34, -14, { tag: 'arm4' })] }, truce(2), { ai: [...ARMS, 'arm3', 'arm4'].map((tag) => ({ tag, mode: 'path', path: [P(24, 6), P(CORNER[0] - 1, CORNER[1] - 2)] })) }, flag('blocking')]);
 triggers.push({ id: 'touch', if: { any: [...ARMS, 'arm3', 'arm4'].map((tag) => ({ area: { tag, ...P(...CORNER), r: U(3.5) } })) }, delay: sec(5), do: flag('touched') });
 T('kept', all(done('reach'), dead(...ARMS, 'arm3', 'arm4')), [flag('rest_free'), { goal: 'block' }]);
-talk('free', done('kept'), [[1.5, 'rest', 'thanks', { ...P(...CORNER), look: true }], [2, { win: 0, reason: 'cut' }]]);
+talk('free', done('kept'), [[1.5, 'rest', 'thanks', { ...P(...CORNER), look: true }], [2, { win: 0, why: 'cut' }]]);
 T('join', any({ flag: 'let' }, all({ flag: 'touched' }, not(done('kept')))), [...[...S, 's4'].map((tag) => ({ give: [tag, 1] })), truce(1), truce(0), go([...S, 's4'], 30, 0), flag('joined')], { delay: sec(3) });
-talk('joined', done('join'), [[0.2, 'rest', 'half', { ...P(...CORNER), look: true }], [12, 'largo', 'recall'], [2, { win: 0, reason: 'cut' }]]);
+talk('joined', done('join'), [[0.2, 'rest', 'half', { ...P(...CORNER), look: true }], [12, 'largo', 'recall'], [2, { win: 0, why: 'cut' }]]);
 triggers.push(mend(3));
 
 export default {

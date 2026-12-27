@@ -10,9 +10,9 @@ nag('nagFling', all(done('start.'), not(done('mine'))), 14, '', 'tFling', { vars
 // ours: one star, three hundred million a piece of the sum, one squad gone
 T('mine', { event: { type: 'starOut', owner: 0 } }, []);
 triggers.push({ id: 'out', if: { event: { type: 'starOut', owner: 0 } }, repeat: 1, do: [down(3), (q) => { const n = (q.flags.thrown || 0) + 1, tag = CREW.slice().reverse().find((t) => q.alive(t)); return [flag('thrown', n), ...(tag ? [{ remove: tag }] : [])]; }] });
-T('thin', { flag: 'thrown', is: 2 }, [say('feng', 'thin')], { delay: sec(3) });
+T('thin', all((q) => q.flags.thrown >= 2, done('post.')), [say('feng', 'thin')], { delay: sec(3) });
 // theirs, as the light of it comes in
-const theirs = [[30, 'largo', 'i', 3, 34, -14], [52, 'plumb', 'we', 3, 34, 16], [84, '', '', 3, 34, -14], [118, '', '', 3, 34, 16]];
+const theirs = [[30, 'largo', 'i', 3, 34, -14], [52, 'plumb', 'we', 3, 34, 16], [84, '', '', 3, 34, -14], [112, '', '', 3, 34, 16], [138, '', '', 3, 34, -14], [160, '', '', 3, 34, 16]];
 theirs.forEach(([s, who, k, n, x, y], i) => triggers.push({ id: 'th' + i, if: { at: sec(s) }, do: [down(n), ...(who ? [say(who, k, { ...P(x, y), look: true })] : [])] }));
 T('three', all({ flag: 'rest_free' }, { at: sec(100) }), [down(3), say('rest', 'three')]);
 [[994, 'n994'], [988, 'n988'], [982, 'n982'], [976, 'n976'], [973, 'n973']].forEach(([n, k]) => T(k, (q) => q.flags.sum <= n, [say('ruta', k)]));
@@ -24,7 +24,7 @@ talk('ship', all({ flag: 'ship' }, { at: sec(92) }), [[0, { spawn: [at(0, 'tug',
   .forEach(([s, spawn], i) => triggers.push({ id: 'raid' + i, if: all({ at: sec(s) }, not(done('minute'))), do: { spawn } }));
 T('under', (q) => q.flags.sum < 970, [say('ruta', 'n969'), { goal: 'sum' }, flag('under'), timer('minute', 60, key('timer'))]);
 [[8, [raid(1, 'mote', 24, -14), raid(1, 'bulk', 26, -12, 1)]], [26, [raid(2, 'shard', -10, 12), raid(1, 'mote', 24, 12)]], [42, [raid(1, 'spine', 22, 0, 2), raid(1, 'mote', 24, 3)]]].forEach(([s, spawn], i) => triggers.push({ id: 'late' + i, if: { since: ['under', sec(s)] }, do: { spawn } }));
-T('minute', all(done('under'), { timer: 'minute' }), [{ timerOff: 'minute' }, { goal: 'minute' }, flag('bigWon'), { win: 0, reason: 'under' }]);
+T('minute', all(done('under'), { timer: 'minute' }), [{ timerOff: 'minute' }, { goal: 'minute' }, flag('bigWon'), { win: 0, why: 'under' }]);
 triggers.push({ id: 'pay', if: { at: sec(1) }, repeat: sec(1), do: { money: [0, 6] } }, mend(3));
 
 export default {

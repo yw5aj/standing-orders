@@ -10,7 +10,7 @@ export const LESSONS = [
 ];
 /** Outside the lessons the first match with a people still shows its own hand once. */
 const OWN = { man: ['order', 'winch', 'then'], slow: ['circle', 'will', 'winch'], fall: ['throw', 'together', 'winch'] };
-const READ = { sum: 9000, band: 8000, small: 7000 };
+const READ = { sum: 6500, band: 6000, small: 4500 };
 
 export class Teach {
   constructor(app, known) { const s = app.session, L = app.cfg.lesson; this.app = app; this.done = new Set(); this.steps = L !== undefined ? LESSONS[L].steps.slice() : app.settings.hints && !s.cfg.mission && !s.cfg.watch ? OWN[s.faction].filter(k => !known[k]) : []; this.at = performance.now(); this.wait = 1600; this.cur = null; }

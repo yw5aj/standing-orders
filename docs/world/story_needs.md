@@ -19,6 +19,10 @@ Story writes missions as in CONTRACT v2 section 7. Conditions and actions kept f
 2. Two numbers on the HUD from mission 2 (`hud:['numbers']`).
 3. Flags that outlive a mission: mission.keepFlags = [names]; they come back as `start.flags` of the next ones and in cards.
 4. Mission 9: `result.why === 'cut'` = hard black for 2 s, all sound off in the same frame, then `story.outside` (a list of `{log, if}` lines), the record table, the last choice.
+5. Fields on a mission beyond the grammar: `hud` (what shows), `hide`, `labels` (tag -> name), `foe`, `wonKey:[{if, key}]` (another result line), `goals[].from` (hidden until that flag), `goals[].count:{flag, of}`, `bigWin` (m8: the one big 胜 with cheers), `noRecord` (m9), `ending:'outside'` (js/story/outside.js, exported by index.js), ledger card `edge:true` (m6: the timetable under it).
+6. Radio lines without `who` are hints (`kind:'caption'`, `vars.point` = 'squad:TAG' | 'star:ID' | 'tag:TAG' | 'pulled') or letters (`kind:'letter'`: paper, no speaker).
+7. Flags the UI shows: `sum` (m8, the big number), `stones` of 22 (m7), `departing` 1 | 2 and `restGone` (m9: readings 正在离开), `slot` (m9: the empty place 22:31; the ring leaves by itself), `rimFalls` (m1).
+8. A mission's own `keepFlags` are never given back to itself when it is played again; only earlier missions' flags go into `start.flags`.
 
 ## Sound (calls belong to the UI, see the head of js/audio/index.js)
 `{kind:'report'}` -> `audio.report({day, outside:false})`; `{kind:'letter'}` -> `audio.letter({day})`; the ending -> `audio.outside()`, and the log lines follow the times of the plan it returns; `audio.cue('crossings')` with the record table after mission 9, `audio.cue('lamp')` or `audio.cue('dark')` for the last choice.

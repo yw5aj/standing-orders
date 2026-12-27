@@ -1,11 +1,12 @@
 // One match: owns the game object, the fixed 20 Hz clock and the command queue. Frame rate never reaches the sim.
 // A spectator (replay viewer) only needs cfg.watch = true, or its own object with view, prev, me, advance(), over().
+import { sideColours } from './theme.js';
 export const TICK_MS = 50;
 export class Session {
   constructor({ mods, cfg }) {
     this.m = mods; this.cfg = cfg; this.data = mods.data || {}; const M = cfg.mission;
     this.players = M && M.players ? M.players.map(p => ({ ...p })) : [cfg.me, ...cfg.foes].map((f, i) => ({ faction: f, controller: i || cfg.watch ? 'bot' : 'human', team: i }));
-    const h = this.players.findIndex(p => p.controller !== 'bot'); this.me = h < 0 ? 0 : h;
+    const h = this.players.findIndex(p => p.controller !== 'bot'); this.me = h < 0 ? 0 : h; this.colours = sideColours(this.players, this.me);
     this.game = mods.sim.createGame({ seed: cfg.seed, map: M && M.map !== undefined ? M.map : cfg.map, players: this.players, options: cfg.options || {}, mission: M || null, carry: cfg.carry || {} });
     this.bots = []; this.players.forEach((p, i) => { if ((i !== this.me || cfg.watch) && !p.passive) this.bots[i] = mods.bot.createBot({ faction: p.faction, level: p.level || cfg.level || 1, style: p.style, seed: cfg.seed + i * 7919 }); });
     this.queue = []; this.log = []; this.acc = 0; this.paused = false; this.speed = 1; this.onTick = null; this.view = this.prev = mods.sim.view(this.game, this.me);

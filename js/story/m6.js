@@ -33,7 +33,7 @@ T('hold0', chosen, [flag('holding'), timer('hold', 60, key('timer'))]);
 triggers.push(...waves('v', { fired: 'hold0' }, [[3, [sp(2, 'mote', 24, 20), sp(2, 'bulk', 26, 20)]], [20, [sp(1, 'shard', 10, -14), sp(1, 'needle', 13, -12)]], [36, [sp(2, 'spine', 22, 24), sp(2, 'mote', 24, 26)]]]));
 T('held', all(done('hold0'), { timer: 'hold' }, LAMP), [{ goal: 'hold' }, { timerOff: 'hold' }]);
 nag('nagBack', all(done('hold0'), { timer: 'hold' }, not(LAMP)), 6, '', 'gLamp', { vars: { point: 'squad:flag' }, x: 0, y: 0 });
-talk('sun', done('held'), [[2.5, 'ding', 'skin'], [0.6, 'ruta', 'burn'], [0.6, 'ruta', 'year'], [0.6, 'marit', 'worth'], [1.5, { win: 0, reason: 'lamp' }]]);
+talk('sun', done('held'), [[2.5, 'ding', 'skin'], [0.6, 'ruta', 'burn'], [0.6, 'ruta', 'year'], [0.6, 'marit', 'worth'], [1.5, { win: 0, why: 'lamp' }]]);
 triggers.push({ id: 'calm', if: done('held'), do: [{ command: [{ p: 0, type: 'ceasefire' }, { p: 1, type: 'ceasefire' }, { p: 2, type: 'ceasefire' }] }] }, mend(3));
 
 export default {

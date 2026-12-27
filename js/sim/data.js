@@ -16,18 +16,20 @@ export const DOOR = { time: S(750), unit: 100000, base: { 2: 40, 3: 60 }, off: {
 export const STAR = {
   iron: { mass: 2, r: D(0.7), time: S(16) },
   white: { mass: 4, r: D(0.8), time: S(32) },
-  neutron: { mass: 8, r: D(0.6), time: S(64) },
+  neutron: { mass: 8, r: D(0.6), time: S(64), roped: 50 }, // roped: old ropes hang on them, half the work is done and paid for
 };
-export const WINCH = { near: D(4), stand: D(2.2), cost: 10, now: 20, income: 25, cap: 15, lines: 2, keep: S(10), back: 2, rate: { man: 100, slow: 125, fall: 100 }, tug: 160 }; // income: hundredths per s and mass
+export const WINCH = { near: D(4), stand: D(2.2), cost: 10, now: 20, income: 25, cap: 15, lines: [0, 0, 12, 28], armour: 75, keep: S(10), back: 2, rate: { man: 100, slow: 125, fall: 100 }, tug: 160 }; // income: hundredths per s and mass
+// lines: a third rope from 12 pulled mass on, a fourth from 28. armour: percent of damage a squad takes while it pulls, dug in at its star
 export const FLING = { time: S(12), cost: 10, speed: V(6), r: D(1.3), dmg: 55, grip: 12, coreR: D(2) };
 export const ECON = { start: 100, income: 400, cap: 500, queue: 5, reward: 200, yards: [0, 14, 30] }; // yards: a second and a third squad are built at the same time from this mass on
 export const CORE = {
-  r: D(1.6), grip: 1000, perMass: 5, calm: S(8), regen: 6, hookR: D(5), hookTime: S(10), hookRate: 10, hooks: 3, hookCut: S(3), sight: D(12), at: D(38),
+  r: D(1.6), grip: 1000, perMass: 10, calm: S(8), regen: 6, hookR: D(5), hookTime: S(10), hookRate: 10, hooks: 3, hookCut: S(3), sight: D(12), at: D(38),
   thin: [S(360), S(600), S(840)], thinTo: [100, 50, 25], // percent of the grip at those times
-  home: D(10), homeDmg: 110,
+  home: D(10), homeDmg: 105, homeMass: 4, tear: [75, 50, 25], tearAt: D(7), // at home: 105 % damage, 1 % more for every 4 of mass. tear: at these percents of grip one star is torn off
+ 
 };
 export const LEAVE = { from: S(300), time: S(20) };
-export const REPAIR = { calm: S(8), core: D(8), near: D(5), pct: 15 }; // thousandths of full health per s
+export const REPAIR = { calm: S(8), core: D(8), near: D(5), pct: 12, home: 1 }; // home: this many thousandths more for each mass pulled in // thousandths of full health per s
 export const MATCHUP = 125;               // fast > far > heavy > fast
 export const BEATS = { fast: 'far', far: 'heavy', heavy: 'fast', special: '', flag: '' };
 
@@ -43,15 +45,15 @@ export const UNITS = {
   bulk: u('slow', 'heavy', 'bulk', { cost: 130, n: 2, hp: 430, dmg: 34, cd: 28, range: D(3.5), speed: V(2.1), time: S(13) }),
   spine: u('slow', 'far', 'spine', { cost: 110, n: 3, hp: 145, dmg: 34, cd: 44, range: D(7), speed: V(2.4), time: S(11) }),
   root: u('slow', 'special', 'root', { cost: 100, n: 1, hp: 560, dmg: 14, cd: 24, range: D(4), speed: V(2.4), time: S(10) }),
-  shard: u('fall', 'fast', 'shard', { cost: 85, n: 7, hp: 68, dmg: 6, cd: 21, range: D(3), speed: 0, time: S(8), blast: 260 }),
-  stone: u('fall', 'heavy', 'stone', { cost: 130, n: 3, hp: 260, dmg: 18, cd: 25, range: D(3.5), speed: 0, time: S(13), blast: 330 }),
-  needle: u('fall', 'far', 'needle', { cost: 110, n: 3, hp: 135, dmg: 30, cd: 40, range: D(7), speed: 0, time: S(11), blast: 300 }),
-  anchor: u('fall', 'special', 'anchor', { cost: 100, n: 1, hp: 480, dmg: 12, cd: 24, range: D(4), speed: 0, time: S(10), blast: 160 }),
+  shard: u('fall', 'fast', 'shard', { cost: 85, n: 7, hp: 68, dmg: 6, cd: 21, range: D(3), speed: 0, time: S(8), blast: 320 }),
+  stone: u('fall', 'heavy', 'stone', { cost: 130, n: 3, hp: 260, dmg: 18, cd: 25, range: D(3.5), speed: 0, time: S(13), blast: 400 }),
+  needle: u('fall', 'far', 'needle', { cost: 110, n: 3, hp: 135, dmg: 30, cd: 40, range: D(7), speed: 0, time: S(11), blast: 360 }),
+  anchor: u('fall', 'special', 'anchor', { cost: 100, n: 1, hp: 480, dmg: 12, cd: 24, range: D(4), speed: 0, time: S(10), blast: 200 }),
 };
 export const ROSTER = {
   man: ['picket', 'frigate', 'lancer', 'tug'], slow: ['mote', 'bulk', 'spine', 'root'], fall: ['shard', 'stone', 'needle', 'anchor'],
 };
-export const START = { man: ['flagship', 'picket', 'frigate'], slow: ['mote', 'mote', 'spine', 'root'], fall: ['shard', 'stone', 'needle'] };
+export const START = { man: ['flagship', 'picket', 'frigate'], slow: ['mote', 'mote', 'spine', 'root'], fall: ['shard', 'stone', 'needle', 'anchor'] };
 export const ORDER = {
   chase: D(8), idle: D(6), body: D(3), stray: D(1), back: D(12), holdR: D(3), holdArmour: 80,
   pincer: S(6), pincerDmg: 125, pincerHurt: 125,
@@ -59,7 +61,7 @@ export const ORDER = {
 export const SCREEN = { time: S(6), cd: S(30), pct: 40 };
 export const LAMP = { r: D(14), time: S(60), cd: S(90), need: 2, range: D(2) };
 export const FLAG = { board: S(3), silent: S(3) };
-export const MIND = { link: D(12), root: D(20), cut: S(20), weak: S(8), back: S(5), backR: D(6), sync: 3, syncDmg: 130, strike: 48, strikeReach: D(3), strikeR: D(2.5), strikeCd: S(12), close: S(6), closeArmour: 60, slowR: D(4), slowPct: 65 }; // strike: tenths of a volley
+export const MIND = { link: D(12), root: D(20), cut: S(20), weak: S(8), back: S(5), backR: D(6), sync: 3, syncDmg: 130, strike: 32, strikeReach: D(3), strikeR: D(2.5), strikeCd: S(12), close: S(6), closeArmour: 60, slowR: D(4), slowPct: 65 }; // strike: tenths of a volley
 export const THROW = { min: V(4), max: V(8), minTicks: S(1), maxTicks: S(12), rest: S(2), r: D(2.5), full: S(5), wind: S(1), more: [100, 125, 150], holdT: S(8), holdR: D(4), g: 265000, soft: D(1.5) * D(1.5) };
 export const UNIT_FX = { screen: 1, armour: 2, slowed: 4, pincer: 8, thinking: 16, lit: 32, sync: 64 };
 export const STALE = S(15);

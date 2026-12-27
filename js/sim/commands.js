@@ -1,6 +1,6 @@
 // Orders of the players: what is legal, what it costs, and what it does when its light arrives.
 import { UNITS, ROSTER, THEN, ACTS, WINCH, FLING, ECON, LEAVE, LAMP, FLAG, SCREEN, THROW, LIGHT, MIND, D, S } from './data.js';
-import { squadOf, starOf, near, emit, costOf, idiv, dist } from './core.js';
+import { squadOf, starOf, near, emit, costOf, linesOf, idiv, dist } from './core.js';
 import { etaTo, sendOrder, eyeOf } from './light.js';
 import { lineCount, sentTo, letGo } from './stars.js';
 import { think, drop } from './slow.js';
@@ -36,8 +36,8 @@ export function canDo(g, p, c) {
     case 'cancel': return pl.queue[c.i || 0] ? { ok: true } : no('noTarget');
     case 'winch': {
       if (!g.opt.winch) return no('off'); const w = starOf(g, c.star); if (!w || pl.know.in[w.id]) return no('noTarget'); // only what he knows; the squad may find the place empty
-      if ((w.by === p && w.sq) || sentTo(g, p).has(w.id)) return no('busy'); if (lineCount(g, p) >= WINCH.lines) return no('lines');
-      const cost = w.by === p ? 0 : WINCH.cost * w.mass; if (pl.money < cost * 100) return no('money', { cost });
+      if ((w.by === p && w.sq) || sentTo(g, p).has(w.id)) return no('busy'); if (lineCount(g, p) >= linesOf(pl)) return no('lines');
+      const cost = w.by === p || (w.roped && w.by < 0) ? 0 : WINCH.cost * w.mass; if (pl.money < cost * 100) return no('money', { cost });
       const q = guardFor(g, p, c); if (!q || q.unit === 'flagship') return no('noSquad'); if (!near(q, w, reachOf(pl.faction))) return no('tooFar');
       return q.fly ? no('busy') : { ok: true, cost, eta: etaTo(g, p, q), squad: q.id };
     }

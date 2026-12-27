@@ -29,7 +29,7 @@ export class Overlay {
     const g = this.g, s = this.app.session, v = s.view, I = this.app.input; g.setTransform(this.d, 0, 0, this.d, 0, 0); g.clearRect(0, 0, this.W, this.H); this.mine = FCOL[s.faction]; this.now = now; const old = new Map(s.prev.squads.map(q => [q.id, q]));
     this.stars(v, s); this.cores(v, s); if (this.app.plain) this.orders(v, alpha); if (I.ring || v.me.will) this.circle(v, I, alpha); this.squads(v, s, I, old, alpha); this.speak(now); if (I.aim && I.aim.pt) this.hand(I.aim, s, v, I); if (this.app.teach) this.app.teach.draw(this, now);
   }
-  col(o) { const p = this.app.session.players[o]; return p ? FCOL[p.faction] : o === 3 ? FCOL.stray : FCOL.none; }
+  col(o) { const c = this.app.session.colours[o]; return c ? c : o === 3 ? FCOL.stray : FCOL.none; }
 
   stars(v, s) {
     const g = this.g; for (const o of v.stars) {
@@ -107,7 +107,7 @@ export class Overlay {
   dial(p, k, r) { const g = this.g; g.lineWidth = 5; g.strokeStyle = 'rgba(4,7,13,.7)'; g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.stroke(); g.lineWidth = 3; g.strokeStyle = this.mine; g.beginPath(); g.arc(p.x, p.y, r, -Math.PI / 2, -Math.PI / 2 + TAU * k); g.stroke(); }
   /** Four standing orders around the thumb. */
   wheel(a, s) {
-    const g = this.g, { x, y } = a.wheel, q = s.squad(a.lead), cur = a.pick || (q && q.then) || 'fight'; g.fillStyle = 'rgba(4,7,13,.55)'; g.beginPath(); g.arc(x, y, 104, 0, TAU); g.fill();
+    const g = this.g, x = clamp(a.wheel.x, 112, this.W - 112), y = clamp(a.wheel.y, 112, this.H - 108), q = s.squad(a.lead), cur = a.pick || (q && q.then) || 'fight'; g.fillStyle = 'rgba(4,7,13,.55)'; g.beginPath(); g.arc(x, y, 104, 0, TAU); g.fill();
     PET.forEach(([ux, uy], i) => { const k = WHEEL[i], on = cur === k, a0 = Math.atan2(uy, ux), px = x + ux * 68, py = y + uy * 68; g.beginPath(); g.arc(x, y, 102, a0 - 0.74, a0 + 0.74); g.arc(x, y, 30, a0 + 0.62, a0 - 0.62, true); g.closePath(); g.fillStyle = on ? rgba(this.mine, a.pick ? 0.92 : 0.4) : 'rgba(20,28,44,.8)'; g.fill(); g.lineWidth = 1; g.strokeStyle = rgba(this.mine, on ? 1 : 0.4); g.stroke(); const c = on && a.pick ? '#05070c' : COL.paper; this.glyph(k, px, py - 9, 20, c, 2); g.font = `600 14px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(t('then.' + k), px, py + 12); });
     this.say(x, y > 190 ? y - 114 : y + 172, [{ s: t('then.if'), size: 13, col: COL.dim }, { s: t('thend.' + cur), size: 15 }]);
   }

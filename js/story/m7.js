@@ -10,10 +10,14 @@ const STONES = [ // [second, x, y]: on places where somebody stands, or will hav
   [198, -6, -8], [208, 12, -10], [218, 4, -4], [228, 17, 4], [238, -13, -2], [248, 9, 2], [258, 20, -6], [268, -2, 9], [279, 14, 9], [290, 5, 10], [302, 12, -10],
 ];
 STONES.forEach(([s, x, y], i) => triggers.push({ id: 'k' + i, if: { at: sec(s - 14) }, do: { rain: { id: 'n' + (i + 1), x: U(x), y: U(y), x0: U(40), y0: U(-34), ticks: sec(14), shown: sec(14), unit: 'stone', p: 1, dmg: 520 } } }, { id: 'c' + i, if: { at: sec(s) }, do: flag('stones', i + 1) }));
+// Largo's bodies are moved, and walk back to where it last meant them to be: it has not got as far as the new place yet
+const PLACE = { la: [12, -10], lb: [14, 9], lc: [9, 2] };
+STONES.forEach(([s]) => triggers.push({ id: 'walk' + s, if: { at: sec(s + 3) }, do: Object.entries(PLACE).map(([tag, [x, y]]) => ({ order: { tag, type: 'move', ...P(x, y), then: 'ignore' } })) }));
+T('drift', { at: sec(97) }, [say('ding', 'drift', { ...P(12, -10) })]);
 
-triggers.push({ id: 'peace', do: [truce(0), truce(1), truce(2), { lend: [...A, ...F].map((tag) => ({ tag, to: 0 })) }] });
+triggers.push({ id: 'peace', do: [truce(0), truce(1), truce(2), { lend: [...A, ...F].map((tag) => ({ tag, to: 0 })) }, { reveal: { p: 0, x: 0, y: 0, r: U(70) } }] }); // for once all three look at the same map
 talk('start', { at: sec(1) }, [[0, 'largo', 'me', { ...P(14, 0), look: true }], [0.6, 'feng', 'years'], [0.8, 'largo', 'scatter'], [0.6, 'ruta', 'sum'], [0.6, 'feng', 'two', { ...P(30, 16), look: true }], [1.2, '', 'letter', { kind: 'letter', ms: 8000 }]]);
-T('sent', { at: sec(SENT) }, [{ ring: { id: 'truce', ticks: sec(THERE - SENT), x: 0, y: 0 } }, say('ding', 'sent')]);
+T('sent', { at: sec(SENT) }, [{ ring: { id: 'truce', ticks: sec(THERE - SENT), x: 0, y: 0, max: U(44) } }, say('ding', 'sent')]);
 talk('list', { at: sec(64) }, [[0, 'plumb', 'list'], [0.3, 'ding', 'read', { ...P(12, -10), look: true }], [0.3, 'plumb', 'help'], [0.3, '', 'tHelp', { vars: { point: 'squad:la' } }]]);
 talk('tow', { at: sec(130) }, [[0, 'marit', 'tow']]);
 T('eleven', { at: sec(189) }, [say('ding', 'eleven')]);
@@ -24,7 +28,7 @@ talk('ours', { at: sec(SEEN - 12) }, [[0, 'ding', 'ours'], [2, { kill: 'lwinch' 
 triggers.push({ id: 'warWave', if: done('ours.'), delay: sec(10), do: { spawn: [at(2, 'mote', 34, 6, { tag: 'wa', ai: { mode: 'core', p: 0 } }), at(2, 'bulk', 34, 9, { tag: 'wb', ai: { mode: 'core', p: 0 } }), at(1, 'shard', -2, 14, { tag: 'wc' })] } });
 talk('twelve', all({ flag: 'ship' }, { at: sec((2433 - 2165) / 0.6) }), [[0, '', 'left12', { kind: 'letter', ms: 8000 }], [1, 'ding', 'twelve']]);
 T('over', all({ flag: 'war' }, { timer: 'war' }), [{ goal: 'after' }, { timerOff: 'war' }]);
-triggers.push({ id: 'win', if: any(all(done('over'), not({ flag: 'ship' })), all(done('over'), done('twelve.'))), delay: sec(2), do: { win: 0, reason: 'list' } }, mend(1));
+triggers.push({ id: 'win', if: any(all(done('over'), not({ flag: 'ship' })), all(done('over'), done('twelve.'))), delay: sec(2), do: { win: 0, why: 'list' } }, mend(1));
 // who was hit by a stone that stood on the list
 [...M, ...A, ...F].forEach((tag) => triggers.push({ id: 'd_' + tag, if: all(dead(tag), not({ flag: 'war' })), do: (q) => flag('hit', (q.flags.hit || 0) + 1) }));
 

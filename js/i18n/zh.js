@@ -26,7 +26,7 @@ export default {
   tip: { all: '全队　下一道命令给所有人', whole: '全身　圈住所有人', screen: '张盾　六秒，挨打少六成', ignite: '点灯　撞掉两颗小星，照亮一片六十秒，也暴露自己', board: '移旗　搬到这队，命令从那里出发', act_go: '行进　一起去，路上照打', act_strike: '齐射　同一瞬间打同一处', act_close: '收拢　靠紧，更硬，不开火', act_hold: '原地　守住不动' },
   teach: {
     l0: '拉星，挂索', l1: '总数', l2: '看清，甩出', l3: '迟：画圈', l4: '垂：同时到',
-    order: '拖一队，去那边。', winch: '按住一颗星，拉进来。', buy: '买一队。', far: '远的，听见得晚。拖拖看。', then: '拖过去，停住：先告诉它见敌怎么办。', hook: '三队停到对方核心旁，挂索，拉出去。', sum: '总数够了，门就关。不会有提示。', band: '那条亮带是门的日子。看得越清，它越窄。', fling: '按住核心，往外拖：甩掉一颗。', circle: '从一队往外拉，画个圈。', will: '再指一处。', small: '圈越小，动得越快。', throw: '往后拉，看弧线，放手。', together: '再来一队，同一处：让它们同时到。',
+    order: '拖一队，去那边。', winch: '按住一颗星，拉进来。', buy: '买一队。', far: '远的，听见得晚。', then: '拖过去，停住，选一条。', hook: '三队，停到对方核心旁。', sum: '总数够了，门就关。', band: '亮带越窄，日子越准。', fling: '按住核心，往外拖。', circle: '从一队往外拉。', will: '再指一处。', small: '圈越小，动得越快。', throw: '往后拉，放手。', together: '同一处，再来一队。',
   },
   reason: { money: '钱不够', cap: '兵力到顶，多拉星才能多养兵', queue: '队列满了', notYours: '不是你的', noTarget: '那里没有目标', noSquad: '附近没有空着的队', thinking: '还在想上一个念头', tooFar: '太远', cooldown: '还没好', busy: '正忙着', lines: '两根绳都在用', early: '五分钟后才能松手', off: '这局不能用', dead: '已经没了', faction: '这一族不会', light: '要两颗已拉进来的小星', out: '你已经不在场上', paused: '暂停中', over: '已经结束', empty: '圈里没有人', ceasefire: '停火中', invalid: '不行', reload: '还没歇过来' },
   pause: { title: '已暂停', resume: '继续', restart: '重打', quit: '退出这局', quitAsk: '退出后这局不保存。', yes: '退出', no: '不退' },

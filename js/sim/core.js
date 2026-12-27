@@ -1,5 +1,5 @@
 // State helpers shared by all rules: the falling field, who is whose enemy, events, damage.
-import { FIELD, UNITS, BEATS, MATCHUP, ORDER, SCREEN, MIND, CORE, STRAY } from './data.js';
+import { FIELD, UNITS, BEATS, MATCHUP, ORDER, SCREEN, MIND, CORE, WINCH, STRAY } from './data.js';
 import { d2, dist, isqrt, clamp, idiv, face32, rnd } from './fx.js';
 
 export const squadOf = (g, id) => g._sq.get(id) || null;
@@ -60,6 +60,7 @@ export function hurt(g, t, dmg, by, unit) { // by = player, unit = who shot (for
   if (t.screen > g.tick) dmg = idiv(dmg * SCREEN.pct, 100);
   if (t.close > g.tick) dmg = idiv(dmg * MIND.closeArmour, 100);
   if (t.st === 'hold' && t.ord && t.ord.type === 'hold') dmg = idiv(dmg * ORDER.holdArmour, 100);
+  if (t.st === 'winch') dmg = idiv(dmg * WINCH.armour, 100);
   if (t.pin > g.tick) dmg = idiv(dmg * ORDER.pincerHurt, 100);
   dmg = Math.max(1, dmg);
   t.hp -= dmg; t.hurtT = g.tick; t.hurtBy = by;
@@ -76,6 +77,7 @@ export function kill(g, s, by = -1, quiet = false) {
   if (s.p < g.players.length) g.players[s.p].lost++;
   if (by >= 0 && by < g.players.length && by !== s.p) g.players[by].killed++;
 }
+export const linesOf = (pl) => WINCH.lines.filter((m) => massOf(pl) >= m).length;
 export const massOf = (pl) => pl.pulled.reduce((a, q) => a + q.mass, 0);
 export const powerOf = (g, p) => { let a = 0; for (const s of g.squads) if (s.p === p && !s.dead) { const U = UNITS[s.unit]; a += idiv(U.cost * s.hp, U.hp * U.n); } return a; };
 export const costOf = (g, p) => { let a = 0; for (const s of g.squads) if (s.p === p && !s.dead && s.unit !== 'flagship') a += UNITS[s.unit].cost; for (const q of g.players[p].queue) a += UNITS[q.unit].cost; return a; };

@@ -2,7 +2,7 @@
 // and dragging means something else for each people: an order (man), a circle (slow), a pull of the sling (fall).
 import { t } from './i18n.js';
 import { C, dist, clamp, petal, sling, meet, settled } from './geom.js';
-export const HOLD = { pull: 600, core: 450, leave: 1200, retreat: 500, wheel: 250 }, DRAG = 10, GRAB = 30, WHEEL = ['fight', 'surround', 'back', 'hold'];
+export const HOLD = { pull: 600, core: 450, leave: 1200, retreat: 500, wheel: 380 }, DRAG = 10, GRAB = 30, WHEEL = ['fight', 'surround', 'back', 'hold'];
 
 export class Input {
   /** app: {session, r, overlay, hud, stage, toStage(e), size(), pan, zoomTo, jump, camTo, sound(name), toast(text), know(k)} */
@@ -33,7 +33,7 @@ export class Input {
       const st = this.app.size(), edge = p.x < 28 || p.x > st.w - 28 || p.y > st.h - 20;
       if (!edge && this.s.live && !(this.aim && this.aim.armed)) this.grab(P);
     }
-    if (kind === 'card') P.squad = Number(g.dataset.id);
+    if (kind === 'card') P.squad = Number(g.dataset.id); if (kind === 'all' && !this.s.live) return;
     this.ptrs.set(P.id, P); this.capture(e); g.classList.add('down'); if (kind === 'mini') this.miniTo(p);
   }
   /** Decide, once, what this finger holds. */
@@ -50,7 +50,7 @@ export class Input {
   move(e) {
     const p = this.app.toStage(e), P = this.ptrs.get(e.pointerId); if (!P || !this.s || this.s.paused) return; const last = P.p; P.p = p; P.trail.push({ ...p, t: performance.now() }); if (P.trail.length > 40) P.trail.shift();
     if (this.pinch && (P === this.pinch.a || P === this.pinch.b)) { const q = this.pinch, d = dist(q.a.p, q.b.p), m = this.mid(q.a, q.b); this.app.zoomTo(q.z * d / Math.max(20, q.d), m); this.app.pan(m.x - q.m.x, m.y - q.m.y); q.m = m; return; }
-    if (!P.moved && dist(p, P.p0) > DRAG) { P.moved = true; if (P.kind === 'thing') this.begin(P); }
+    if (!P.moved && dist(p, P.p0) > DRAG) { P.moved = true; if (P.kind === 'thing') this.begin(P); if (P.kind === 'all') this.everybody(P); }
     if (!P.moved) return; if (P.kind === 'mini') return this.miniTo(p); if (P.kind === 'map') { if (this.aim && this.aim.armed) this.aim.pt = p; else { this.app.pan(p.x - last.x, p.y - last.y); this.app.know('pan'); } return; }
     if (P.kind === 'card' && !P.out) this.swipe(P); if (this.aim && this.main === P) this.aim.pt = p;
   }
@@ -60,10 +60,12 @@ export class Input {
     if (!s.live) { P.kind = 'map'; return; } const set = x => { this.main = P; this.aim = { pt: P.p, ...x }; this.app.hud.closeCard(); };
     if (P.ring) return set({ kind: 'will' });
     if (P.squad === undefined) { P.kind = 'map'; return; } // a star or a core: only a hold means something, a drag moves the view
-    if (F === 'man') { if (!this.sel.includes(P.squad)) this.select([P.squad]); return set({ kind: 'order', lead: P.squad }); }
+    if (F === 'man') { if (!this.sel.includes(P.squad)) this.select([P.squad]); return set({ kind: 'order', lead: P.squad, p0: P.p0 }); }
     if (F === 'slow') { this.ring = null; return set({ kind: 'circle', squad: P.squad }); }
     this.select([P.squad]); set({ kind: 'throw', squad: P.squad, p0: P.p0 });
   }
+  /** The button for all, dragged: an order to everybody, or the whole body and a place. */
+  everybody(P) { const L = this.s.mine().filter(q => q.unit !== 'flagship'); if (!L.length || !this.s.live) return; this.app.hud.closeCard(); this.main = P; if (this.s.faction === 'slow') { this.ringAll(); this.aim = { kind: 'will', pt: P.p }; return; } this.select(L.map(q => q.id)); this.aim = { kind: 'order', lead: L[0].id, pt: P.p }; }
   /** Down the strip with one finger: everybody it passes comes along; leave the strip sideways and it is an order. */
   swipe(P) {
     const z = this.app.hud.stripRect(); if (!z || this.s.faction !== 'man') { P.out = true; return; } const inside = this.app.lefty ? P.p.x > z.x - 10 : P.p.x < z.x + z.w + 10;
@@ -73,9 +75,9 @@ export class Input {
 
   up(e) {
     const P = this.ptrs.get(e.pointerId); if (!P) return; this.drop(P); if (this.pinch && (P === this.pinch.a || P === this.pinch.b)) { this.pinch = null; return; } if (!this.s || this.s.paused || P.dead) return;
-    const a = this.aim; if (a && this.main === P) { this.main = null; if (a.kind === 'pull' && !a.full && !P.moved) { this.aim = null; return this.tapMap(P, P.t0); } if (a.kind === 'retreat') { this.aim = null; return this.tapMap(P, P.t0); } if (a.kind === 'throw') { const q = settled(P.trail); a.pt = { x: q.x, y: q.y }; } this.refresh(true); return this.commit(); }
+    const a = this.aim; if (a && this.main === P) { this.main = null; if (a.kind === 'pull' && !a.full && !P.moved) { this.aim = null; return this.tapMap(P, P.t0); } if (a.kind === 'retreat') { this.aim = null; return this.tapMap(P, P.t0); } if (a.kind === 'throw' || a.wheel) { const q = settled(P.trail); a.pt = { x: q.x, y: q.y }; } this.refresh(true); return this.commit(); }
     if (P.moved || (this.app.tips && this.app.tips.used.has(P.id))) return;
-    if (P.kind === 'card') return this.tapSquad(P.squad, P.t0, true); if (P.kind === 'map' || P.kind === 'thing') this.tapMap(P, P.t0);
+    if (P.kind === 'all') return this.tapAll(); if (P.kind === 'card') return this.tapSquad(P.squad, P.t0, true); if (P.kind === 'map' || P.kind === 'thing') this.tapMap(P, P.t0);
   }
   drop(P) { this.ptrs.delete(P.id); P.el.classList.remove('down'); try { this.app.stage.releasePointerCapture(P.id); } catch { /* already gone */ } }
   cancel(e) { const P = this.ptrs.get(e.pointerId); if (!P) return; this.ptrs.delete(P.id); P.el.classList.remove('down'); this.pinch = null; if (this.main === P) { this.main = null; this.aim = null; } }
@@ -114,21 +116,21 @@ export class Input {
   clampW(p) { const R = this.s.view.field.r * 0.98, d = Math.hypot(p.x, p.y), k = d > R ? R / d : 1; return { x: Math.round(p.x * k), y: Math.round(p.y * k) }; }
   /** Runs every frame, since the camera and the field move under the finger. */
   refresh(last) {
-    const a = this.aim, s = this.s; if (!a || !s || !a.pt) return; const { r, hud } = this.app; a.bad = a.kind === 'pull' ? a.bad : null; const over = hud.zoneAt(a.pt); if (a.kind === 'order' || a.kind === 'will' || a.kind === 'ignite') a.cancel = !!over;
+    const a = this.aim, s = this.s; if (!a || !s || !a.pt) return; const { r, hud } = this.app; a.bad = a.kind === 'pull' ? a.bad : null; const mini = a.kind === 'order' || a.kind === 'will' || a.kind === 'ignite' ? hud.overMini(a.pt) : false, at = () => (mini ? hud.miniWorld(a.pt) : r.screenToWorld(a.pt.x, a.pt.y)); a.mini = mini; if (a.kind === 'order' || a.kind === 'will' || a.kind === 'ignite') a.cancel = !a.armed && (hud.overLeft(a.pt) || !!(a.p0 && dist(a.pt, a.p0) < 24));
     if (a.kind === 'order') {
       const q = s.squad(a.lead); if (!q) return this.abort(); if (!this.sel.length) this.sel = [a.lead];
       if (a.wheel) { const k = petal(a.pt.x - a.wheel.x, a.pt.y - a.wheel.y); if (k === -1) { a.wheel = null; a.pick = null; a.still = null; } else { a.pick = k === null ? null : WHEEL[k]; a.world = a.wheel.world; a.cancel = false; return; } }
-      a.world = this.clampW(r.screenToWorld(a.pt.x, a.pt.y)); const foe = this.squadAt(a.pt, k => !s.own(k), 26), core = !foe && this.near(s.view.cores, a.pt, k => k.owner !== s.me && !k.out, 40), st = !foe && !core && this.starAt(a.pt, 26); a.foe = foe && foe.o; a.core = core && core.o; a.star = st && st.o.state === 'free' && q.unit !== 'flagship' ? st.o : null;
+      a.world = this.clampW(at()); const foe = !mini && this.squadAt(a.pt, k => !s.own(k), 26), W = a.world, mc = mini && s.view.cores.find(k => k.owner !== s.me && !k.out && dist(k, W) < 5 * C), core = mc ? { o: mc } : !mini && !foe && this.near(s.view.cores, a.pt, k => k.owner !== s.me && !k.out, 40), st = !mini && !foe && !core && this.starAt(a.pt, 26); a.foe = foe && foe.o; a.core = core && core.o; a.star = st && st.o.state === 'free' && q.unit !== 'flagship' ? st.o : null;
       const T = a.foe || a.core || a.star; if (T) a.world = { x: T.x, y: T.y }; const c = a.star ? s.can({ type: 'winch', star: a.star.id, squad: q.id }) : s.can({ type: 'move', squads: this.sel, ...a.world }); a.eta = Math.max(c.eta || 0, ...this.sel.map(id => (s.squad(id) || {}).eta || 0)); a.bad = c.ok ? null : c.reason; a.info = a.star ? s.pullInfo(a.star.id) : null;
-      if (!a.still || dist(a.still, a.pt) > 6) a.still = { ...a.pt, t: performance.now() }; else if (!last && !a.star && !a.cancel && performance.now() - a.still.t > HOLD.wheel) { a.wheel = { x: a.pt.x, y: a.pt.y, world: a.world }; a.pick = null; this.app.sound('open'); this.buzz(8); this.app.know('wheel'); }
+      if (!a.still || dist(a.still, a.pt) > 5) a.still = { ...a.pt, t: performance.now() }; else if (!last && !a.star && !a.cancel && !a.mini && !(a.p0 && dist(a.p0, a.pt) < 70) && !(q.unit === 'flagship' && this.sel.length === 1) && performance.now() - a.still.t > HOLD.wheel) { a.wheel = { x: a.pt.x, y: a.pt.y, world: a.world }; a.pick = null; this.app.sound('open'); this.buzz(8); this.app.know('wheel'); }
       return;
     }
     if (a.kind === 'circle') { const q = s.squad(a.squad); if (!q) return this.abort(); const w = r.screenToWorld(a.pt.x, a.pt.y); a.r = Math.round(Math.max(1.2 * C, dist(w, q))); a.c = { x: q.x, y: q.y }; const n = this.inside(q, a.r).length; if (n !== a.n) { if (a.n) this.app.sound('tap'); a.n = n; } a.secs = s.willDelay(a.r) / 20; return; }
-    if (a.kind === 'will') { const R = this.ring; if (!R) return this.abort(); a.world = this.clampW(r.screenToWorld(a.pt.x, a.pt.y)); const f = this.squadAt(a.pt, k => !s.own(k), 26) || this.near(s.view.cores, a.pt, k => k.owner !== s.me && !k.out, 40); a.foe = f && f.o; if (f) a.world = { x: f.o.x, y: f.o.y }; if (!a.tap) a.cancel ||= dist(a.world, this.ringAt()) < Math.min(R.r * 0.4, 1.5 * C); else a.cancel = false; a.secs = s.willDelay(R.r) / 20; return; }
+    if (a.kind === 'will') { const R = this.ring; if (!R) return this.abort(); a.world = this.clampW(at()); const f = !mini && (this.squadAt(a.pt, k => !s.own(k), 26) || this.near(s.view.cores, a.pt, k => k.owner !== s.me && !k.out, 40)); a.foe = f && f.o; if (f) a.world = { x: f.o.x, y: f.o.y }; if (!a.tap) a.cancel ||= dist(a.world, this.ringAt()) < Math.min(R.r * 0.4, 1.5 * C); else a.cancel = false; a.secs = s.willDelay(R.r) / 20; return; }
     if (a.kind === 'throw') return this.pull(a);
     if (a.kind === 'fling') { const c = s.core(), dx = a.pt.x - a.menu.x, dy = a.pt.y - a.menu.y, d = Math.hypot(dx, dy); a.cancel = d < 44 || !a.star; a.dir = a.cancel ? null : { x: dx / d, y: dy / d }; if (a.dir) { const k = this.scale(c), wx = a.dir.x / k.x, wy = a.dir.y / k.y, n = Math.hypot(wx, wy), R = s.view.field.r * 1.6; a.world = { x: Math.round(c.x + wx / n * R), y: Math.round(c.y + wy / n * R) }; } return; }
     if (a.kind === 'pull') { a.cancel = !a.full || dist(a.pt, a.p0) > 44; return; }
-    if (a.kind === 'ignite') a.world = this.clampW(r.screenToWorld(a.pt.x, a.pt.y));
+    if (a.kind === 'ignite') a.world = this.clampW(at());
   }
   /** Screen pixels per world unit around a place, along x and y. */
   scale(o) { const r = this.app.r, a = r.worldToScreen(o.x, o.y), b = r.worldToScreen(o.x + C, o.y), c = r.worldToScreen(o.x, o.y + C); return { x: Math.max(0.002, Math.hypot(b.x - a.x, b.y - a.y) / C), y: Math.max(0.002, Math.hypot(c.x - a.x, c.y - a.y) / C) }; }
@@ -181,7 +183,7 @@ export class Input {
     const s = this.s; if (!s || s.paused) return; const now = performance.now(), st = this.app.size(); if (this.sel.some(id => !s.squad(id))) this.select(this.sel.filter(id => s.squad(id))); if (this.ring && !s.squad(this.ring.squad)) this.ring = null; if (this.aim && !s.live) this.abort();
     for (const P of [...this.ptrs.values()]) if (P.kind === 'thing' && !P.dead) this.hold(P, now);
     let dx = 0, dy = 0; const sp = 0.62 * dt, a = this.aim, K = this.keys;
-    if (a && a.pt && this.main && (a.kind === 'order' && !a.wheel || a.kind === 'will') && !this.app.hud.zoneAt(a.pt)) { const m = 30; if (a.pt.y < 18) dy = sp; if (a.pt.y > st.h - 18) dy = -sp; if (a.pt.x < m) dx = sp; if (a.pt.x > st.w - m) dx = -sp; }
+    if (a && a.pt && this.main && (a.kind === 'order' && !a.wheel || a.kind === 'will') && !a.mini) { const m = 30; if (a.pt.y < 18) dy = sp; if (a.pt.y > st.h - 18) dy = -sp; if (a.pt.x < m) dx = sp; if (a.pt.x > st.w - m) dx = -sp; }
     if (a && a.kind === 'throw' && a.end) { const e = this.app.r.worldToScreen(a.end.x, a.end.y), f = v => clamp(v * 0.006, -1.1, 1.1) * dt, l = 200, rr = st.w - 230, tp = 90, b = st.h - 120; if (e.x < l) dx = f(l - e.x); if (e.x > rr) dx = f(rr - e.x); if (e.y < tp) dy = f(tp - e.y); if (e.y > b) dy = f(b - e.y); } // the view goes where the throw goes
     if (K.has('ArrowLeft')) dx = sp; if (K.has('ArrowRight')) dx = -sp; if (K.has('ArrowUp')) dy = sp; if (K.has('ArrowDown')) dy = -sp; if (dx || dy) this.app.pan(dx, dy); this.refresh();
   }

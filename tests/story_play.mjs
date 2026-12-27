@@ -28,7 +28,7 @@ function dodge(v, out, list) {
 }
 export const PLANS = {
   m1: () => timed({ 15: (v) => order(v, 'marit', 17, -6), 30: (v) => [...order(v, 'first', 14, 12), ...order(v, 'second', 24, 4)], 102: (v) => order(v, 'seven', 26, -17, 'hold') }),
-  m2: () => timed({ 14: (v) => order(v, 'marit', 22, -9), 26: (v) => order(v, 'marit', -9, 0), 62: (v) => order(v, 'flag', -11, -7), 80: (v) => order(v, 'flag', -11, -7) , 100: (v) => order(v, 'flag', -11, -7), 120: (v) => order(v, 'flag', -11, -7) }),
+  m2: () => timed({ 14: (v) => order(v, 'marit', 22, -9), 26: (v) => order(v, 'marit', -9, 0), 62: (v) => order(v, 'flag', -11, -7), 64: (v) => [...order(v, 'first', -9, -3), ...order(v, 'second', -12, -4), ...order(v, 'third', -11, -4)], 104: (v) => order(v, 'flag', -11, -7) }),
   m3: () => (v, s) => { // two ropes at a time, the near ones first, and buy when there is money
     if (v.tick % 20) return []; const busy = v.stars.filter((w) => w.by === 0 && w.state === 'winched').length, out = [];
     if (busy + (v.me.lines.used || 0) < 2) { const w = v.stars.slice(0, 5).filter((q) => q.state === 'free' || (q.state === 'winched' && q.by !== 0)).sort((a, b) => a.x ** 2 + 0 - b.x ** 2)[0]; const near = v.stars.slice(0, 5).filter((q) => q.state === 'free').sort((a, b) => a.x - b.x)[0] || w; if (near && v.me.money >= near.mass * 10) out.push({ p: 0, type: 'winch', star: near.id }); }

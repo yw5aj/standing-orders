@@ -13,6 +13,8 @@ i,u{font-style:normal;text-decoration:none}b,i{font-variant-numeric:tabular-nums
 #screen{--mine:#8fb4ff}
 #hud{position:absolute;inset:0;pointer-events:none;font-size:13px;line-height:1.2;text-shadow:0 1px 2px rgba(2,4,9,.95),0 0 5px rgba(2,4,9,.8)}#hud button,#hud .mini,#hud .card{pointer-events:auto}
 .down{filter:brightness(1.25)}
+/* while a finger aims, the plates step back: what lies under them counts */
+.right,.mc,.res,.left,.mini{transition:opacity .15s}.aiming .right,.aiming .mc{opacity:.22}.aiming .res{opacity:.5}.wheel .mini,.wheel .left{opacity:.18}
 #hud button:active,.scr button:active{filter:brightness(1.45)}
 
 /* ---- top */
