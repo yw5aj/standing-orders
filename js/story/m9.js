@@ -26,23 +26,37 @@ triggers.push({ id: 'twenty', if: { at: tickOf(3225.4) }, do: say('ruta', 'twent
 letter(3240.6, 'let2', 'bright', 'bright12');
 triggers.push({ id: 'cut', if: { at: END }, do: { win: 0, why: 'cut' } });
 
-// the battle. It comes from everywhere, and grows, and does not change at any one moment
-const U1 = ['shard', 'needle', 'stone'], U2 = ['mote', 'bulk', 'spine', 'mote'], DIR = [[30, -8], [24, 20], [-6, 31], [-28, 12], [-26, -16], [4, -30]];
-triggers.push({ id: 'war', if: { at: sec(12) }, repeat: sec(19), times: 31, do: (q) => {
-  const k = q.tick / 380 | 0, n = 1 + (k > 6) + (k > 15), shrink = Math.max(0.36, 1 - q.tick / 12027 * 0.62), out = [];
-  if (q.squads(1) + q.squads(2) > 9) return [];
-  for (let i = 0; i < n; i++) { const [x, y] = DIR[(k * 5 + i * 2) % 6], slow = (k + i) % 3 > 0, c = slow ? 0.9 : 0.5; out.push(at(slow ? 2 : 1, slow ? U2[(k + i) % 4] : U1[(k + i) % 3], x * c * shrink, y * c * shrink, { ai: { mode: slow ? 'core' : 'hunt', p: 0 } })); }
+// the battle. It comes from everywhere, gets worse all the way, and does not change at any one moment. Never the same thing twice running, and each asks for something else:
+// pair: two sides at once; guns: they stop out of reach and shoot until somebody goes out; stones: circles where our people stand; rope: they go for a star that is being pulled; push: all on one side
+const DIR = [[30, -8], [24, 20], [-6, 31], [-28, 12], [-26, -16], [4, -30]], KINDS = ['push', 'stones', 'pair', 'guns', 'rope', 'pair', 'stones', 'push', 'guns', 'pair'], SPOTS = [[0, 3], [5, 0], [-4, 3], [2, -5], [-5, -3], [4, 5], [-1, 8], [8, -3], [-8, 1], [0, -9], [7, 6], [-7, -7]];
+const GAP = 15, core = { mode: 'core', p: 0 }, hunting = { mode: 'hunt', p: 0 };
+triggers.push({ id: 'war', if: { at: sec(12) }, repeat: sec(GAP), times: 40, do: (q) => {
+  const s = q.tick / 20, k = Math.floor(s / GAP), grow = 1 + s / 150, own = Math.max(0, q.squads(0) - 1), foes = q.squads(1) + q.squads(2), shrink = Math.max(0.42, 1 - s / 601 * 0.55), room = Math.floor(3 + grow * 1.6 + own * 0.45) - foes, out = [];
+  let kind = KINDS[k % KINDS.length]; const hot = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => 11 + i).filter((id) => { const w = q.star(id); return w && w.st === 'winched' && w.by === 0; });
+  if (kind === 'rope' && !hot.length) kind = 'guns';
+  if (kind === 'stones') {
+    const L = SPOTS.filter(([x, y]) => q.anyNear(0, U(x), U(y), U(2.4))), n = Math.min(L.length, 1 + Math.floor(grow));
+    return { rain: L.slice(0, n).map(([x, y], i) => ({ x: U(x), y: U(y), x0: U(30), y0: U(-20 + i * 9), ticks: sec(8 + i * 0.6), shown: sec(8), unit: ['stone', 'needle', 'shard'][(k + i) % 3], p: 1, dmg: 200 + 25 * Math.floor(grow), leave: i === 0 && room > 0 })) };
+  }
+  if (room <= 0) return [];
+  const n = Math.min(room, 2 + Math.floor(grow * 0.8)), a = DIR[(k * 5) % 6], b = DIR[(k * 5 + 3) % 6];
+  for (let i = 0; i < n; i++) {
+    const [dx, dy] = kind === 'pair' && i % 2 ? b : a, fall = (k + i) % 4 === 3 && kind !== 'guns', c = (fall ? 0.5 : 0.85) * shrink, x = dx * c + (i >> 1) * 2.4, y = dy * c - (i >> 1) * 1.8;
+    if (kind === 'guns') { const R = Math.hypot(dx, dy); out.push(at(2, i % 3 === 2 ? 'bulk' : 'spine', x, y, { ai: { mode: 'path', path: [P(dx / R * 10 + i * 1.6, dy / R * 10 - i)] } })); }
+    else if (kind === 'rope') { const w = q.star(hot[k % hot.length]); out.push(at(2, ['mote', 'bulk'][i % 2], x, y, { ai: { mode: 'path', path: [{ x: w.x, y: w.y }] } })); }
+    else out.push(at(fall ? 1 : 2, fall ? ['shard', 'needle', 'stone'][(k + i) % 3] : ['mote', 'bulk', 'spine'][(k + i) % 3], x, y, { ai: fall ? hunting : core }));
+  }
   return { spawn: out };
 } });
-triggers.push({ id: 'pay', if: { at: sec(1) }, repeat: sec(1), do: { money: [0, 6] } }, mend(3));
+triggers.push({ id: 'pay', if: { at: sec(1) }, repeat: sec(1), do: { money: [0, 5] } }, mend(2));
 
 export default {
-  id: 'm9', teach: true, hud: ['then', 'numbers', 'buy', 'res'], hide: ['sum'],
+  id: 'm9', teach: true, noTips: true, hud: ['then', 'numbers', 'buy', 'res'], hide: ['sum'],
   map: { id: 'm9', seats: 3, cores: [P(0, 0), P(45, -8), P(-45, 8)], stars: [['iron', -7, 6], ['iron', 7, -6], ['white', 10, 9], ['white', -11, -8], ['neutron', 18, -3], ['neutron', -17, 4], ['white', 3, 17], ['white', -4, -19]].map(([kind, x, y]) => ({ kind, ...P(x, y), home: -1 })) },
   players: [{ faction: 'man', controller: 'human', team: 0 }, { faction: 'fall', controller: 'bot', team: 1, passive: true }, { faction: 'slow', controller: 'bot', team: 1, passive: true }],
   options: { door: false, leave: false, thin: false, cut: false },
   start: {
-    day: DAY0, fall: true, clock: 0, deny: ['leave', 'ceasefire', 'ignite'], flag: 'flag', players: [{ money: 300, cap: 500 }, { money: 0 }, { money: 0 }],
+    day: DAY0, fall: true, clock: 0, deny: ['leave', 'ceasefire', 'ignite'], flag: 'flag', players: [{ money: 300, cap: 800 }, { money: 0 }, { money: 0 }],
     squads: [at(0, 'flagship', 0, 3, { tag: 'flag', then: 'hold' }), at(0, 'frigate', 5, 0, { tag: 'first' }), at(0, 'lancer', -4, 3, { tag: 'second' }), at(0, 'lancer', 2, -5, { tag: 'third' }), at(0, 'picket', -5, -3, { tag: 'fourth' })],
   },
   names: { flag: 'flagship', first: 'first', second: 'second', third: 'second', fourth: 'first' },

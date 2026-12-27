@@ -49,7 +49,9 @@ export function man(m) {
   if (idleTugs.length && team.length && L.lead) go(42, idleTugs, toward(mid(team), home, 4), 'back', 'mend' + (t / 300 | 0)); // nothing to pull: mend
   // --- the rest together: the squad at one of their ropes, or the core
   if (team.length && !P.home) {
-    const c = mid(team), my = team.reduce((a, s) => a + worth(s), 0), u = m.urge(); let b = null, bv = 0;
+    const c = mid(team), my = team.reduce((a, s) => a + worth(s), 0), u = m.urge(), big = m.foeAt(c, 13, 170); let b = null, bv = 0;
+    // a body bigger than ours is coming: not one squad after the other. Home, where the new ones stand, and then all at once
+    if (L.lead && !m.no.has('fallback') && big > my * 1.2 && big > 200 && dist(c, home) > 8 && !(m.rival && dist(c, m.rival) < 10)) { go(79, team, toward(home, c, 4), 'back', 'gather' + (t / 200 | 0)); m.chores(toward(home, c, 5)); m.buy({ frigate: 3, lancer: 3, picket: 2 }); return; }
     if (m.begun(30)) ({ b, bv } = m.prey(c, my));
     if (u !== 1 && L.lead) { const q = m.race(c, 2.6); if (q) { const k = 34 + q.mass * 2 - dist(q, c) * 0.4; if (k > bv) { bv = k; b = q; } } }
     if (m.rival && m.ready()) { const r = m.rival, g = m.foeAt(r, 12), k = (u === 1 ? 200 : 32) + 40 * (1 - r.grip / r.gripMax) - dist(r, c) * 0.3 - Math.max(0, g - my) * (u === 1 ? 0 : 0.4); if (k > bv) { bv = k; b = r; } }

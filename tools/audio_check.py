@@ -13,9 +13,10 @@ OUT = os.environ.get('SO_AUDIO_OUT', '/tmp/audio_out'); os.makedirs(OUT, exist_o
 
 # target loudness (LUFS, loudest 400 ms) for one play at centre
 TARGET = {'ui.': -31, 'ui.back': -29.5, 'ui.open': -28.5, 'ui.close': -29.5, 'ui.deny': -29, 'ui.confirm': -29.5, 'ack.': -27.5, 'ack.slow': -25, 'light.sent': -27.5, 'light.here': -26.5, 'light.run': -38, 'standing': -25.5, 'seen': -29,
-  'shot.': -31, 'shot.man.heavy': -29, 'shot.slow.heavy': -29, 'shot.fall.heavy': -29, 'hit': -34, 'hull': -25.5, 'death': -29, 'squadLost': -23, 'winch.': -24.5, 'winch.stop': -26, 'star.in': -21.5, 'star.fling': -21, 'star.out': -26, 'star.hit': -22.5, 'lamp.on': -18, 'lamp.off': -25, 'screen': -22,
-  'sling.release': -27, 'sling.land': -22.5, 'sling.many': -18, 'slow.think': -28, 'slow.act': -20.5, 'slow.cut': -20.5, 'slow.weak': -27, 'slow.back': -25, 'hook.on': -22.5, 'hook.off': -24, 'grip.low': -21, 'core.out': -13, 'leave.start': -24,
-  'flag.lift': -28, 'flag.set': -25, 'flag.lost': -20, 'trained': -27, 'goal': -25, 'radio': -30, 'air': -36}
+  'shot.': -25, 'shot.man.heavy': -22.5, 'shot.slow.heavy': -22.5, 'shot.fall.heavy': -22.5, 'winch.': -24.5, 'winch.stop': -26, 'star.in': -20, 'star.fling': -19, 'star.out': -25, 'lamp.on': -15, 'lamp.off': -25, 'screen': -19.5,
+  'sling.release': -23, 'slow.think': -28, 'slow.act': -18, 'slow.weak': -27, 'slow.back': -25, 'hook.on': -20, 'hook.off': -21, 'grip.low': -17, 'leave.start': -24, 'flag.lift': -28, 'flag.set': -25, 'flag.lost': -15, 'trained': -26, 'goal': -25, 'radio': -30, 'air': -36,
+  # destruction, in order of size
+  'hit': -26, 'hull': -20.5, 'death': -18.5, 'star.fell': -18, 'death.heavy': -15, 'sling.land': -14.5, 'star.hit': -14.5, 'squadLost': -13.5, 'sling.two': -12.5, 'slow.cut': -13, 'star.torn': -11.5, 'sling.many': -10.5, 'core.stand': -10.5, 'core.out': -8.5}
 # music stems, integrated loudness. A match is a hum with things happening in it: the full mix stays near -26 in a fight, near -33 in peace.
 STEM = {'bed': -35, 'theme': -30, 'theme2': -32, 'kettle': -38, 'tension': -32, 'battle': -27.5, 'lead': -27.5, 'fury': -29, 'piece': -28, 'tone': -39}
 PIECE = {'win': -23, 'lose': -25, 'after': -31, 'report': -26, 'letter': -27, 'lamp': -23, 'crossings': -28, 'm1': -26, 'm2': -28, 'm3': -26, 'm4': -26, 'm5': -25, 'm6': -22, 'm7': -26, 'm8': -26}
@@ -218,6 +219,6 @@ def live_report(fac):
     print('  LUFS each 2 s:', ' '.join(f'{B[i:i+20].max():.0f}' for i in range(0, len(B), 20)))
     P = lu(blocks(phone(x, sr), sr))
     for t, n, g, p in J['log']:
-        if n.split('.')[0] in ('shot', 'hit', 'death', 'hull'): continue
+        if n.split('.')[0] in ('shot', 'hit', 'hull'): continue
         i = int(t * 10); before = np.median(P[max(0, i - 25):max(1, i - 4)]); print(f'  {t:6.2f} {n:16} gain {g:.2f} | phone loudness before {before:6.1f}, during {P[i:i+8].max():6.1f}')
 if __name__ == '__main__': globals()['cmd_' + sys.argv[1]](*sys.argv[2:])
