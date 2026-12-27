@@ -56,7 +56,7 @@ export function updateEconomy(g) {
       const q = pl.queue[lane]; if (!q.length) continue;
       const r = canDo(g, p, q[0], true);
       if (r.ok && !r.queued) { const c = q.shift(); perform(g, p, c); emit(g, 'queueRun', { lane, what: c.type }, p); }
-      else if (!r.ok && !WAIT.has(r.reason)) { const c = q.shift(); emit(g, 'rejected', { command: c.type, reason: r.reason, lane }, p); }
+      else if (!r.ok && !WAIT.has(r.reason)) { const c = q.shift(); emit(g, 'rejected', { command: c.type, cmd: c.type, reason: r.reason, lane }, p); }
     }
     if (pl.faction === 'chord') rebuild(g, pl);
   }

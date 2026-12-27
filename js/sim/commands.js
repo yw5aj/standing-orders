@@ -34,7 +34,9 @@ const money = (g, p, c, fromQueue) => {
 };
 const mine = (g, p, id) => { const s = squadOf(g, id); return s && s.p === p ? s : null; };
 
-export function canDo(g, p, c, fromQueue = false) {
+// the HUD names a tech by its place in the fork, bots by its id
+const techId = (g, p, c) => (typeof c.choice === 'number' && TECH.forks[g.players[p].faction][c.fork] ? TECH.forks[g.players[p].faction][c.fork][c.choice] : c.choice);
+export function canDo(g, p, c, fromQueue = false) { // c.by is set only by the sim itself
   const pl = g.players[p], t = g.tick;
   if (g.result) return no('gameOver');
   if (!pl || !c || typeof c.type !== 'string') return no('bad');
@@ -62,6 +64,7 @@ export function canDo(g, p, c, fromQueue = false) {
         if (pl.faction !== 'wane') return no('wrongFaction');
         const e = c.path[c.path.length - 1]; if (known && dist(sq.x, sq.y, e.x, e.y) < BURN.minDist) return no('tooNear');
       }
+      if (c.claim !== undefined) { const w = structOf(g, c.claim); if (!w || w.kind !== 'well') return no('noTarget'); }
       if (!known) return YES;
       if (sq.inTr) return no('cargo');
       if (sq.sling) return no('inFlight');
@@ -155,6 +158,8 @@ export function canDo(g, p, c, fromQueue = false) {
       if (pl.queue.expand.some((q) => q.type === 'claim' && q.well === c.well) && !fromQueue) return no('taken');
       let near = covered(g, p, w.x, w.y);
       for (const s of g.squads) if (s.p === p && !s.dead && s.linked && d2(s.x, s.y, w.x, w.y) < ECON.claimReach * ECON.claimReach) near = true;
+      const by = c.by ? squadOf(g, c.by) : null; // dug in on an earlier order: needs no link
+      if (by && by.p === p && !by.dead && d2(by.x, by.y, w.x, w.y) < ECON.claimReach * ECON.claimReach) near = true;
       if (!near) return no('noLink');
       if (g.squads.some((e) => e.p !== p && !e.inTr && !e.dead && pl.mem[e.id] && pl.mem[e.id].tick >= g.fogTick && d2(e.x, e.y, w.x, w.y) < ECON.claimSafe * ECON.claimSafe)) return no('enemyNear');
       if (w.p >= 0) return no('taken');
@@ -179,7 +184,7 @@ export function canDo(g, p, c, fromQueue = false) {
     }
     case 'tech': {
       if (c.fork !== 0 && c.fork !== 1) return no('bad');
-      if (!TECH.forks[pl.faction][c.fork].includes(c.choice)) return no('bad');
+      if (!TECH.forks[pl.faction][c.fork].includes(techId(g, p, c))) return no('bad');
       if (!g.opt.tech || t < TECH.open[c.fork]) return no('notOpen');
       if (pl.tech[c.fork]) return no('taken');
       if (!fromQueue && pl.queue.tech.some((q) => q.fork === c.fork)) return no('taken');
@@ -252,7 +257,7 @@ export function perform(g, p, c) {
     case 'move': {
       const kind = navKind(g, sq); let fx = sq.x, fy = sq.y;
       const path = c.path.map((q) => { const r = snap(g._nav, kind, q.x, q.y, fx, fy); return r; });
-      giveOrder(g, sq, { type: c.mode || 'attack', path, i: 0 }); break;
+      giveOrder(g, sq, { type: c.mode || 'attack', path, i: 0, claim: c.claim || 0 }); break;
     }
     case 'retreat': giveOrder(g, sq, { type: 'retreat', path: [homeOf(g, sq)], i: 0 }); break;
     case 'stance': sq.stance = c.stance; if (sq.tac === 'break') { sq.tac = 'none'; sq.home = null; } break;
@@ -286,9 +291,9 @@ export function perform(g, p, c) {
     case 'claim': { const w = structOf(g, c.well); w.p = p; w.done = false; w.prog = 0; w.hp = w.hpMax; w.miners = 0; break; }
     case 'buildRelay': { const q = snap(g._nav, NAV.ground, c.x, c.y); newStruct(g, 'relay', p, q.x, q.y, { done: false }); break; }
     case 'tech': {
-      const at = g.map.techSites[p][c.fork] || g.map.starts[p];
-      const st = newStruct(g, 'tech', p, at.x, at.y, { done: false, tech: c.choice, fork: c.fork });
-      pl.tech[c.fork] = { id: c.choice, done: false, st: st.id }; break;
+      const id = techId(g, p, c), at = g.map.techSites[p][c.fork] || g.map.starts[p];
+      const st = newStruct(g, 'tech', p, at.x, at.y, { done: false, tech: id, fork: c.fork });
+      pl.tech[c.fork] = { id, done: false, st: st.id }; break;
     }
     case 'cutLine': pl.cutting = true; cutLine(g, g.lines.find((q) => q.id === c.line), 'self'); g.relinkNow = true; break;
     case 'scout': { const sc = pl.scout, core = structOf(g, pl.core); if (sc.state === 'home') { sc.x = core.x; sc.y = core.y; sc.hp = SCOUT.hp; sc.dmg = 0; } sc.state = 'out'; sc.tx = c.x; sc.ty = c.y; break; }
@@ -298,7 +303,7 @@ export function perform(g, p, c) {
     case 'ceasefire': pl.ceasefire = !!c.on; emit(g, 'ceasefire', { owner: p, on: !!c.on }); break;
   }
 }
-const refuse = (g, p, c, reason) => emit(g, 'rejected', { command: c.type, reason, squad: c.squad === undefined ? -1 : c.squad }, p);
+const refuse = (g, p, c, reason) => emit(g, 'rejected', { command: c.type, cmd: c.type, reason, squad: c.squad === undefined ? -1 : c.squad }, p);
 const freeze = (c) => JSON.parse(JSON.stringify(c));
 
 export function apply(g, p, c, carried = false) {
@@ -317,7 +322,7 @@ export function apply(g, p, c, carried = false) {
     return;
   }
   const r = canDo(g, p, c);
-  if (!r.ok) { refuse(g, p, c, r.reason); return; }
+  if (!r.ok) { if (!c.by || (squadOf(g, c.by) || {}).linked) refuse(g, p, c, r.reason); return; }
   if (sq && !sq.linked) { sendCourier(g, sq, freeze(c)); return; }
   if (r.queued) { g.players[p].queue[LANE_OF[c.type]].push(freeze(c)); emit(g, 'queued', { command: c.type }, p); return; }
   perform(g, p, c);

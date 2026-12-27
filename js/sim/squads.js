@@ -9,6 +9,7 @@ import { field, steer, clear, snap, walk, NAV } from './nav.js';
 import { nearestConn, squadSees, ownEyes, seesCell } from './link.js';
 import { queueRebuild } from './economy.js';
 import { doCast, unboard } from './powers.js';
+import { apply } from './commands.js';
 
 export const smart = (g) => g.opt.units !== 'plain';
 const isMelee = (U) => U.range < D(2.5);
@@ -80,6 +81,7 @@ function finish(g, sq) {
   sq.order = null; sq.ax = end.x; sq.ay = end.y; sq.eng = false;
   if (dist(sq.x, sq.y, end.x, end.y) > D(3)) { sq.ax = sq.x; sq.ay = sq.y; }
   if (o.type === 'burn') { if (has(g, sq.p, 'whiteHot')) sq.hot = g.tick + TECH.fx.whiteHot.time; }
+  if (o.claim) apply(g, sq.p, { type: 'claim', well: o.claim, by: sq.id });
   if (o.type === 'land') unboard(g, sq, end);
   if (o.type === 'cast') doCast(g, sq, o.cx, o.cy);
 }
@@ -153,7 +155,8 @@ function think(g, sq) {
   // contacts
   const range = rangeOf(g, sq), locked = o !== null && sq.manual > t;
   const reach = locked ? range + D(1.6) : Math.max(COMBAT.acquire, range + COMBAT.acquireExtra);
-  const leash = AI.leash[sq.stance];
+  // nobody walks home, or stands about, while being shot: the leash stretches as long as it hurts
+  const sore = t - sq.hurt < AI.sore, leash = AI.leash[sq.stance] + (sore && sq.stance !== 'hold' ? AI.stretch : 0);
   sq.near.length = 0;
   let nd = 1e12, first = 0;
   for (const e of g.squads) {
@@ -182,12 +185,12 @@ function think(g, sq) {
   sq.tgtS = 0;
   const wall = pickStruct(g, sq, range, leash);
   let go = sq.near.length > 0;
-  if (go && t < sq.rest && nd > (range + D(1.5)) * (range + D(1.5)) && !sq.focus) go = false;
+  if (go && t < sq.rest && !sore && nd > (range + D(1.5)) * (range + D(1.5)) && !sq.focus) go = false;
   if (wall && (!go || (U.cls === 'siege' && !sq.focus) || sq.focus === wall.id)) sq.tgtS = wall.id;
   if (!go && !sq.tgtS) { sq.eng = false; sq.tac = 'none'; }
   else {
     if (!sq.eng) { sq.eng = true; sq.engX = sq.x; sq.engY = sq.y; sq.engT = t; }
-    const idle = t - Math.max(sq.fired, sq.engT);
+    const idle = t - Math.max(sq.fired, sq.engT, sore ? sq.hurt : 0);
     if (idle > (sq.tgtS && !go ? S(12) : AI.chase) && !sq.focus) { sq.eng = false; sq.rest = t + AI.chaseRest; sq.tac = 'none'; if (!o) { sq.near.length = 0; } return; }
   }
   if (!sq.eng) { drift(g, sq); return; }
@@ -204,7 +207,7 @@ function think(g, sq) {
   if (sq.stance === 'hold') sq.tac = 'hold';
   else if (free && !o && ratio < AI.loseRatio && t > sq.backT + S(6)) { sq.backT = t; sq.tac = 'back'; }
   else if (sq.tac === 'back' && t < sq.backT + S(2)) { /* keep stepping back */ }
-  else if (!isMelee(U) && eM) sq.tac = 'kite';
+  else if (!isMelee(U) && eM && UNITS[e.unit].speed < U.speed) sq.tac = 'kite'; // nobody outruns a fast squad: stand and shoot
   else if (sq.morale < MORALE.shaken && !o && g.opt.fear) sq.tac = 'cover';
   else sq.tac = isMelee(U) ? 'advance' : 'cover';
 }
@@ -323,7 +326,7 @@ function thinkUnit(g, sq, u, range, kind) {
     const q = snap(nav, kind, u.x + idiv(dx * D(2.5), l), u.y + idiv(dy * D(2.5), l), u.x, u.y);
     u.mx = q.x; u.my = q.y; u.mv = 1; return;
   }
-  const idle = sq.order === null, leash = AI.leash[sq.stance];
+  const idle = sq.order === null, leash = AI.leash[sq.stance] + (t - sq.hurt < AI.sore && sq.stance !== 'hold' ? AI.stretch : 0);
   const ox = idle ? sq.ax : sq.engX, oy = idle ? sq.ay : sq.engY;
   if (isMelee(U) || !smart(g)) {
     const stop = isMelee(U) ? range - 40 : idiv(range * 9, 10);
@@ -333,7 +336,7 @@ function thinkUnit(g, sq, u, range, kind) {
   }
   // ranged: score nine places to stand
   const hurtBy = [];
-  for (const id of sq.near) { const e = squadOf(g, id); if (e && isMelee(UNITS[e.unit])) hurtBy.push(e); }
+  for (const id of sq.near) { const e = squadOf(g, id); if (e && isMelee(UNITS[e.unit]) && UNITS[e.unit].speed < U.speed) hurtBy.push(e); }
   const want = sq.tac === 'hold' ? idiv(range * 9, 10) : idiv(range * (sq.tac === 'kite' ? 95 : 85), 100);
   if (m > range + D(2)) { approach(g, sq, u, w, kind); return; }
   let bx = u.x, by = u.y, bv = -1e12;
@@ -541,7 +544,7 @@ export function shoot(g) {
         const k = (u.id * 7 + t) % 4, tx = st.x + (raid ? [300, -300, 0, 0][k] : 0), ty = st.y + (raid ? [0, 0, 300, -300][k] : 0);
         u.face = face32(st.x - u.x, st.y - u.y); emitShot(g, u, tx, ty, st.id); hit = true;
       }
-      if (hit) { u.cd = t + U.cd; u.stop = t + COMBAT.fireStop; sq.fired = t; }
+      if (hit) { u.cd = t + U.cd; u.stop = t + (U.range < D(2.5) ? COMBAT.meleeStop : COMBAT.fireStop); sq.fired = t; }
     }
   }
   for (const st of g.structs) turret(g, st);
