@@ -89,7 +89,7 @@ export function updateSquads(g) {
       if (!o || o.type !== 'go') continue; if (s.ord === null) continue;
     }
     if (o && o.type === 'go') {
-      if (e && s.then !== 'ignore') {
+      if (e && s.then !== 'ignore' && s.unit !== 'flagship') {
         if (!s.trig) { standing(g, s, e); if (!s.ord || s.ord.type !== 'go') continue; }
         if (s.then === 'surround' && pincer(g, s, e)) continue;
         const reach = ORDER.chase; // the leash moves on with the march: from where it saw them

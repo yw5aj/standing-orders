@@ -6,7 +6,7 @@ const ring = (list) => { const c = mid(list); let r = 0; for (const s of list) r
 const reachOf = (s) => (s.unit === 'root' ? 18 : 10.5); // how far from the others before a thread frays
 export function slow(m) {
   const { t, me, live, home, L, P } = m; if (!live.length) { m.buy({ bulk: 1, spine: 1 }); return; }
-  m.buy({ bulk: 2.6, spine: 3, mote: 2, root: live.some((s) => s.unit === 'root') ? 0.3 : t > sec(60) ? 1.5 : 0.4 }, P.rush ? ['mote', 'bulk'] : []);
+  m.buy({ bulk: 2.6, spine: 3, mote: 2, root: live.some((s) => s.unit === 'root') ? 0.3 : t > sec(60) ? 1.5 : 0.4 }, P.rush ? ['mote', 'bulk'] : m.opening === 'home' ? ['bulk'] : []);
   const say = (w, list, act, to) => {
     if (me.will && !(w >= 92 && me.will.act === 'go')) return false; const c = ring(list), cmd = { type: 'will', x: Math.round(c.x), y: Math.round(c.y), r: Math.round(clamp(c.r, 1.5, 48) * C), act, tx: Math.round(to.x), ty: Math.round(to.y) };
     if (me.will) { m.want(w + 1, { type: 'unwill' }); return false; }
@@ -33,6 +33,9 @@ export function slow(m) {
   // --- losing: close up towards home. Something falling on us: the same
   const f = m.foeAt(c, 10, 160), falling = (m.v.flying || []).some((q) => q.owner !== m.p && near({ x: q.x + q.vx / 16 * 30, y: q.y + q.vy / 16 * 30 }, c, 6));
   if (!P.rush && t - (m.closed || -999) > 180 && ((f > my * 1.6 && !near(c, home, 6)) || (falling && ring(all).r < 7 && !m.miss()))) { if (say(91, body.length ? body : all, 'close', falling ? c : toward(c, home, 6))) m.closed = t; }
+  if (m.opening === 'centre' && t < sec(45) && L.lead && !P.rush && P.quota) { // the lamp first: everybody forward, and a heavy star for whoever comes within reach
+    const b = m.pickStar(body, 19.5, (q) => q.mass >= 8 && !q.land); if (b) { m.pull(89, b); return; } if (t < sec(8)) { say(88, all, 'go', toward({ x: 0, y: 0 }, home, 3)); return; }
+  }
   const go = (w, list, to, again = 220) => { if (!list.length) return false; const o = mid(list); if (list.length > 2 && L.lead && dist(o, to) > 12) { if (ring(list).r > 8.5 && !list.some((s) => s.state === 'fight')) return say(w, list, 'go', o); to = toward(o, to, 10); again = Math.min(again, 110); } // in steps: the quick ones must not run ahead of the heavy ones
     const stale = list.filter((s) => { const j = m.job(s); return !(j.to && j.sig === 'go' && near(j.to, to, 2.5) && t - j.at < again); }); if (stale.length < Math.max(1, list.length * 0.5) || list.every((s) => near(s, to, 2.6))) return false; return say(w, list, 'go', to); };
   // --- somebody at our core or at a rope
@@ -53,7 +56,7 @@ export function slow(m) {
   const full = all.reduce((a, s) => a + s.hp, 0) / (all.reduce((a, s) => a + s.hpMax, 0) || 1); m.worn = m.worn ? full < 0.85 : full < 0.5; if (m.worn && !end && body.length && L.lead && t > sec(60)) { go(64, body, toward(home, c, 4), 500); return; }
   if (!body.length) return; if (P.home) { go(38, body, toward(home, { x: 0, y: 0 }, 3), 900); return; }
   // --- forward, as one
-  let b = null, bv = 0; if (m.begun(30)) ({ b, bv } = m.prey(c, my));
+  let b = null, bv = 0; if (m.begun(m.opening === 'centre' ? 12 : 30)) ({ b, bv } = m.prey(c, my));
   if (m.rival && m.ready()) { const k = (end ? 200 : 32) + 40 * (1 - m.rival.grip / m.rival.gripMax) - dist(m.rival, c) * 0.3 - Math.max(0, m.foeAt(m.rival, 12) - my) * (end ? 0 : 0.4); if (k > bv) { bv = k; b = m.rival; } }
   if (b) go(63, body, b === m.rival ? toward(b, c, 2.5) : b, 260); else go(40, body, toward(home, m.rival || { x: 0, y: 0 }, t < sec(150) ? 8 : 13), 700);
 }

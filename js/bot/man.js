@@ -17,7 +17,12 @@ export function man(m) {
   for (const s of live) if (s.unit === 'frigate' && !s.cd && !m.no.has('ability') && !m.miss() && (m.v.flying || []).some((q) => q.owner !== m.p && near({ x: q.x + q.vx / 16 * 25, y: q.y + q.vy / 16 * 25 }, s, 4))) m.want(88, { type: 'ability', squad: s.id });
   // --- the news from that star has changed since the order left: call it back
   if (L.lead) for (const s of live) { const j = m.job(s); if (j.rope && j.sig === 'rope' && s.state === 'move' && t - j.ropeAt < 200 && t - (j.back || -999) > 300) { const q = m.stars.find((x) => x.id === j.rope); if (q && m.foeAt(q, 7, 160) > worth(s) * 1.6) m.want(86, { type: 'recall', squad: s.id }, () => { j.back = t; j.rope = 0; j.sig = ''; }); } }
-  let team = live.filter((s) => !m.rope(s) && m.job(s).till < t && !(s.unit === 'flagship' && me.escort)); const taken = new Set(); // the flagship keeps behind the army by itself
+  const raid = m.opening === 'raid' && t < sec(100) && L.lead; let raiders = [];
+  if (raid) { // the fast ones together, from the first second: whoever pulls is tied
+    raiders = fast.filter((s) => !m.rope(s) && m.job(s).till < t); const c = raiders.length ? mid(raiders) : home, my = raiders.reduce((a, s) => a + worth(s), 0), hv = m.stars.filter((q) => q.mass >= 8 && !q.land), q = m.prey(c, my * 1.4).b || hv.sort((a, b) => dist(a, m.rival || home) - dist(b, m.rival || home))[0];
+    if (raiders.length && q) { const g = m.foeAt(q, 7); if (g > my * 1.7 && dist(q, c) < 14) go(84, raiders, toward(q, home, 12), 'back', 'off' + q.id + (t / 160 | 0)); else go(84, raiders, q, raiders.length > 1 ? 'surround' : 'fight', 'raid' + q.id + (g > 0)); }
+  }
+  let team = live.filter((s) => !m.rope(s) && m.job(s).till < t && !(s.unit === 'flagship' && me.escort) && !raiders.includes(s)); const taken = new Set(); // the flagship keeps behind the army by itself
   // --- somebody hangs on our core, or stands at our rope
   const posts = [{ h: home, f: m.foeAt(home, 12, 220) }].concat(m.stars.filter((q) => q.by === m.p && q.state === 'winched').map((h) => ({ h, f: m.foeAt(h, 8, 200) }))).filter((q) => q.f > 25);
   for (const { h, f } of posts) {
@@ -31,7 +36,7 @@ export function man(m) {
   if (!P.rush) { const tugs = team.filter((s) => s.unit === 'tug'), b = (tugs.length && m.pickStar(tugs)) || (!end || m.left < 60 ? m.pickStar(team.filter((s) => s.unit !== 'flagship' || t < sec(60)), end ? 8 : 40) : null); if (b) { m.pull(82, b); team = team.filter((s) => s !== b.s); } }
   if (!end || m.left < 60) { const b = m.heave(team, 14); if (b) team = team.filter((s) => s !== b.s); }
   // --- eyes: one fast squad, where the news is oldest
-  if (fast.length && !end && !P.home && team.includes(fast[0]) && L.lead) {
+  if (fast.length && !raid && !end && !P.home && team.includes(fast[0]) && L.lead) {
     const s = fast[0], j = m.job(s); if (t > sec(12) && !(j.look && t - j.at < 360 && !near(s, j.look, 4))) {
       let b = null, bv = -INF; for (const q of m.stars.concat(m.others)) { const k = Math.min(900, q.age || 0) * 0.05 - dist(q, s) * 0.5 + (q.gripMax ? 12 : q.mass) - m.foeAt(q, 9) * 0.05 + m.rnd() * 8; if (k > bv) { bv = k; b = q; } }
       if (b) { const at = toward(b, home, 7); m.want(55, { type: 'move', squad: s.id, ...int(at), then: 'back' }, () => { j.look = at; j.at = t; j.sig = 'look'; }); }
@@ -62,5 +67,5 @@ export function man(m) {
     if (big && big !== on && (!on || on.hp < on.hpMax * 0.35)) m.want(83, { type: 'flag', squad: big.id }, () => { m.lastFlag = t; });
   }
   m.chores(P.home ? toward(home, { x: 0, y: 0 }, 4) : m.urge() === 1 && m.rival ? toward(home, m.rival, 18) : toward(home, m.rival || { x: 0, y: 0 }, t < sec(150) ? 9 : 14));
-  m.buy({ frigate: 3, lancer: 3, picket: 2.4, tug: live.some((s) => s.unit === 'tug') || t < sec(50) || m.left < 200 || P.quota === 0 ? 0 : 1 }, P.rush ? ['picket', 'picket'] : []);
+  m.buy({ frigate: 3, lancer: 3, picket: 2.4, tug: live.some((s) => s.unit === 'tug') || t < sec(50) || m.left < 200 || P.quota === 0 ? 0 : 1 }, P.rush ? ['picket', 'picket'] : raid ? ['picket', 'picket'] : []);
 }
