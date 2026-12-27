@@ -1,0 +1,155 @@
+// What every bot shares: a memory of what light has brought, a sense of the lever, and hands of a given speed.
+// It reads view() and nothing else. No clock, no Math.random; only + - * / and Math.sqrt, so every engine plays the same.
+import * as DATA from '../sim/data.js';
+export { DATA };
+export const C = 256, TPS = 20, INF = 1e15, sec = (s) => s * TPS;
+export const U = (u) => (DATA.UNITS && DATA.UNITS[u]) || {};
+export const q2 = (a, b) => (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
+export const dist = (a, b) => Math.sqrt(q2(a, b)) / C;           // cells
+export const near = (a, b, r) => q2(a, b) < r * r * C * C;
+export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+export const int = (p) => ({ x: Math.round(p.x), y: Math.round(p.y) });
+export const mid = (l) => { let x = 0, y = 0; for (const s of l) { x += s.x; y += s.y; } return { x: x / (l.length || 1), y: y / (l.length || 1) }; };
+export const toward = (a, b, d) => { const l = Math.sqrt(q2(a, b)) || 1; return { x: a.x + (b.x - a.x) * d * C / l, y: a.y + (b.y - a.y) * d * C / l }; }; // d cells from a towards b
+export const priceOf = (u) => U(u).power || U(u).cost || U(u).price || 100;
+export const worth = (s) => (s.hp <= 0 ? 0 : priceOf(s.unit) * (0.2 + 0.8 * s.hp / (s.hpMax || 1)));
+export const beats = (a, b) => { const x = U(a).cls, y = U(b).cls; if (DATA.BEATS) return DATA.BEATS[x] === y ? 1 : DATA.BEATS[y] === x ? -1 : 0; return ({ fast: 'far', far: 'heavy', heavy: 'fast' })[x] === y ? 1 : ({ fast: 'far', far: 'heavy', heavy: 'fast' })[y] === x ? -1 : 0; };
+
+// every: ticks between thoughts. delay: thought to touch. idle: chance to be looking elsewhere. slip: chance to miss a good moment.
+export const LEVELS = {
+  1: { every: 80, delay: 34, apm: 6, burst: 2, idle: 0.45, slip: 0.8, from: 270, bold: 1.8, lead: 0, slots: 3, lines: 1 },
+  2: { every: 44, delay: 20, apm: 12, burst: 3, idle: 0.2, slip: 0.45, from: 170, bold: 1.4, lead: 0.5, slots: 5, lines: 1 },
+  3: { every: 10, delay: 6, apm: 40, burst: 6, idle: 0, slip: 0, from: 0, bold: 1, lead: 1, slots: 99, lines: 9 },
+};
+// How a character holds the lever.
+// floor: seconds to the door below which it stops pulling. save: seconds below which it flings one out if that buys a win.
+// quota: mass it allows itself beyond what the others have. trust: how it reads the band (0 = the early end, 1 = the late end).
+export const PERSONAS = {
+  greedy: { floor: 45, save: 0, quota: 99, trust: 0.8, bold: 1.15, from: 120, spite: 0.2 },
+  careful: { floor: 150, save: 80, quota: 8, trust: 0.15, bold: 1.05, from: 70, spite: 0 },
+  spiteful: { floor: 100, save: 40, quota: 12, trust: 0.5, bold: 0.9, from: 55, spite: 1 },
+  trusting: { floor: 110, save: 60, quota: 4, trust: 0.5, bold: 1.1, from: 95, spite: 0, copies: 1 },
+};
+// One idea each, for testing the rules. None may win more than 55 % against the four above.
+export const NASTY = {
+  allPull: { floor: 0, save: 0, quota: 99, trust: 1, bold: 1.1, from: 120, spite: 0 },
+  noPull: { floor: 9999, save: 0, quota: 0, trust: 0, bold: 1, from: 0, spite: 0 },
+  turtle: { floor: 45, save: 0, quota: 99, trust: 1, bold: 99, from: 99999, spite: 0, home: 1 },
+  rush: { floor: 9999, save: 0, quota: 0, trust: 0, bold: 0, from: 60, spite: 0, rush: 1 },
+  spite: { floor: 110, save: 0, quota: 99, trust: 0.5, bold: 1, from: 60, spite: 3 },
+  centre: { floor: 45, save: 0, quota: 99, trust: 0.5, bold: 1.1, from: 110, spite: 0, centre: 1 },
+  peace: { floor: 100, save: 60, quota: 8, trust: 0.5, bold: 99, from: 99999, spite: 0, home: 1 },
+};
+const massOf = (q) => (q.pulled || []).length ? (typeof q.pulled[0] === 'object' ? q.pulled.reduce((a, s) => a + s.mass, 0) : q.mass || 0) : q.mass || 0;
+
+export class Mind {
+  constructor({ faction, level = 2, persona, style, seed = 1, apm, off = [] }) {
+    let r = (Math.imul(seed | 0, 2654435761) ^ 0x5bd1e995) | 0 || 1;
+    this.rnd = () => { r ^= r << 13; r ^= r >>> 17; r ^= r << 5; return (r >>> 0) / 4294967296; };
+    for (let i = 0; i < 4; i++) this.rnd();
+    const names = Object.keys(PERSONAS); this.persona = persona || style || names[Math.floor(this.rnd() * names.length)];
+    this.P = PERSONAS[this.persona] || NASTY[this.persona] || PERSONAS.careful;
+    this.L = LEVELS[level] || LEVELS[2]; this.level = level; this.faction = faction; this.no = new Set(off); this.rate = (apm || this.L.apm) / 1200;
+    this.tokens = this.L.burst; this.last = -99; this.pipe = []; this.foes = new Map(); this.jobs = new Map(); this.bad = new Map(); this.hooked = new Map(); this.graves = []; this.wish = [];
+    this.lastPull = -999; this.lastFling = -9999; this.bought = 0; this.asked = new Map();
+  }
+  // ------------------------------------------------------------ knowing
+  read(v) {
+    this.v = v; this.t = v.tick; this.me = v.me; this.p = v.me.id;
+    this.mine = v.squads.filter((s) => s.owner === this.p); this.live = this.mine.filter((s) => s.hp > 0);
+    for (const s of v.squads) {
+      if (s.owner === this.p || s.visible === false) continue;
+      const at = this.t - (s.age || 0), o = this.foes.get(s.id), dt = o ? at - o.at : 0; if (o && dt <= 0) continue;
+      const m = { id: s.id, owner: s.owner, unit: s.unit, n: s.n, hp: s.hp, hpMax: s.hpMax, x: s.x, y: s.y, state: s.state, at, vx: o ? o.vx : 0, vy: o ? o.vy : 0, still: o ? o.still : at };
+      if (o && dt <= 60) { m.vx = o.vx * 0.5 + 0.5 * (s.x - o.x) / dt; m.vy = o.vy * 0.5 + 0.5 * (s.y - o.y) / dt; if (Math.abs(m.vx) + Math.abs(m.vy) > 6) m.still = at; } else m.vx = m.vy = 0;
+      this.foes.set(s.id, m);
+    }
+    for (const [id, f] of this.foes) if (this.t - f.at > 1500) this.foes.delete(id);
+    for (const e of v.events) {
+      if (e.type === 'squadLost') { this.foes.delete(e.squad); if (e.owner === this.p) { this.graves.push({ x: e.x, y: e.y, t: this.t }); if (this.graves.length > 10) this.graves.shift(); } }
+      if (e.type === 'rejected') this.bad.set(e.cmd, { t: this.t, why: e.reason });
+      if (e.type === 'hookOn' && e.owner !== this.p) this.hooked.set(e.owner, (this.hooked.get(e.owner) || 0) + 1);
+    }
+    this.home = v.cores.find((c) => c.owner === this.p) || { x: 0, y: 0, grip: 1, gripMax: 1, r: 256, hooks: [] };
+    this.others = v.cores.filter((c) => c.owner !== this.p && c.owner >= 0 && c.owner < 3 && !c.out);
+    this.stars = v.stars.filter((s) => s.state === 'free' || s.state === 'winched');
+    this.power = this.live.reduce((a, s) => a + worth(s), 0);
+    this.left = v.sum && v.sum.etaHi !== undefined ? (v.sum.etaLo + (v.sum.etaHi - v.sum.etaLo) * this.P.trust) / TPS : 600; // seconds this character believes it still has
+    this.mass = massOf(this.me); this.theirs = Math.max(0, ...v.players.map((q, i) => (i === this.p || q.out ? 0 : massOf(q))));
+    for (const id of this.jobs.keys()) if (!this.mine.some((s) => s.id === id)) this.jobs.delete(id);
+    this.rival = this.pickRival();
+  }
+  job(s) { let j = this.jobs.get(s.id); if (!j) this.jobs.set(s.id, j = { sig: '', at: -999, till: 0 }); return j; }
+  rope(s) { return !!s.star || s.state === 'winch' || (this.job(s).rope && this.t - this.job(s).ropeAt < 200); } // tied to a star
+  where(f, ahead = 0) { const a = Math.min(200, this.t - f.at + ahead) * this.L.lead; return { x: f.x + f.vx * a, y: f.y + f.vy * a }; } // old light, corrected
+  foeAt(at, r, age = 300, owner) { let k = 0; for (const f of this.foes.values()) { const a = this.t - f.at; if (a > age || (owner !== undefined && f.owner !== owner)) continue; if (near(this.where(f), at, r)) k += worth(f) * (a > 160 ? 0.7 : 1); } return k; }
+  ourAt(at, r) { let k = 0; for (const s of this.live) if (near(s, at, r)) k += worth(s); return k; }
+  foePower(owner) { let k = 0; for (const f of this.foes.values()) if (owner === undefined ? f.owner < 3 : f.owner === owner) k += worth(f) * (this.t - f.at < 700 ? 1 : 0.6); return k; }
+  grave(at, r) { let k = 0; for (const g of this.graves) if (this.t - g.t < 900 && near(g, at, r)) k += 80 * (1 - (this.t - g.t) / 900); return k; }
+  pickRival() { // whose core: the weakest grip, the nearest, and for some the one who started it
+    let b = null, bv = -INF;
+    for (const c of this.others) {
+      const k = -dist(c, this.home) * 0.5 + 60 * (1 - c.grip / (c.gripMax || 1)) - this.foePower(c.owner) * 0.08 + massOf(this.v.players[c.owner] || {}) * 0.5 + (this.P.spite * 8 + 3) * Math.min(4, this.hooked.get(c.owner) || 0) + (this.rival && this.rival.owner === c.owner ? 12 : 0);
+      if (k > bv) { bv = k; b = c; }
+    }
+    return b;
+  }
+  // ------------------------------------------------------------ the lever
+  behind() { return !!this.rival && this.home.grip < this.home.gripMax * 0.5 && this.foePower() > this.power * 1.4; }
+  mayPull(mass = 2) {
+    const { P, me } = this, lines = me.lines || { used: 0, max: 2 }; if (this.no.has('winch') || lines.used >= Math.min(lines.max, this.L.lines) || me.money < mass * 10) return false;
+    if (P.spite >= 1 && this.behind()) return true; const quota = P.quota === 99 ? 999 : P.quota === 0 ? 0 : (P.copies ? this.theirs : Math.max(6, this.theirs)) + P.quota;
+    return this.left > P.floor + mass * 4 && this.mass + mass <= quota;
+  }
+  starValue(s, from) { // mass now, the way there, who else is there
+    const P = this.P, c = Math.sqrt(s.x * s.x + s.y * s.y) / C; if (P.centre && s.mass < 8) return -INF;
+    return s.mass * 3.2 - dist(s, from) * 0.75 - dist(s, this.home) * 0.25 - this.foeAt(s, 8) * 0.12 - this.grave(s, 8) * 0.12 + (s.prog && s.by !== this.p ? 6 : 0) + (P.centre ? 20 - c * 0.2 : 0);
+  }
+  // the best star for one of these squads. reach: how far a squad may go for it
+  pickStar(list, reach = 99) {
+    let b = null, bv = -INF; for (const q of this.stars) {
+      if (q.by === this.p && q.state === 'winched' || this.t - (this.asked.get(q.id) || -999) < 300 || !this.mayPull(q.mass)) continue;
+      for (const s of list) { if (this.rope(s) || dist(s, q) > reach || this.foeAt(q, 7) > worth(s) * 0.7) continue; const k = this.starValue(q, s) + (U(s.unit).pull > 100 ? 5 : 0) - (s.unit === 'flagship' ? 6 : 0); if (k > bv) { bv = k; b = { q, s }; } }
+    }
+    return b;
+  }
+  pull(w, b) { this.want(w, { type: 'winch', star: b.q.id, squad: b.s.id }, () => { this.asked.set(b.q.id, this.t); const j = this.job(b.s); j.rope = b.q.id; j.ropeAt = this.t; j.sig = 'rope'; }); }
+  lever() {
+    const { P, me, t } = this, spite = P.spite >= 1 && this.behind(), r = this.rival;
+    if (!spite && P.save && this.left < P.save && (me.pulled || []).length && t - this.lastFling > sec(20) && r && !this.no.has('fling')) { // winning, and the day is too short: throw one out, at the rival
+      const big = me.pulled.filter((q) => !q.fling).sort((a, b) => b.mass - a.mass)[0], winning = this.power > this.foePower(r.owner) * 0.8 || r.grip < r.gripMax * 0.6;
+      if (winning && big && me.money >= big.mass * 10) this.want(74, { type: 'fling', star: big.id, ...int(r) }, () => { this.lastFling = t; });
+    }
+    if (this.v.canLeave && !me.leaveAt && this.level > 1 && !P.spite && !P.home && this.home.grip < this.home.gripMax * 0.35 && this.power < this.foePower() * 0.35 && !this.no.has('leave')) this.want(91, { type: 'leave', on: true });
+  }
+  // how much we want to end it now: 0 not yet, 1 everything goes
+  urge() { const { t, P, L } = this; if (P.home) return 0; if (t < sec(Math.max(P.from, L.from))) return 0; if (P.rush || (this.left < 150 && this.level > 1)) return 1; return 0.5; }
+  ready() { const r = this.rival, u = this.urge(); if (!r || !u) return false; if (u === 1) return true; return this.power > Math.max(this.foePower(r.owner), this.power * 0.5) * this.P.bold * this.L.bold; }
+  // ------------------------------------------------------------ hands
+  want(w, cmd, tag, at) { this.wish.push({ w, cmd, tag, at }); }
+  miss() { return this.L.slip > 0 && this.rnd() < this.L.slip; }
+  think(v, plan) {
+    this.read(v); const { t, L } = this, out = [];
+    this.tokens = Math.min(L.burst, this.tokens + this.rate);
+    for (let i = 0; i < this.pipe.length;) if (this.pipe[i].at <= t) out.push(this.pipe.splice(i, 1)[0].cmd); else i++;
+    if (v.result || this.me.out || t - this.last < L.every) return out;
+    this.last = t; this.wish = []; if (L.idle && this.rnd() < L.idle) return out;
+    this.lever(); plan(this);
+    this.wish.sort((a, b) => b.w - a.w); const used = new Set();
+    for (const q of this.wish) {
+      if (this.tokens < 1) break;
+      const c = q.cmd, key = c.squad || (c.squads && c.squads[0]) || c.type; if (used.has(key)) continue; used.add(key);
+      this.tokens--; if (q.tag) q.tag(); this.pipe.push({ at: Math.max(t + L.delay, q.at || 0), cmd: c });
+    }
+    return out;
+  }
+  // buy so that the army keeps the shares asked for, leaning against what has been seen
+  buy(mix, open = []) {
+    const { me } = this, slots = this.mine.length + (me.queue || []).length; if (!me.queue || me.queue.length >= 2 || slots >= this.L.slots || this.no.has('buy')) return;
+    const have = {}; for (const s of this.mine.concat(me.queue)) have[s.unit] = (have[s.unit] || 0) + 1;
+    let best = open[this.bought], bv = -INF, tot = 0; for (const u in mix) tot += mix[u];
+    if (!best) for (const u in mix) { if (!mix[u] || !U(u).hp) continue; let a = 0, b = 0; for (const f of this.foes.values()) { a += worth(f) * beats(u, f.unit); b += worth(f); } const k = mix[u] / tot - (have[u] || 0) / Math.max(4, slots + 1) + (b ? 0.4 * this.L.lead * a / b : 0) + this.rnd() * 0.05; if (k > bv) { bv = k; best = u; } }
+    const keep = this.mayPull(4) && this.left > 200 && this.mine.length >= 3 && !(me.lines && me.lines.used) ? 20 : 0; // a little for the next rope
+    if (best && me.money >= priceOf(best) + keep && me.power + priceOf(best) <= me.cap) this.want(77, { type: 'buy', unit: best }, () => { this.bought++; });
+  }
+}

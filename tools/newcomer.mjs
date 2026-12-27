@@ -1,0 +1,21 @@
+// A scripted newcomer: one tap every five to eight seconds, does the plain thing with whoever has nothing to do,
+// forgets half of what it could use. Only to see whether level 1 can be beaten; no person has been measured.
+import * as SIM from '../js/sim/index.js';
+import { ROSTER, THROW } from '../js/sim/data.js';
+const C = 256, d2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+export function newcomer(f, seed) {
+  let k = (seed * 7919 + 1) >>> 0, next = 60; const r = () => { k = (Math.imul(k, 1103515245) + 12345) >>> 0; return (k >>> 8) / 16777216; };
+  return { persona: 'newcomer', think(v) {
+    if (v.tick < next || v.result) return []; next = v.tick + 100 + Math.floor(r() * 60);
+    const me = v.me, p = me.id, mine = v.squads.filter((s) => s.owner === p && s.hp > 0), home = v.cores.find((c) => c.owner === p), foe = v.cores.filter((c) => c.owner !== p && !c.out).sort((a, b) => d2(a, home) - d2(b, home))[0], foes = v.squads.filter((s) => s.owner !== p && s.visible !== false);
+    const units = (ROSTER && ROSTER[f] || []).filter((u) => u !== 'flagship'); if (units.length && me.money >= 110 && r() < 0.6 && me.queue.length < 1) return [{ type: 'buy', unit: units[Math.floor(r() * units.length)] }];
+    const free = v.stars.filter((s) => s.state === 'free').sort((a, b) => d2(a, home) - d2(b, home)); if (free.length && me.lines.used < me.lines.max && me.money >= free[0].mass * 10 && r() < 0.5) return [{ type: 'winch', star: free[Math.floor(r() * Math.min(2, free.length))].id }];
+    const idle = mine.filter((s) => s.state !== 'winch' && s.state !== 'fight' && s.state !== 'fly' && s.state !== 'hook' && !s.order); if (!idle.length || !foe) return [];
+    const danger = foes.filter((s) => d2(s, home) < (13 * C) ** 2)[0], at = danger || (v.tick > 3000 ? foe : foes[0]) || null; if (!at) return [];
+    const x = Math.round(at.x), y = Math.round(at.y);
+    if (f === 'slow') { let cx = 0, cy = 0; for (const s of mine) { cx += s.x; cy += s.y; } cx /= mine.length; cy /= mine.length; if (me.will) return []; return [{ type: 'will', x: Math.round(cx), y: Math.round(cy), r: 14 * C, act: r() < 0.25 && foes.length ? 'strike' : 'go', tx: x, ty: y }]; }
+    const s = idle[Math.floor(r() * idle.length)];
+    if (f === 'fall') { const a = SIM.aim && SIM.aim(v, { squad: s.id, x: x + Math.round((r() - 0.5) * 6 * C), y: y + Math.round((r() - 0.5) * 6 * C), speed: Math.round(((THROW && THROW.min) || 51) * 1.4) }); return a ? [{ type: 'launch', squad: s.id, vx: a.vx, vy: a.vy, ticks: a.ticks }] : []; }
+    return [{ type: 'move', squad: s.id, x, y }];
+  } };
+}

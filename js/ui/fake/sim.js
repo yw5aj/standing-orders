@@ -1,106 +1,90 @@
-// Stand-in for js/sim while it is being built: enough behaviour to exercise every control. Not balanced, not the real rules.
-const C = 256, W = 96, H = 54;
-const ROLES = ['heavy', 'ranged', 'fast', 'caster', 'siege'];
-const HP = { heavy: 90, ranged: 45, fast: 55, caster: 60, siege: 110 }, SPD = { heavy: 26, ranged: 28, fast: 44, caster: 28, siege: 18 };
-const RNG = { heavy: 2, ranged: 6, fast: 2, caster: 5, siege: 8 }, COST = { heavy: 120, ranged: 110, fast: 100, caster: 160, siege: 200 };
-export const BEATS = { fast: 'ranged', ranged: 'heavy', heavy: 'fast' };
-const R = ROLES.map(r => (r === 'caster' ? 'special' : r));
-export const data = { fake: true, UNITS: Object.fromEntries(ROLES.map((r, i) => [r, { faction: 'ebb', cls: R[i], power: COST[r], ability: r === 'caster' ? 'vortex' : 'volley', transport: r === 'fast' }])), ROSTER: { ebb: ROLES, wane: ROLES, chord: ROLES }, ABILITIES: { vortex: { aim: 'point', cd: 300, range: 7 * C, r: 5 * C }, volley: { aim: 'point', cd: 300, range: 9 * C, r: 2.5 * C } },
-  FACTION_ABILITIES: { ebb: [{ id: 'earlyTide', aim: 'none' }, { id: 'fallBack', aim: 'none' }], wane: [{ id: 'burnDown', aim: 'structure' }, { id: 'sacrifice', aim: 'squad' }], chord: [{ id: 'sling', aim: 'node' }, { id: 'overload', aim: 'node' }] },
-  TECH: { open: [2400, 5400], cost: [140, 220], forks: { ebb: [['longReach', 'deepVortex'], ['undertow', 'seawall']], wane: [['richAsh', 'longBurn'], ['whiteHot', 'hullPlate']], chord: [['twinLine', 'quickQueue'], ['resonance', 'longSpan']] } } };
-const wells = [[8, 27], [88, 27], [24, 10], [72, 44], [24, 44], [72, 10], [48, 8], [48, 46], [38, 27]].map(([x, y], i) => ({ x: x * C, y: y * C, low: i % 2 === 0 }));
-const gates = [[48, 18], [48, 36]].map(([x, y]) => ({ x: x * C, y: y * C }));
-export const mapInfo = { w: W, h: H, wells, gates, centre: { x: 48 * C, y: 27 * C }, starts: [{ x: 6 * C, y: 27 * C }, { x: 90 * C, y: 27 * C }] };
-const mkSquad = (g, owner, unit, x, y) => { const s = { id: g.nid++, owner, unit, level: 1, n: 8, max: 8, hp: HP[unit] * 8, hpMax: HP[unit] * 8, x: x * C, y: y * C, linked: true, lostTicks: 0, stance: 'skirmish', state: 'idle', morale: 'ok', order: null, cd: 0, path: [], hist: [] }; g.squads.push(s); return s; };
-export function createGame({ seed = 1, players, options }) {
-  const g = { tick: 0, seed, players: players.map(p => ({ ...p, money: p.faction === 'wane' ? 700 : 200, lane: 'army', strikeCd: 600, scoutCd: 0, fcd: [0, 0], charges: 3, core: 3000 })), options, squads: [], nid: 1, events: [], zones: [], strikes: [], tideShift: 0,
-    st: [], result: null };
-  mapInfo.starts.forEach((s, i) => g.st.push({ id: 100 + i, kind: 'core', owner: i, x: s.x, y: s.y, hp: 3000, hpMax: 3000 }));
-  wells.forEach((w, i) => g.st.push({ id: 110 + i, kind: 'well', owner: i < 2 ? i : -1, x: w.x, y: w.y, low: w.low, hp: 400, hpMax: 400, miners: i < 2 ? 4 : 0, prog: 0 }));
-  gates.forEach((w, i) => g.st.push({ id: 130 + i, kind: 'gate', owner: -1, x: w.x, y: w.y, hp: 1, hpMax: 1 }));
-  g.st.push({ id: 140, kind: 'relay', owner: 0, x: 26 * C, y: 27 * C, hp: 300, hpMax: 300 }, { id: 141, kind: 'relay', owner: 1, x: 70 * C, y: 27 * C, hp: 300, hpMax: 300 });
-  mkSquad(g, 0, 'heavy', 14, 24); mkSquad(g, 0, 'ranged', 13, 30); mkSquad(g, 1, 'fast', 34, 24); mkSquad(g, 1, 'ranged', 82, 30);
-  return g;
+// A small stand-in for js/sim, same shape as docs/CONTRACT.md v2. Only for building and testing the interface (?fake=sim). Not the rules.
+const C = 256, L = 123;
+export const LIGHT = L, THROW = { min: 51, max: 102 };
+export const THEN = ['fight', 'back', 'hold', 'surround'], ACTS = ['go', 'strike', 'close', 'hold'];
+const U = (cost, speed, n, power) => ({ cost, speed, n, power, hp: 100, ticks: 160 });
+export const UNITS = { flagship: U(0, 40, 1, 100), picket: U(90, 51, 4, 90), frigate: U(110, 28, 6, 110), lancer: U(110, 38, 4, 110), tug: U(80, 38, 2, 20), mote: U(90, 51, 8, 90), bulk: U(120, 28, 2, 120), spine: U(110, 38, 5, 110), root: U(80, 38, 3, 50), shard: U(90, 0, 8, 90), stone: U(110, 0, 3, 110), needle: U(110, 0, 4, 110), anchor: U(90, 0, 2, 40) };
+export const ROSTER = { man: ['picket', 'frigate', 'lancer', 'tug'], slow: ['mote', 'bulk', 'spine', 'root'], fall: ['shard', 'stone', 'needle', 'anchor'] };
+export const data = { UNITS, ROSTER, THROW, THEN, ACTS, LIGHT, fake: true };
+export const SKIRMISH_MAPS = ['pair', 'three'], getMap = id => ({ id, seats: id === 'three' ? 3 : 2 });
+export const willDelay = r => Math.round(2 * r / L);
+export function shipsOf(q) { const n = q.n || 1, out = []; for (let i = 0; i < n; i++) { const a = i * 2.4, r = Math.sqrt(i) * 0.6 * C; out.push({ i, x: Math.round(q.x + Math.cos(a) * r), y: Math.round(q.y + Math.sin(a) * r) }); } return out; }
+const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+export function createGame({ seed = 1, players, options = {}, mission }) {
+  const N = players.length, g = { seed, tick: 0, players, options: { door: true, ...options }, mission, squads: [], stars: [], cores: [], fly: [], orders: [], ev: [], id: 10, prog: 0, p: [], base: N > 2 ? 60 : 40, record: { doorTick: null, endTick: 0, base: N > 2 ? 60 : 40, sum: [], mass: [], power: [], pulls: [], outs: [], flings: 0, hooks: 0, ranks: [] } };
+  let s = seed >>> 0 || 1; g.rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+  players.forEach((q, i) => {
+    const a = Math.PI + i * 2 * Math.PI / N, x = Math.cos(a) * 32 * C, y = Math.sin(a) * 32 * C, at = (d, w) => ({ x: x - Math.cos(a) * d * C - Math.sin(a) * w * C, y: y - Math.sin(a) * d * C + Math.cos(a) * w * C }); g.p.push({ money: 100, queue: [], pulled: [], will: null, sooner: 0, out: false, leaveAt: 0 }); g.cores.push({ id: g.id++, owner: i, x, y, grip: 1000, gripMax: 1000, r: 700, hooks: [] });
+    (q.faction === 'man' ? ['flagship', 'frigate', 'picket'] : q.faction === 'slow' ? ['mote', 'bulk', 'spine'] : ['shard', 'stone', 'needle']).forEach((u, k) => { const p = at(3, (k - 1) * 5); add(g, i, u, p.x, p.y); });
+    for (const [d, w, m, kind] of [[6, -6, 2, 'iron'], [7, 6, 2, 'iron'], [12, 0, 4, 'white'], [16, -12, 2, 'iron'], [18, 11, 4, 'white']]) { const p = at(d, w); star(g, p.x, p.y, m, kind); }
+  });
+  for (let i = 0; i < 4; i++) star(g, Math.cos(i * 1.57 + 0.78) * 9 * C, Math.sin(i * 1.57 + 0.78) * 9 * C, 8, 'neutron'); return g;
 }
-const own = (g, p, id) => g.squads.filter(s => s.owner === p && (id === 'all' || s.id === id));
+const star = (g, x, y, mass, kind) => g.stars.push({ id: g.id++, kind, mass, x, y, r: 150 + mass * 25, state: 'free', by: -1, prog: 0, progMax: mass * 160 });
+function add(g, owner, unit, x, y) { const q = { id: g.id++, owner, unit, n: UNITS[unit].n, max: UNITS[unit].n, hp: 100, hpMax: 100, x, y, face: 0, state: 'idle', order: null, then: 'fight', cd: 0, cdMax: 600 }; g.squads.push(q); return q; }
+const eye = (g, p) => g.squads.find(q => q.owner === p && q.unit === 'flagship') || g.cores[p];
+const free = (g, p, st) => g.squads.filter(q => q.owner === p && q.state !== 'winch' && q.unit !== 'flagship' && (!UNITS[q.unit].speed ? D(q, st) < 4 * C : true)).sort((a, b) => D(a, st) - D(b, st))[0];
 export function canDo(g, p, c) {
-  const P = g.players[p];
-  if (g.result) return { ok: false, reason: 'over' };
-  if (c.squad !== undefined && c.type !== 'faction' && !own(g, p, c.squad).length) return { ok: false, reason: 'dead' };
-  if (c.type === 'buy') { if (own(g, p, 'all').length >= 5) return { ok: false, reason: 'squads' }; if (P.money < COST[c.unit]) return { ok: false, reason: 'money' }; }
-  if (c.type === 'upgrade' && P.money < 150) return { ok: false, reason: 'money' };
-  if (c.type === 'strike' && P.strikeCd > 0) return { ok: false, reason: 'cooldown' };
-  if (c.type === 'ability' && own(g, p, c.squad)[0].cd > 0) return { ok: false, reason: 'cooldown' };
-  if (c.type === 'tech' && g.tick < [2400, 5400][c.fork]) return { ok: false, reason: 'fork' };
+  const P = g.p[p], F = g.players[p].faction, no = reason => ({ ok: false, reason }), q = c.squad !== undefined && g.squads.find(k => k.id === c.squad && k.owner === p), st = c.star !== undefined && g.stars.find(k => k.id === c.star); if (P.out) return no('out');
+  const eta = k => Math.round(D(eye(g, p), k) / L);
+  if (c.type === 'buy') { const u = UNITS[c.unit]; return P.queue.length >= 5 ? no('queue') : P.money < u.cost ? no('money') : { ok: true, cost: u.cost }; }
+  if (c.type === 'move' || c.type === 'retreat') { const S = c.squads || [c.squad], k = g.squads.find(k => S.includes(k.id) && k.owner === p); return !k ? no('notYours') : F !== 'man' ? no('faction') : { ok: true, eta: eta(k) }; }
+  if (c.type === 'winch') { if (!st || st.state !== 'free') return no('noTarget'); if (g.stars.filter(s => s.by === p && s.state === 'winched').length >= 2) return no('lines'); if (P.money < st.mass * 10) return no('money'); const k = q || free(g, p, st); return !k ? no('noSquad') : { ok: true, cost: st.mass * 10, eta: eta(k), squad: k.id }; }
+  if (c.type === 'fling') return P.pulled.some(s => s.id === c.star) ? { ok: true } : no('notYours');
+  if (c.type === 'will') return P.will ? no('thinking') : { ok: true, eta: willDelay(c.r || 0) };
+  if (c.type === 'launch') return !q ? no('notYours') : { ok: true, eta: eta(q) }; if (c.type === 'ability') return !q ? no('notYours') : q.cd > 0 ? no('cooldown') : { ok: true };
+  if (c.type === 'leave') return g.tick < 6000 ? no('early') : { ok: true }; if (c.type === 'ignite') return P.pulled.filter(s => s.mass === 2).length < 2 ? no('light') : { ok: true };
   return { ok: true };
 }
-const ev = (g, type, o) => g.events.push({ tick: g.tick, type, ...o });
+export function pullInfo(v, id) { const s = v.stars.find(k => k.id === id); if (!s) return null; const M = v.sum.mass, m = s.mass; return { cost: m * 10, now: m * 20, perSec: m / 4, cap: m * 15, ticks: m * 160, sooner: Math.round(v.sum.at - v.tick > 0 ? (v.sum.at - v.tick) * (1 - Math.sqrt(M / (M + m))) : 0) }; }
+const ev = (g, type, x, y, o) => g.ev.push({ tick: g.tick, type, x: Math.round(x), y: Math.round(y), ...o });
 export function step(g, cmds) {
-  g.events = [];
-  if (g.result) return g;
-  g.tick++;
+  if (g.over) return; g.tick++; g.ev = [];
   for (const c of cmds) {
-    const r = canDo(g, c.p, c); if (!r.ok) { ev(g, 'rejected', { p: c.p, reason: r.reason }); continue; }
-    const P = g.players[c.p], S = own(g, c.p, c.squad);
-    if (c.type === 'move') S.forEach(s => { s.path = c.path.map(p => ({ ...p })); s.order = { type: 'move', path: c.path, mode: c.mode }; s.state = 'move'; s.mode = c.mode; });
-    if (c.type === 'retreat') S.forEach(s => { const h = mapInfo.starts[c.p]; s.path = [{ x: h.x + (c.p ? -8 : 8) * C, y: h.y }]; s.state = 'retreat'; s.mode = 'move'; s.order = { type: 'retreat' }; });
-    if (c.type === 'stance') S.forEach(s => (s.stance = c.stance));
-    if (c.type === 'priority') P.lane = c.lane;
-    if (c.type === 'ability') S.forEach(s => { s.cd = 300; g.zones.push({ kind: 'vortex', owner: c.p, x: c.x, y: c.y, r: 5 * C, t0: g.tick + 30, t1: g.tick + 90 }); ev(g, 'abilityCast', { p: c.p, x: c.x, y: c.y }); });
-    if (c.type === 'faction') { P.fcd[c.slot] = 600; ev(g, 'abilityCast', { p: c.p, x: c.x, y: c.y }); if (c.slot === 0) g.tideShift += 100; }
-    if (c.type === 'strike') { P.strikeCd = 2400; g.strikes.push({ p: c.p, x: c.x, y: c.y, at: g.tick + 400 }); ev(g, 'strikeCalled', { p: c.p, x: c.x, y: c.y, at: g.tick + 400 }); }
-    if (c.type === 'buy') { P.money -= COST[c.unit]; const h = mapInfo.starts[c.p]; mkSquad(g, c.p, c.unit, h.x / C + (c.p ? -5 : 5), h.y / C + (g.nid % 5) - 2); }
-    if (c.type === 'upgrade') { P.money -= 150; S[0].level = Math.min(3, S[0].level + 1); }
-    if (c.type === 'disband') g.squads = g.squads.filter(s => !S.includes(s));
+    const p = c.p, P = g.p[p], r = canDo(g, p, c); if (!r.ok) { ev(g, 'rejected', 0, 0, { p, cmd: c.type, reason: r.reason }); continue; } const F = eye(g, p), q = g.squads.find(k => k.id === (c.squad ?? r.squad)), st = g.stars.find(k => k.id === c.star);
+    const send = (k, kind, o) => { const d = Math.max(1, Math.round(D(F, k) / L)); g.orders.push({ id: g.id++, squad: k.id, x0: F.x, y0: F.y, x1: k.x, y1: k.y, t0: g.tick, t1: g.tick + d, r: 200, kind, ...o, p }); ev(g, 'orderSent', F.x, F.y, { squad: k.id, kind, eta: d }); };
+    if (c.type === 'buy') { P.money -= r.cost; P.queue.push({ unit: c.unit, ticksLeft: UNITS[c.unit].ticks }); } if (c.type === 'cancel') { const u = P.queue.splice(c.i, 1)[0]; if (u) P.money += UNITS[u.unit].cost; }
+    if (c.type === 'move') (c.squads || [c.squad]).forEach((id, i) => { const k = g.squads.find(o => o.id === id && o.owner === p); if (k) send(k, 'move', { to: { x: c.x, y: c.y + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 3 * C }, then: c.then || k.then }); }); if (c.type === 'retreat') send(q, 'retreat', { to: { x: F.x, y: F.y } });
+    if (c.type === 'winch') { P.money -= r.cost; send(q, 'winch', { star: st.id, to: { x: st.x, y: st.y } }); }
+    if (c.type === 'fling') { const k = P.pulled.find(s => s.id === c.star); k.fling = 240; k.tx = c.x; k.ty = c.y; g.record.flings++; }
+    if (c.type === 'unfling') { const k = P.pulled.find(s => s.id === c.star); if (k) k.fling = 0; } if (c.type === 'unwill') P.will = null; if (c.type === 'will') P.will = { x: c.x, y: c.y, r: c.r, act: c.act, tx: c.tx, ty: c.ty, t0: g.tick, t1: g.tick + willDelay(c.r) };
+    if (c.type === 'launch') send(q, 'launch', { v: c }); if (c.type === 'ability') { q.cd = q.cdMax; ev(g, 'screen', q.x, q.y, { squad: q.id }); } if (c.type === 'leave') P.leaveAt = c.on === false ? 0 : g.tick + 400;
   }
-  // a dumb opponent so the fake is not empty
-  if (g.tick % 200 === 100) for (const s of own(g, 1, 'all')) if (!s.path.length) { const k = (g.tick / 200 + s.id) % 3 | 0, q = [mapInfo.centre, g.st[4], mapInfo.starts[0]][k]; s.path = [{ x: q.x, y: q.y }]; s.mode = 'attack'; s.state = 'move'; }
-  if (g.tick % 600 === 0) { const P = g.players[1]; if (own(g, 1, 'all').length < 4) mkSquad(g, 1, ROLES[(g.tick / 600) % 3], 85, 27); }
-  g.players.forEach((P, i) => { if (g.tick % 20 === 0) P.money += g.st.filter(s => s.kind === 'well' && s.owner === i && !(s.stop > g.tick)).length * 2 + 1; P.strikeCd = Math.max(0, P.strikeCd - 1); P.fcd = P.fcd.map(x => Math.max(0, x - 1)); });
-  for (const s of g.squads) {
-    s.cd = Math.max(0, s.cd - 1);
-    const foe = g.squads.filter(e => e.owner !== s.owner).map(e => ({ e, d: Math.hypot(e.x - s.x, e.y - s.y) })).sort((a, b) => a.d - b.d)[0];
-    const inR = foe && foe.d < RNG[s.unit] * C + 300;
-    if (inR && !(s.mode === 'move' && s.path.length)) {
-      s.state = 'fight'; const m = BEATS[s.unit] === foe.e.unit ? 1.25 : BEATS[foe.e.unit] === s.unit ? 0.75 : 1;
-      foe.e.hp -= Math.max(1, Math.round(s.n * 0.32 * m)); if (g.tick % 6 === 0) ev(g, 'shot', { x: s.x, y: s.y, tx: foe.e.x, ty: foe.e.y, squad: s.id });
-      const n = Math.max(0, Math.ceil(foe.e.hp / HP[foe.e.unit])); if (n < foe.e.n) { ev(g, 'death', { squad: foe.e.id, owner: foe.e.owner, x: foe.e.x, y: foe.e.y }); foe.e.n = n; }
-      if (foe.e.n && foe.e.n <= foe.e.max / 3 && foe.e.morale === 'ok') { foe.e.morale = 'shaken'; foe.e.reason = 'losses'; }
-    } else if (s.path.length) {
-      const p = s.path[0], d = Math.hypot(p.x - s.x, p.y - s.y), v = SPD[s.unit];
-      if (d <= v) { s.x = p.x; s.y = p.y; s.path.shift(); if (!s.path.length) { s.state = 'idle'; s.order = null; } } else { s.x += Math.round((p.x - s.x) * v / d); s.y += Math.round((p.y - s.y) * v / d); }
-    } else s.state = 'idle';
-    const L = links(g, s.owner), ok = L.some(l => (l.x - s.x) ** 2 + (l.y - s.y) ** 2 < l.r * l.r);
-    if (ok && !s.linked) { ev(g, 'linkBack', { squad: s.id, owner: s.owner, lostTicks: s.lostTicks, x: s.x, y: s.y }); s.linked = true; s.lostTicks = 0; }
-    if (!ok) { if (s.linked) { s.linked = false; s.lastSeen = { x: s.x, y: s.y, tick: g.tick }; ev(g, 'linkLost', { squad: s.id, owner: s.owner, x: s.x, y: s.y }); } s.lostTicks++; }
-    for (const w of g.st) {
-      const d = Math.hypot(w.x - s.x, w.y - s.y);
-      if ((w.kind === 'well' || w.kind === 'gate') && d < 3 * C && w.owner !== s.owner) {
-        if (w.kind === 'well' && w.owner >= 0 && w.miners) { if (!(w.warn > g.tick)) { ev(g, 'minersAttacked', { owner: w.owner, x: w.x, y: w.y, id: w.id }); w.warn = g.tick + 200; } if (g.tick % 20 === 0 && --w.miners === 0) { w.stop = g.tick + 1200; g.players[s.owner].money += 60; ev(g, 'minersKilled', { owner: w.owner, by: s.owner, x: w.x, y: w.y, id: w.id }); } }
-        else if (++w.prog > 100) { w.owner = s.owner; w.miners = 4; w.prog = 0; ev(g, w.kind === 'gate' ? 'gate' : 'claimed', { owner: s.owner, x: w.x, y: w.y, id: w.id }); }
-      }
-      if (w.kind === 'core' && w.owner !== s.owner && d < 7 * C) { w.hp -= s.n; if (g.tick % 100 === 0) ev(g, 'coreHit', { owner: w.owner, x: w.x, y: w.y }); if (w.hp <= 0) { g.result = { winner: s.owner, reason: 'core' }; ev(g, 'gameOver', { winner: s.owner }); } }
-    }
+  const k = 1 - 1 / 20000; for (const A of [g.squads, g.stars, g.cores]) for (const o of A) { o.x *= k; o.y *= k; }
+  g.orders = g.orders.filter(o => { const q = g.squads.find(k => k.id === o.squad); if (o.t1 > g.tick) return !!q; if (!q) return false; ev(g, 'orderHere', q.x, q.y, { squad: q.id, kind: o.kind });
+    if (o.kind === 'launch') { g.squads.splice(g.squads.indexOf(q), 1); g.fly.push({ ...q, vx: o.v.vx / 16, vy: o.v.vy / 16, left: o.v.ticks, trail: o.v }); ev(g, 'launch', q.x, q.y, { squad: q.id, unit: q.unit, owner: q.owner }); return false; }
+    if (o.then) q.then = o.then; q.star = o.star; q.order = { type: o.kind, ...o.to, star: o.star }; q.state = o.kind === 'retreat' ? 'back' : 'move'; return false; });
+  g.p.forEach((P, p) => {
+    if (P.out) return; const c = g.cores[p], F = g.players[p].faction; P.money += (4 + P.pulled.reduce((a, s) => a + s.mass / 4, 0)) / 20; if (P.queue[0] && --P.queue[0].ticksLeft <= 0) { const u = P.queue.shift().unit, q = add(g, p, u, c.x * 0.9 + (g.rnd() - 0.5) * 900, c.y * 0.9 + (g.rnd() - 0.5) * 2200); ev(g, 'trained', q.x, q.y, { squad: q.id, unit: u }); }
+    if (P.will && P.will.t1 <= g.tick) { const w = P.will; P.will = null; let n = 0; for (const q of g.squads) if (q.owner === p && D(q, w) <= w.r + 200) { n++; if (w.act === 'strike') ev(g, 'strike', q.x, q.y, { squad: q.id, x1: w.tx, y1: w.ty }); else if (w.act !== 'hold') q.order = { type: w.act, x: q.x + w.tx - w.x, y: q.y + w.ty - w.y }, q.state = 'move'; } ev(g, 'willDone', w.x, w.y, { act: w.act, n }); }
+    for (const s of P.pulled) if (s.fling && --s.fling === 0) { P.pulled = P.pulled.filter(k => k !== s); g.stars = g.stars.filter(k => k.id !== s.id); const d = Math.hypot(s.tx - c.x, s.ty - c.y) || 1; g.fly.push({ id: s.id, owner: p, unit: 'star', n: 1, x: c.x, y: c.y, vx: (s.tx - c.x) / d * 60, vy: (s.ty - c.y) / d * 60, left: 900 }); g.record.pulls.push({ tick: g.tick, p, star: s.id, mass: s.mass, kind: 'out', sooner: 0 }); ev(g, 'starOut', c.x, c.y, { star: s.id, owner: p, mass: s.mass }); }
+    if (P.leaveAt && P.leaveAt <= g.tick) out(g, p, 'left');
+    if (g.players[p].controller !== 'human' && g.tick % 300 === 60 + p * 40) { const q = g.squads.find(q => q.owner === p && q.state === 'idle' && q.unit !== 'flagship'), t = g.stars.filter(s => s.state === 'free').sort((a, b) => D(a, c) - D(b, c))[0]; if (q && t && g.tick % 900 < 600) { if (F === 'fall') g.orders.push({ id: g.id++, squad: q.id, t1: g.tick + 1, p, kind: 'launch', v: { vx: (t.x - q.x) / D(t, q) * 1200, vy: (t.y - q.y) / D(t, q) * 1200, ticks: Math.max(10, D(t, q) / 75 | 0) } }); else q.order = { type: 'winch', x: t.x, y: t.y }, q.star = t.id, q.state = 'move'; } else if (q) { const e = g.cores.find((o, i) => i !== p && !o.out); if (e && F !== 'fall') q.order = { type: 'move', x: e.x + 700, y: e.y }, q.state = 'move'; } const u = ROSTER[F][p % 3]; if (P.money > UNITS[u].cost && P.queue.length < 2) { P.money -= UNITS[u].cost; P.queue.push({ unit: u, ticksLeft: 160 }); } }
+  });
+  for (const q of g.squads) {
+    if (q.cd > 0) q.cd--; const foe = g.squads.filter(o => o.owner !== q.owner && D(o, q) < 7 * C).sort((a, b) => D(a, q) - D(b, q))[0]; if (foe && g.tick % 20 === q.id % 20) { foe.hp -= UNITS[q.unit].power / 12; if (q.state !== 'winch') { if (q.state !== 'fight' && q.owner === 0 && q.then !== 'fight') ev(g, 'standing', q.x, q.y, { squad: q.id, then: q.then }); q.state = 'fight'; } ev(g, 'shot', q.x, q.y, { squad: q.id, target: foe.id, owner: q.owner, x1: foe.x, y1: foe.y, unit: q.unit }); foe.n = Math.max(1, Math.ceil(foe.max * foe.hp / 100)); } if (!foe && q.state === 'fight') q.state = 'idle';
+    if (q.order) { const d = D(q, q.order), v = UNITS[q.unit].speed || 7; if (d < 500 && q.star || d < 80) { q.order = null; q.state = q.star ? 'winch' : 'idle'; } else { q.x += (q.order.x - q.x) / d * v; q.y += (q.order.y - q.y) / d * v; q.face = Math.round(Math.atan2(q.order.y - q.y, q.order.x - q.x) / Math.PI * 16) & 31; } }
+    if (q.state === 'winch') { const s = g.stars.find(s => s.id === q.star); if (!s || (s.state !== 'free' && s.by !== q.owner) || s.state === 'core') { q.state = 'idle'; q.star = undefined; } else { if (s.state === 'free') ev(g, 'winchStart', s.x, s.y, { star: s.id, owner: q.owner }); s.state = 'winched'; s.by = q.owner; if (++s.prog >= s.progMax) { const P = g.p[q.owner]; s.state = 'core'; P.pulled.push({ id: s.id, kind: s.kind, mass: s.mass, fling: 0 }); P.money += s.mass * 20; const so = Math.round((1 - g.prog) * 12000 * (1 - Math.sqrt(mass(g) / (mass(g) + s.mass)))); P.sooner += so; g.record.pulls.push({ tick: g.tick, p: q.owner, star: s.id, mass: s.mass, kind: 'in', sooner: so }); ev(g, 'starIn', s.x, s.y, { star: s.id, owner: q.owner, mass: s.mass }); q.state = 'idle'; q.star = undefined; } } }
   }
-  for (const s of g.strikes.filter(s => s.at === g.tick)) { ev(g, 'strikeLand', { p: s.p, x: s.x, y: s.y }); g.squads.forEach(q => { if (Math.hypot(q.x - s.x, q.y - s.y) < 5 * C) { q.hp -= 250; q.n = Math.max(0, Math.ceil(q.hp / HP[q.unit])); } }); }
-  g.strikes = g.strikes.filter(s => s.at > g.tick);
-  g.zones = g.zones.filter(z => z.t1 > g.tick);
-  for (const s of g.squads.filter(s => s.n <= 0)) ev(g, 'squadLost', { squad: s.id, owner: s.owner, unit: s.unit, x: s.x, y: s.y });
-  g.squads = g.squads.filter(s => s.n > 0);
-  const T = tide(g); if (T.ticksLeft === 100) ev(g, 'tideWarning', { next: T.next }); if (T.ticksLeft === 900) ev(g, 'tideTurn', { phase: T.phase });
-  return g;
+  for (const c of g.cores) if (!c.out) { const near = g.squads.filter(q => q.owner !== c.owner && D(c, q) < 5 * C); for (const q of near) if (!c.hooks.some(h => h.squad === q.id) && c.hooks.length < 3) { c.hooks.push({ squad: q.id, owner: q.owner, prog: 0, progMax: 200, on: false }); } c.hooks = c.hooks.filter(h => near.some(q => q.id === h.squad)); for (const h of c.hooks) { if (++h.prog === h.progMax) { h.on = true; ev(g, 'hookOn', c.x, c.y, { core: c.id, owner: h.owner, squad: h.squad }); } if (h.on) c.grip -= 0.5; } if (c.grip <= 0) out(g, c.owner, 'flung'); }
+  for (const q of g.squads) if (q.hp <= 0) ev(g, 'squadLost', q.x, q.y, { squad: q.id, unit: q.unit, owner: q.owner }); g.squads = g.squads.filter(q => q.hp > 0);
+  for (const s of g.stars) if (s.state === 'core') { const P = g.p[s.by], c = g.cores[s.by], a = s.id * 2.4 + g.tick / 200; s.x = c.x + Math.cos(a) * 620; s.y = c.y + Math.sin(a) * 620; if (P.out) s.gone = true; } else if (s.state === 'winched') { if (!g.squads.some(q => q.star === s.id && q.state === 'winch')) { s.state = 'free'; s.by = -1; } else { const c = g.cores[s.by], f = 1 / Math.max(1, s.progMax - s.prog); s.x += (c.x - s.x) * f; s.y += (c.y - s.y) * f; for (const q of g.squads) if (q.star === s.id && q.state === 'winch') { q.x += (c.x - q.x) * f; q.y += (c.y - q.y) * f; } } } g.stars = g.stars.filter(s => !s.gone);
+  for (const s of g.fly) { bend(g.stars, s); if (--s.left <= 0) { s.dead = true; if (s.unit !== 'star') { g.squads.push({ ...s, state: 'idle', order: null }); let n = 0; for (const q of g.squads) if (q.owner !== s.owner && D(q, s) < 2.5 * C) { q.hp -= 45; n++; } ev(g, 'land', s.x, s.y, { squad: s.id, unit: s.unit, owner: s.owner, dmg: n * 45, together: 1 }); } } } g.fly = g.fly.filter(s => !s.dead);
+  const M = mass(g); if (g.tick % 100 === 1) { g.record.sum.push([g.tick, M]); g.record.mass.push([g.tick, ...g.p.map(P => P.pulled.reduce((a, s) => a + s.mass, 0))]); g.record.power.push([g.tick, ...g.p.map((_, p) => power(g, p))]); }
+  g.prog += Math.sqrt(M / g.base) / 15000 * (g.options.fast || 1); if (g.options.door && g.prog >= 1 && !g.record.doorTick) g.record.doorTick = g.tick;
+  const inn = g.cores.filter(c => !c.out); if (g.record.doorTick && g.tick - g.record.doorTick > 860) g.over = { winner: -1, reason: 'noRecord', apparent: inn.length === 1 ? inn[0].owner : -1 }; else if (inn.length === 1 && !g.record.doorTick) g.over = { winner: inn[0].owner, reason: g.record.outs.length && g.record.outs[g.record.outs.length - 1].how }; if (g.over) { g.record.endTick = g.tick; g.over.record = g.record; }
 }
-const tide = g => { const x = (g.tick + g.tideShift) % 1800, phase = x < 900 ? 'flood' : 'ebb'; return { phase, ticksLeft: 900 - (x % 900), next: phase === 'flood' ? 'ebb' : 'flood' }; };
-function links(g, p) { const m = g.players[p].faction === 'ebb' ? (tide(g).phase === 'flood' ? 1.5 : 0.5) : g.players[p].faction === 'wane' ? 0.8 : 1; return g.st.filter(s => s.owner === p && s.kind !== 'gate').map(s => ({ x: s.x, y: s.y, r: Math.round((s.kind === 'core' ? 16 : 10) * C * m), owner: p })); }
-export const hash = g => (g.tick * 2654435761 ^ g.squads.reduce((a, s) => a * 31 + s.x * 7 + s.y + s.hp | 0, 7)) >>> 0;
-const NOFOG = new Uint8Array(W * H).fill(2);
+function out(g, p, how) { const c = g.cores[p]; c.out = true; g.p[p].out = true; g.record.outs.push({ tick: g.tick, p, how }); ev(g, 'coreOut', c.x, c.y, { owner: p, by: -1, how }); g.squads = g.squads.filter(q => q.owner !== p); }
+const power = (g, p) => g.squads.reduce((a, q) => a + (q.owner === p ? UNITS[q.unit].power * q.hp / 100 : 0), 0) | 0, mass = g => g.base + g.p.reduce((a, P) => a + (P.out ? 0 : P.pulled.reduce((b, s) => b + s.mass, 0)), 0);
+function bend(stars, s) { for (const o of stars) if (o.state !== 'core') { const d = Math.max(400, D(o, s)); if (d < 9 * C) { const k = o.mass * 9000 / (d * d); s.vx += (o.x - s.x) / d * k; s.vy += (o.y - s.y) / d * k; } } s.x += s.vx; s.y += s.vy; }
+export function trace(v, { squad, vx, vy, ticks }) { const f = v.squads.find(k => k.id === squad); if (!f) return null; const s = { x: f.x, y: f.y, vx: vx / 16, vy: vy / 16 }, path = [{ x: f.x, y: f.y, t: 0 }]; for (let t = 1; t <= ticks; t++) { bend(v.stars, s); if (t % 5 === 0 || t === ticks) path.push({ x: Math.round(s.x), y: Math.round(s.y), t }); } return { path, x: Math.round(s.x), y: Math.round(s.y), ticks }; }
+export function aim(v, { squad, x, y, speed }) { const f = v.squads.find(k => k.id === squad); if (!f) return null; let ax = x, ay = y, r = null; for (let i = 0; i < 6; i++) { const d = Math.max(1, Math.hypot(x - f.x, y - f.y)), ticks = Math.max(8, Math.round(d / speed)); r = { vx: Math.round((ax - f.x) / ticks * 16), vy: Math.round((ay - f.y) / ticks * 16), ticks }; const e = trace(v, { squad, ...r }); ax += x - e.x; ay += y - e.y; } return r; }
 export function view(g, p) {
-  const P = g.players[p], pow = s => Math.round(COST[s.unit] * s.n / s.max * (1 + 0.3 * (s.level - 1))), mine = own(g, p, 'all');
-  const share = l => (P.lane === l ? 70 : 15);
-  return {
-    tick: g.tick, me: { faction: P.faction, money: P.money, income: g.st.filter(s => s.kind === 'well' && s.owner === p).length * 2 + 1, cap: Math.min(1200, 300 + Math.floor(g.tick / 1200 * 150)), power: mine.reduce((a, s) => a + pow(s), 0), priority: P.lane, lanes: { army: share('army'), expand: share('expand'), tech: share('tech') }, abilities: P.fcd.map((cd, i) => ({ id: ['a', 'b'][i], ready: cd === 0, cd, charges: i ? undefined : 3 })), strike: { ready: P.strikeCd === 0, cd: P.strikeCd, pending: g.strikes.filter(s => s.p === p).map(s => ({ x: s.x, y: s.y, at: s.at })) }, tech: [null, null], core: { hp: g.st[p].hp, hpMax: 3000 } },
-    tide: tide(g), squads: g.squads.map(s => ({ ...s, power: pow(s), path: undefined, order: s.order && { ...s.order, path: s.path.map(q => ({ ...q })) } })),
-    units: g.squads.flatMap(s => Array.from({ length: s.n }, (_, i) => ({ id: s.id * 100 + i, squad: s.id, owner: s.owner, type: s.unit, x: s.x + ((i % 4) - 1.5) * 170 | 0, y: s.y + ((i >> 2) - 0.5) * 170 | 0, hp: 1, face: 0, state: s.state }))),
-    structures: g.st.map(s => ({ ...s, state: s.stop > g.tick ? 'stopped' : 'ok' })), lines: [], links: links(g, p), zones: g.zones.concat(g.strikes.filter(s => s.p === p || s.at - g.tick < 60).map(s => ({ kind: 'strike', owner: s.p, x: s.x, y: s.y, r: 5 * C, t0: s.at - 400, t1: s.at }))), heat: [], fog: NOFOG, events: g.events, result: g.result,
-  };
+  const F = eye(g, p), P = g.p[p], R = o => ({ ...o, x: Math.round(o.x), y: Math.round(o.y), age: Math.round(D(F, o) / L), visible: true }), mine = g.squads.filter(q => q.owner === p), see = o => o.owner === p || D(o, F) < 20 * C || mine.some(q => D(q, o) < 14 * C), M = mass(g), left = Math.round((1 - g.prog) * 15000 / Math.sqrt(M / g.base) / (g.options.fast || 1)), w = 500, r = Math.round(48 * C * Math.pow(1 - 1 / 20000, g.tick)), low = o => (o.owner === p ? o : { ...o, then: undefined, order: undefined });
+  return { tick: g.tick, day: 28610 + Math.round(g.tick * 0.3), field: { r, r0: 48 * C, light: L }, eye: { x: Math.round(F.x), y: Math.round(F.y), squad: F.unit ? F.id : null },
+    me: { id: p, faction: g.players[p].faction, money: Math.floor(P.money), income: 4 + P.pulled.reduce((a, s) => a + s.mass / 4, 0), power: power(g, p), cap: 500 + P.pulled.reduce((a, s) => a + s.mass * 15, 0), queue: P.queue.map(q => ({ ...q })), pulled: P.pulled.map(s => ({ ...s })), lines: { used: g.stars.filter(s => s.state === 'winched' && s.by === p).length, max: 2 }, sooner: P.sooner, flag: { squad: F.unit ? F.id : null, x: F.x, y: F.y }, will: P.will, leaveAt: P.leaveAt, lampAt: 0, out: P.out },
+    players: g.players.map((q, i) => ({ faction: q.faction, team: i, out: g.p[i].out, pulled: g.p[i].pulled.map(s => s.id), mass: g.p[i].pulled.reduce((a, s) => a + s.mass, 0) })),
+    squads: g.squads.filter(see).map(q => low({ ...R(q), pending: g.orders.filter(o => o.squad === q.id).length, eta: Math.round(D(F, q) / L), flag: q.unit === 'flagship', fx: 0 })), stars: g.stars.map(R), cores: g.cores.map(R), flying: g.fly.filter(see).map(s => ({ ...R(s), ticksLeft: s.left })), links: [], zones: [], orders: g.orders.filter(o => o.p === p && o.x0 !== undefined), sight: mine.map(q => ({ x: q.x, y: q.y, r: 12 * C })),
+    sum: { mass: M, lo: M - 3, hi: M + 5, etaLo: Math.max(0, Math.round(left - w * 0.7)), etaHi: Math.max(0, left + w), at: g.tick + left, stale: 0 }, oneWay: Math.round(r / L), asks: Math.max(0, Math.floor((left + 860) / (2 * r / L))), canLeave: g.tick >= 6000, events: g.ev, mission: null, result: g.over || null };
 }
+export const hash = g => g.tick;
