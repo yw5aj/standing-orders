@@ -18,7 +18,7 @@ export const STAR = {
   white: { mass: 4, r: D(0.8), time: S(32) },
   neutron: { mass: 8, r: D(0.6), time: S(64), roped: 50 }, // roped: old ropes hang on them, half the work is done and paid for
 };
-export const WINCH = { near: D(4), stand: D(2.2), cost: 10, now: 20, income: 25, cap: 15, lines: [0, 0, 12, 28], armour: 75, keep: S(10), back: 2, rate: { man: 100, slow: 115, fall: 130 }, reach: D(20), creep: D(6), tug: 160 }; // income: hundredths per s and mass
+export const WINCH = { near: D(4), stand: D(2.2), cost: 10, now: 20, income: 25, cap: 15, lines: [0, 0, 12, 28], armour: 75, keep: S(10), back: 2, rate: { man: 100, slow: 115, fall: 80 }, reach: D(20), creep: D(6), tug: 160 }; // income: hundredths per s and mass
 // lines: a third rope from 12 pulled mass on, a fourth from 28. armour: percent of damage a squad takes while it pulls, dug in at its star
 // Everything falls: all match long more dead stars come in from the rim. `first` = when the first one lands, `every` = from one to the next, `seen` = how long before
 // its landing it crosses the rim, for everybody to see. mass0 + grow x number; every second time two of half that mass, one on each side. pull: ticks per mass.
@@ -53,10 +53,10 @@ export const UNITS = {
   bulk: u('slow', 'heavy', 'bulk', { cost: 130, n: 2, hp: 430, dmg: 34, cd: 28, range: D(3.5), speed: V(2.1), time: S(13) }),
   spine: u('slow', 'far', 'spine', { cost: 110, n: 3, hp: 145, dmg: 34, cd: 44, range: D(7), speed: V(2.4), time: S(11) }),
   root: u('slow', 'special', 'root', { cost: 100, n: 1, hp: 560, dmg: 14, cd: 24, range: D(4), speed: V(2.4), time: S(10) }),
-  shard: u('fall', 'fast', 'shard', { cost: 85, n: 7, hp: 68, dmg: 6, cd: 21, range: D(3), speed: V(1), time: S(8), blast: 380 }),
-  stone: u('fall', 'heavy', 'stone', { cost: 130, n: 3, hp: 260, dmg: 18, cd: 25, range: D(3.5), speed: V(1), time: S(13), blast: 480 }),
-  needle: u('fall', 'far', 'needle', { cost: 110, n: 3, hp: 135, dmg: 30, cd: 40, range: D(7), speed: V(1), time: S(11), blast: 430 }),
-  anchor: u('fall', 'special', 'anchor', { cost: 100, n: 1, hp: 480, dmg: 12, cd: 24, range: D(4), speed: V(1), time: S(10), blast: 240 }),
+  shard: u('fall', 'fast', 'shard', { cost: 85, n: 7, hp: 68, dmg: 6, cd: 21, range: D(3), speed: V(1), time: S(8), blast: 228 }),
+  stone: u('fall', 'heavy', 'stone', { cost: 130, n: 3, hp: 260, dmg: 18, cd: 25, range: D(3.5), speed: V(1), time: S(13), blast: 288 }),
+  needle: u('fall', 'far', 'needle', { cost: 110, n: 3, hp: 135, dmg: 30, cd: 40, range: D(7), speed: V(1), time: S(11), blast: 258 }),
+  anchor: u('fall', 'special', 'anchor', { cost: 100, n: 1, hp: 480, dmg: 12, cd: 24, range: D(4), speed: V(1), time: S(10), blast: 144 }),
 };
 export const ROSTER = {
   man: ['picket', 'frigate', 'lancer', 'tug'], slow: ['mote', 'bulk', 'spine', 'root'], fall: ['shard', 'stone', 'needle', 'anchor'],
