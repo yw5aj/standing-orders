@@ -7,7 +7,7 @@ const SIG = { // each people breaks in its own way
 };
 export class Blasts {
   constructor(st) { this.st = st; this.clear(); this.calm = false; }
-  clear() { this.lights = []; this.darks = []; this.kicks = []; this.whips = []; this.lens = []; this.full = []; this.push = []; }
+  clear() { this.near = []; this.lights = []; this.darks = []; this.kicks = []; this.whips = []; this.lens = []; this.full = []; this.push = []; }
   get n() { return [.5, .8, 1][this.st.tier]; }
   /** No more than three big flashes a second, whatever happens; with `calm` they are a quarter as bright. Returns how much of one is allowed now. */
   allow(t) { const F = this.full = this.full.filter(q => q > t - 1); if (F.length >= 3) return .22; F.push(t); return this.calm ? .25 : 1; }
@@ -16,7 +16,7 @@ export class Blasts {
   dark(t, len, k = .5) { if (!this.calm) this.darks.push({ t, len, k }); }
   kick(t, x, z, k) { if (!this.calm) this.kicks.push({ t, x, z, k }); }
   /** The flash itself: two frames at full, gone in a tenth of a second. */
-flash(t, x, y, z, s, c, a, lens = false) { const k = this.small(), q = this.st.rnd(), P = o => this.st.part({ t0: t, x, y, z, near: .8, q, ...o }); P({ k: SK.burst, s: s * 3.6, c, a: a * 6 * k, life: .15, hold: .035 }); P({ k: SK.glow, s: s * .5, c: WHITE, a: a * 9 * k, life: .13, hold: .035 }); P({ k: SK.glow, s: s * 5.5, c: [c[0], c[1] * .82, c[2] * .66 + (c[2] > 1 ? .5 : 0)], a: a * .55 * k, life: .26, hold: .035, back: lens }); }
+flash(t, x, y, z, s, c, a, lens = false) { const k = this.small(), q = this.st.rnd(), P = o => this.st.part({ t0: t, x, y, z, near: .8, q, ...o }); P({ k: SK.burst, s: s * 3.0, c, a: a * 5.5 * k, life: .17, hold: .035 }); P({ k: SK.glow, s: s * .45, c: WHITE, a: a * 8 * k, life: .10, hold: .035 }); P({ k: SK.glow, s: s * 5.5, c: [c[0], c[1] * .82, c[2] * .66 + (c[2] > 1 ? .5 : 0)], a: a * .55 * k, life: .26, hold: .035, back: lens }); }
   /** Pieces: straight, for ever, cooling. hot 0 metal, 1 crystal, 2 drops. */
   pieces(t, x, y, z, n, v, life, hot, w = .055, dir = null, spread = TAU) { const st = this.st; for (let i = 0, N = Math.max(2, Math.round(n * this.n)); i < N; i++) { const a = dir === null ? st.rnd() * TAU : dir + (st.rnd() - .5) * spread, q = v * (.22 + 1.1 * st.rnd() ** 1.7), e = (st.rnd() - .45) * .8; st.part({ t0: t, x, y, z, vx: Math.cos(a) * q, vy: e * q, vz: Math.sin(a) * q, cool: hot + 1, s: w * (.6 + st.rnd()), streak: .075, life: life * (.55 + .95 * st.rnd()), a: 1.25 }); } }
   /** Big pieces that turn: hull, crystal, drops. They are real bodies and take the light of the flash. */
@@ -27,7 +27,7 @@ flash(t, x, y, z, s, c, a, lens = false) { const k = this.small(), q = this.st.r
 
   // ---------------------------------------------------------------- one ship
   ship(t, f, x, y, z, s, col, vx = 0, vz = 0) {
-    const S = SIG[f], st = this.st; this.flash(t, x, y, z, 1.5 * s + .5, S.flash, .9); this.light(t, x, y + .6, z, S.light, 5.5, 4.5, .22); this.shell(t, x, y, z, 2.3 * s + .8, S.flash, 1.1);
+    const S = SIG[f], st = this.st; this.near = (this.near || []).filter(q => q > t - .5); const m = 1 / (1 + .30 * this.near.length); this.near.push(t); /* many at once: more pieces, not more white */ this.flash(t, x, y, z, 1.25 * s + .5, S.flash, .9 * m); this.light(t, x, y + .6, z, S.light, 5.5, 4.5, .22); this.shell(t, x, y, z, 2.3 * s + .8, S.flash, 1.1);
     if (f === 'man') { this.pieces(t, x, y, z, 30, 11, 1.0, 0, .06); this.chunks(t, f, x, y, z, 2, 3.2, .26, col); this.chips(t, x, y, z, 3, .9, [.9, .84, .74]); // the drive tears loose and cooks off a beat later
       const a = st.rnd() * TAU, d = .26 + .22 * st.rnd(), q = 4.5; st.part({ t0: t, x, y, z, vx: Math.cos(a) * q, vz: Math.sin(a) * q, k: SK.glow, s: .8, c: [1, .62, .28], a: 1.6, life: d + .02, hold: d }); const X = x + Math.cos(a) * q * d, Z = z + Math.sin(a) * q * d; this.flash(t + d, X, y, Z, .8 * s, [1, .72, .42], .55); this.light(t + d, X, y + .5, Z, [1, .62, .3], 2.4, 3, .16); this.pieces(t + d, X, y, Z, 9, 7, .6, 0, .045); }
     else if (f === 'slow') { this.pieces(t, x, y, z, 22, 8, 1.2, 1, .06); this.chunks(t, f, x, y, z, 3, 2.6, .22 * s, col); this.chips(t, x, y, z, 4, .7, [.6, 1, .9]); }
@@ -36,9 +36,9 @@ flash(t, x, y, z, s, c, a, lens = false) { const k = this.small(), q = this.st.r
   /** A heavy one, or the last of a squad: dark 60, hit, held 50, then it comes apart; second burst at `two`. */
   heavy(t, f, x, y, z, s, col, two = .21) {
     const S = SIG[f], h = t + .06, b = h + .05, st = this.st, k = this.allow(h); this.dark(t, .06, .62); st.part({ t0: t, x, y, z, k: SK.glow, s: 3.2 * s, s1: .3, c: S.flash, a: 1.2, life: .07, hold: .07 });
-    this.flash(h, x, y, z, 3.1 * s + .6, S.flash, 1.25 * k); this.light(h, x, y + 1, z, S.light, 11, 9, .34); this.shell(b, x, y, z, 5.2 * s + 1, S.flash, 1.5, .42); this.kick(h, x, z, .55 * s); this.shove(h, x, z, 4.5, 2.2);
+    this.flash(h, x, y, z, 2.7 * s + .6, S.flash, 1.2 * k); this.light(h, x, y + 1, z, S.light, 11, 9, .34); this.shell(b, x, y, z, 5.2 * s + 1, S.flash, 1.5, .42); this.kick(h, x, z, .55 * s); this.shove(h, x, z, 4.5, 2.2);
     this.pieces(b, x, y, z, 56, 16, 1.25, S.hot, .075); this.pieces(b, x, y, z, 14, 5, 2.2, S.hot, .12); this.chunks(b, f, x, y, z, 5, 4.2, .46 * s, col); this.chips(b, x, y, z, 11, 1.1, f === 'slow' ? [.6, 1, .9] : f === 'fall' ? [.8, .82, 1.2] : [1, .92, .8]);
-    const a = st.rnd() * TAU, X = x + Math.cos(a) * .8 * s, Z = z + Math.sin(a) * .8 * s, w = t + two; this.flash(w, X, y, Z, 2.0 * s, S.flash, .9 * k); this.light(w, X, y + .8, Z, S.light, 6, 6, .24); this.pieces(w, X, y, Z, 20, 10, 1, S.hot, .06); this.shell(w, X, y, Z, 3.4 * s, S.flash, .9);
+    const a = st.rnd() * TAU, X = x + Math.cos(a) * .8 * s, Z = z + Math.sin(a) * .8 * s, w = t + two; this.flash(w, X, y, Z, 1.7 * s, S.flash, .75 * k); this.light(w, X, y + .8, Z, S.light, 6, 6, .24); this.pieces(w, X, y, Z, 20, 10, 1, S.hot, .06); this.shell(w, X, y, Z, 3.4 * s, S.flash, .9);
     for (let i = 0; i < 3; i++) { const q = w + .16 + i * .17 + st.rnd() * .06, c = st.rnd() * TAU, r = 1 + i * .9; this.flash(q, x + Math.cos(c) * r, y, z + Math.sin(c) * r, .55, S.flash, .5); this.pieces(q, x + Math.cos(c) * r, y, z + Math.sin(c) * r, 5, 6, .5, S.hot, .045); }
   }
 
@@ -63,7 +63,7 @@ flash(t, x, y, z, s, c, a, lens = false) { const k = this.small(), q = this.st.r
     this.flash(t + .26, (x + cx) / 2, .2, (z + cz) / 2, 2.4, [1, .9, .78], .9 * k); this.light(t + .26, (x + cx) / 2, 1.2, (z + cz) / 2, [1, .82, .6], 7, 7, .3); const a = Math.atan2(z - cz, x - cx); for (let i = 0; i < 9; i++) this.pieces(t + .3 + i * .165, mix(cx, x, .35 + .6 * st.rnd()), .15, mix(cz, z, .35 + .6 * st.rnd()), 5, 6, .55, 0, .045, a, 1.1); }
   out(t, x, z, col, how) { // a home is flung out of the field
     const h = t + .08, k = this.allow(h), st = this.st; this.dark(t, .08, .8); st.part({ t0: t, x, y: .2, z, k: SK.glow, s: 10, s1: .5, c: [1, .95, .9], a: 1.6, life: .09, hold: .09 });
-    this.flash(h, x, .2, z, 9, [1, .95, .88], 1.7 * k, true); this.light(h, x, 5, z, [1, .94, .86], 16, 46, .75); this.lens.push({ t: h, x, z, life: 2.4 }); this.kick(h, x, z, 1.5); this.shove(h, x, z, 11, 7); st.part({ t0: h, x, y: 0, z, mark: DK.disc, s: 44, c: [1, .92, .84], a: .085 * k, life: .5 });
+    this.flash(h, x, .2, z, 9, [1, .95, .88], 1.7 * k, true); this.light(h, x, 5, z, [1, .94, .86], 16, 46, .75); this.lens.push({ t: h, x, z, life: 1.7 }); this.kick(h, x, z, 1.5); this.shove(h, x, z, 11, 7); st.part({ t0: h, x, y: 0, z, mark: DK.disc, s: 44, c: [1, .92, .84], a: .085 * k, life: .5 });
     this.shell(h, x, .2, z, 13, [1, .95, .9], 2.2, .7); this.pieces(h + .05, x, .2, z, 110, 24, 2.2, 0, .11); this.chunks(h + .05, 'man', x, .2, z, 9, 7, .8, [.6, .6, .6]); this.chunks(h + .05, 'man', x, .2, z, 8, 15, .9, [.6, .6, .6], Math.atan2(z, x), 1); this.chips(h + .05, x, .2, z, 26, 2, [1, .95, .86]); const a = Math.atan2(z, x); this.pieces(h + .05, x, .2, z, 46, 30, 2.6, 0, .11, a, .9);
     this.flash(t + .42, x + Math.cos(a) * 1.5, .2, z + Math.sin(a) * 1.5, 6, [1, .86, .66], 1.0 * k, true); this.light(t + .42, x, 3, z, [1, .8, .55], 11, 24, .5); this.shell(t + .42, x, .2, z, 18, col, 1.3, .8); this.pieces(t + .44, x, .2, z, 40, 15, 2.4, 0, .08); this.kick(t + .42, x, z, .7);
     this.flash(t + .9, x + Math.cos(a) * 4, .2, z + Math.sin(a) * 4, 4.5, [1, .75, .5], .8 * k, true); this.light(t + .9, x, 3, z, [1, .7, .42], 7, 18, .6); this.pieces(t + .92, x + Math.cos(a) * 4, .2, z + Math.sin(a) * 4, 26, 24, 2.6, 0, .09, a, 1.3); for (let i = 0; i < 8; i++) { const c = st.rnd() * TAU, r = 1.5 + 3.5 * st.rnd(), q = t + 1.2 + i * .33; this.flash(q, x + Math.cos(c) * r, .2, z + Math.sin(c) * r, .9, [1, .8, .55], .45); this.pieces(q, x + Math.cos(c) * r, .2, z + Math.sin(c) * r, 7, 7, .9, 0, .05); } }
@@ -75,7 +75,7 @@ flash(t, x, y, z, s, c, a, lens = false) { const k = this.small(), q = this.st.r
   // ---------------------------------------------------------------- hits, always below a death
   hit(t, a, b, f, big, shield) { const x = b[0], z = b[2], y = .28, d = Math.atan2(a[2] - z, a[0] - x), c = SIG[f].flash, st = this.st; st.part({ t0: t, x, y, z, k: SK.burst, q: st.rnd(), s: 1.0 + 7 * big, c, a: 2.4 * this.small(), life: .10, hold: .02, near: .6 }); this.pieces(t, x, y, z, big > .1 ? 6 : 3, 6, .3, SIG[f].hot, .035, d, 2.2); if (big > .1) this.light(t, x, y + .4, z, SIG[f].light, 1.6, 2, .10); if (shield) st.part({ t0: t, x, y, z, k: SK.shell, s: 1.15, c: [.8, .92, 1.2], a: 1.6, life: .24, near: .6, from: .55 }); }
   /** Everything loose near a blow is thrown outward (only in the picture: battle.js moves the ships, the rules know nothing of it). */
-  shove(t, x, z, r, v) { this.push.push({ t, x, z, r, v }); }
+  shove(t, x, z, r, v) { this.push.push({ t, x, z, r, v: v * 1.7 }); }
   /** Pushes that are due now. */
   due(time) { const now = this.push.filter(p => p.t <= time); if (now.length) this.push = this.push.filter(p => p.t > time); return this.calm ? [] : now; }
 

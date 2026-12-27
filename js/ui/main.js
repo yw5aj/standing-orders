@@ -16,7 +16,7 @@ import { reliableTaps } from './taps.js';
 import { Tips } from './tips.js';
 import { Perf } from './perf.js';
 import { stayAwake } from './awake.js';
-import { kept, fresh, keep, forget, replay, trying } from './keep.js';
+import { kept, fresh, keep, forget, replay, trying, redoFrom } from './keep.js';
 import { setupBack } from './back.js';
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), DAY = 0.03 /* days per tick */, OWN_ONLY = new Set(['gripLow', 'tookBack', 'cutOff']);
 
@@ -26,6 +26,7 @@ export class App {
     this.screens = new Screens(this, $('screen')); this.tips = new Tips(this); this.radioQ = [];
   }
   get lefty() { return settings.lefty; }
+  get buzz() { return settings.buzz; }
   size() { return { w: this.W, h: this.H }; }
 
   // ---------------------------------------------------------------- geometry: the stage turns itself when the phone is upright
@@ -52,8 +53,8 @@ export class App {
   /** A thing the hand has now done once. */
   know(k) { if (!progress.known[k]) { progress.known[k] = 1; saveProgress(); } if (this.teach) this.teach.know(k); }
   setLang(l) { setSetting('lang', l); setLang(l); document.title = t('app.name'); this.resize(); this.screens.redraw(); if (this.session && this.hud) this.hud.build(); }
-  setOption(k, v) { setSetting(k, v); if (k === 'lefty') this.resize(); if (k === 'music' || k === 'sfx') this.audio && this.audio.setVolume({ music: settings.music, sfx: settings.sfx }); if (k === 'quality') this.perf.apply(); }
-  unlock() { if (this.hush || (this.session && this.session.paused)) return; /* a thumb still fighting must not wake the music in a pause, or break the silence */ try { if (!this.audio && this.m && this.m.audio) { this.audio = this.m.audio.createAudio(); this.audio.setVolume({ music: settings.music, sfx: settings.sfx }); } this.audio && this.audio.unlock(); } catch (e) { console.warn('[so] audio', e); } }
+  setOption(k, v) { setSetting(k, v); if (k === 'lefty') this.resize(); if (k === 'music' || k === 'sfx') this.audio && this.audio.setVolume({ music: settings.music, sfx: settings.sfx }); if (k === 'buzz') this.audio && this.audio.setHaptics && this.audio.setHaptics(v); if (k === 'quality') this.perf.apply(); }
+  unlock() { if (this.hush || (this.session && this.session.paused)) return; /* a thumb still fighting must not wake the music in a pause, or break the silence */ try { if (!this.audio && this.m && this.m.audio) { this.audio = this.m.audio.createAudio(); this.audio.setVolume({ music: settings.music, sfx: settings.sfx }); this.audio.setHaptics && this.audio.setHaptics(settings.buzz); } this.audio && this.audio.unlock(); } catch (e) { console.warn('[so] audio', e); } }
   fullscreen() { if (!matchMedia('(pointer:coarse)').matches || document.fullscreenElement || matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches) return; const d = document.documentElement; try { const p = d.requestFullscreen && d.requestFullscreen({ navigationUI: 'hide' }); p && p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch { /* not allowed here */ } }
 
   // ---------------------------------------------------------------- campaign bookkeeping
@@ -151,13 +152,16 @@ export class App {
       case 'missionEvent': this.line(e); break; case 'goalDone': this.sound('confirm'); break;
     }
   }
-  line(e) { const k = e.key || e.line || e.text, V = e.vars && Object.fromEntries(Object.entries(e.vars).map(([n, x]) => [n, typeof x === 'string' && x.includes('.') && has(x) ? t(x) : x])); /* a value may be a word of the dictionary */ if (k && e.kind === 'caption') return void this.radioQ.push({ cap: { ...(e.vars || {}), ...(e.vars && e.vars.then && !e.vars.to && e.x !== undefined ? { to: `at:${e.x},${e.y}` } : {}) }, text: t(k, V), ms: e.ms }); if (k) this.radioQ.push({ who: e.who ? this.who(e.who) : '', text: t(k, V), ms: e.ms, letter: e.kind === 'letter', look: e.look && e.x !== undefined ? { x: e.x, y: e.y } : null }); }
+  /** Masses in the mission of the big sum are counted as the sum is: in English in tenths. */
+  mass(m) { const s = this.session, M = s && s.cfg.mission; return M && (M.hud || []).includes('bigsum') && has('story.m8.n994') && t('story.m8.n994').startsWith('99.4') ? (m / 10).toFixed(1) : m; }
+  line(e) { if (e.key === 'story.m9.gone') { this.radioQ = []; this.radioUp = 0; e = { ...e, ms: 30000 }; } /* the last answer waits for nobody, and stays to the end */ const k = e.key || e.line || e.text, V = e.vars && Object.fromEntries(Object.entries(e.vars).map(([n, x]) => [n, typeof x === 'string' && x.includes('.') && has(x) ? t(x) : x])); /* a value may be a word of the dictionary */ if (k && e.kind === 'caption') return void this.radioQ.push({ cap: { ...(e.vars || {}), ...(e.vars && e.vars.then && !e.vars.to && e.x !== undefined ? { to: `at:${e.x},${e.y}` } : {}) }, text: t(k, V), ms: e.ms }); if (k) this.radioQ.push({ who: e.who ? this.who(e.who) : '', text: t(k, V), ms: e.ms, letter: e.kind === 'letter', look: e.look && e.x !== undefined ? { x: e.x, y: e.y } : null }); }
   radio(now) { if (this.radioUp && now < this.radioUp) return; if (this.radioQ[0] && this.radioQ[0].cap && this.input.ptrs.size) return; /* a hint waits until no finger is down */ const q = this.radioQ.shift(); if (q && q.cap) { this.hud.radio(null, null); this.teach.caption(q.text, q.cap, q.ms); this.radioUp = now + Math.min(q.ms || 5500, 5500); return; } if (q) { this.hud.radio(q.who, q.text, q.letter); this.radioUp = now + (q.ms ? Math.max(2400, q.ms) : Math.max(3200, q.text.length * (settings.lang === 'zh' ? 230 : 75))); if (q.look && !this.input.ptrs.size && now - (this.movedAt || 0) > 4000) this.jump(q.look); } else if (this.radioUp) { this.radioUp = 0; this.hud.radio(null, null); } }
 
   finish() {
     const s = this.session, r = s.view.result, M = s.cfg.mission, last = isEnding(M, M && this.missionNo(M), r), team = s.players[s.me].team, won = r.winner === s.me || (r.winner >= 0 && team !== undefined && (s.players[r.winner] || {}).team === team); 
     forget(); if (M && won) { const card = this.cardFlags(M); for (const k of M.keepFlags || []) if (s.flags[k] !== undefined) progress.flags[k] = s.flags[k]; else if (!card.has(k)) delete progress.flags[k]; progress.done[M.id] = 1; if (last) delete progress.flags.lampOut; if (r.carry) (progress.carry ||= {})[M.id] = r.carry; } if (s.cfg.lesson !== undefined && (won || r.reason === 'noRecord' || s.cfg.lesson > 0)) progress.lesson = Math.max(progress.lesson, s.cfg.lesson + 1); saveProgress();
-    const R = { result: r, me: s.me, players: s.players, colours: s.colours, ticks: s.view.tick, lesson: s.cfg.lesson, flags: { ...progress.flags, ...s.flags }, left: s.view.players[s.me] && s.view.players[s.me].left, mission: M, won, reason: r.why || r.reason }; this.lastResult = R; if (!last) this.scene(won ? 'win' : 'lose'); this.end();
+    let redo = null; if (M && !won) { const T = redoFrom(M.again, s.view.tick, this.redone && this.redone.id === M.id ? this.redone : null); this.redone = { id: M.id, tick: T, loss: s.view.tick }; if (T) redo = { cfg: this.cfg, tick: T, log: s.log.filter(q => q[0] < T) }; }
+    const R = { redo, result: r, me: s.me, players: s.players, colours: s.colours, ticks: s.view.tick, lesson: s.cfg.lesson, flags: { ...progress.flags, ...s.flags }, left: s.view.players[s.me] && s.view.players[s.me].left, mission: M, won, reason: r.why || r.reason }; this.lastResult = R; if (!last) this.scene(won ? 'win' : 'lose'); this.end();
     if (!M) return this.screens.show('result', R); const c = won && !Q.has('nocards') ? this.cardsOf(M, 'close') : [], after = () => this.screens.show('epilogue', R); if (last && this.openEnding()) return; if (c.length) this.screens.show('cards', { cards: c, m: M, then: after }); else after();
   }
 
