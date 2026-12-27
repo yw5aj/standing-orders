@@ -21,3 +21,6 @@
 
 ## 28 个世界（盲测原稿与票数）
 在 docs/worlds/。H 三族皆人，N 三族皆非人，M1/P 一人两非人，M2/Q 两人一非人。没选中的都别扔：可做短篇、番外、别的战场。
+
+## 27 Dec, from the 60-draft round (kept for later)
+Same battle fought by all three sides with your own recorded orders as the enemy (fifty/02, 25, 39). A cease-fire that travels at light speed: who hears, stops (29). The archive of every draft is in docs/worlds. "Ten Seconds Ago" (50) won the vote; the lead chose Still Light (s3) because it has scale and heart and its core is our rule.

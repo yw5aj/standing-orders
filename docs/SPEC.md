@@ -1,10 +1,18 @@
-# Standing Orders / 原令有效 — build spec (lead's decisions; overrides the other docs where they differ)
+# Standing Orders / 天还亮着 — build spec (lead's decisions; overrides the other docs where they differ)
 Read order: this file, command.md (smart units, link, fear, stances), rules.md (sections 7 and 8 win over earlier sections), story.md.
 
 ## Product
 Phone-first (landscape, Pixel/Chrome, 6 in) sci-fi RTS, single player vs bots, fully offline after first load, zh/en from day one. Same rules in campaign and skirmish: missions may change only map, starting forces, win condition. No LLM or network at runtime. Desktop uses the same rules plus hotkeys.
 Quality bar: AAA feel. Four principles: 3A standard, don't save tokens, many subagents, playtest until satisfied (focus: balance).
 Player's scarce resource is attention. Units are smart at HOW; the player decides WHY, WHEN TO LEAVE, WHAT TO TRADE. Units never cast abilities by themselves.
+
+## WORLD CHANGED 27 Dec 02:40 — read docs/story.md first. This section wins over everything below.
+The ice moon is gone. Battles happen in open space over a river of fire between a red giant and a white dwarf. The owner's words: "no 气势, no sense of the universe" (old version) and "only big, too hollow" (next version). He wants both scale and heart.
+**Theme map (rules stay, look changes).** Deep terrain = the river of fire (sails and light craft cross it, others may not); cliffs = dam towers, wreck fields; high ground = the crest near the balance point; wells = plasma taps with visible tugs instead of miners; relays = beacons; tide = the giant swells and shrinks, the river widens and brightens at flood, darkens at ebb; vortex = magnetic eddy that pulls ships in; orbital strike = a flare called from the star, still 20 s. Water → 火 / plasma as currency name "光料 / Lumen".
+**One unit = a warship kilometres long, a walking tower, a sail wider than a city.** Scale must be readable: tiny lit windows, tugs, escorts, a planet or star edge filling part of the screen, ships as small dark shapes against fire. Quiet black space around, light always comes from the giant (red, one side) and the dwarf (white-blue, other side).
+**Light rule (new, on by default; option light: true|false).** You are somewhere: your flag flies on the core, or on one of your squads ("坐镇 / fly your flag here"). An order reaches a squad after distance/20 cells per second (max about 5 s), shown at once as an arrow plus a ring of light spreading from the flag; the squad acts when the ring touches it. The flag squad acts at once and carries a small link circle. Moving the flag: takes 3 s aboard a squad; if that squad dies the flag returns to the core and no orders go out for 8 s. Taps always get instant feedback. A later order never overtakes an earlier one. Out of link = old rules (last order, stance, courier).
+**Title:** zh 《天还亮着》, en "Standing Orders".
+**Deadline: the owner plays on his phone at about 08:00 PST and flies to China that evening with only the phone, two weeks. Playable, offline and stable beats complete.** Publishable state at every handover.
 
 ## Factions: exactly three, owner's decision (ids are fixed; display names live in i18n only)
 - `ebb` 朔 / Ebb: time. Tide 45 s up, 45 s down. Link radius x1.5 at flood, x0.5 at ebb. Tide order: one stored order per squad, fires at the next turn of tide even without link. Faction abilities: early tide (5 s warning, 3 per match), fall back.
