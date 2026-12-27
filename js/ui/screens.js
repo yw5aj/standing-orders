@@ -84,8 +84,16 @@ export class Screens {
     const u = settings.units;
     return h('div.scr', null, this.head(t('opt.title'), () => (from === 'pause' ? this.show('pause') : this.show('title'))), h('div.list', null, h('div.opts', null,
       row('lang', h('div.seg', null, ['zh', 'en'].map(l => this.b(settings.lang === l ? 'on' : 'v', l === 'zh' ? '中文' : 'English', () => a.setLang(l))))), row('lefty', onoff('lefty'), t('opt.leftyd')),
-      row('music', rng('music')), row('sfx', rng('sfx')), row('quality', seg('quality', ['auto', 'low', 'high'], v => t('opt.q' + v))), row('hints', onoff('hints')),
-      row('units', seg('units', ['plain', 'stance', 'auto'], v => t('opt.' + v)), t('opt.units' + u[0].toUpperCase() + u.slice(1)), true), row('light', onoff('light'), t('opt.lightd')), row('link', onoff('link'), t('opt.linkd')), row('fear', onoff('fear'), t('opt.feard'))), h('p.sub', { style: 'margin-top:12px', text: t('opt.next') })));
+      row('music', rng('music')), row('sfx', rng('sfx')), row('quality', seg('quality', ['auto', 'high', 'med', 'low'], v => t('opt.q' + v))), row('hints', onoff('hints')),
+      row('units', seg('units', ['plain', 'stance', 'auto'], v => t('opt.' + v)), t('opt.units' + u[0].toUpperCase() + u.slice(1)), true), row('light', onoff('light'), t('opt.lightd')), row('link', onoff('link'), t('opt.linkd')), row('fear', onoff('fear'), t('opt.feard'))), h('p.sub', { style: 'margin-top:12px', text: t('opt.next') }), this.diag()));
+  }
+
+  /** How it runs on this phone, and a report to send when it does not. */
+  diag() {
+    const P = this.app.perf, line = h('p'), box = h('textarea.rep', { readonly: true, hidden: true, rows: 5 }), show = () => { const q = t('opt.q' + P.tier); line.textContent = (P.fps ? t('opt.perfNow', { f: P.fps, q }) : t('opt.perfNone', { q })) + (settings.quality === 'auto' && P.auto === 'low' ? t('opt.perfDown') : ''); }; show();
+    const tm = setInterval(() => { if (!line.isConnected) return clearInterval(tm); show(); }, 500); setTimeout(show, 0);
+    const btn = this.b('v.copy', t('opt.copy'), async () => { const r = await P.copy(); btn.textContent = t(r.ok ? 'opt.copied' : 'opt.copyBy'); if (!r.ok) { box.value = r.text; box.hidden = false; } });
+    return h('div.opts.diag', null, h('div.opt.wide', null, h('div', null, h('b', { text: t('opt.perf') }), line), h('div.seg', null, btn)), box);
   }
 
   pause() {

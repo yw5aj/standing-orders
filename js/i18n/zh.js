@@ -12,8 +12,8 @@ export default {
   campaign: { title: '战役', locked: '先打完上一关', done: '已完成', start: '出发', next: '下一关', empty: '还没有可打的关卡。', skip: '跳过', again: '再看一遍' },
   opt: {
     title: '设置', lang: '语言', units: '兵的聪明程度', plain: '普通', stance: '按态度', auto: '全自动', unitsPlain: '只听命令，不会自己躲。', unitsStance: '按你定的态度打。', unitsAuto: '自己找最好的打法。',
-    link: '链路', linkd: '圈外的队收不到命令', fear: '士气', feard: '伤亡太快会溃退', quality: '画质', qauto: '自动', qlow: '省电', qhigh: '高', music: '音乐', sfx: '音效', lefty: '左手操作', leftyd: '队徽和技能左右对调',
-    hints: '操作提示', on: '开', off: '关', back: '返回', next: '兵、光速、链路、士气的改动从下一局起生效。', full: '全屏', light: '光速', lightd: '命令要飞过去，旗在哪就从哪出发',
+    link: '链路', linkd: '圈外的队收不到命令', fear: '士气', feard: '伤亡太快会溃退', quality: '画质', qauto: '自动', qlow: '低', qhigh: '高', music: '音乐', sfx: '音效', lefty: '左手操作', leftyd: '队徽和技能左右对调',
+    hints: '操作提示', on: '开', off: '关', back: '返回', next: '兵、光速、链路、士气的改动从下一局起生效。', full: '全屏', light: '光速', lightd: '命令要飞过去，旗在哪就从哪出发', qmed: '中', perf: '性能', perfNow: '{f} 帧/秒，{q}画质', perfNone: '{q}画质，进游戏后显示帧数', perfDown: '，太慢，自动降过一档', copy: '复制诊断', copied: '已复制，粘贴发出来就行', copyBy: '长按下面的字，手动复制',
   },
   pause: { title: '已暂停', note: '暂停时不能下令', resume: '继续', restart: '重打', quit: '退出这局', options: '设置', quitAsk: '退出后这局不保存。', yes: '退出', no: '不退' },
   hud: {

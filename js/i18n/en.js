@@ -12,8 +12,8 @@ export default {
   campaign: { title: 'Campaign', locked: 'Finish the one before', done: 'Done', start: 'Go', next: 'Next mission', empty: 'No missions yet.', skip: 'Skip', again: 'Replay' },
   opt: {
     title: 'Settings', lang: 'Language', units: 'How smart units are', plain: 'Plain', stance: 'By stance', auto: 'Full auto', unitsPlain: 'They only follow orders. They won\'t dodge.', unitsStance: 'They fight the way you told them to.', unitsAuto: 'They work out the best way themselves.',
-    link: 'Link', linkd: 'Squads outside the ring get no orders', fear: 'Morale', feard: 'Squads run if losses come too fast', quality: 'Graphics', qauto: 'Auto', qlow: 'Saver', qhigh: 'High', music: 'Music', sfx: 'Sound', lefty: 'Left-handed', leftyd: 'Swaps squads and abilities',
-    hints: 'Hints', on: 'On', off: 'Off', back: 'Back', next: 'Unit, light, link and morale changes start with the next match.', full: 'Full screen', light: 'Speed of light', lightd: 'Orders take time, starting from your flag',
+    link: 'Link', linkd: 'Squads outside the ring get no orders', fear: 'Morale', feard: 'Squads run if losses come too fast', quality: 'Graphics', qauto: 'Auto', qlow: 'Low', qhigh: 'High', music: 'Music', sfx: 'Sound', lefty: 'Left-handed', leftyd: 'Swaps squads and abilities',
+    hints: 'Hints', on: 'On', off: 'Off', back: 'Back', next: 'Unit, light, link and morale changes start with the next match.', full: 'Full screen', light: 'Speed of light', lightd: 'Orders take time, starting from your flag', qmed: 'Medium', perf: 'Performance', perfNow: '{f} fps, {q} quality', perfNone: '{q} quality. Frame rate shows once you play', perfDown: '. Stepped down, it was too slow', copy: 'Copy report', copied: 'Copied. Paste it anywhere', copyBy: 'Hold the text below to copy it',
   },
   pause: { title: 'Paused', note: 'No orders while paused', resume: 'Resume', restart: 'Restart', quit: 'Leave match', options: 'Settings', quitAsk: 'This match will not be saved.', yes: 'Leave', no: 'Stay' },
   hud: {

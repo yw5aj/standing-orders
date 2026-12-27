@@ -104,7 +104,7 @@ export const TIDE = {
 export const ECON = {
   split: [70, 15],                   // chosen lane / each other lane
   laneCap: 240,                      // a lane that holds this much passes the rest on to the chosen lane
-  start: { ebb: 320, wane: 500, chord: 210 },
+  start: { ebb: 335, wane: 500, chord: 210 },
   startSplit: { army: 50, expand: 35, tech: 15 },
   waneReserve: 560, waneReserveTime: S(240),
   core: { ebb: 275, wane: 100, chord: 200 },      // 1/100 per second
@@ -121,7 +121,7 @@ export const ECON = {
   relay: 50, relayTime: S(6), relayAgain: S(20), relayMax: 6, relayReach: D(2), relayGap: D(4),
   upgrade: [80, 110],
   refillEvery: S(2.5), refillReach: D(5),          // must stand in link; one member at a time
-  chordQueue: { base: 200, perWell: 132, army: 120 }, // 1/100 power per second; percent when army is chosen
+  chordQueue: { base: 200, perWell: 124, army: 120 }, // 1/100 power per second; percent when army is chosen
   queueMax: 3,
   raidStop: S(60), raidSteal: 60, raidImmune: S(60), evacBonus: 30,
   miners: 4, minerHp: 260, minerRing: D(1.5),
@@ -200,7 +200,7 @@ export const STRIKE = { open: S(180), cd: S(120), delay: S(20), warn: S(3), r: D
 
 // ---------------------------------------------------------------- Chord lines
 export const LINE = {
-  span: { core: D(20), well: D(19), relay: D(19) }, extra: D(15), touch: D(0.9), cutTime: S(3), cutTide: S(1.5), repair: S(20),
+  span: { core: D(20), well: D(19), relay: D(19) }, extra: D(15), touch: D(0.9), cutTime: S(3), cutTide: S(1.2), repair: S(20),
   burst: { time: S(6), dmg: 25 },
 };
 
