@@ -15,23 +15,23 @@ export const LANES = ['army', 'expand', 'tech'];
 // dmg per hit, cd ticks between hits, r = body radius.
 export const UNITS = {
   // Ebb
-  warden:    { faction: 'ebb', cls: 'heavy',   n: [6, 7, 9],   hp: 980,  dmg: 62, cd: 20, range: D(1.2), speed: V(2.2), r: 92,  sight: D(8),  power: 120, ability: 'brace' },
-  slinger:   { faction: 'ebb', cls: 'ranged',  n: [8, 10, 12], hp: 470,  dmg: 48, cd: 22, range: D(6),   speed: V(2.6), r: 70,  sight: D(9),  power: 120, ability: 'volley' },
-  ferry:     { faction: 'ebb', cls: 'fast',    n: [4, 5, 6],   hp: 960,  dmg: 78, cd: 18, range: D(2.2), speed: V(4.2), r: 110, sight: D(9),  power: 120, ability: 'surge', transport: true, hover: true },
-  caller:    { faction: 'ebb', cls: 'special', n: [4, 5, 6],   hp: 520,  dmg: 52, cd: 24, range: D(5),   speed: V(2.7), r: 76,  sight: D(9),  power: 100, ability: 'vortex' },
-  leviathan: { faction: 'ebb', cls: 'siege',   n: [2, 3, 3],   hp: 2200, dmg: 230, cd: 44, range: D(7),  speed: V(1.8), r: 170, sight: D(8),  power: 140, ability: 'jet' },
+  warden:    { faction: 'ebb', cls: 'heavy',   n: [6, 7, 9],   hp: 980,  dmg: 94, cd: 20, range: D(1.2), speed: V(2.45), r: 92,  sight: D(8),  power: 120, ability: 'brace' },
+  slinger:   { faction: 'ebb', cls: 'ranged',  n: [8, 10, 12], hp: 470,  dmg: 64, cd: 22, range: D(6),   speed: V(2.6), r: 70,  sight: D(9),  power: 120, ability: 'volley' },
+  ferry:     { faction: 'ebb', cls: 'fast',    n: [4, 5, 6],   hp: 960,  dmg: 92, cd: 18, range: D(2.2), speed: V(4.2), r: 110, sight: D(9),  power: 120, ability: 'surge', transport: true, hover: true },
+  caller:    { faction: 'ebb', cls: 'special', n: [4, 5, 6],   hp: 520,  dmg: 64, cd: 24, range: D(5),   speed: V(2.7), r: 76,  sight: D(9),  power: 100, ability: 'vortex' },
+  leviathan: { faction: 'ebb', cls: 'siege',   n: [2, 3, 3],   hp: 2200, dmg: 300, cd: 44, range: D(7),  speed: V(1.8), r: 170, sight: D(8),  power: 140, ability: 'jet' },
   // Wane
-  hulk:      { faction: 'wane', cls: 'heavy',   n: [5, 6, 8],   hp: 1150, dmg: 72, cd: 20, range: D(1.2), speed: V(2.1), r: 100, sight: D(8),  power: 120, ability: 'rage' },
-  thrower:   { faction: 'wane', cls: 'ranged',  n: [7, 9, 11],  hp: 500,  dmg: 58, cd: 24, range: D(5.5), speed: V(2.6), r: 72,  sight: D(9),  power: 120, ability: 'scorch' },
-  tinder:    { faction: 'wane', cls: 'fast',    n: [9, 11, 13], hp: 400,  dmg: 40, cd: 16, range: D(1.1), speed: V(4.0), r: 66,  sight: D(9),  power: 110, ability: 'flash' },
-  stripper:  { faction: 'wane', cls: 'special', n: [4, 5, 6],   hp: 560,  dmg: 50, cd: 22, range: D(4),   speed: V(2.8), r: 76,  sight: D(9),  power: 100, ability: 'strip' },
-  furnace:   { faction: 'wane', cls: 'siege',   n: [2, 2, 3],   hp: 2400, dmg: 210, cd: 44, range: D(6.5), speed: V(2.0), r: 170, sight: D(8), power: 150, ability: 'kindle' },
+  hulk:      { faction: 'wane', cls: 'heavy',   n: [5, 6, 8],   hp: 1150, dmg: 106, cd: 20, range: D(1.2), speed: V(2.4), r: 100, sight: D(8),  power: 120, ability: 'rage' },
+  thrower:   { faction: 'wane', cls: 'ranged',  n: [7, 9, 11],  hp: 500,  dmg: 78, cd: 24, range: D(5.5), speed: V(2.6), r: 72,  sight: D(9),  power: 120, ability: 'scorch' },
+  tinder:    { faction: 'wane', cls: 'fast',    n: [9, 11, 13], hp: 400,  dmg: 42, cd: 16, range: D(1.1), speed: V(4.0), r: 66,  sight: D(9),  power: 110, ability: 'flash' },
+  stripper:  { faction: 'wane', cls: 'special', n: [4, 5, 6],   hp: 560,  dmg: 62, cd: 22, range: D(4),   speed: V(2.8), r: 76,  sight: D(9),  power: 100, ability: 'strip' },
+  furnace:   { faction: 'wane', cls: 'siege',   n: [2, 2, 3],   hp: 2400, dmg: 275, cd: 44, range: D(6.5), speed: V(2.0), r: 170, sight: D(8), power: 150, ability: 'kindle' },
   // Chord
-  piler:     { faction: 'chord', cls: 'heavy',   n: [6, 7, 9],   hp: 1000, dmg: 60, cd: 20, range: D(1.2), speed: V(2.2), r: 94,  sight: D(8),  power: 120, ability: 'root' },
-  arbalest:  { faction: 'chord', cls: 'ranged',  n: [7, 9, 11],  hp: 480,  dmg: 54, cd: 22, range: D(6),   speed: V(2.5), r: 70,  sight: D(9),  power: 120, ability: 'pin' },
-  glider:    { faction: 'chord', cls: 'fast',    n: [8, 10, 12], hp: 450,  dmg: 44, cd: 17, range: D(1.2), speed: V(3.9), r: 68,  sight: D(9),  power: 115, ability: 'dash' },
-  mender:    { faction: 'chord', cls: 'special', n: [4, 5, 6],   hp: 540,  dmg: 44, cd: 24, range: D(5),   speed: V(2.7), r: 76,  sight: D(9),  power: 100, ability: 'mend' },
-  bell:      { faction: 'chord', cls: 'siege',   n: [2, 3, 3],   hp: 2000, dmg: 200, cd: 44, range: D(7),  speed: V(1.8), r: 165, sight: D(8),  power: 140, ability: 'toll' },
+  piler:     { faction: 'chord', cls: 'heavy',   n: [6, 7, 9],   hp: 1000, dmg: 92, cd: 20, range: D(1.2), speed: V(2.45), r: 94,  sight: D(8),  power: 120, ability: 'root' },
+  arbalest:  { faction: 'chord', cls: 'ranged',  n: [7, 9, 11],  hp: 480,  dmg: 72, cd: 22, range: D(6),   speed: V(2.5), r: 70,  sight: D(9),  power: 120, ability: 'pin' },
+  glider:    { faction: 'chord', cls: 'fast',    n: [8, 10, 12], hp: 450,  dmg: 48, cd: 17, range: D(1.2), speed: V(3.9), r: 68,  sight: D(9),  power: 115, ability: 'dash' },
+  mender:    { faction: 'chord', cls: 'special', n: [4, 5, 6],   hp: 540,  dmg: 58, cd: 24, range: D(5),   speed: V(2.7), r: 76,  sight: D(9),  power: 100, ability: 'mend' },
+  bell:      { faction: 'chord', cls: 'siege',   n: [2, 3, 3],   hp: 2000, dmg: 265, cd: 44, range: D(7),  speed: V(1.8), r: 165, sight: D(8),  power: 140, ability: 'toll' },
 };
 export const UNIT_IDS = Object.keys(UNITS);
 export const ROSTER = Object.fromEntries(FACTIONS.map((f) => [f, UNIT_IDS.filter((u) => UNITS[u].faction === f)]));
@@ -45,7 +45,7 @@ export const COMBAT = {
   highGround: 15, cover: 15, coverMinDist: D(2.5),
   maxBonus: 50, maxCut: 35,
   siegeVsStruct: 260, vsStruct: 55, minerDmg: 100,
-  fireStop: 8,            // 0.4 s rooted after a shot
+  fireStop: 10, meleeStop: 2, // 0.5 s rooted after a shot; blows are struck on the run
   autoFocusMax: 4,        // at most four members pick the same target by themselves
   outOfCombat: S(3),
   acquire: D(8.5), acquireExtra: D(2.5),
@@ -56,7 +56,7 @@ export const AI = {
   manualLock: S(3),       // an order given in link overrules the squad's own ideas this long
   spot: D(1.25), tied: D(1.6),
   memory: S(10),          // a squad forgets an enemy it no longer sees after this
-  chase: S(5), chaseRest: S(10),
+  chase: S(5), chaseRest: S(10), sore: S(1.5), stretch: D(5),
   loseRatio: 62, breakRatio: 85, // percent of the enemy's strength
   leash: { hold: D(6), skirmish: D(12), preserve: D(14) },
   preserveWait: S(10),    // a lost 'preserve' squad walks home after this
@@ -104,7 +104,7 @@ export const ECON = {
   start: { ebb: 220, wane: 700, chord: 200 },
   startSplit: { army: 50, expand: 35, tech: 15 },
   waneReserve: 800, waneReserveTime: S(240),
-  core: { ebb: 150, wane: 100, chord: 150 },      // 1/100 per second
+  core: { ebb: 220, wane: 100, chord: 200 },      // 1/100 per second
   well: {                            // 1/100 per second, low ground at flood / ebb, high ground
     ebb:   { lowFlood: 300, lowEbb: 100, high: 150 },
     wane:  { lowFlood: 150, lowEbb: 150, high: 150 },
@@ -112,7 +112,7 @@ export const ECON = {
   },
   mainBonus: 60,
   cap0: { ebb: 300, wane: 500, chord: 300 }, capPerMin: 150, capMax: 1200,
-  maxSquads: 5, startSquads: 2, train: S(10),
+  maxSquads: 5, startSquads: 2, startRelays: 2, train: S(10),
   overCap: 200,                      // burnt-out troops may exceed the cap by this
   claim: 60, claimTime: S(8), claimReach: D(6), claimSafe: D(5),
   relay: 50, relayTime: S(6), relayAgain: S(20), relayMax: 6, relayReach: D(2), relayGap: D(4),
@@ -125,8 +125,8 @@ export const ECON = {
   wreckShare: 30, wreckLife: S(60), wreckMax: 48,
 };
 export const STRUCT = {
-  core:  { hp: 24000, r: D(1.6), dmg: 150, cd: 10, range: D(7) },
-  well:  { hp: 2600, r: D(0.9) },
+  core:  { hp: 42000, r: D(1.6), dmg: 240, cd: 10, range: D(7) },
+  well:  { hp: 5200, r: D(0.9) },
   relay: { hp: 1900, r: D(0.6) },
   tech:  { hp: 2600, r: D(0.9) },
   regen: 1,                          // hp per tick once out of combat

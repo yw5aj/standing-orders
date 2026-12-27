@@ -24,8 +24,8 @@ const chordsOf = (list, i, v, o = {}, len = 8) => list.flatMap((ch, b) => ch.map
 const GATHER = [0, 4, 6, 7, 7.5];
 
 // ---------------------------------------------------------------- Ebb: 60 bpm, breath of 8 beats
-const eCh = [[50, 57, 62, 69], [46, 53, 62, 65, 69], [55, 58, 62, 65, 69], [45, 57, 62, 64, 67]];
-const eTop = [[62, 65, 69, 74, 76, 81], [62, 65, 69, 74, 77, 81], [62, 67, 69, 74, 77, 79], [62, 64, 69, 74, 76, 79]];
+const eCh = [[50, 57, 62, 69], [46, 53, 62, 65, 67], [50, 55, 62, 65, 69], [45, 57, 62, 64, 67]];
+const eTop = [[62, 64, 69, 74, 76, 81], [62, 65, 69, 74, 77, 81], [62, 67, 69, 74, 77, 79], [62, 64, 69, 74, 76, 79]];
 const WAVE = [0, 1, 2, 3, 4, 5, 4, 5, 4, 3, 4, 3, 2, 1, 2, 0];
 const ebb = {
   bpm: 60, bar: 4, stems: {
@@ -64,9 +64,9 @@ const wane = {
       ...[1.6, 4.35, 6.8, 11.2, 13.9, 17.4, 18.1, 22.6, 27.3, 30.2].map((t, k) => N('tick', t, 88 + (k * 5) % 11, 0.05, 0.34, { pan: Math.sin(k * 2) * 0.7, len: 0.03, send: 0.3 })) ] },
     organ: { beats: 32, wet: 0.45, notes: [
       ...chordsOf(wCh, 'reed', 0.95), N('reed', 0, 65, 2.9, 0.8, {}), N('reed', 3, 64, 5, 0.8, {}), // the third gives way as the motif lands on 2
-      N('reed', 20, 62, 4, 0.6, { pan: 0.2 }), N('reed', 24, 62, 4, 0.7, {}), N('reed', 28, 61, 3.2, 0.8, {}) ] },
+      N('reed', 20, 62, 4, 0.6, { pan: 0.2 }), N('reed', 24, 62, 4.4, 0.7, {}), N('reed', 28.5, 61, 2.7, 0.8, {}) ] },
     strings: { beats: 32, wet: 0.6, notes: [
-      ...[[0, 77, 3], [3, 76, 5], [8, 74, 5], [13, 72, 3], [16, 74, 4], [20, 67, 4], [24, 74, 4], [28, 73, 4]].flatMap(([t, m, d]) => [N('bow', t, m, d, 0.6, { pan: 0.4, att: 0.5, rel: 0.6, send: 0.6 }), N('bow', t + 0.03, m, d, 0.45, { pan: 0.7, att: 0.6, rel: 0.6, send: 0.6 })]) ] },
+      ...[[0, 77, 3], [3, 76, 5], [8, 74, 5], [13, 72, 3], [16, 74, 4], [20, 67, 4], [24, 74, 4.4], [28.5, 73, 3.5]].flatMap(([t, m, d]) => [N('bow', t, m, d, 0.6, { pan: 0.4, att: 0.5, rel: 0.6, send: 0.6 }), N('bow', t + 0.03, m, d, 0.45, { pan: 0.7, att: 0.6, rel: 0.6, send: 0.6 })]) ] },
     piano: { beats: 32, wet: 0.5, notes: each(4, b => [0, 2, 1, 3, 2, 1, 3, 2].map((k, s) => N('felt', b * 8 + s + (s % 2 ? 0 : 0), wCh[b][k] + (k ? 12 : 12), 1, s ? 0.55 : 0.75, { pan: -0.35 }))) },
     theme: { beats: 64, wet: 0.5, notes: [
       ...say('bow', 0, 'A', 62, 1), ...say('bow', 8, 'B', 62, 1), ...say('bow', 16, 'C', 62, 1), ...say('bow', 24, 'D', 62, 1),
@@ -89,7 +89,7 @@ const wane = {
 };
 
 // ---------------------------------------------------------------- Chord: 96 bpm, three hands on one net
-const cCh = [[50, 57, 62, 64, 69], [53, 57, 62, 65, 69], [55, 62, 67, 69, 74], [57, 62, 64, 67, 69]];
+const cCh = [[50, 57, 62, 69, 74], [53, 57, 62, 65, 69], [55, 62, 67, 69, 74], [57, 62, 64, 67, 69]];
 const hand = (steps, pick, pan, v, o = {}) => each(4, b => each(2, h => steps.map((s, k) => N('pluck', b * 8 + h * 4 + s * 0.25, cCh[b][pick[(k + h) % pick.length]] + (o.up ?? 0), 0.5, v * (k ? 0.72 : 1), { pan, ring: 1.1, bright: 0.35, ...o }))));
 const hocket = (bar, q, root, v) => TRIES[q].flatMap((s, k) => { // the line passes left, right, left, both; the echo comes from the other hand
   const side = [-0.55, 0.55, -0.55, 0.1][k], t = bar + HALVING[k][0], o = { ring: [1.2, 2, 2.6, 3.6][k], bright: 0.55, send: 0.4 };
@@ -137,7 +137,7 @@ const title = { bpm: 60, bar: 4, stems: { piece: { beats: 72, wet: 0.7, notes: [
 const win = { bpm: 60, beats: 27, loop: false, wet: 0.65, notes: [
   N('drone', 0, 50, 9, 0.6, {}), N('drone', 8, 43, 9, 0.7, {}), N('drone', 15.5, 50, 11, 0.95, {}),
   ...say('bow', 1, 'A', 62, 0.95, { pan: -0.2 }), ...say('glass', 1, 'A', 74, 0.35, { pan: 0.3 }),
-  ...[55, 62, 65, 67].map((m, k) => N('pad', 8, m, 3.6, 1, { pan: k * 0.4 - 0.6 })), ...[57, 62, 64, 67].map((m, k) => N('pad', 11, m, 6, 1.1, { pan: k * 0.4 - 0.6 })),
+  ...[55, 62, 65, 67].map((m, k) => N('pad', 8, m, 3.2, 1, { pan: k * 0.4 - 0.6 })), ...[57, 62, 64, 67].map((m, k) => N('pad', 11, m, 6, 1.1, { pan: k * 0.4 - 0.6 })),
   ...say('voice', 9, 'D', 62, 1, {}), ...say('bow', 9, 'D', 62, 0.6, { pan: -0.35 }), ...hocket(9, 'D', 74, 0.7),
   // home. everyone plays it, one after another
   N('bow', 16, 62, 7, 1, { pan: -0.3, rel: 1.5 }), N('bell', 16, 62, 4, 0.8, {}), N('voice', 16, 62, 8, 0.9, { rel: 1.5 }), N('glass', 16.5, 74, 7, 0.75, { pan: 0.3, rel: 1.8 }), N('pluck', 17, 74, 3, 0.8, { ring: 3.6, bright: 0.5, pan: 0.5 }), N('pluck', 17.25, 69, 3, 0.7, { ring: 3.6, bright: 0.5, pan: -0.5 }),
@@ -147,7 +147,7 @@ const win = { bpm: 60, beats: 27, loop: false, wet: 0.65, notes: [
 const lose = { bpm: 60, beats: 16, loop: false, wet: 0.75, notes: [
   N('drone', 0, 46, 10, 0.8, {}), N('drone', 7, 43, 8, 0.7, {}), N('air', 6, 0, 10, 0.4, { f0: 900, f1: 260, peak: 0.3 }),
   ...[53, 58, 62].map((m, k) => N('reed', 0.5, m, 7, 0.5, { pan: k * 0.5 - 0.5 })),
-  ...say('bow', 1.5, 'A', 62, 0.95, {}), N('felt', 1, 50, 2, 0.6, {}), N('felt', 4.5, 52, 2, 0.45, {}),
+  ...say('bow', 1.5, 'A', 62, 0.95, {}), N('felt', 1, 50, 2, 0.6, {}), N('felt', 4.5, 50, 2, 0.45, {}),
   N('glass', 9, 74, 0.5, 0.5, {}), N('glass', 9.5, 81, 1, 0.5, {}), N('glass', 10.5, 79, 1.2, 0.36, { rel: 2 }), // asked once more; it does not finish
 ] };
 

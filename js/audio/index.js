@@ -7,13 +7,15 @@
 //                                           // match clock, so slow motion and pause keep the sounds in step
 //   audio.setMood({intensity, tide, faction, slow, last}); // intensity 0..1; tide 'flood'|'ebb'; the last two are optional
 //   audio.scene('title'|'match'|'win'|'lose'|'silence');   // optional: setMood starts a match and gameOver ends it by themselves
-//   audio.ui('tap'|'select'|'order'|'confirm'|'deny'|'open'|'close'|'focusOn'|'focusOff'|'retreat');
+//   audio.ui('tap'|'select'|'order'|'retreat'|'cast'|'strike'|'tide'|'cancel'|'confirm'|'deny'|'open'|'close'|'focusOn'|'focusOff');
+//   audio.ack(unit, 'go'|'back'|'here');   // optional: a squad's wordless answer. onEvents already gives it when view.squads shows a new
+//                                           // order, so it is the squad that answers, not the finger; a squad out of link stays silent
 //   audio.setVolume({music, sfx}); audio.suspend(); audio.resume();
 //
 // camera needs {x, y, zoom} in world units; camera.halfW (world units) is used when given.
 import { SETS, PIECES } from './score.js';
 import { EFFECTS, VARIANTS } from './effects.js';
-import { renderPiece, renderEffect, clearCache, stats } from './kit.js';
+import { renderPiece, renderEffect, clearCache, stats, tempo } from './kit.js';
 import { TRIM } from './levels.js';
 
 const C = 256, TPS = 20, db = x => 10 ** (x / 20);
@@ -23,29 +25,32 @@ const LAST_AT = 420 * TPS, STRIKE_TICKS = 400, LOSS_AT = [150, 285, 420].map(s =
 
 // Per effect: priority (higher steals voices), least gap in seconds, most at once, music dip in dB.
 const RULE = {
-  shot: { pr: 1, gap: 0.075, max: 4 }, hit: { pr: 1, gap: 0.09, max: 2 }, death: { pr: 2, gap: 0.12, max: 3 }, ui: { pr: 5, gap: 0.03, max: 3 }, cast: { pr: 4, gap: 0.1, max: 3 },
+  shot: { pr: 1, gap: 0.075, max: 4 }, hit: { pr: 1, gap: 0.09, max: 2 }, death: { pr: 2, gap: 0.12, max: 3 }, ui: { pr: 5, gap: 0.03, max: 3 }, ack: { pr: 5, gap: 0.3, max: 2 }, 'ack.ebb.here': { pr: 4, gap: 2.5, max: 2 }, 'ack.wane.here': { pr: 4, gap: 2.5, max: 2 }, 'ack.chord.here': { pr: 4, gap: 2.5, max: 2 }, endgame: { pr: 9, gap: 5, dip: -5, hold: 3 }, cast: { pr: 4, gap: 0.1, max: 3 },
   linkLost: { pr: 7, gap: 0.7, dip: -5, hold: 0.9 }, linkBack: { pr: 6, gap: 0.7, dip: -2, hold: 0.5 }, shaken: { pr: 5, gap: 1.2 }, rout: { pr: 7, gap: 1, dip: -3, hold: 0.8 },
   minersAttacked: { pr: 8, gap: 1.5, dip: -4, hold: 0.8 }, minersKilled: { pr: 7, gap: 0.8, dip: -3, hold: 0.8 }, squadLost: { pr: 7, gap: 0.6, dip: -4, hold: 1.2 }, coreHit: { pr: 8, gap: 1.5, dip: -4, hold: 0.8 },
   vortexOmen: { pr: 7, gap: 0.2, max: 2, dip: -3, hold: 1.4 }, vortex: { pr: 8, gap: 0.2, max: 2, dip: -5, hold: 1 }, tideWarning: { pr: 7, gap: 3, dip: -5, hold: 2.4 }, tideFlood: { pr: 5, gap: 3, dip: -3, hold: 2 }, tideEbb: { pr: 5, gap: 3, dip: -3, hold: 2 },
   strikeCalled: { pr: 8, gap: 1, dip: -4, hold: 1 }, strikeWarning: { pr: 10, gap: 1, dip: -8, hold: 2.8 }, strikeLand: { pr: 11, gap: 0.3, dip: -16, hold: 1.6, rel: 1.4 }, pulse: { pr: 6, gap: 0.2 }, mission: { pr: 5, gap: 0.5 },
 };
+// Heavy bodies answer lower, light ones higher; the ratios keep every answer on D E G A.
+const SIZE = { siege: 2 / 3, heavy: 3 / 4, ranged: 1, caster: 1, fast: 4 / 3 };
+const UI = { retreat: 'back', cancel: 'close', cast: 'tap', strike: 'tap', tide: 'confirm' };
 const rule = n => RULE[n] || RULE[n.split('.')[0]] || { pr: 5, gap: 0.25 };
 const MAX_VOICES = 18;
 // Smallest first, so the interface answers almost at once; the big one before three minutes are up.
-const ORDER = ['ui.', 'shot.', 'hit', 'death', 'link', 'miners', 'claimed'];
+const ORDER = ['ui.', 'ack.', 'shot.', 'hit', 'death', 'link', 'miners', 'claimed'];
 const rank = n => { const i = ORDER.findIndex(p => n.startsWith(p)); return i < 0 ? ORDER.length : i; };
 
 /** Layer levels in dB (null = silent) for one moment of a match. Exported for the test tool. */
 export function mix({ faction, state, tide, last, lost = 0, themeOn = true }) {
   const S = { calm: 0, tension: 1, battle: 2 }[state], pick = (...a) => a[S], m = {};
   m.bed = pick(0, -1, -4);
-  m.theme = themeOn && !(state === 'battle' && !last) ? pick(0, -1, -1) : null;
+  m.theme = themeOn && !(state === 'battle' && !last) ? pick(0, faction === 'ebb' ? 0 : 1.5, -4) : null;
   m.tension = pick(null, 0, -3);
   m.battle = pick(null, null, 0);
-  m.last = last ? pick(0, 0, 0) : null;
+  m.last = last ? pick(0, 0, -3) : null; // in a fight the horns have the tune
   if (faction === 'ebb') { const f = tide === 'flood'; m.flood = f ? pick(0, 0, -3) : null; m.ebbing = f ? null : pick(0, -1, -5); }
   if (faction === 'wane') SETS.wane.losses.forEach((n, i) => { m[n] = i < lost ? null : pick(0, -1, -4); });
-  if (faction === 'chord') m.hands = pick(0, 0, -2);
+  if (faction === 'chord') m.hands = pick(-1.5, -1.5, -2);
   return m;
 }
 
@@ -65,7 +70,7 @@ export function createAudio(opts = {}) {
   async function pump() {
     if (working || dead) return; working = true;
     while (queue.length && !dead) {
-      queue.sort((a, b) => a.pr - b.pr); const p = queue.shift(); let b = null;
+      tempo.gentle = !!cur && want_ === 'match'; queue.sort((a, b) => a.pr - b.pr); const p = queue.shift(); let b = null;
       try { b = await p.job(); } catch (e) { console.warn('[so] audio render', p.key, e); }
       pending.delete(p.key); if (b) bank.set(p.key, b); p.done(b);
     }
@@ -176,7 +181,7 @@ export function createAudio(opts = {}) {
     const I = Math.max(mood.given, Math.min(1, mood.heat)), hold = t - mood.since;
     let s = mood.state;
     if (I > 0.58) s = 'battle'; else if (I > 0.22 && s === 'calm') s = 'tension';
-    else if (hold > 8) { if (s === 'battle' && I < 0.42) s = I < 0.12 ? 'calm' : 'tension'; else if (s === 'tension' && I < 0.12) s = 'calm'; }
+    else if (hold > 12) { if (s === 'battle' && I < 0.42) s = I < 0.12 ? 'calm' : 'tension'; else if (s === 'tension' && I < 0.12) s = 'calm'; }
     const up = { calm: 0, tension: 1, battle: 2 }; const rising = up[s] > up[mood.state]; if (s !== mood.state) { mood.state = s; mood.since = t; cur.fast = rising; }
     const bar = cur.bar, next = k => cur.t0 + Math.max(0, Math.ceil((t + 0.05 - cur.t0) / (bar * k)) * bar * k);
     const themeLen = cur.d.stems.theme.beats * 60 / cur.d.bpm, pass = Math.floor((next(1) - cur.t0 + 0.6) / themeLen);
@@ -201,10 +206,20 @@ export function createAudio(opts = {}) {
     else if (n === 'win' || n === 'lose') { ended = true; playPiece(n); }
     else { want_ = 'silence'; if (G) stopMusic(1.5); }
   }
-  function newMatch() { Object.assign(mood, { given: 0, heat: 0, tick: 0, burns: 0, state: 'calm', since: -99, last: false }); lastTick = -1; strikes.length = 0; later.length = 0; }
+  function newMatch() { Object.assign(mood, { given: 0, heat: 0, tick: 0, burns: 0, state: 'calm', since: -99, last: false }); lastTick = -1; strikes.length = 0; later.length = 0; orders.clear(); }
 
   // ------------------------------------------------------------ game events
-  let cam = null, lastTick = -1; const strikes = [], later = [];
+  let cam = null, lastTick = -1; const strikes = [], later = [], orders = new Map();
+  function ack(unit, kind = 'go', o = {}) { const f = FACTION[unit]; return f ? play(`ack.${f}.${kind}`, { floor: 0.7, ...o, rate: SIZE[UNIT[unit]] }) : false; }
+  /** A squad answers when its order is new in the view: that is the moment it was really heard. */
+  function answers(view, me) {
+    let quiet = !!ctx && now() - (lastAt.get('linkLost') ?? -9) < 1.1; // nobody talks over a lost link; and one voice answers for a group
+    for (const s of view.squads || []) {
+      if (s.owner !== me) continue; const o = s.order, end = o && (o.path?.[o.path.length - 1] ?? o), sig = !o ? '' : typeof o === 'string' ? o : `${o.type}|${o.mode ?? ''}|${end.x ?? ''},${end.y ?? ''}`, was = orders.get(s.id);
+      orders.set(s.id, sig); if (was === undefined || !sig || sig === was || s.linked === false || o.auto || quiet) continue;
+      quiet = true; ack(s.unit, (o.type ?? o) === 'retreat' ? 'back' : 'go', { x: s.x, y: s.y });
+    }
+  }
   function onEvents(events, view, camera) {
     if (camera) cam = camera; if (!view) return; const tick = view.tick ?? 0;
     if (tick < lastTick) newMatch(); if (tick === lastTick) { update(); return; }
@@ -213,23 +228,33 @@ export function createAudio(opts = {}) {
     if (G) { count(tick); for (let i = later.length - 1; i >= 0; i--) if (tick >= later[i].at) { const l = later.splice(i, 1)[0]; play(l.name, l.o); } }
     const me = view.me?.index ?? view.me?.id ?? view.me?.p ?? 0;
     const at = e => { if (e.x !== undefined) return { x: e.x, y: e.y }; const s = e.squad !== undefined && view.squads?.find(q => q.id === e.squad); return s ? { x: s.x, y: s.y } : {}; };
-    const unitOf = e => e.unit ?? e.unitType ?? (e.squad !== undefined ? view.squads?.find(q => q.id === e.squad)?.unit : undefined);
+    const unitOf = e => UNIT[e.kind] ? e.kind : UNIT[e.unit] ? e.unit : (e.squad !== undefined ? view.squads?.find(q => q.id === e.squad)?.unit : undefined); // real shots carry the unit's number in 'unit' and its type in 'kind'
+    const side = p => (p === me ? mood.faction : null) ?? view.players?.[p]?.faction ?? 'ebb';
     const near = new Map(); // of many shots in one tick only the closest of each kind is played
     const offer = (name, e) => { const p = at(e), d = cam && p.x !== undefined ? Math.hypot(p.x - cam.x, p.y - cam.y) : 0, o = near.get(name); if (!o || d < o.d) near.set(name, { d, p }); };
     for (const e of events || []) {
       const who = e.owner ?? e.p, mine = who === undefined || who === me, p = at(e), my = { ...p, floor: 0.6 };
       switch (e.type) {
-        case 'shot': { const u = unitOf(e), f = FACTION[u] ?? e.faction ?? 'ebb'; offer(`shot.${f}.${UNIT[u] ?? 'ranged'}`, e); mood.heat += 0.012; break; }
+        case 'shot': { const u = unitOf(e), f = FACTION[u] ?? side(who); offer(`shot.${f}.${UNIT[u] ?? (e.kind === 'core' ? 'heavy' : 'ranged')}`, e); mood.heat += 0.012; break; }
         case 'hit': offer('hit', e); break;
         case 'death': offer('death', e); mood.heat += 0.06; break;
         case 'squadLost': play('squadLost', mine ? my : { ...p, gain: 0.7 }); mood.heat += 0.1; break;
         case 'linkLost': if (mine && play('linkLost', { ...p, floor: 0.95 })) muffle(700, 0.55, 0.35); break; // the room closes for a moment
         case 'linkBack': if (mine) play('linkBack', my); break;
-        case 'shaken': if (mine) play('shaken', my); break;
+        case 'shaken': case 'wavering': if (mine) play('shaken', my); break;
         case 'rout': play('rout', mine ? { ...p, floor: 0.8 } : { ...p, gain: 0.6 }); break;
         case 'minersAttacked': if (mine) { play('minersAttacked', { ...p, floor: 0.9 }); mood.heat = Math.max(mood.heat, 0.35); } break;
         case 'minersKilled': play('minersKilled', { ...p, floor: mine ? 0.9 : 0.6 }); break;
-        case 'wellLost': case 'relayLost': if (mine) play('minersKilled', my); break;
+        case 'rallied': case 'trained': case 'upgraded': case 'courierHere': { const s = view.squads?.find(q => q.id === e.squad), u = unitOf(e); if (u && (s ? s.owner === me : mine && e.type !== 'rallied')) ack(u, 'here', p); break; }
+        case 'wellLost': case 'relayLost': case 'structLost': if (/burn|cut|sold/.test(e.how ?? '')) break; if (mine) play('minersKilled', my); else offer('death', e); break;
+        case 'relayDone': case 'minersSafe': if (mine) play('claimed', { ...my, gain: 0.6 }); break;
+        case 'dropped': offer(`shot.${side(who)}.heavy`, e); break;
+        case 'sling': case 'overload': case 'sacrifice': play(e.type, mine ? my : { ...p, floor: 0.3 }); break;
+        case 'slingLand': play('slingLand', mine ? my : p); break;
+        case 'slingCut': play('lineCut', mine ? my : p); break;
+        case 'fallBack': if (mine) play('retreat'); break;
+        case 'endgameSoon': case 'endgame': play('endgame'); break;
+        case 'zoneLand': { const o = { ...p, floor: 0.6 }; if (e.kind === 'vortex') { const i = later.findIndex(l => l.name === 'vortex'); if (i >= 0) later.splice(i, 1); play('vortex', o); } else if (e.kind === 'volley') play('shot.ebb.siege', o); else if (e.kind === 'scorch') play('shot.wane.siege', o); else if (e.kind === 'pin') play('shot.chord.siege', o); break; }
         case 'claimed': play('claimed', mine ? my : { ...p, gain: 0.5 }); break;
         case 'techDone': if (mine) play('techDone', my); break;
         case 'seenTech': play('seenTech', p); break;
@@ -248,14 +273,16 @@ export function createAudio(opts = {}) {
         case 'gameOver': { const w = e.winner ?? view.result?.winner, team = view.players?.[me]?.team; if (!ended) scene(w === me || (team !== undefined && w === team && view.result?.winnerIsTeam) ? 'win' : 'lose'); break; }
       }
     }
+    mood.heat = Math.min(1, mood.heat); // a long fight must not take a long time to be over
     for (const [name, o] of near) play(name, o.p);
+    answers(view, me);
     update();
   }
   function cast(e, p, mine, tick, unit) {
     const id = e.ability ?? e.kind ?? e.id ?? '', o = { ...p, floor: mine ? 0.5 : 0.3 }, f = FACTION[unit] ?? e.faction ?? (mine ? mood.faction : null) ?? 'ebb';
-    if (id === 'vortex' || id === '') { play('vortexOmen', { ...o, floor: 0.6 }); later.push({ at: (e.t0 ?? tick + 30), name: 'vortex', o: { ...o, floor: 0.6 } }); }
+    if (id === 'vortex' || id === '') { play('vortexOmen', { ...o, floor: 0.6 }); later.push({ at: tick + 34, /* zoneLand at +30 normally comes first */ name: 'vortex', o: { ...o, floor: 0.6 } }); }
     else if (id === 'sling' || id === 'overload' || id === 'sacrifice') play(id, o);
-    else if (id === 'burnDown') { if (!mood.burnSeen) play('burned', o); }
+    else if (id === 'burnDown' || id === 'kindle') { /* 'burned' follows */ }
     else if (id === 'fallBack') play('retreat', o);
     else if (id !== 'earlyTide') play('cast.' + f, o); // early tide speaks through the warning horn
   }
@@ -268,7 +295,7 @@ export function createAudio(opts = {}) {
       if (s.foe) continue;
       if (n <= s.n) { if (left <= 60 && left > 12 && (tick - s.t0) % TPS === 10 && s.h !== tick) { s.h = tick; play('pulse.in', { gain: 0.8 }); } continue; }
       s.n = n; if (left <= 12) continue; const q = n / half;
-      if (n === Math.round(half)) play('pulse.heard'); else if (q < 1) play('pulse.out', { gain: 1 - 0.65 * q, rate: 1 - 0.12 * q }); else play('pulse.in', { gain: 0.4 + 0.6 * (q - 1), rate: 0.9 + 0.1 * (q - 1) });
+      if (n === Math.round(half)) play('pulse.heard'); else if (q < 1) play('pulse.out', { gain: 1 - 0.4 * q, rate: 1 - 0.12 * q }); else play('pulse.in', { gain: 0.6 + 0.4 * (q - 1), rate: 0.9 + 0.1 * (q - 1) });
     }
   }
 
@@ -281,7 +308,7 @@ export function createAudio(opts = {}) {
       if (!cur) { if (mood.faction && want_ !== 'title') startSet(mood.faction); else if (want_ === 'title') { startSet('title'); } }
     },
     prepare, prepareEffects, scene, onEvents, update,
-    ui(name) { play(name === 'retreat' ? 'retreat' : 'ui.' + name); },
+    ui(name) { play('ui.' + (UI[name] ?? name)); }, ack,
     play,
     setMood({ intensity, tide, faction, slow: sl, last } = {}) {
       if (intensity !== undefined) mood.given = Math.max(0, Math.min(1, intensity)); if (tide) mood.tide = tide.phase ?? tide; if (last !== undefined) mood.last = !!last;
