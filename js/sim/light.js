@@ -1,7 +1,7 @@
 // Light. What was seen (history), what is told (events), what is ordered (rings). All of it at LIGHT units per tick.
-import { LIGHT, UNITS, CORE, FLAG, LAMP, S, D } from './data.js';
-import { squadOf, emit, looks, hostile, hpMaxOf, near } from './core.js';
-import { idiv, isqrt } from './fx.js';
+import { LIGHT, UNITS, CORE, FLAG, D } from './data.js';
+import { squadOf, emit, looks, near } from './core.js';
+import { idiv } from './fx.js';
 
 export const EVERY = 4, KEEP = 72; // one picture every 4 ticks, 14 s of them
 export const delay = (a, b) => Math.ceil(Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2) / LIGHT);
@@ -71,8 +71,8 @@ export function etaTo(g, p, s) {
   for (const f of g.flights) if (f.sq === s.id) e = Math.max(e, f.t0 + delay(f, s) - g.tick);
   return e;
 }
-export function sendOrder(g, s, cmd) {
-  const p = s.p, o = eyeOf(g, p), eta = etaTo(g, p, s), t0 = Math.max(g.tick, g.players[p].flag.silent);
+export function sendOrder(g, s, cmd, p = s.p) {
+  const o = eyeOf(g, p), eta = etaTo(g, p, s), t0 = Math.max(g.tick, g.players[p].flag.silent);
   const f = { id: ++g.seq, p, sq: s.id, x: o.x, y: o.y, t0, cmd }; g.flights.push(f);
   if (eta > 1) emit(g, 'orderSent', { id: f.id, squad: s.id, kind: cmd.type, x: o.x, y: o.y, eta }, p);
 }
@@ -80,7 +80,7 @@ export function updateFlights(g, deliver) {
   if (!g.flights.length) return;
   const held = new Set(), rest = [], now = [];
   for (const f of g.flights) {
-    const s = squadOf(g, f.sq); if (!s || s.dead || s.p !== f.p) { if (f.cmd.type === 'winch') g.players[f.p].sent = g.players[f.p].sent.filter((q) => q !== f.cmd.star); continue; }
+    const s = squadOf(g, f.sq); if (!s || s.dead || (s.p !== f.p && s.lent !== f.p)) { if (f.cmd.type === 'winch') g.players[f.p].sent = g.players[f.p].sent.filter((q) => q !== f.cmd.star); continue; }
     if (held.has(f.sq) || s.fly || (g.opt.light && (g.tick < f.t0 || Math.sqrt((s.x - f.x) ** 2 + (s.y - f.y) ** 2) > (g.tick - f.t0) * LIGHT))) { held.add(f.sq); rest.push(f); } else now.push([s, f]);
   }
   g.flights = rest;
@@ -97,4 +97,3 @@ export function updateFlag(g) {
     f.sq = f.to > 0 ? f.to : 0; f.to = 0; const o = eyeOf(g, pl.i); emit(g, 'flagSet', { squad: f.sq || null, x: o.x, y: o.y }, pl.i);
   }
 }
-export { S, LAMP, hostile, hpMaxOf, isqrt };

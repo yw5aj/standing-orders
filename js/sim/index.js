@@ -1,142 +1,102 @@
-// The simulation. Pure integers, no DOM, no clock: the same seed and commands give the same bits everywhere.
-import { FACTIONS, UNITS, ROSTER, ECON, FACTION_ABILITIES, FOCUS, SIGHT, HEAT, TIDE, LANES, D } from './data.js';
+// The simulation of All Nominal. Integers, no DOM, no clock: the same seed and commands give the same bits everywhere.
+import { FACTIONS, UNITS, STAR, CORE, DOOR, ECON, START, FIELD, D } from './data.js';
 import { getMap, MAPS, SKIRMISH_MAPS } from './maps.js';
-import { makeNav } from './nav.js';
-import { seedRng, hashState } from './fx.js';
-import { newStruct, spawnSquad, emit, structOf, asleep } from './core.js';
-import { updateSquads, move, shoot, resolve } from './squads.js';
-import { relink, updateLines, updateLink, updateFog, updateHeat } from './link.js';
-import { updateZones, updateSlings } from './powers.js';
-import { updateEconomy, updateBuild, updateScouts, updateEnd } from './economy.js';
-import { apply, canDo as can, deliver, door, intend, group } from './commands.js';
-import { newFlag, updateFlag, updateFlights, addressee, etaFor } from './light.js';
-import { openGame } from './openings.js';
-import { updateActors } from './actors.js';
-import { setupMission, updateMission } from './mission.js';
-import { view } from './view.js';
+import { seedRng, rnd, hashState } from './fx.js';
+import { spawnSquad, driftAll, emit, powerOf, massOf, idiv } from './core.js';
+import { updateEyes, record, deliverEvents, updateFlights, updateFlag, EVERY } from './light.js';
+import { updateSquads, repair } from './squads.js';
+import { updateStars, updateCores, updateDoor, sumOf } from './stars.js';
+import { updateSlow, willDelay } from './slow.js';
+import { updateThrows, trace, aim } from './throw.js';
+import { apply, canDo, deliver } from './commands.js';
+import { view, updateGuess, look, incomeOf, shipsOf, pullInfo } from './view.js';
+import { setupMission, updateMission, updateRain } from './mission.js';
 
-const OPTIONS = { units: 'stance', link: true, light: true, fear: true, strike: true, tech: true, endgame: true, units5: true };
+const OPTIONS = { light: true, door: true, winch: true, buy: true, leave: true, thin: true, cut: true };
+const DAY0 = 29500; // tenths of a day at the start of an ordinary match
 
-export function createGame({ seed = 1, map = 'narrows', players, options = {}, mission = null, carry = null }) {
-  if (mission && mission.map !== undefined) map = mission.map;
-  if (!players && mission) players = mission.players;
-  if (!players || players.length !== 2) throw new Error('two players needed');
-  for (const p of players) if (!FACTIONS.includes(p.faction)) throw new Error('unknown faction ' + p.faction);
-  const m = getMap(map), opt = { ...OPTIONS, ...options, ...(mission && mission.options) };
+export function createGame({ seed = 1, map, players, options = {}, mission = null }) {
+  if (mission) { map = mission.map || map; players = players && players.length === mission.players.length ? players.map((q, i) => ({ ...q, ...mission.players[i] })) : mission.players; }
+  const m = getMap(map || (players && players.length === 3 ? 'three' : 'pair')), N = m.seats;
+  if (!players || players.length !== N) throw new Error(`map ${m.id} needs ${N} players`);
+  for (const q of players) if (!FACTIONS.includes(q.faction)) throw new Error('unknown faction ' + q.faction);
   const g = {
-    tick: 0, seed: seed | 0, rng: seedRng(seed), map: m, opt, options: opt,
-    tide: { phase: 0, at: TIDE.half, live: players.some((p) => p.faction === 'ebb') },
-    players: [], squads: [], structs: [], lines: [], zones: [], wrecks: [], flights: [], events: [], log: [],
-    stSeq: 0, linkDirty: true, softCut: false, relinkNow: false, fogTick: 0,
-    drain: [0, 0], rescued: [0, 0], result: null, mission: null,
-    _nav: makeNav(m), _sq: new Map(), _un: new Map(), _prof: null, _mission: mission,
+    tick: 0, seed: seed | 0, rng: seedRng(seed), clock: 0, still: false, day0: DAY0, opt: { ...OPTIONS, ...options, ...(mission && mission.options) }, map: m, N, seq: 100,
+    players: [], squads: [], stars: [], cores: [], zones: [], flights: [], lands: [], rain: [], pend: [], inbox: [], eyes: [], now: [],
+    m0: DOOR.base[N], off: DOOR.off[N], base: 0, prog: 0, shutAt: 0, firstShot: 0, anyDead: false, dirtySum: true, oneWay: 0, asks: -1,
+    rec: { sum: [], mass: [], power: [], pulls: [], outs: [], flings: 0, hooks: 0 }, result: null, mission: null, _sq: new Map(), _hist: new Map(), _mission: mission,
   };
-  players.forEach((pl, i) => g.players.push(newPlayer(g, pl, i)));
-  m.starts.forEach((s, i) => { g.players[i].core = newStruct(g, 'core', i, s.x, s.y).id; });
-  m.wells.forEach((w, i) => {
-    const main = w.main === undefined ? -1 : w.main;
-    newStruct(g, 'well', main, w.x, w.y, { main, no: i, miners: main >= 0 ? ECON.miners : 0, mhp: main >= 0 ? ECON.minerHp : 0 });
+  for (let i = 0; i < 5; i++) rnd(g, 9); g.base = g.m0 - g.off + rnd(g, 2 * g.off + 1); // nobody is told
+  players.forEach((q, i) => {
+    g.inbox.push([]); g.eyes.push([]);
+    g.players.push({ i, faction: q.faction, controller: q.controller || 'bot', team: q.team === undefined ? i : q.team, money: ECON.start * 100, capPlus: 0, incomePlus: 0, queue: [], pulled: [], sent: [], sooner: 0, lampAt: 0, leaveAt: 0, gone: '', ceasefire: false, reveal: [], will: null,
+      flag: { sq: 0, to: 0, at: 0, silent: 0 }, dealt: 0, killed: 0, lost: 0, orders: 0, guess: null, know: { at: 0, sum: g.m0, lo: 0, hi: 0, log: [], in: {}, out: {}, stars: Array.from({ length: N }, () => []), seen: {}, squads: {} } });
+    const c = m.cores[i]; g.cores.push({ id: i + 1, p: i, x: c.x, y: c.y, grip: CORE.grip * 20, max: CORE.grip * 20, calm: -1000, last: -1, hooks: [], hurtBy: [], out: false });
   });
-  m.gates.forEach((q, i) => newStruct(g, 'gate', -1, q.x, q.y, { no: i, fight: false }));
-  if (m.centre) newStruct(g, 'centre', -1, m.centre.x, m.centre.y, { no: 0, fight: false });
-  const plain = !mission || !mission.start || mission.start.standard;
-  if (plain) {
-    const half = m.relays.length >> 1;
-    if (m.sym !== 'none') for (let p = 0; p < 2; p++) for (let k = 0; k < ECON.startRelays && k < half; k++) { const r = m.relays[p * half + k]; newStruct(g, 'relay', p, r.x, r.y); }
-    for (const pl of g.players) {
-      openGame(g, pl.i, m.starts[pl.i], players[pl.i].squads);
-    }
-  }
-  if (mission) setupMission(g, mission, carry);
-  relink(g); updateFog(g); updateHeat(g);
+  g.addStar = (q) => { const id = 11 + g.stars.length, T = STAR[q.kind]; g.stars.push({ id, kind: q.kind, mass: q.mass || T.mass, max: T.time * 100, x: q.x, y: q.y, home: q.home === undefined ? -1 : q.home, st: 'free', by: -1, prog: 0, sq: 0, pay: 0, idle: 0, since: 0 }); for (const pl of g.players) pl.know.seen[id] = { t: g.tick, x: q.x, y: q.y, st: 'free', by: -1, prog: 0 }; };
+  scatter(g, m).forEach(g.addStar);
+  if (!mission || !mission.start || mission.start.standard) g.players.forEach((pl) => {
+    const c = g.cores[pl.i], L = START[pl.faction], R = Math.sqrt(c.x * c.x + c.y * c.y), ux = -c.x / R, uy = -c.y / R;
+    L.forEach((u, k) => { const a = D(3.4), b = D((k - (L.length - 1) / 2) * 2.4), s = spawnSquad(g, pl.i, u, Math.round(c.x + ux * a - uy * b), Math.round(c.y + uy * a + ux * b)); if (u === 'flagship') { pl.flag.sq = s.id; s.then = 'hold'; } });
+  });
+  g.finish = (w, reason) => finish(g, w, reason);
+  if (mission) setupMission(g, mission);
+  updateEyes(g); record(g); updateGuess(g); sample(g);
   return g;
 }
-function newPlayer(g, pl, i) {
-  const money = ECON.start[pl.faction] * 100, lanes = {};
-  for (const l of LANES) lanes[l] = Math.trunc(money * ECON.startSplit[l] / 100);
-  return {
-    i, faction: pl.faction, controller: pl.controller || 'bot', team: pl.team === undefined ? i : pl.team, core: 0,
-    lanes, priority: 'army', queue: { army: [], expand: [], tech: [] }, training: [], rebuild: [], queueAcc: 0, capPlus: 0, capLate: 0, late: 0,
-    tech: [null, null], fac: FACTION_ABILITIES[pl.faction].map((F) => ({ at: 0, left: F.charges || 0 })), strikeAt: 0,
-    scout: { state: 'home', x: 0, y: 0, tx: 0, ty: 0, hp: 0, dmg: 0, at: 0 }, focus: FOCUS.max, slow: false, ceasefire: false,
-    relayAgain: [], decoys: [], heat: [], wellsConn: 0, cutting: false, burnt: 0, sSeq: 0, uSeq: 0, idSeq: 0, znSeq: 0, lnSeq: 0, flSeq: 0, flag: newFlag(),
-    fog: new Uint8Array(g.map.w * g.map.h), mem: {}, memS: {},
-    stats: { income: 0, spent: 0, raids: 0, stolen: 0, dealt: 0, killed: 0, lost: 0, casts: 0, squadsLost: 0, lostN: 0, lostTicks: 0, liveTicks: 0, stuck: 0, routs: 0 },
-  };
+function scatter(g, m) { // the same field for every seat, a little different every time
+  const N = m.seats, per = m.stars.length / N, out = m.stars.map((q) => ({ ...q })), T = N === 2 ? [[1024, 0], [-1024, 0]] : [[1024, 0], [-512, 887], [-512, -887]];
+  if (g._mission) return out;
+  for (let k = 3; k < per; k++) { const dx = rnd(g, D(5)) - D(2.5), dy = rnd(g, D(5)) - D(2.5); for (let i = 0; i < N; i++) { const o = out[i * per + k], [c, s] = T[i]; o.x += Math.round((dx * c - dy * s) / 1024); o.y += Math.round((dx * s + dy * c) / 1024); } }
+  return out;
 }
-
-function updateTide(g) {
-  const T = g.tide, t = g.tick;
-  if (t === T.at - TIDE.warn) emit(g, 'tideWarning', { at: T.at, next: T.phase ? 'flood' : 'ebb', called: false });
-  if (t < T.at) return;
-  T.phase = 1 - T.phase; T.at = t + TIDE.half; g.linkDirty = true; g.softCut = !!g.map.bank;
-  emit(g, 'tideTurn', { phase: T.phase ? 'ebb' : 'flood' });
-  for (const sq of g.squads) { sq.bestD = 1 << 28; sq.bestT = t; } // roads cost something else now: measure progress afresh
-  // standing orders: read at the turn itself, no link needed
-  for (const sq of g.squads.slice()) {
-    if (!sq.tideOrder || sq.dead) continue;
-    const o = sq.tideOrder; sq.tideOrder = null;
-    const lead = o.type === 'land' || o.type === 'pickup' ? 'transport' : 'squad';
-    emit(g, 'tideOrder', { squad: sq.id, order: o.type }, sq.linked ? sq.p : -1);
-    apply(g, sq.p, { ...o, [lead]: sq.id }, true);
-  }
-}
-
-export function step(g, commands) {
-  g.events = [];
-  if (g.result) return g;
-  const t = ++g.tick, P = g._prof;
-  if (commands) for (const c of group(g, commands)) if (c && (c.p === 0 || c.p === 1)) {
-    const shut = door(g, c.p, c);
-    if (shut) emit(g, 'rejected', { command: c.type, cmd: c.type, reason: shut, squad: c.squad === undefined || c.squad === null ? -1 : c.squad }, c.p);
-    else apply(g, c.p, intend(g, c.p, clean(c)));
-  }
-  updateFlights(g, deliver);
-  if (P) P.start('rules');
-  updateTide(g);
-  updateZones(g);
-  if (t % 5 === 0) updateLines(g);
-  if (g.linkDirty) relink(g);
-  updateLink(g);
-  if (P) { P.stop('rules'); P.start('sight'); }
-  if (t % SIGHT.every === 0) updateFog(g);
-  if (t % HEAT.every === 0) updateHeat(g);
-  if (P) P.stop('sight');
-  updateActors(g);
-  updateSquads(g);
-  updateSlings(g);
-  move(g);
-  shoot(g);
-  if (P) P.start('rules');
-  resolve(g);
-  updateFlag(g);
-  updateBuild(g);
-  if (t % 20 === 0) updateEconomy(g);
-  updateScouts(g);
+function produce(g) {
   for (const pl of g.players) {
-    pl.focus = Math.max(0, Math.min(FOCUS.max, pl.focus + (pl.slow ? -FOCUS.slow : FOCUS.regen)));
-    if (!pl.focus) pl.slow = false;
+    if (pl.gone) continue; pl.acc = (pl.acc || 0) + incomeOf(pl); const add = idiv(pl.acc, 20); pl.acc -= add * 20; pl.money += add;
+    const q = pl.queue[0]; if (!q) continue; if (!q.at) q.at = g.tick + UNITS[q.unit].time; if (g.tick < q.at) continue;
+    pl.queue.shift(); const c = g.cores[pl.i], R = Math.max(1, Math.sqrt(c.x * c.x + c.y * c.y)), side = D(((g.seq % 5) - 2) * 1.1), s = spawnSquad(g, pl.i, q.unit, Math.round(c.x - c.x / R * D(3.2) + c.y / R * side), Math.round(c.y - c.y / R * D(3.2) - c.x / R * side));
+    if (q.unit === 'flagship') { pl.flag.sq = s.id; s.then = 'hold'; emit(g, 'flagSet', { squad: s.id, x: s.x, y: s.y }, pl.i); }
+    emit(g, 'trained', { squad: s.id, unit: q.unit, x: s.x, y: s.y }, pl.i);
   }
-  for (const s of g.squads) if (!s.dead) g.players[s.p].stats.liveTicks++;
+}
+function sample(g) { g.rec.power.push([g.tick, ...g.players.map((q) => powerOf(g, q.i))]); }
+function finish(g, winner, reason) {
+  if (g.result) return; const r = g.rec, late = g.shutAt > 0 && reason !== 'mission'; sample(g);
+  const ranks = g.players.map((q) => (late ? 'noRecord' : q.i === winner || (winner >= 0 && q.team === g.players[winner].team) ? 'won' : q.gone || (reason === 'mission' ? 'lost' : 'noRecord')));
+  g.result = { winner: late ? -1 : winner, reason: late ? 'noRecord' : reason, apparent: winner, record: { doorTick: g.shutAt || null, endTick: g.tick, base: g.m0, hidden: g.base0, sum: r.sum, mass: r.mass, power: r.power, pulls: r.pulls, outs: r.outs, firstShot: g.firstShot, flings: r.flings, hooks: r.hooks, ranks, sooner: g.players.map((q) => q.sooner), kills: g.players.map((q) => q.killed), lost: g.players.map((q) => q.lost) } };
+  for (const q of g.players) emit(g, 'gameOver', { winner: g.result.winner, reason: g.result.reason }, q.i);
+}
+export function step(g, commands) {
+  for (const L of g.inbox) L.length = 0;
+  if (g.result) return g;
+  const t = ++g.tick; if (t === 1) g.base0 = g.base;
+  driftAll(g);
+  if (commands) for (const c of commands) if (c && g.players[c.p]) apply(g, c.p, c);
+  updateFlights(g, deliver); updateFlag(g); updateSlow(g);
+  if (t % EVERY === 0) updateEyes(g);
+  updateSquads(g); updateThrows(g); updateRain(g); updateStars(g); updateCores(g); produce(g);
+  if (t % 20 === 0) repair(g);
+  if (g.zones.length) g.zones = g.zones.filter((z) => { if (z.t1 > t) return true; if (z.kind === 'lamp') emit(g, 'lampOff', { x: z.x, y: z.y }, 'all'); return false; });
+  updateDoor(g);
+  if (g.dirtySum) { g.dirtySum = false; g.rec.sum.push([t, sumOf(g)]); g.rec.mass.push([t, ...g.players.map((q) => (q.gone ? 0 : massOf(q)))]); }
+  if (t % 100 === 0) sample(g);
+  g.now = g._mission ? g.pend.filter((q) => q.e.tick === t).map((q) => q.e).concat(...g.inbox) : [];
   updateMission(g);
-  updateEnd(g);
-  if (P) P.stop('rules');
+  if (!g.result && !g._mission) {
+    const live = new Set(g.players.filter((q) => !q.gone).map((q) => q.team));
+    if (live.size <= 1) { const w = g.players.find((q) => !q.gone); finish(g, w ? w.i : -1, g.rec.outs[g.rec.outs.length - 1].how); }
+    else if (g.shutAt && t >= g.shutAt + DOOR.after) finish(g, -1, 'noRecord');
+  }
+  if (t % EVERY === 0) { record(g); look(g); }
+  deliverEvents(g);
+  if (t % 10 === 0) updateGuess(g);
+  if (g.anyDead) sweep(g);
   return g;
 }
-
-export function hash(g) {
-  const { map, options, events, ...rest } = g;
-  return hashState(rest);
+function sweep(g) { // forget the dead once their last picture has gone everywhere
+  g.squads = g.squads.filter((s) => { if (!s.dead) return true; if (!s.goneAt) s.goneAt = g.tick; if (g.tick - s.goneAt < 230) return true; g._sq.delete(s.id); g._hist.delete(s.id); for (const q of g.players) delete q.know.squads[s.id]; return false; });
+  g.anyDead = g.squads.some((s) => s.dead);
 }
-const clean = (c) => { if (!c || c.by === undefined) return c; const { by, ...rest } = c; return rest; }; // 'by' is the sim's own mark
-export function canDo(g, p, c) { // ok answers to a squad order also carry eta: ticks until the light gets there
-  const shut = c && g.players[p] && door(g, p, c); if (shut) return { ok: false, reason: shut };
-  if (c && g.players[p]) c = intend(g, p, clean(c));
-  const r = can(g, p, c);
-  if (!r.ok || !c || c.squad === 'all') return r;
-  const sq = addressee(g, p, c); if (!sq) return r;
-  if (sq.linked && asleep(g, sq)) return { ...r, eta: etaFor(g, p, sq, c), waits: true }; // carried out on waking
-  if (sq.linked && !g.opt.light) return r;
-  return sq.linked ? { ...r, eta: etaFor(g, p, sq, c) } : { ...r, eta: etaFor(g, p, sq, c), boat: true };
-}
-export { view, getMap, MAPS, SKIRMISH_MAPS, structOf };
+export function hash(g) { const { map, opt, now, inbox, ...rest } = g; return hashState(rest); }
+export { view, canDo, getMap, MAPS, SKIRMISH_MAPS, trace, aim, willDelay, shipsOf, pullInfo, FIELD };
+export * from './data.js';

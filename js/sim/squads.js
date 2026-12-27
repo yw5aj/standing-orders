@@ -1,6 +1,6 @@
 // What a squad does by itself, every tick: see, decide by its standing order, march, shoot.
-import { UNITS, C, ORDER, CORE, STAR, WINCH, REPAIR, MIND, THROW, STRAY, LAMP, D, S, BEATS } from './data.js';
-import { squadOf, starOf, near, hostile, emit, hurt, hpMaxOf, dist, d2, idiv, face32, clamp, fac } from './core.js';
+import { UNITS, C, ORDER, CORE, WINCH, REPAIR, MIND, STRAY, LAMP, D, S, BEATS } from './data.js';
+import { squadOf, starOf, near, hostile, emit, hurt, hpMaxOf, dist, d2, idiv, face32, fac } from './core.js';
 import { eyeOf } from './light.js';
 
 const foes = (g, s, r) => { // best target within r: near ones first, those it beats count as nearer
@@ -113,4 +113,3 @@ export function repair(g) { // once a second
     s.hp = Math.min(M, s.hp + idiv(M * REPAIR.pct, 1000)); s.n = Math.min(UNITS[s.unit].n, idiv(s.hp + UNITS[s.unit].hp - 1, UNITS[s.unit].hp));
   }
 }
-export { foes, clamp, STAR, THROW };

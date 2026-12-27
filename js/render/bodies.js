@@ -14,31 +14,33 @@ in vec3 vW; flat in vec4 fA; flat in vec4 fB; flat in vec4 fC; flat in mat3 fR; 
 float cov; vec3 P, N, V, Q; float mu;
 void hit(){ vec3 rd = normalize(vW - uCam), oc = uCam - fA.xyz; float b = dot(oc, rd), r = fA.w, h = r*r - (dot(oc,oc) - b*b); float pr = sqrt(max(dot(oc,oc) - b*b, 0.0)); cov = clamp((r - pr)/fPx + 0.5, 0.0, 1.0); if(cov <= 0.0) discard; P = uCam + rd*(-b - sqrt(max(h, 0.0))); N = normalize(P - fA.xyz); V = -rd; mu = clamp(dot(N, V), 0.0, 1.0); Q = fR*N; }
 `;
-// A white dwarf a hundred trillion years on: crystal through and through, the last heat in the seams.
+// A white dwarf a hundred trillion years on: crystal through and through, and colder than anything alive. No light of its own.
+// Light in the seams belongs to the Slow (iC), who live there.
 const WHITE = TOP + /* glsl */`
 void main(){ hit(); float seed = fB.x, heat = fB.z, vis = fB.w; vec3 q = Q; q = seed > 0.5 ? q.yzx : q.zxy; q *= vec3(h11(seed*13.1) > 0.5 ? 1.0 : -1.0, 1.0, h11(seed*7.3) > 0.5 ? 1.0 : -1.0);
   float lod = clamp(fA.w/fPx/26.0, 0.0, 1.0); vec4 A = texture(uCr, q), F = texture(uCf, q), M = texture(uNo, q); vec3 fa = normalize(A.xyz*2.0 - 1.0), ff = normalize(F.xyz*2.0 - 1.0);
   vec3 no = normalize(q + (fa - q)*0.62 + (ff - q)*0.30*lod); vec3 dq = no - q; dq = seed > 0.5 ? dq.zxy : dq.yzx; dq *= seed > 0.5 ? vec3(1.0) : vec3(1.0); vec3 n = normalize(N + transpose(fR)*dq);
   vec3 L = uLamp.xyz - P; float dl = length(L); L /= dl; float I = lampAt(P)*vis; float geom = dot(N, L), term = smoothstep(-0.05, 0.22, geom); float d = max(dot(n, L), 0.0)*term;
   float id = fract(dot(A.xyz, vec3(17.3, 31.7, 47.1))), id2 = fract(dot(F.xyz, vec3(27.3, 11.7, 37.1)));
-  vec3 ax = normalize(cross(fa, vec3(0.31, 0.77, 0.55))); float ph = dot(q, ax)*150.0; float twin = 0.5 + 0.5*sin(ph + id*30.0); twin = mix(0.5, twin, clamp(1.6 - fwidth(ph)*0.7, 0.0, 1.0));   // growth lines of the crystal
-  vec3 alb = mix(vec3(0.060,0.056,0.060), vec3(0.125,0.092,0.076), id)*(0.55 + 0.9*id2)*(0.72 + 0.5*twin)*(0.6 + 0.8*M.r);
-  float ec = smoothstep(0.0, 0.085, A.w), ef = smoothstep(0.0, 0.16, F.w); alb *= mix(1.0, 0.35 + 0.65*ef, lod)*(0.45 + 0.55*ec);
-  vec3 H = normalize(L + V); float sp = pow(max(dot(n, H), 0.0), mix(26.0, 130.0, id2))*term*(0.4 + 1.6*id2*ef); float fr = pow(1.0 - mu, 4.0);
-  vec3 c = uLampC*I*(alb*d*1.25 + sp*0.30*(0.35 + fr*4.0) + fr*term*0.16*ef);
+  vec3 ax = normalize(cross(fa, vec3(0.31, 0.77, 0.55))); float ph = dot(q, ax)*150.0; float twin = 0.5 + 0.5*sin(ph + id*30.0); twin = mix(0.5, twin, 0.6*clamp(1.5 - fwidth(ph)*1.3, 0.0, 1.0));   // growth lines of the crystal
+  vec3 alb = mix(vec3(0.050,0.055,0.066), vec3(0.128,0.128,0.134), id)*(0.55 + 0.9*id2)*(0.80 + 0.36*twin)*(0.6 + 0.8*M.r)*0.72;
+  float ec = smoothstep(0.0, 0.05, A.w), ef = smoothstep(0.0, 0.06, F.w); alb *= mix(1.0, 0.72 + 0.28*ef, lod)*(0.55 + 0.45*ec);
+  vec3 H = normalize(L + V); float sp = pow(max(dot(n, H), 0.0), mix(26.0, 130.0, id2))*term*(0.25 + 3.0*id2*id2*ef); float fr = pow(1.0 - mu, 4.0);
+  float graze = pow(1.0 - mu, 2.2)*smoothstep(-0.12, 0.35, geom); vec3 K = coldLight()*I;
+  vec3 c = K*(alb*d*1.9 + sp*0.55*(0.35 + fr*3.0)) + uLampC*I*(graze*0.42*(0.35 + 0.65*ef) + fr*term*0.9) + uLampC*I*alb*d*0.22;
+  vec3 Ls = normalize(uStar.xyz - P); c += starAt(P)*(alb*max(dot(n, Ls), 0.0)*1.6 + 0.35*pow(max(dot(n, normalize(Ls + V)), 0.0), 60.0) + fr*0.2*max(dot(N, Ls) + 0.2, 0.0));
   c += uAmb*alb*(0.5 + 0.5*n.y) + uAmb*fr*0.35*(0.5 + 0.5*N.y);
-  float glow = exp(-A.w*15.0)*smoothstep(0.30, 0.62, M.g) + 0.55*exp(-F.w*13.0)*smoothstep(0.42, 0.72, M.r)*lod; float body = smoothstep(0.38, 0.75, M.r)*0.55;
-  float h = heat*(0.40*body + 0.95*glow + 0.12)*(0.35 + 0.65*mu); c += shiftc(ember(h*1.15), uBlue);
+  c += (uLampC*0.02 + vec3(0.026,0.029,0.036))*pow(1.0 - mu, 2.6)*(0.25 + 0.75*smoothstep(-0.9, 0.3, geom))*(0.5 + ef*0.5);   // the thin line by which one knows there is something there
   if(fC.w != 0.0){ float k = abs(fC.w); float seam = exp(-F.w*26.0)*step(0.45, fract(id2*7.1 + M.r*3.0)) + 0.7*exp(-A.w*34.0); float tw = 0.75 + 0.25*sin(uTime*1.3 + id2*40.0); c += fC.rgb*seam*k*0.95*tw*(0.25 + 0.75*mu)*(1.0 - 0.7*term); }
   o = vec4(outc(c)*cov, cov); }`;
 // A brown dwarf: never lit, never quite dark. Bands under a skin of soot.
 const BROWN = TOP + /* glsl */`
 void main(){ hit(); float seed = fB.x, heat = fB.z, vis = fB.w; vec4 M = texture(uNo, Q*vec3(1.0,0.45,1.0) + 0.001), M2 = texture(uNo, normalize(Q*vec3(1.0,2.6,1.0)).zxy); float lat = Q.y + (M.r - 0.5)*0.16 + (M2.g - 0.5)*0.07;
   float x = lat*11.0 + seed*20.0, b1 = 0.5 + 0.5*sin(x), b2 = 0.5 + 0.5*sin(x*2.7 + 1.3), b3 = 0.5 + 0.5*sin(x*6.1 + M.b*3.0); float band = b1*0.55 + b2*0.28 + b3*0.17; float curl = M2.b*0.6 + M.b*0.6;
-  vec3 a = mix(vec3(0.030,0.018,0.024), vec3(0.23,0.105,0.062), smoothstep(0.15, 0.95, band)); a = mix(a, vec3(0.27,0.19,0.155), smoothstep(0.72, 0.96, b2*curl)*0.8); a = mix(a, vec3(0.10,0.05,0.085), smoothstep(0.55, 1.0, abs(Q.y))); a *= 0.55 + 0.85*curl;
-  vec3 sq = normalize(vec3(cos(seed*17.0), 0.42*sin(seed*31.0), sin(seed*17.0))); vec3 sd = (Q - sq)*vec3(1.0,1.9,1.0); float s = length(sd); a = mix(a, vec3(0.30,0.13,0.07)*(0.7 + 0.5*sin(s*46.0 - M.r*5.0)), smoothstep(0.26, 0.17, s));
-  vec3 L = normalize(uLamp.xyz - P); float I = lampAt(P)*vis, g = dot(N, L), d = smoothstep(-0.12, 1.0, g); vec3 c = uLampC*I*a*d*1.5; float fr = pow(1.0 - mu, 3.0); c += uLampC*I*fr*smoothstep(-0.15, 0.5, g)*0.10;
-  c += uAmb*a*2.0; float th = heat*(0.20 + 0.55*smoothstep(0.60, 0.15, band)*curl)*(0.25 + 0.75*mu); c += shiftc(ember(th)*vec3(1.0,0.7,1.6), uBlue);
+  vec3 a = mix(vec3(0.028,0.027,0.031), vec3(0.145,0.128,0.118), smoothstep(0.15, 0.95, band)); a = mix(a, vec3(0.215,0.205,0.20), smoothstep(0.72, 0.96, b2*curl)*0.8); a = mix(a, vec3(0.070,0.070,0.082), smoothstep(0.55, 1.0, abs(Q.y))); a *= 0.55 + 0.85*curl;
+  vec3 sq = normalize(vec3(cos(seed*17.0), 0.42*sin(seed*31.0), sin(seed*17.0))); vec3 sd = (Q - sq)*vec3(1.0,1.9,1.0); float s = length(sd); a = mix(a, vec3(0.19,0.155,0.135)*(0.7 + 0.5*sin(s*46.0 - M.r*5.0)), smoothstep(0.26, 0.17, s));
+  vec3 L = normalize(uLamp.xyz - P); float I = lampAt(P)*vis, g = dot(N, L), d = smoothstep(-0.12, 1.0, g); vec3 c = (coldLight()*1.7 + uLampC*0.16)*I*a*d; float fr = pow(1.0 - mu, 3.0); c += uLampC*I*fr*smoothstep(-0.15, 0.4, g)*0.34;
+  c += uAmb*a*2.0; c += vec3(0.022,0.024,0.030)*pow(1.0 - mu, 2.6);
   if(fC.w != 0.0){ float gr = step(0.90, fract(sin(floor(Q.y*22.0)*7.1 + floor(atan(Q.z,Q.x)*14.0)*3.7)*43.7)); c += fC.rgb*gr*abs(fC.w)*0.7*(1.0 - d); }
   o = vec4(outc(c)*cov, cov); }`;
 // The lamp: a red dwarf somebody lit. Granules, two or three dark spots, no more than that.

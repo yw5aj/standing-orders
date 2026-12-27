@@ -1,5 +1,5 @@
 // State helpers shared by all rules: the falling field, who is whose enemy, events, damage.
-import { FIELD, UNITS, BEATS, MATCHUP, ORDER, SCREEN, MIND, CORE, STRAY, S } from './data.js';
+import { FIELD, UNITS, BEATS, MATCHUP, ORDER, SCREEN, MIND, CORE, STRAY } from './data.js';
 import { d2, dist, isqrt, clamp, idiv, face32, rnd } from './fx.js';
 
 export const squadOf = (g, id) => g._sq.get(id) || null;
@@ -84,4 +84,4 @@ export function thin(t) { // percent of the grip that is left at this time
   if (t <= T[0]) return P[0]; if (t >= T[2]) return P[2];
   const i = t < T[1] ? 0 : 1; return P[i] - (P[i] - P[i + 1]) * (t - T[i]) / (T[i + 1] - T[i]);
 }
-export { d2, dist, isqrt, clamp, idiv, face32, rnd, S };
+export { d2, dist, isqrt, clamp, idiv, face32, rnd };
