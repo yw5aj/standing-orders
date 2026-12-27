@@ -18,7 +18,14 @@ export function rng(seed) {
 }
 
 // --- cooperative scheduling ------------------------------------------------
-const nap = () => new Promise(r => setTimeout(r, 0));
+// Behind the title: come straight back after other work. During a match: leave a real gap, the game needs the thread more.
+export const tempo = { gentle: false };
+const wake = []; let port = null;
+function nap() {
+  if (tempo.gentle || typeof MessageChannel === 'undefined') return new Promise(r => setTimeout(r, 1));
+  if (!port) { const c = new MessageChannel(); c.port1.onmessage = () => wake.shift()?.(); port = c.port2; }
+  return new Promise(r => { wake.push(r); port.postMessage(0); });
+}
 let sliceStart = 0;
 export const stats = { worst: 0, where: '' }; // longest main-thread stretch, read by the test tool
 export async function breathe(budget = 8) {
@@ -58,24 +65,38 @@ function noiseBuffer(rate, colour) {
   }));
 }
 
-function impulse(rate, kind) {
-  return cached(`ir/${rate}/${kind}`, () => {
-    // 'ice': long and dark, the crevasse. 'hull': short, boxy.
-    const [len, rt, dark, pre] = kind === 'hull' ? [0.9, 0.8, 2600, 0.006] : [2.7, 2.9, 3400, 0.028];
-    const n = Math.floor(rate * len), b = new AudioBuffer({ length: n, sampleRate: rate, numberOfChannels: 2 });
-    for (let ch = 0; ch < 2; ch++) {
-      const d = b.getChannelData(ch), r = rng(100 + ch), p = Math.floor(pre * rate);
-      let y = 0, z = 0;
-      for (let i = p; i < n; i++) {
-        const t = (i - p) / rate, x = i / n;
-        const c = 1 - Math.exp(-2 * Math.PI * dark * (1 - 0.8 * Math.sqrt(x)) / rate);
-        y += c * ((r() * 2 - 1) - y);
-        z += 0.035 * (y - z); // takes the mud out below ~130 Hz
-        d[i] = (y - z) * Math.exp(-6.9 * t / rt) * Math.min(1, t / 0.012) * Math.min(1, (1 - x) * 12);
-      }
+/** The two rooms. Built in pauses, then kept. Loading an impulse is one uninterruptible step for the browser, so the long one is handed
+ *  over in two pieces, the second on a delay: the same sound. The scale is the one the node would apply itself (Web Audio spec, 'normalize'). */
+async function impulse(rate, kind) {
+  const key = `ir/${rate}/${kind}`; if (cache.has(key)) return cache.get(key);
+  // 'ice': long and dark, the crevasse. 'hull': short, boxy.
+  const [len, rt, dark, pre] = kind === 'hull' ? [0.9, 0.8, 2600, 0.006] : [2.7, 2.9, 3400, 0.028];
+  const n = Math.floor(rate * len), step = Math.ceil(rate * 1.36), parts = []; let e = 0;
+  for (let at = 0; at < n; at += step) parts.push({ b: new AudioBuffer({ length: Math.min(step, n - at), sampleRate: rate, numberOfChannels: 2 }), at: at / rate });
+  for (let ch = 0; ch < 2; ch++) {
+    const r = rng(100 + ch), p = Math.floor(pre * rate); let y = 0, z = 0, c = 0, env = 0; const fall = Math.exp(-6.9 / (rt * rate));
+    parts.forEach(q => { q.d = q.b.getChannelData(ch); });
+    for (let i = p; i < n; i++) {
+      const x = i / n, t = (i - p) / rate;
+      if (!((i - p) & 31)) { c = 1 - Math.exp(-2 * Math.PI * dark * (1 - 0.8 * Math.sqrt(x)) / rate); env = Math.exp(-6.9 * t / rt); }
+      y += c * ((r() * 2 - 1) - y); z += 0.035 * (y - z); // takes the mud out below ~130 Hz
+      const v = (y - z) * env * Math.min(1, t / 0.012) * Math.min(1, (1 - x) * 12); env *= fall; e += v * v;
+      const k = i < step ? 0 : 1; parts[k].d[i - k * step] = v;
+      if (!(i & 4095)) { mark('ir'); await breathe(4); }
     }
-    return b;
-  });
+  }
+  const scale = 0.00125 / Math.sqrt(e / (2 * n)) * 44100 / rate;
+  for (const q of parts) { for (let ch = 0; ch < 2; ch++) { const d = q.b.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] *= scale; } delete q.d; mark('ir'); await breathe(4); }
+  cache.set(key, parts); return parts;
+}
+/** connect a room between two nodes, a piece at a time */
+async function room(c, kind, from, to) {
+  for (const p of await impulse(c.sampleRate, kind)) {
+    await freshSlice(); const v = c.createConvolver(); v.normalize = false; v.buffer = p.b; let s = from;
+    if (p.at) { const d = c.createDelay(p.at + 0.1); d.delayTime.value = p.at; s.connect(d); s = d; }
+    s.connect(v); v.connect(to); mark('room');
+  }
+  await freshSlice();
 }
 
 // Plucked string. ring = seconds to fall 60 dB, bright 0..1.
@@ -141,17 +162,18 @@ const satCurve = amt => cached(`sat/${amt}`, () => {
 
 // --- the kit: one per offline render --------------------------------------
 export class Kit {
-  constructor(c, { space = 'ice', wet = 1, seed = 1, drive = 0 } = {}) {
-    this.c = c; this.r = rng(seed);
+  constructor(c, { space = 'ice', wet = 1, seed = 1, drive = 0, split = false } = {}) {
+    this.c = c; this.r = rng(seed); this.space = space; this.wet = wet;
     let end = c.destination;
     if (drive) { const w = c.createWaveShaper(); w.curve = satCurve(drive); w.connect(end); end = w; }
     this.out = c.createGain(); this.out.connect(end);
-    this.send = c.createGain(); this.send.gain.value = wet;
-    if (wet > 0) {
-      const v = c.createConvolver(); v.buffer = impulse(c.sampleRate, space);
-      this.send.connect(v); v.connect(end);
+    this.send = c.createGain(); this.send.gain.value = wet; this.end = end;
+    if (split) { // four channels: dry left and right, then what goes to the room; the room is added once, to the finished piece
+      this.out.disconnect(); const m = c.createChannelMerger(4); m.connect(c.destination);
+      [this.out, this.send].forEach((g, i) => { g.channelCount = 2; g.channelCountMode = 'explicit'; const s = c.createChannelSplitter(2); g.connect(s); s.connect(m, 0, i * 2); s.connect(m, 1, i * 2 + 1); });
     }
   }
+  async open() { if (this.wet > 0) await room(this.c, this.space, this.send, this.end); return this; }
   gain(v = 0) { const g = this.c.createGain(); g.gain.value = v; return g; }
   filter(type, f, q = 0.7, g = 0) {
     const b = this.c.createBiquadFilter(); b.type = type; b.frequency.value = Math.min(f, this.c.sampleRate * 0.45); b.Q.value = q; b.gain.value = g; return b;
@@ -332,13 +354,13 @@ async function warm(rate, n) { // compute the buffers a note will need, with pau
 
 export async function warmShared(rate) {
   await freshSlice(); noiseBuffer(rate, 'white'); mark('noise'); await breathe(); noiseBuffer(rate, 'pink'); mark('noise'); await breathe();
-  impulse(rate, 'ice'); mark('ir'); await breathe(); impulse(rate, 'hull'); mark('ir');
+  await impulse(rate, 'ice'); await impulse(rate, 'hull');
 }
 
 /** Render a piece in small slices and overlap-add. Tails wrap round the loop point, so the seam is exact. */
 export async function renderPiece(def, pace = 0) {
-  const rate = MUSIC_RATE, spb = 60 / def.bpm, loop = def.loop !== false, tailMax = 3.2;
-  const total = def.beats * spb, len = Math.round((total + (loop ? 0 : tailMax + 1.2)) * rate);
+  const rate = MUSIC_RATE, spb = 60 / def.bpm, loop = def.loop !== false, tailMax = 2.4;
+  const total = def.beats * spb, len = Math.round((total + (loop ? 0 : 4.4)) * rate);
   await warmShared(rate);
   const r = rng(def.seed ?? 5), still = { tick: 1, air: 1, drone: 1, pad: 1 };
   const notes = def.notes.map(n => {
@@ -346,49 +368,58 @@ export async function renderPiece(def, pace = 0) {
     const j = still[n.i] ? 0 : (r() - 0.5) * 0.012;
     return { ...n, o: n.o ?? {}, t: Math.max(0, t + j), d: n.d * spb, v: n.v * (still[n.i] ? 1 : 0.94 + r() * 0.12) };
   }).sort((a, b) => a.t - b.t);
-  const out = new AudioBuffer({ length: len, sampleRate: rate, numberOfChannels: 2 }), L = [out.getChannelData(0), out.getChannelData(1)];
+  const stereo = () => new AudioBuffer({ length: len, sampleRate: rate, numberOfChannels: 2 }), out = stereo(), wet = stereo(), L = [...[out, wet].flatMap(b => [b.getChannelData(0), b.getChannelData(1)])];
+  const add = async (b, at) => {
+    for (let ch = 0; ch < b.numberOfChannels; ch++) {
+      const s = b.getChannelData(ch), d = L[ch];
+      for (let x = 0; x < s.length; x += 32768) {
+        const e = Math.min(s.length, x + 32768);
+        for (let y = x; y < e; y++) { let q = at + y; if (q >= len) { if (!loop) break; q %= len; } d[q] += s[y]; }
+        mark('mix'); await breathe(4);
+      }
+    }
+  };
   let i = 0, slice = 0;
   while (i < notes.length) {
     const start = Math.floor(notes[i].t * rate) / rate; let j = i, end = 0;
     while (j < notes.length && j - i < 22 && notes[j].t - start < 9) { end = Math.max(end, notes[j].t - start + notes[j].d + 1.2); await warm(rate, notes[j]); j++; }
     await freshSlice();
-    const c = new OfflineAudioContext(2, Math.ceil((end + tailMax) * rate), rate), k = new Kit(c, { space: def.space, wet: def.wet ?? 0.5, seed: (def.seed ?? 5) * 100 + slice++ });
+    const c = new OfflineAudioContext(4, Math.ceil((end + tailMax) * rate), rate), k = new Kit(c, { split: true, wet: def.wet ?? 0.5, seed: (def.seed ?? 5) * 100 + slice++ });
     mark('kit');
-    for (; i < j; i++) { const n = notes[i]; k[n.i](n.t - start + 0.0001, n.m, n.d, n.v, n.o); }
-    mark('build');
-    const p = c.startRendering(); mark('start');
-    const b = await p, at = Math.round(start * rate);
+    for (; i < j; i++) { const n = notes[i]; k[n.i](n.t - start + 0.0001, n.m, n.d, n.v, n.o); mark('build'); await breathe(4); }
     await freshSlice();
-    for (let ch = 0; ch < 2; ch++) {
-      const s = b.getChannelData(ch), d = L[ch];
-      for (let x = 0; x < s.length; x += 65536) {
-        const e = Math.min(s.length, x + 65536);
-        for (let y = x; y < e; y++) { let q = at + y; if (q >= len) { if (!loop) break; q %= len; } d[q] += s[y]; }
-        mark('mix'); await breathe();
-      }
-    }
+    const p = c.startRendering(); mark('start');
+    const b = await p; await freshSlice(); await add(b, Math.round(start * rate));
     if (pace) await new Promise(z => setTimeout(z, pace));
+  }
+  if ((def.wet ?? 0.5) > 0) { // the room, once
+    await freshSlice(); const c = new OfflineAudioContext(2, len + (loop ? Math.ceil(2.8 * rate) : 0), rate), s = c.createBufferSource(); s.buffer = wet; s.start(0); mark('kit');
+    await room(c, def.space ?? 'ice', s, c.destination); const p = c.startRendering(); mark('start'); const b = await p; await freshSlice(); await add(b, 0);
   }
   if (!loop) { const n = rate * 0.8 | 0; for (const d of L) for (let x = 0; x < n; x++) d[len - 1 - x] *= x / n; }
   return out;
 }
 
-/** dry run of a recipe: which struck buffers will it ask for? */
-function needs(def) {
-  const out = [], nop = () => {}, r = rng(def.seed ?? 3);
-  def.make({ r, tone: nop, noise: nop, bow: nop, horn: nop, reed: nop, voice: nop, pad: nop,
-    modal: (t, m, d, v, o) => out.push([o.kind, m]), glass: (t, m) => out.push(['drop', m]), string: (t, m, o) => out.push(['pluck', m, o.ring ?? 0.6, o.bright ?? 0.5]) });
-  return out;
+/** Dry run of a recipe: the list of calls it makes, so the graph can be built a piece at a time. */
+function record(def) {
+  const calls = [], k = { r: rng(def.seed ?? 3) };
+  for (const n of ['tone', 'noise', 'bow', 'horn', 'reed', 'voice', 'pad', 'modal', 'glass', 'string']) k[n] = (...a) => { calls.push([n, a]); };
+  def.make(k); return calls;
 }
 
 /** Render one effect. def: {len, ch, space, wet, make(k)} */
 export async function renderEffect(def) {
   await warmShared(SFX_RATE);
-  for (const [kind, m, a, b] of needs(def)) { if (kind === 'pluck') pluckBuffer(SFX_RATE, m, a, b); else modalBuffer(SFX_RATE, kind, m); mark('warm ' + kind); await breathe(); }
+  const calls = record(def);
+  for (const [n, [, m, a, b, o]] of calls) {
+    if (n === 'string') pluckBuffer(SFX_RATE, m, a.ring ?? 0.6, a.bright ?? 0.5); else if (n === 'modal') modalBuffer(SFX_RATE, o.kind, m); else if (n === 'glass') modalBuffer(SFX_RATE, 'drop', m); else continue;
+    mark('warm ' + n); await breathe(4);
+  }
   await freshSlice();
   const c = new OfflineAudioContext(def.ch ?? 1, Math.ceil(def.len * SFX_RATE), SFX_RATE), k = new Kit(c, { space: def.space ?? 'hull', wet: def.wet ?? 0.4, seed: def.seed ?? 3, drive: def.drive });
-  def.make(k); mark('effect ' + (def.name ?? ''));
-  const b = await c.startRendering(); await freshSlice();
+  mark('effect kit'); await freshSlice(); await k.open();
+  for (const [n, a] of calls) { k[n](...a); mark('effect ' + n); await breathe(4); }
+  await freshSlice(); const p = c.startRendering(); mark('effect start'); const b = await p; await freshSlice();
   const n = Math.min(b.length, SFX_RATE * 0.03 | 0);
   for (let ch = 0; ch < b.numberOfChannels; ch++) { const d = b.getChannelData(ch); for (let x = 0; x < n; x++) d[b.length - 1 - x] *= x / n; }
   return b;

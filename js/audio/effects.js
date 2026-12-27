@@ -9,6 +9,7 @@ const fx = {
   'ui.select': { len: 0.16, wet: 0.1, make: k => { k.tone(0, { f: 880, d: 0.1, g: 0.4 }); k.tone(0.035, { f: 1175, d: 0.1, g: 0.3 }); } },
   'ui.order': { len: 0.24, wet: 0.15, make: k => { k.tone(0, { f: 587, d: 0.09, g: 0.42 }); k.tone(0.06, { f: 880, d: 0.15, g: 0.42 }); k.noise(0, { f: 1800, d: 0.02, g: 0.3 }); } }, // 1-5, the hail
   'ui.confirm': { len: 0.4, wet: 0.2, make: k => { k.modal(0, 74, 0.3, 0.8, { kind: 'drop' }); k.modal(0.09, 81, 0.3, 0.8, { kind: 'drop' }); } },
+  'ui.back': { len: 0.26, wet: 0.15, make: k => { k.tone(0, { f: 880, d: 0.09, g: 0.42 }); k.tone(0.06, { f: 587, d: 0.17, g: 0.42 }); k.noise(0, { f: 1300, d: 0.02, g: 0.3 }); } }, // 5-1, the order turned round
   'ui.deny': { len: 0.22, wet: 0, make: k => { k.tone(0, { type: 'triangle', f: 440, f2: 392, d: 0.07, g: 0.5, sat: 2.5 }); k.tone(0.085, { type: 'triangle', f: 392, f2: 330, d: 0.11, g: 0.5, sat: 2.5 }); } },
   'ui.open': { len: 0.22, wet: 0.15, make: k => { k.noise(0, { colour: 'pink', f: 500, f2: 1500, a: 0.06, d: 0.12, g: 0.5 }); k.tone(0.03, { f: 587, f2: 784, a: 0.03, d: 0.12, g: 0.14 }); } },
   'ui.close': { len: 0.2, wet: 0.15, make: k => { k.noise(0, { colour: 'pink', f: 1400, f2: 450, a: 0.02, d: 0.14, g: 0.5 }); k.tone(0, { f: 784, f2: 587, a: 0.01, d: 0.12, g: 0.14 }); } },
@@ -32,8 +33,8 @@ const waneShot = (f, d, body) => (i => ({ len: d + 0.3, wet: 0.2, seed: 9 + i, m
 } }));
 const chordShot = (m, ring, body) => (i => ({ len: ring * 0.6 + 0.2, wet: 0.2, seed: 15 + i, make: k => {
   k.string(0, m, { ring, bright: 0.75, g: 0.85 * body, rate: 1.12 + i * 0.02, rate2: 1, slide: 0.05 });
-  k.string(0.004, m + 7, { ring: ring * 0.6, bright: 0.6, g: 0.3 * body });
-  k.noise(0, { f: 2100, f2: 900, d: 0.035, g: 0.4, q: 1 });
+  k.string(0.004, m + (m < 57 ? 12 : 7), { ring: ring * (m < 57 ? 1.2 : 0.6), bright: 0.5, g: (m < 57 ? 0.8 : 0.3) * body }); // low strings need their octave on a small speaker
+  k.noise(0, { f: 2100, f2: 900, d: 0.02, g: 0.16, q: 1 });
 } }));
 const add = (name, make, n = 3) => { fx[name] = { variants: V(n, make) }; };
 add('shot.ebb.heavy', ebbShot(150, 0.26, 1.2)); add('shot.ebb.ranged', ebbShot(262, 0.15, 1)); add('shot.ebb.fast', ebbShot(370, 0.1, 0.8)); add('shot.ebb.caster', ebbShot(220, 0.3, 0.8)); add('shot.ebb.siege', ebbShot(112, 0.42, 1.5), 2);
@@ -73,10 +74,10 @@ Object.assign(fx, {
   gate: { len: 2.4, ch: 2, space: 'ice', wet: 0.5, make: k => { k.noise(0, { colour: 'pink', f: 260, f2: 700, a: 0.5, d: 0.9, g: 0.7, am: [9, 3] }); k.modal(0.75, 50, 1, 1.3, { kind: 'hull' }); k.modal(0.76, 69, 1, 0.9, { kind: 'hull' }); k.horn(0.8, 62, 0.7, 0.8, {}); } },
   burned: { len: 2.6, ch: 2, wet: 0.35, make: k => { k.noise(0, { colour: 'pink', f: 260, f2: 1500, slide: 0.35, a: 0.22, d: 1.9, g: 0.9, q: 0.6, sat: 1.8 }); k.tone(0, { type: 'sawtooth', f: 73, f2: 147, slide: 0.4, a: 0.2, d: 1.5, g: 0.4, lp: 900, lp2: 250 }); for (let e = 0; e < 26; e++) k.noise(0.25 + k.r() * k.r() * 2, { f: 900 + k.r() * 2200, d: 0.012 + k.r() * 0.03, g: 0.15 + k.r() * 0.3, q: 2.5, pan: k.r() * 1.4 - 0.7 }); k.reed(0.3, 57, 0.8, 1, {}); k.reed(0.3, 62, 0.5, 1, {}); } },
   sacrifice: { len: 2.0, ch: 2, wet: 0.4, make: k => { k.bow(0, 57, 0.5, 1, { att: 0.3, rel: 0.1 }); k.bow(0, 62, 0.5, 1, { att: 0.3, rel: 0.1 }); k.noise(0.5, { f: 1100, f2: 220, d: 0.8, g: 0.8, sat: 2.5 }); k.horn(0.5, 62, 0.35, 1, {}); k.horn(0.5, 69, 0.6, 1, {}); } },
-  sling: { len: 3.4, ch: 2, wet: 0.3, make: k => { // draw, release, whirr down the line, catch at 3 s
+  sling: { len: 3.1, ch: 2, wet: 0.3, make: k => { // draw, release, whirr down the line; the catch is its own event
     k.string(0, 45, { ring: 1.2, bright: 0.8, g: 1, rate: 0.7, rate2: 1.4, slide: 0.35 }); k.string(0.38, 57, { ring: 1.4, bright: 0.9, g: 1.1, rate: 1.5, rate2: 1, slide: 0.12 });
-    k.tone(0.38, { type: 'triangle', f: 294, f2: 587, slide: 2.4, a: 0.15, hold: 2, d: 0.4, g: 0.2, lp: 1500, vib: [19, 40, 0] }); k.noise(0.38, { f: 600, f2: 1700, slide: 2.4, a: 0.1, hold: 2, d: 0.4, g: 0.3, q: 2, am: [24, 40] });
-    k.string(2.95, 62, { ring: 0.8, bright: 0.7, g: 0.9 }); k.modal(2.95, 57, 0.3, 0.8, { kind: 'hull' }); } },
+    k.tone(0.38, { type: 'triangle', f: 294, f2: 587, slide: 2.4, a: 0.15, hold: 2, d: 0.4, g: 0.2, lp: 1500, vib: [19, 40, 0] }); k.noise(0.38, { f: 600, f2: 1700, slide: 2.4, a: 0.1, hold: 2, d: 0.4, g: 0.3, q: 2, am: [24, 40] }); } },
+  slingLand: { len: 0.9, ch: 1, wet: 0.35, make: k => { k.string(0, 62, { ring: 0.8, bright: 0.7, g: 0.9, rate: 1.12, rate2: 1, slide: 0.08 }); k.string(0.01, 69, { ring: 0.7, bright: 0.6, g: 0.5 }); k.modal(0, 57, 0.3, 0.8, { kind: 'hull' }); k.noise(0, { colour: 'pink', f: 900, f2: 350, d: 0.16, g: 0.5 }); } },
   overload: { len: 2.2, ch: 2, wet: 0.35, make: k => { for (let i = 0; i < 9; i++) k.string(i * i * 0.012 , 50 + [0, 7, 12, 14, 19, 24, 26, 31, 36][8 - i], { ring: 1, bright: 0.8, g: 0.5, pan: i % 2 ? 0.5 : -0.5 }); k.tone(0.75, { type: 'sawtooth', f: 147, a: 0.03, hold: 0.7, d: 0.5, g: 0.35, lp: 1500, q: 3, vib: [31, 50, 0] }); } },
   lineCut: { len: 1.3, ch: 2, wet: 0.35, make: k => { k.string(0, 57, { ring: 1, bright: 1, g: 1.2, rate: 1.7, rate2: 0.5, slide: 0.5 }); k.string(0.02, 64, { ring: 0.8, bright: 1, g: 0.7, rate: 1.4, rate2: 0.6, slide: 0.4, pan: 0.4 }); k.noise(0, { f: 1900, f2: 500, d: 0.12, g: 0.8 }); } },
   retreat: { len: 0.7, ch: 1, wet: 0.3, make: k => { k.bow(0, 69, 0.13, 0.9, { att: 0.02, rel: 0.1 }); k.bow(0.16, 62, 0.25, 0.9, { att: 0.02, rel: 0.2 }); } },
@@ -110,8 +111,31 @@ Object.assign(fx, {
     for (let e = 0; e < 22; e++) { const t = 0.7 + k.r() * 3.6; k.noise(t, { f: 350 + k.r() * 900, d: 0.05 + k.r() * 0.12, g: 0.4 * (1 - t / 6), q: 1.5, pan: k.r() * 1.6 - 0.8, send: 0.5 }); }   // debris
     k.horn(0.5, 50, 1.8, 0.8, { send: 0.9 }); k.horn(0.5, 57, 1.8, 0.7, { send: 0.9 });
   } },
+  // --- the last minutes begin: one low bell and hull, the motif's lengths backwards, gathering
+  endgame: { len: 4.6, ch: 2, space: 'ice', wet: 0.5, make: k => { [0, 1.2, 1.8, 2.1, 2.25].forEach((t, i) => { k.modal(t, 81, 1, 0.8 + i * 0.08, { kind: 'bell', pan: i % 2 ? 0.3 : -0.3, send: 0.5 }); k.modal(t, i < 4 ? 74 : 69, 1, 0.55, { kind: 'hull' }); k.modal(t, 57, 1, 0.4, { kind: 'hull' }); }); k.horn(2.25, 62, 1.1, 0.5, { send: 0.6 }); k.horn(2.25, 69, 1.1, 0.5, { send: 0.6 }); } },
   mission: { len: 1.2, ch: 1, space: 'ice', wet: 0.3, make: k => { k.noise(0, { f: 1500, d: 0.05, g: 0.4, q: 2 }); k.modal(0.05, 74, 0.5, 0.6, { kind: 'drop' }); k.modal(0.2, 79, 0.5, 0.6, { kind: 'drop' }); } }, // radio opens
 });
+
+// --- the squads answer. No words, no throats: three peoples who each found another way to say "heard".
+// Ebb knocks through the ice, Wane keys a worn-out radio, Chord plucks its lines, several bodies at once.
+// go / back / here share the motif's proportion, each gap twice the last; back turns it round.
+const GAPS = { go: [0, 0.095, 0.285], back: [0, 0.19, 0.285], here: [0, 0.12] };
+const knock = (k, t, f, g, pan) => { k.tone(t, { f: f * 1.25, f2: f, slide: 0.03, d: 0.085, a: 0.002, g: 0.55 * g, sat: 2, pan, send: 0.5 }); k.tone(t, { type: 'triangle', f: f * 2.76, d: 0.04, a: 0.002, g: 0.3 * g, pan, send: 0.5 }); k.noise(t, { f: 1250, f2: 700, d: 0.03, g: 0.5 * g, q: 1.3, pan, send: 0.4 }); };
+const ackEbb = kind => i => ({ len: 0.95, ch: 2, space: 'ice', wet: 0.45, seed: 40 + i, make: k => GAPS[kind].forEach((t, n, a) => {
+  const last = n === a.length - 1, f = kind === 'back' ? [440, 392, 294][n] : last ? 440 : 294; // D D A going, A G D coming home
+  knock(k, t + (k.r() - 0.5) * 0.012, f, last ? 1 : 0.72, -0.12); if (last) knock(k, t + 0.018 + i * 0.006, f * 0.995, 0.35, 0.3); // a second fist, a little late
+}) });
+const key = (k, t, f, d, g) => { k.tone(t, { type: 'square', f, a: 0.002, hold: d, d: 0.006, g: 0.5 * g, bp: 1500, q: 1.3, sat: 3, vib: [27, 22, 0], send: 0.1 }); k.tone(t, { type: 'sawtooth', f: f / 2, a: 0.002, hold: d, d: 0.006, g: 0.16 * g, bp: 900, q: 1, sat: 3, send: 0.1 }); };
+const ackWane = kind => i => ({ len: 0.62, ch: 1, wet: 0.15, seed: 50 + i, make: k => {
+  const F = { go: [587, 587, 880], back: [880, 784, 587], here: [587, 587] }[kind], G = GAPS[kind], n = F.length; k.noise(0, { f: 2300, a: 0.004, hold: G[n - 1] + 0.12, d: 0.02, g: 0.5, q: 0.9 }); // the carrier stays open while they key
+  F.forEach((f, j) => { const d = (j === n - 1 ? 0.16 : Math.min(0.075, G[j + 1] - G[j] - 0.03)), t = 0.02 + G[j]; if (j === 1 && i === 1 && n > 2) return; key(k, t, f * (1 - i * 0.004), d, 1); if (i === 2 && j === n - 1) k.noise(t + 0.05, { f: 1400, d: 0.02, g: 0.5, q: 1 }); }); // some calls lose a piece
+  k.noise(0.02 + G[n - 1] + 0.17, { colour: 'pink', f: 1700, f2: 900, a: 0.003, d: 0.07, g: 0.6, q: 0.9 }); // squelch tail
+} });
+const ackChord = kind => i => ({ len: 1.1, ch: 2, wet: 0.3, seed: 60 + i, make: k => {
+  const M = { go: [62, 69, 74], back: [74, 69, 62], here: [69, 74] }[kind], G = GAPS[kind];
+  M.forEach((m, n) => [-0.55, 0.05, 0.6].forEach((pan, b) => k.string(G[n] * 0.8 + b * 0.017 + k.r() * 0.01, m, { ring: n === M.length - 1 ? 1 : 0.5, bright: 0.5, g: 0.42, rate: 1 + (b - 1) * 0.0035, pan: pan * (i % 2 ? -1 : 1), send: 0.25 }))); // three bodies, one string each
+} });
+for (const kind of ['go', 'back', 'here']) { add(`ack.ebb.${kind}`, ackEbb(kind)); add(`ack.wane.${kind}`, ackWane(kind)); add(`ack.chord.${kind}`, ackChord(kind)); }
 
 /** flat list: name -> recipe; variants become name~0, name~1 ... */
 export const EFFECTS = {}, VARIANTS = {};
