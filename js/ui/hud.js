@@ -217,7 +217,7 @@ export class Hud {
     this.openCard(pt, foe ? `${t('hud.foe')} ${nm}` : nm, note, btns);
   }
   burnCard(k, slot, pt) {
-    const s = this.s, last = s.view.structures.filter(x => x.kind === 'well' && x.owner === s.me).length <= 1 && k.kind === 'well', cash = ((s.data.FACTION_ABILITIES || {}).wane || [{}])[0].cash || 170, go = c => () => this.inp.send({ type: 'faction', slot, target: k.id, x: k.x, y: k.y, choice: c }, null, 'cast');
+    const s = this.s, last = s.view.structures.filter(x => x.kind === 'well' && x.owner === s.me).length <= 1 && k.kind === 'well', F = ((s.data.FACTION_ABILITIES || {}).wane || [{}])[0], cash = (k.kind === 'relay' ? F.relayCash : F.cash) || 0, go = c => () => this.inp.send({ type: 'faction', slot, target: k.id, x: k.x, y: k.y, choice: c }, null, 'cast');
     if (!this.ready('f0')) return this.openCard(pt, t('ability.burnDown'), t('reason.cooldown'), []);
     this.openCard(pt, t('ability.burnDown'), last ? t('struct.lastWell') : t('struct.burnNote'), [{ text: `+${cash} ${t('hud.water')}`, icon: 'lumen', main: true, hold: last, go: go('cash') }, { text: t('unit.tinder'), icon: 'fast', hold: last, go: go('troops') }]);
   }

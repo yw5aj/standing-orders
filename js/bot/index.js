@@ -17,8 +17,8 @@ const strOf = (s) => (UNITS[s.unit].power * LEVEL.power[s.level - 1] / 100) * (0
 
 // every: ticks between thoughts. delay: ticks from thought to touch. sloppy: chance to miss a good moment.
 export const LEVELS = {
-  1: { every: 60, delay: 30, apm: 6, burst: 2, slots: 3, sloppy: 0.75, raid: 0, bold: 1.5, strike: 0, upAt: 99999, expand: 0.5, counter: 0, tricks: false, from: 5400 },
-  2: { every: 30, delay: 18, apm: 14, burst: 4, sloppy: 0.4, raid: 0.6, bold: 1.15, strike: 0.7, upAt: 3000, expand: 0.85, counter: 0.5, tricks: true, from: 3000 },
+  1: { every: 80, delay: 40, apm: 5, burst: 2, slots: 3, slots2: 3, idle: 0.5, sloppy: 0.85, raid: 0, bold: 1.7, strike: 0, upAt: 99999, expand: 0.4, counter: 0, tricks: false, from: 6600, late: -1200 },
+  2: { every: 44, delay: 26, apm: 9, burst: 3, slots: 3, slots2: 4, idle: 0.15, sloppy: 0.6, raid: 0.2, bold: 1.35, strike: 0.2, upAt: 6000, expand: 0.7, counter: 0.25, tricks: false, from: 4800, late: -200 },
   3: { every: 8, delay: 6, apm: 40, burst: 8, sloppy: 0, raid: 1, bold: 1, strike: 1, upAt: 0, expand: 1, counter: 1, tricks: true, from: 0 },
 };
 
@@ -258,7 +258,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
     if (lane !== me.priority && t - lastSaw > 100) want(lane === 'expand' && t < 1200 ? 99 : 64, { type: 'priority', lane }, () => { lastSaw = t; });
     if (forkOpen && P.tech >= TECH.cost[fork] && !q('tech')) { const c = TECH.forks[faction][fork], id = c.includes(st.tech[fork]) ? st.tech[fork] : c[Math.floor(rnd() * 2)]; want(68, { type: 'tech', fork, choice: id }); }
     if (!q('army')) {
-      if (slots < (t > 7200 ? ECON.maxSquads - 1 : L.slots || 9) && slots < ECON.maxSquads || (!L.slots && slots < ECON.maxSquads)) { const u = pickUnit(); if (u && P.army >= UNITS[u].power && me.power + UNITS[u].power <= me.cap) want(danger ? 90 : 79, { type: 'buy', unit: u }, () => { opened++; }); }
+      if (slots < (t > 7200 ? L.slots2 : L.slots || 9) && slots < ECON.maxSquads || (!L.slots && slots < ECON.maxSquads)) { const u = pickUnit(); if (u && P.army >= UNITS[u].power && me.power + UNITS[u].power <= me.cap) want(danger ? 90 : 79, { type: 'buy', unit: u }, () => { opened++; }); }
       const full = slots >= ECON.maxSquads || (me.power + 120 > me.cap && P.army > 140);
       if (full && t >= L.upAt && !no.has('upgrade')) {
         const s = live.filter((x) => x.linked && x.level < 3 && !x.aboard && x.n >= x.max * 0.6 && P.army >= ECON.upgrade[x.level - 1] + 25 && me.power + UNITS[x.unit].power / 2 <= me.cap).sort((a, b) => (Math.abs(answer(a.unit) - answer(b.unit)) > 0.5 ? answer(b.unit) - answer(a.unit) : 0) || a.level - b.level || (st.mix[b.unit] || 0) - (st.mix[a.unit] || 0) || a.id - b.id)[0];
@@ -398,7 +398,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
   }
   const centreOf = (l) => { let x = 0, y = 0; for (const s of l) { x += s.x; y += s.y; } return { x: x / l.length, y: y / l.length }; };
   function march() {
-    const lateBy = level === 1 ? -1200 : 900;
+    const lateBy = L.late === undefined ? 900 : L.late;
     const team = live.filter((s) => free(s) && (job(s).role !== 'claim') && !(job(s).till > t) && !(raid && raid.s === s.id)); for (const s of team) job(s).role = 'army';
     if (!team.length) return;
     if (st.rush) { for (const s of team) if (s.state !== 'fight' || t - job(s).at > 600) go(72, s, foeHome, { id: 'rush', again: 900 }); return; }
@@ -483,7 +483,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
     tokens = Math.min(L.burst, tokens + rate);
     const out = []; while (pipe.length && pipe[0].at <= t) out.push(pipe.shift().cmd);
     if (t - last < L.every) return out;
-    last = t; wish = [];
+    last = t; wish = []; if (L.idle && rnd() < L.idle) return out; // looking elsewhere
     mine = v.squads.filter((s) => s.owner === p); live = mine.filter((s) => s.hp > 0 && !s.aboard); enemies = v.squads.filter((s) => s.owner !== p && s.visible);
     own = v.structures.filter((s) => s.owner === p && s.kind !== 'gate' && s.kind !== 'centre'); wells = v.structures.filter((s) => s.kind === 'well'); theirs = wells.filter((w) => w.owner === 1 - p);
     home = own.find((s) => s.kind === 'core') || me.core; foeHome = v.structures.find((s) => s.kind === 'core' && s.owner === 1 - p) || { x: home.x < 48 * C ? 88 * C : 8 * C, y: 27 * C };
