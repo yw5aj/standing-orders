@@ -14,6 +14,7 @@ export function newcomer(f, seed) {
     const danger = foes.filter((s) => d2(s, home) < (13 * C) ** 2)[0], at = danger || (v.tick > 3000 ? foe : foes[0]) || null; if (!at) return [];
     const x = Math.round(at.x), y = Math.round(at.y);
     if (f === 'slow') { let cx = 0, cy = 0; for (const s of mine) { cx += s.x; cy += s.y; } cx /= mine.length; cy /= mine.length; if (me.will) return []; return [{ type: 'will', x: Math.round(cx), y: Math.round(cy), r: 14 * C, act: r() < 0.25 && foes.length ? 'strike' : 'go', tx: x, ty: y }]; }
+    if (f === 'man' && idle.length > 3 && r() < 0.5) return [{ type: 'move', squads: idle.map((q) => q.id), x, y }]; // the button All is on the screen
     const s = idle[Math.floor(r() * idle.length)];
     if (f === 'fall') { const a = SIM.aim && SIM.aim(v, { squad: s.id, x: x + Math.round((r() - 0.5) * 6 * C), y: y + Math.round((r() - 0.5) * 6 * C), speed: Math.round(((THROW && THROW.min) || 51) * 1.4) }); return a ? [{ type: 'launch', squad: s.id, vx: a.vx, vy: a.vy, ticks: a.ticks }] : []; }
     return [{ type: 'move', squad: s.id, x, y }];

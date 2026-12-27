@@ -10,7 +10,7 @@ const will = (tags, x, y, r, tx, ty) => [{ ai: tags.map((tag) => ({ tag, mode: n
 // they were there; the light of it is still on the glass
 triggers.push({ id: 'image', if: { at: 1 }, do: { reveal: { p: 0, ...P(...IMG), r: U(7), ticks: sec(4.2) } } });
 triggers.push({ id: 'moved', if: { at: sec(4.4) }, do: { order: G1.map((tag, i) => ({ tag, type: 'move', ...P(REAL[0] + (i % 2) * 2.4, REAL[1] + (i >> 1) * 2.4), then: 'ignore' })) } });
-talk('start', { at: sec(1) }, [[0, flag('hud_numbers'), say('ding', 'numbers')], [2, 'ding', 'go', { ...P(...IMG), look: true }], [0.3, '', 'tScout', { vars: { point: 'squad:marit', to: spot(...IMG) }, ...P(...IMG) }]]);
+talk('start', { at: sec(1) }, [[0, flag('hud_numbers'), say('ding', 'numbers')], [0.4, 'ding', 'numbers2'], [1.6, 'ding', 'go', { ...P(...IMG), look: true }], [0.3, '', 'tScout', { vars: { point: 'squad:marit', to: spot(...IMG) }, ...P(...IMG) }]]);
 const NONE = dead('marit', 'first', 'second', 'third'); // nobody left to send: then they come for the flagship all the same
 nag('nagScout', all(done('start.'), not({ fired: 'empty~' }), not(NONE)), 13, '', 'tScout', { vars: { point: 'squad:marit', to: spot(...IMG) }, ...P(...IMG) });
 talk('empty', any(near('marit', ...IMG, 5), near('first', ...IMG, 5), near('second', ...IMG, 5), near('third', ...IMG, 5)), [[0.3, 'marit', 'empty'], [0.5, 'marit', 'inside'], [1, { reveal: { p: 0, ...P(...REAL), r: U(9), ticks: sec(400) } }, { goal: 'find' }, say('feng', 'asleep', { ...P(...REAL), look: true })]]);

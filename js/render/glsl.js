@@ -13,6 +13,9 @@ uniform float uPx;       // size of one pixel at distance 1
 float h11(float p){ p = fract(p*0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx)*0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y)*q.z); }
 float lampAt(vec3 p){ vec3 d = uLamp.xyz - p; return uLamp.w/(1.0 + dot(d,d)/(uLampR*uLampR)); }
+uniform vec4 uF[3]; uniform vec3 uFC[3];   // flashes: place, 1/range^2; colour times power
+/** Light of whatever has just been destroyed near by. */
+vec3 flashOn(vec3 p, vec3 n){ vec3 s = vec3(0.0); for(int i = 0; i < 3; i++){ if(uFC[i].x + uFC[i].y <= 0.0) continue; vec3 d = uF[i].xyz - p; float r2 = dot(d,d); s += uFC[i]*max(0.18 + 0.82*dot(n, d)/sqrt(r2 + 0.01), 0.0)/(1.0 + 5.0*r2*uF[i].w); } return s; }
 vec3 starAt(vec3 p){ vec3 d = uStar.xyz - p; return vec3(0.55,0.72,1.25)*uStar.w/(1.0 + dot(d,d)*0.35); }
 vec3 ember(float h){ h = clamp(h, 0.0, 1.6); return vec3(1.0, 0.0, 0.0)*0.0 + vec3(pow(h, 1.6)*1.9, pow(h, 3.4)*0.62, pow(h, 6.5)*0.20); }
 /** What the lamp does to rock: nothing but a little grey. Its colour is kept for edges that graze it. */
