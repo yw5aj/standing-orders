@@ -1,5 +1,5 @@
 // The Falling: a squad is thrown, falls through the pull of the dead stars, and lands where nobody can change it any more.
-import { THROW, UNITS, S, D } from './data.js';
+import { MIND, THROW, UNITS, S, D } from './data.js';
 import { near, hostile, emit, hurt, drifter, carry, radiusAt, idiv, face32 } from './core.js';
 // one tick of flight. f = {X, Y, vx, vy} in sixteenths of a unit; stars = [{x, y, mass}]
 export function flyStep(f, stars) {
@@ -23,13 +23,15 @@ export function updateThrows(g) {
     if (t >= f.t1) land(g, s, t - f.t0);
   }
 }
+// the threads of the Slow carry a blow on to the others: whoever is tied to two of its own takes less of a landing
+const shared = (g, q) => { if (UNITS[q.unit].faction !== 'slow') return false; let n = 0; for (const o of g.squads) if (o !== q && o.p === q.p && !o.dead && near(o, q, o.unit === 'root' || q.unit === 'root' ? MIND.root : MIND.link)) n++; return n > 1; };
 function land(g, s, ticks) {
   const U = UNITS[s.unit], t = g.tick; s.fly = null; s.home = { x: s.x, y: s.y }; s.trig = 0; s.landAt = t; s.cd = t + 8;
   let k = 0; for (const q of g.lands) if (q.p === s.p && near(q, s, THROW.r)) k++;
   g.lands.push({ t, p: s.p, x: s.x, y: s.y }); k = Math.min(2, k);
   let dmg = idiv(U.blast * s.n * Math.min(THROW.full, ticks), U.n * THROW.full); dmg = idiv(dmg * THROW.more[k], 100); let sum = 0;
   g.zones.push({ id: ++g.seq * 4 + 3, kind: 'burst', x: s.x, y: s.y, r: THROW.r, t0: t, t1: t + 16, owner: s.p });
-  for (const q of g.squads) if (!q.dead && !q.fly && hostile(g, s.p, q.p) && near(q, s, THROW.r)) sum += hurt(g, q, dmg, s.p, s.unit);
+  for (const q of g.squads) if (!q.dead && !q.fly && hostile(g, s.p, q.p) && near(q, s, THROW.r)) sum += hurt(g, q, shared(g, q) ? idiv(dmg * MIND.share, 100) : dmg, s.p, s.unit);
   if (sum && !g.firstShot) g.firstShot = t;
   let food = 0; for (const w of pullers(g.stars)) if (near(w, s, THROW.feedR)) food = Math.max(food, w.kind === 'neutron' ? 2 : 1); const c = g.cores[s.p]; if (c && !c.out && near(c, s, D(8))) food = Math.max(food, 1);
   if (food && !s.dead) { const M = U.hp * U.n, add = Math.min(M - s.hp, idiv(M * THROW.feed * food * Math.min(THROW.full, ticks), 100 * THROW.full)); if (add > 0) { s.hp += add; s.n = Math.min(U.n, idiv(s.hp + U.hp - 1, U.hp)); emit(g, 'fed', { squad: s.id, owner: s.p, hp: add, x: s.x, y: s.y }); } }

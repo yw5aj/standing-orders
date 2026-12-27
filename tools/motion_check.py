@@ -4,6 +4,7 @@
 # FAIL: stop-go (stands, then jumps), tremble (steps back and forth), leap (one step far beyond its neighbours), snap (turns more than 9 degrees in one frame).
 # Exit code 1 on any FAIL. -v prints the raw steps of the worst track of each scene. The gate is described in tools/art_check.md.
 import sys, os, json; sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.environ.setdefault('NOWAIT', '1') # it draws no pixels: no need to wait for other browsers
 from ui_harness import *
 A = [a for a in sys.argv[1:] if a[0] != '-']; want = A[0].split(',') if A else ['man', 'slow', 'fall', 'star', 'camera']; verbose = '-v' in sys.argv; SO = 'window.__so.app'; N = 120
 STORE = {'an.settings': {'lang': 'zh', 'quality': 'low', 'music': 0, 'sfx': 0, 'hints': False}, 'an.progress': {'done': {}, 'known': {}, 'flags': {}, 'lesson': 9, 'matches': 9, 'setup': {'me': 'man', 'foes': ['slow'], 'level': 1}}}
