@@ -10,7 +10,7 @@ export class Hints {
     if (!mine.length || hud.drawerOpen || hud.card || T < 40) return null; // the first radio line speaks first
     // the first three, in this order: give an order, watch the light carry it, go there yourself
     if (ok('drag')) return 'drag'; const lit = v.me.flag && v.me.flag.on !== false; if (lit && ok('ring') && (v.orders || []).some(o => o.t1 - T > 16)) return 'ring';
-    if (lit && ok('flag') && !ok('ring') && hud.e.flag && !hud.off.has('flag') && !v.me.flag.squad && mine.some(q => q.linked && s.eta(q.id) > 30)) return 'flag';
+    if (lit && ok('flag') && !ok('ring') && hud.e.flag && !hud.off.has('flag') && !v.me.flag.movingUntil && mine.some(q => q.linked && s.eta(q.id) > 30)) return 'flag';
     const losing = mine.find(q => q.state === 'fight' && q.hp < q.hpMax * 0.45); if (ok('retreat') && losing) return 'retreat';
     if (ok('ability') && sel && foe.length && hud.ready('unit') && Math.min(...foe.map(f => Math.hypot(f.x - sel.x, f.y - sel.y))) < 8 * 256) return 'ability';
     if (simple) return ok('look') && T > 500 ? 'look' : null;

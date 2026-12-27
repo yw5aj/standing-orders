@@ -74,6 +74,8 @@ export function scriptBot({ seed = 1, map = 'narrows', every = 15, style = 'mixe
       const lead = mine.filter((q) => q.linked && !q.aboard && !inNet(q.x, q.y) && !foes.some((f) => near(f, q, 6))).sort((a, b) => q2(b, home) - q2(a, home))[0]; if (lead && (t % 2 || !at)) at = lead;
       if (at && have.length < ECON.relayMax) { lastRelay = t; say({ type: 'buildRelay', x: at.x, y: at.y }); }
     } else if (style === 'careless' && me.purse.expand > 110 && t - lastRelay > 600) { const far = mine.filter((q) => q.linked)[0]; if (far) { lastRelay = t; say({ type: 'buildRelay', x: far.x, y: far.y }); } }
+    // somebody out of earshot and not fighting: a beacon where he stands, if it would join the net
+    if (style !== 'careless' && me.purse.expand >= ECON.relay && t - lastRelay > 200) { const q = mine.find((x) => !x.linked && !x.courier && x.lostTicks > 100 && x.state !== 'fight' && v.links.some((l) => !l.flag && near(l, x, l.r / C + 6))); if (q) { lastRelay = t; say({ type: 'buildRelay', squad: q.id }); } }
     // the flag goes with the main body when it sets out and comes home before that squad is spent
     const F = me.flag; if (F && F.on && !F.movingUntil && !F.silentUntil && style !== 'careless') {
       const ship = mine.find((q) => q.id === F.squad), fit = (q) => q.linked && !q.aboard && !busy(q) && q.unit !== 'furnace' && q.hp * 100 > q.hpMax * 60;

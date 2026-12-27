@@ -104,17 +104,17 @@ export const TIDE = {
 export const ECON = {
   split: [70, 15],                   // chosen lane / each other lane
   laneCap: 240,                      // a lane that holds this much passes the rest on to the chosen lane
-  start: { ebb: 260, wane: 475, chord: 220 },
+  start: { ebb: 340, wane: 475, chord: 220 },
   startSplit: { army: 50, expand: 35, tech: 15 },
   waneReserve: 560, waneReserveTime: S(240),
-  core: { ebb: 260, wane: 100, chord: 200 },      // 1/100 per second
+  core: { ebb: 290, wane: 100, chord: 200 },      // 1/100 per second
   well: {                            // 1/100 per second, low ground at flood / ebb, high ground
     ebb:   { lowFlood: 300, lowEbb: 110, high: 150 },
     wane:  { lowFlood: 150, lowEbb: 150, high: 150 },
     chord: { lowFlood: 125, lowEbb: 125, high: 125 },
   },
   mainBonus: 60,
-  cap0: { ebb: 300, wane: 500, chord: 300 }, capPerMin: 150, capMax: 1200,
+  cap0: { ebb: 340, wane: 500, chord: 300 }, capPerMin: 150, capMax: 1200,
   maxSquads: 5, startSquads: 2, startRelays: 2, train: S(10),
   overCap: 200,                      // burnt-out troops may exceed the cap by this
   claim: 60, claimTime: S(8), claimReach: D(6), claimSafe: D(5),

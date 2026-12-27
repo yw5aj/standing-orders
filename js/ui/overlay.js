@@ -20,7 +20,7 @@ export class Overlay {
     const old = new Map(s.prev.squads.map(q => [q.id, q]));
     const list = v.squads.filter(q => q.state !== 'cargo' && !q.inTransport && !s.aboard(q)).map(q => { const o = old.get(q.id) || q; const lost = !q.linked && q.owner === s.me && q.lastSeen; const X = lost ? q.lastSeen.x : o.x + (q.x - o.x) * alpha, Y = lost ? q.lastSeen.y : o.y + (q.y - o.y) * alpha; const p = w(X, Y); const at = nat.badges && r.badgeAt && p.x > -20 && p.x < this.W + 20 && p.y > -20 && p.y < this.H + 40 && r.badgeAt(q.id); return at ? { q, x: at.x, y: at.y } : { q, x: p.x, y: p.y - 34 }; });
     // Keep badges from sitting on top of each other: push the lower one aside.
-    list.sort((a, b) => a.y - b.y);
+    list.sort((a, b) => a.y - b.y); this.now = list;
     if (!nat.badges) for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) { const a = list[j], b = list[i]; if (Math.abs(a.x - b.x) < 30 && Math.abs(a.y - b.y) < 34) b.x = a.x + (b.x >= a.x ? 31 : -31); }
     if (!nat.badges) for (const b of list) this.badge(b, sel, now); else for (const b of list) if (b.q.morale === 'rout') this.label(t('hud.rout'), b.x, b.y - 32, { size: 12, bar: COL.bad });
     this.badges = list; if (!quiet) { this.names(list); this.flights(list, v, now); this.marks(v); if (goal && !aim) this.goal(goal, now); }
@@ -93,7 +93,8 @@ export class Overlay {
     g.fillStyle = 'rgba(8,7,10,.85)'; g.fillRect(-16, by, 32, 5); g.fillStyle = q.morale === 'rout' ? COL.bad : h < 0.35 ? COL.bad : mine ? '#fff' : col; g.fillRect(-15, by + 1, 30 * h, 3);
     if (q.level > 1) for (let i = 0; i < q.level; i++) { g.fillStyle = '#fff'; g.fillRect(-R + i * 5, -R - 5 - (mine ? 0 : 3), 3, 3); }
     g.restore();
-    if (mine && !live && q.lostTicks > 0) this.label(t('hud.lost', { s: Math.round(q.lostTicks / 20) }), x, y - R - 12, { size: 12, bar: COL.dim });
+    const alone = !this.now.some(o => o.q !== q && o.q.owner === q.owner && !o.q.linked && o.q.id < q.id && Math.abs(o.x - x) < 84 && Math.abs(o.y - y) < 24);
+    if (mine && !live && q.lostTicks > 0 && alone) this.label(t('hud.lost', { s: Math.round(q.lostTicks / 20) }), x, y - R - 12, { size: 12, bar: COL.dim });
     else if (q.morale === 'rout') this.label(t('hud.rout'), x, y - R - 12, { size: 12, bar: COL.bad });
     else if (mine && q.cargo) { g.fillStyle = '#fff'; g.beginPath(); g.arc(x + R, y - R, 4, 0, 7); g.fill(); }
   }

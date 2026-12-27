@@ -42,6 +42,8 @@ export default { story: {
     gClear: '清开闸口', gHinge: '第六队进门轴', gKeep: '守住门轴',
     tBack: '闸在往下落。把第六队拖回门轴。',
     timer: '撑住',
+    newShip1: '换了条船。接着来。',
+    newShip2: '又换一条。没有第四条了。',
     won: '第六队：坚守。', lost: '闸落了。天又黑了。',
     close1: '火墙落下来。第六队的信号断了。',
     close2: '麦埠亮了。头一天，全城都在晒被子。',

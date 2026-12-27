@@ -263,7 +263,8 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
     if (!q('army')) {
       if (slots < (t > 7200 ? L.slots2 : L.slots || 9) && slots < ECON.maxSquads || (!L.slots && slots < ECON.maxSquads)) { const u = pickUnit(); if (u && (me.troops === undefined ? P.army : me.troops) >= UNITS[u].power && me.power + UNITS[u].power <= me.cap) want(danger ? 90 : 79, { type: 'buy', unit: u }, () => { opened++; }); }
       const full = slots >= ECON.maxSquads || (me.power + 120 > me.cap && P.army > 140);
-      if (full && t >= L.upAt && !no.has('upgrade')) {
+      const thin = slots < 3 && t < 2400 && !live.some((x) => cls(x.unit) === 'ranged' || cls(x.unit) === 'heavy'); // a transport and a caster are no army: save for a line first
+      if (full && !thin && t >= L.upAt && !no.has('upgrade')) {
         const s = live.filter((x) => x.linked && x.level < 3 && !x.aboard && x.n >= x.max * 0.6 && P.army >= ECON.upgrade[x.level - 1] + 25 && me.power + UNITS[x.unit].power / 2 <= me.cap).sort((a, b) => (Math.abs(answer(a.unit) - answer(b.unit)) > 0.5 ? answer(b.unit) - answer(a.unit) : 0) || a.level - b.level || (st.mix[b.unit] || 0) - (st.mix[a.unit] || 0) || a.id - b.id)[0];
         if (s) want(65, { type: 'upgrade', squad: s.id });
       }
@@ -384,7 +385,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
       else if (w.miners === 0 || t - raid.t1 > 260 || (S1.linked && foeStr(S1, 8, S1.unit, 40) > strOf(S1))) { if (S1.linked) back(84, S1, 'done'); else go(84, S1, front, { mode: 'move' }); raid = null; }
       return;
     }
-    if (!can('raids') || !L.raid || !st.raid || t < (pairOk ? 300 : 1100) || rnd() > 0.06 * st.raid * L.raid || foeStr(home, 14) > 60) return;
+    if (!can('raids') || !L.raid || !st.raid || t < 1100 || rnd() > 0.06 * st.raid * L.raid || foeStr(home, 14) > 60) return;
     const prey = theirs.filter((w) => w.miners > 0 && !w.timers.stop && t - (raided.get(w.id) || -9999) > 1300 && !(st.leash && dist(w, home) > 26)).map((w) => ({ w, v: 20 + (w.main >= 0 ? 8 : 0) - foeStr(w, 9, null, 400) * 0.25 - dist(w, front) * 0.35 - (near(w, foeHome, 9) ? 12 : 0) })).sort((a, b) => b.v - a.v)[0];
     if (!prey || prey.v < (pairOk ? -22 : 0)) return;
     if (pairOk) {

@@ -147,7 +147,8 @@ class App {
   /** Another people takes orders now: new colours, new abilities, same hand. */
   changeSides() { const f = this.session.faction; this.colors[this.session.me] = FCOL[f]; this.stage.style.setProperty('--mine', FCOL[f]); this.input.abort(); this.input.sel = null; this.hud.order = [null, null, null, null, null]; this.hud.build(); }
   missionEvent(e) { const text = e.key || e.line || e.radio; if (text) { this.radioQ ||= []; this.radioQ.push({ kind: e.kind, look: e.look && e.x !== undefined ? { x: e.x, y: e.y } : null, who: e.who ? this.who(e.who) : '', text: t(text, e.vars), ms: e.ms, point: e.vars && e.vars.point ? { kind: e.vars.point, x: e.vars.x ?? e.x, y: e.vars.y ?? e.y } : null }); } }
-  radio(now) { if (this.radioUntil && now < this.radioUntil) return; const q = this.radioQ && this.radioQ.shift(); if (q) { this.hud.radio(q.who, q.text, q.kind); this.point = q.point; this.pointUntil = now + 9000; if (q.look) this.glance(q.look); if (this.press && this.press.id !== null && !this.press.given && !this.askLine) this.askLine = q; this.radioUntil = now + (q.ms ? Math.max(2600, q.ms) : Math.max(3800, q.text.length * (settings.lang === 'zh' ? 240 : 80))); } else if (this.radioUntil) { this.radioUntil = 0; this.hud.radio(null, null); } }
+  radio(now) { if (this.radioUntil && (now < this.radioUntil || (this.askShown && this.press && this.press.id !== null && !this.press.given))) return; this.askShown = false; // her question stays as long as the finger does
+    const q = this.radioQ && this.radioQ.shift(); if (q) { this.hud.radio(q.who, q.text, q.kind); this.point = q.point; this.pointUntil = now + 9000; if (q.look) this.glance(q.look); if (this.press && this.press.id !== null && !this.press.given && (!this.askLine || this.askLine === q)) { this.askLine = q; this.askShown = true; } this.radioUntil = now + (q.ms ? Math.max(2600, q.ms) : Math.max(3800, q.text.length * (settings.lang === 'zh' ? 240 : 80))); } else if (this.radioUntil) { this.radioUntil = 0; this.hud.radio(null, null); } }
   /** During the long press, its question and its answer there is only the ring, the words and the scene. */
   scene(on) { this.quietScene = on; this.sceneAt = performance.now(); if (this.hud) { this.hud.root.classList.toggle('scene', on); if (on) { this.hud.e.toast.hidden = true; this.hud.tip(null, 0); this.hud.hint(null); this.hud.showUndo(null); this.alerts.clear(); } } }
   /** The answer to a press must not wait behind small talk. */
@@ -172,7 +173,7 @@ class App {
       if (this.follow) { const f = this.follow, u = Math.min(1, (performance.now() - f.t) / 220), k = 1 - (1 - u) ** 3; this.r.camera.jumpTo(f.fx + (f.x - f.fx) * k, f.fy + (f.y - f.fy) * k, true); if (u >= 1) this.follow = null; }
       const a = this.input.aim && this.input.aim.pt ? this.input.aim : null;
       this.r.frame({ view: s.view, prevView: s.prev, alpha, dt: s.paused ? 0 : dt * (s.slow ? 0.3 : 1), preview: this.preview(a), camera: this.r.camera, colors: this.colors, selected: this.input.sel, me: s.me, quiet: this.quietScene });
-      this.overlay.frame({ session: s, r: this.r, aim: a, sel: this.input.sel, alpha, now, quiet: this.quietScene, goal: this.quietScene ? null : this.goalMark(now), hand: s.paused || this.press.live || this.quietScene ? null : this.point && now < this.pointUntil && !this.input.main ? this.hints.point(this.point) : settings.hints ? this.hints.hand() : null });
+      this.overlay.frame({ session: s, r: this.r, aim: a, sel: this.input.sel, alpha, now, quiet: this.quietScene, goal: this.quietScene || this.press.live ? null : this.goalMark(now), hand: s.paused || this.press.live || this.quietScene ? null : this.point && now < this.pointUntil && !this.input.main ? this.hints.point(this.point) : settings.hints ? this.hints.hand() : null });
       this.hud.update(now); this.hud.beacon(now); this.press.frame(now); if (this.quietScene && !this.press.live && !this.press.final && !s.over() && (now - this.sceneAt > 6000 || now - this.sceneAt > 1500 && !this.radioUntil)) this.scene(false); this.alerts.frame(now); this.radio(now); this.hints.frame(now, settings.hints && !s.paused && !s.over() && !this.press.live && !this.radioUntil && !(s.cfg.mission && s.cfg.mission.teach));
       if (s.over() && s.view.result.reason === 'home') this.cinema('m9_end'); if (s.over() && !this.cine) { this.doneAt ||= now; if (now - this.doneAt > (this.press.final ? 6000 : 1800)) this.finish(); }
       this.errs = 0;
@@ -180,8 +181,10 @@ class App {
   }
   /** Two moments the 3D view plays as a film. No HUD, no words; a tap after two seconds ends the first. */
   cinema(name) { if (!this.r.cinema || (this.seen ||= new Set()).has(name)) return; this.seen.add(name); this.cine = { name, t0: 0, done: false, hold: name === 'm9_end' }; this.input.abort(); this.look = null; this.hud.root.classList.add('cine'); this.scene(true); this.overlay.clear(); $('hand').hidden = true; }
+  /** A tap ends the film, but not in its first two seconds. */
+  skipFilm() { const c = this.cine; if (c && c.t0 && performance.now() - c.t0 > 2000) c.skip = true; }
   film(now) {
-    const c = this.cine; c.t0 ||= now; let on = false; try { on = this.r.cinema(c.name, (now - c.t0) / 1000); } catch (e) { console.warn('[so] cinema', e); } if (on && !(c.skip && now - c.t0 > 2000)) return true;
+    const c = this.cine; c.t0 ||= now; let on = false; try { on = this.r.cinema(c.name, (now - c.t0) / 1000); } catch (e) { console.warn('[so] cinema', e); } this.radio(now); if (on && !c.skip) return true;
     if (c.hold) { c.done = true; return true; } this.cine = null; this.hud.root.classList.remove('cine'); this.scene(false); return false;
   }
   goalMark(now) { const g = this.session.cfg.mission && this.goalNow(); return g ? { ...this.session.goalPos(g), pulse: now - this.goalPulse < 4000 } : null; }

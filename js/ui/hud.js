@@ -89,7 +89,7 @@ export class Hud {
     const money = Math.floor(m.money); txt(e.money, money); const inc = m.income ?? 0; txt(e.inc, t('hud.perSec', { n: Math.round(inc * 10) / 10 })); txt(e.pow, Math.round(m.power)); txt(e.cap, '/' + Math.round(m.cap)); cls(e.pow, 'full', m.power >= m.cap - 5);
     txt(e.clock, mmss(v.tick / 20)); txt(e.phase, t('hud.' + v.tide.phase)); cls(e.time, 'flood', v.tide.phase === 'flood'); cls(e.time, 'calm', v.tide.ticksLeft > 6000 || !!s.cfg.mission && v.tide.live === false); if (this.plainHud && e.time._h !== e.time._ccalm) { e.time._h = e.time._ccalm; e.time.hidden = !!e.time._ccalm; }
     this.training = (m.training || []).slice(); this.order.forEach((id, i) => this.row(this.rows[i], id === null ? null : s.squad(id), i));
-    { const n = this.order.filter(x => x !== null).length; cls(e.all.parentNode, 'gone', n < 2); cls(e.all, 'sel', this.inp.whole); cls(e.all, 'armed', this.inp.whole && this.inp.armed); cls(this.root, 'five', n > 4); }
+    { const n = this.order.filter(x => x !== null).length; cls(e.all.parentNode, 'gone', n < 2); cls(e.all, 'sel', this.inp.whole); cls(e.all, 'armed', this.inp.whole && this.inp.armed); cls(this.root, 'five', n > 4 || this.gate.buy); }
     this.ab(e.strike, 'strike'); this.ab(e.scout, 'scout'); this.ab(e.f0, 'f0'); this.ab(e.f1, 'f1');
     const q = this.inp.sel !== null ? s.squad(this.inp.sel) : null; cls(e.acts, 'nosel', !q); this.ab(e.unit, 'unit');
     const an = q ? s.unit(q.unit).ability : null; txt(e.unit.querySelector('.lb'), an ? t('ability.' + an) : t('hud.empty')); cls(e.unit, 'ghost', !an);
@@ -165,7 +165,7 @@ export class Hud {
   beacon(now) {
     const e = this.e, s = this.s; if (now > (this.offerAt || 0)) { this.offerAt = now + 500; this.offer = this.app.quietScene || (s.cfg.mission && s.cfg.mission.peace) ? null : beaconOffer(s); const n = (s.data.ECON || {}).relay || 50, tx = this.noBuy ? t('hud.beaconFree') : t('hud.beacon', { n }); for (const b of [e.beaconA, e.beaconW]) txt(b.lastChild, tx); }
     const o = this.offer, al = this.app.alerts.cur, onAlert = !!(o && al && al.key === 'linkLost'); if (e.beaconA.hidden === onAlert) e.beaconA.hidden = !onAlert; const b = o && this.app.overlay.badges.find(x => x.q.id === o.squad); let show = !!b && !onAlert && !this.inp.aim && !this.drawerOpen && !this.card;
-    if (show) { const { w, h: H } = this.app.size(), W = 112, L = this.app.lefty ? 178 : 158, Rr = this.app.lefty ? 158 : 190, x = b.x + 26, y = b.y - 22; if (b.x < 0 || b.x > w || b.y < 0 || b.y > H) show = false; else { const X = Math.max(L, Math.min(w - Rr - W, x)), Y = Math.max(104, Math.min(H - 118, y)); e.beaconW.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px)`; } }
+    if (show) { const { w, h: H } = this.app.size(), W = 112, L = this.app.lefty ? 178 : 158, Rr = this.app.lefty ? 158 : 190, x = b.x - W / 2, y = b.y + 52; if (b.x < 0 || b.x > w || b.y < 0 || b.y > H) show = false; else { const X = Math.max(L, Math.min(w - Rr - W, x)), Y = Math.max(104, Math.min(H - 118, y)); e.beaconW.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px)`; } }
     if (!!o && !b && !onAlert) show = false; if (e.beaconW.hidden === show) e.beaconW.hidden = !show;
   }
   toast(s) { const e = this.e.toast; e.textContent = s; e.hidden = false; this.toastUntil = performance.now() + 1900; }

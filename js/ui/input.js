@@ -19,7 +19,7 @@ export class Input {
 
   // ---------------------------------------------------------------- pointers
   down(e) {
-    if (this.app.cine) { this.app.cine.skip = true; return; } const g = e.target.closest('[data-g]'); if (!g || !this.live) return;
+    if (this.app.cine) return this.app.skipFilm(); const g = e.target.closest('[data-g]'); if (!g || !this.live) return;
     const p = this.app.toStage(e), kind = g.dataset.g; this.app.hud.rects = null; if (kind === 'map' || kind === 'mini') this.app.unglance(); // rows come and go: measure afresh at every touch
     if (e.pointerType === 'mouse' && e.button === 2) { if (this.aim) this.abort(); else if (kind === 'map' && this.sel !== null) this.orderTo(this.sel, p); return; }
     if (e.button > 0) return;

@@ -86,7 +86,7 @@ test('m9: a finger lifted too soon is asked again, and the answer always follows
   assert.equal(k.filter((x) => x === 'until').length, 3); assert.equal(k[k.indexOf('today') - 1], 'until');
 });
 test('m9: the flood eats the field behind the fleet, and a normal player arrives with it at the door', () => {
-  for (const p of [2, 'one']) { const r = play(missions[8], scripts.m9.win(p)), left = 90 - (r.fired.reached - r.flags.lastAt) / 20; assert.ok(r.flags.front >= 60, 'front ' + r.flags.front); assert.ok(left > 15 && left < 75, `${left} s left`); }
+  for (const p of [2, 'one']) { const r = play(missions[8], scripts.m9.win(p)), left = 80 - (r.fired.reached - r.flags.lastAt) / 20; assert.ok(r.flags.front >= 60, 'front ' + r.flags.front); assert.ok(left > 15 && left < 75, `${left} s left`); }
 });
 test('goals have places, squads have names, and nobody talks while out of contact', () => {
   for (const m of missions) {
