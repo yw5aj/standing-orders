@@ -57,6 +57,16 @@ export const STRUCTS = {
     const w = { c: 0x2c2e38, gl: .3 }, d = { c: 0x1c1d25, gl: .3 }; k.set(w).taper(1.0, .62, .62, 1, .62, [0, .16, 0]).box(1.0, 1.7, .50, [0, -1.0, 0]); k.set(d).taper(.22, 1.05, .86, .8, .62, [0, .14, 0]).box(.16, 1.9, .62, [0, -1.0, 0]); k.set({ c: 0x4a4c58, gl: .4 }).box(1.0, .05, .16, [0, .50, 0]);
     k.set({ c: 0xffb468, em: .9 }).box(.62, .025, .02, [.0, .26, .275], [-.22, 0, 0]).box(.05, .04, .02, [-.32, -.35, .26]).box(.05, .04, .02, [.27, -.72, .26]).box(.05, .04, .02, [.36, -.30, .26]).box(.05, .04, .02, [-.22, -1.05, .26]); k.set(lamp).ball(.035, [0, .70, 0], 1, undefined, undefined, 0);
   },
+  rampart(k) { // title: one bay of the great dam: a battered wall in four steps, cities on its ledges. 1 wide, 3.4 high, its foot lost below
+    const a = { c: 0x0c0d12, gl: .2, win: 1 }, b = { c: 0x08090d, gl: .25 }, e = { c: 0x1b1c24, gl: .35 }; k.set(b).box(1.02, 3.0, .95, [0, -1.7, -.05]); k.set(a).taper(1.02, 1.5, .86, 1, .78, [0, .55, 0]).taper(1.02, 1.05, .62, 1, .80, [0, 1.82, 0]).taper(1.02, .72, .46, 1, .84, [0, 2.70, 0]).taper(1.02, .34, .34, 1, .9, [0, 3.22, 0]);
+    k.set(e).box(1.02, .06, .74, [0, 1.31, 0]).box(1.02, .05, .55, [0, 2.36, 0]).box(1.02, .05, .42, [0, 3.07, 0]).box(1.02, .035, .33, [0, 3.40, 0]);
+    k.set(b).taper(.30, 3.0, .62, .55, .42, [-.25, 1.3, .22]).taper(.20, 2.2, .50, .6, .4, [.27, .95, .26]); sd = 5; for (let i = 0; i < 9; i++) { const L = i % 3, y = [1.34, 2.38, 3.42][L], z = [.32, .24, .05][L]; k.set(a).taper(.05 + rnd() * .10, .05 + rnd() * .14, .07, .8, .8, [(rnd() - .5) * .9, y + .06, z]); }
+    k.set({ c: 0xffa858, em: .8 }).box(1.0, .010, .01, [0, 1.36, .375]).box(1.0, .008, .01, [0, 2.40, .28]);
+  },
+  citadel(k) { // title: a bastion of the dam, broad and blunt, rounded towards the river, 1.6 wide
+    const a = { c: 0x0c0d12, gl: .2, win: 1 }, b = { c: 0x07080b, gl: .25 }, e = { c: 0x1e1f28, gl: .35 }; k.set(b).cyl(.98, 1.05, 3.0, 10, [0, -1.6, 0]); [[.82, .98, 1.9, .85], [.72, .80, 1.2, 2.40], [.58, .68, .62, 3.31], [.36, .50, .30, 3.77]].forEach(([r0, r1, h, y], i) => { k.set(a).cyl(r0, r1, h, 10, [0, y, 0]); k.set(e).cyl(r0 * 1.07, r0 * 1.07, .06, 10, [0, y + h / 2, 0]); });
+    for (let i = 0; i < 5; i++) { const q = (i - 2) * .62 + PI / 2, x = Math.cos(q), z = Math.sin(q); k.rib([[x * 1.25, -1.5, z * 1.25], [x * 1.08, 1.2, z * 1.08], [x * .84, 2.9, z * .84]], .13, .05, b, 4); } for (const [x, z, h] of [[.12, .1, .5], [-.16, -.04, .34], [.02, -.16, .26]]) k.set(a).cyl(.06, .08, h, 6, [x, 3.9 + h / 2, z]); k.set({ c: 0xffa858, em: .8 }).ring(.90, .007, [0, 1.84, 0], [PI / 2, 0, 0], undefined, 24).ring(.79, .006, [0, 3.04, 0], [PI / 2, 0, 0], undefined, 24); k.set(lamp).ball(.022, [.12, 4.42, .1], 1, undefined, undefined, 0);
+  },
   keep(k) { // a watch tower on the edge of the crest
     k.set({ c: 0x2c2e38, gl: .3 }).cyl(.30, .42, .42, 6, [0, .12, 0]); k.set({ c: 0x3c3f4b, gl: .4 }).cyl(.36, .30, .10, 6, [0, .38, 0]); k.bar([0, .4, 0], [0, .95, 0], .025, { c: 0x55585f }, 4, .01); k.set({ ...lamp, a: A.blink, ph: .2 }).ball(.05, [0, .96, 0], 1, undefined, undefined, 0); k.set({ c: 0xffb468, em: .9 }).box(.16, .04, .02, [0, .22, .35]);
   },
@@ -70,7 +80,7 @@ export const STRUCTS = {
     k.set({ c: 0x6a4a14, em: .06 }).cyl(1.62, 1.62, .04, 28, [0, 0, 0]); k.set(pale).ring(1.68, .05, [0, .03, 0], [PI / 2, 0, 0], undefined, 36); sd = 9; for (let i = 0; i < 1500; i++) { const r = 1.56 * Math.sqrt(rnd()), a = rnd() * TAU, x = Math.cos(a) * r, z = Math.sin(a) * r, q = rnd(); if (Math.abs(x * .8 + z * .6) < .04 || Math.abs(x * .6 - z * .8) < .03) continue; k.cone(.030 + q * .014, .075 + q * .05, 3, [x, .05, z], [(rnd() - .5) * .3, a, (rnd() - .5) * .3], { c: q > .5 ? 0xffd873 : q > .2 ? 0xe8b23c : 0xb9b048, em: .55, a: A.sway, ph: q, pv: [x, 0, z] }); }
     for (let i = 0; i < 6; i++) { const a = ang(i, 6, .3); k.set(core).ball(.025, [Math.cos(a) * 1.68, .16, Math.sin(a) * 1.68], 1, undefined, undefined, 0); }
   },
-  block(k) { sd = 33; for (let i = 0; i < 5; i++) { const h = .25 + rnd() * .7; k.set(i % 2 ? plate : rust).taper(.36, h, .34, .8, .8, [(rnd() - .5) * .7, h / 2 - .1, (rnd() - .5) * .7]); } k.set({ ...lamp, a: A.blink }).ball(.035, [.1, .9, .1], 1, undefined, undefined, 0); },
+  block(k) { const rust = { c: 0x8a5a3c, gl: .1 }, plate = { c: 0x8d8474, gl: .1 }; sd = 33; for (let i = 0; i < 5; i++) { const h = .25 + rnd() * .7; k.set(i % 2 ? plate : rust).taper(.36, h, .34, .8, .8, [(rnd() - .5) * .7, h / 2 - .1, (rnd() - .5) * .7]); } k.set({ ...lamp, a: A.blink }).ball(.035, [.1, .9, .1], 1, undefined, undefined, 0); },
   flag(k) { // the commander's flag: a white lamp on a tall mast with a long pennant
     k.bar([0, 0, 0], [0, 1.45, 0], .03, { c: 0xe8ecf4, gl: .5 }, 5, .015); k.sheet((u, v) => [-.02 - u * 1.05, 1.40 - v * .34 * (1 - u * .85) - u * .02, .0], 6, 1, { c: 0xffffff, em: .55, a: A.sway, pv: [0, 1.3, 0] }); k.sheet((u, v) => [-.02 - u * .55, 1.34 - v * .22 * (1 - u * .85), .012], 4, 1, { c: 0xffffff, team: 1, em: .5, a: A.sway, pv: [0, 1.3, 0] }); k.set({ c: 0xffffff, em: 2 }).ball(.075, [0, 1.52, 0], 1, undefined, undefined, 0);
   },

@@ -37,6 +37,11 @@ vec3 giant(vec2 q, float R, float t, float play, vec3 c){ // granules, slow conv
   float an = atan(e.y, e.x)*0.159155, d = r - 1.0; float k = textureLod(uGas, vec2(an*3.0, t*0.0012), 1.0).r, th = textureLod(uGas, vec2(an*17.0 + d*1.6, d*2.2 - t*0.006), 1.0).r, th2 = textureLod(uGas, vec2(an*9.0 - d*2.5, d*1.1 - t*0.004 + 0.4), 1.0).a;
   float tall = smoothstep(0.50, 0.74, k), prom = exp(-d*mix(95.0, 9.0, tall))*smoothstep(0.42, 0.72, th*0.55 + th2*0.50)*(0.25 + 2.0*tall);
   return c + vec3(1.25,0.20,0.045)*prom*mix(1.0,0.22,play) + vec3(1.5,0.40,0.09)*exp(-d*mix(190.0,70.0,play))*mix(0.8,0.16,play) + vec3(0.30,0.040,0.014)*exp(-d*19.0) + vec3(0.050,0.0055,0.006)*exp(-d*4.5); }
+/** The giant behind a battle: broad slow convection only, and a limb without any edge. The glow is the same function on both sides of the limb. */
+vec3 giantFar(vec2 q, float R, float t, vec3 c){ vec2 e = q/R; float r = length(e), d = r - 1.0, z = sqrt(max(0.0, 1.0 - r*r)); vec2 s = e*asin(min(r, 1.0))/max(r, 0.001);
+  float w = texture(uGas, s*0.45 + t*0.0010).r - 0.5, conv = textureLod(uGas, s*0.30 + w*0.16 - t*0.0007, 1.0).a; vec3 m = vec3(0.105,0.0105,0.0050)*(0.45 + 1.1*smoothstep(0.25,0.75,conv))*(0.45 + 0.55*z);
+  float an = atan(e.y, e.x)*0.159155, k = textureLod(uGas, vec2(an*3.0, t*0.0012), 2.0).r, a = abs(d);
+  c = mix(m, c, smoothstep(-0.030, 0.022, d)); return c + vec3(0.105,0.0165,0.0045)*exp(-a*a*1500.0) + vec3(0.085,0.0110,0.0042)*exp(-a*(d > 0.0 ? 13.0 - 6.0*k : 9.0)) + vec3(0.026,0.0028,0.0030)*exp(-max(d, 0.0)*4.5); }
 vec3 dwarf(vec2 q, float t){ // a point that hurts, with its disc
   float r = length(q); vec2 e = mat2(0.94,0.34,-0.34,0.94)*q; e.y *= 3.1; float rd = length(e), an = atan(e.y, e.x);
   float sw = textureLod(uGas, vec2(an*0.31831 + log(rd + 0.004)*0.55 + t*0.020, rd*3.0), 0.0).r, disc = smoothstep(0.100, 0.030, rd)*smoothstep(0.004,0.012,rd);

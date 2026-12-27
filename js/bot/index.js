@@ -229,11 +229,12 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
   }
 
   // ------------------------------------------------------------ money
+  const answer = (u) => { let a = 0, b = 0; for (const f of foes.values()) { a += strOf(f) * tri(u, f.unit); b += strOf(f); } return b ? a / b * L.counter : 0; }; // how well this unit suits what they field
   function pickUnit() {
     if (st.only) return st.only;
     const have = {}; let n = 0; for (const s of mine) { have[s.unit] = (have[s.unit] || 0) + 1; n++; } for (const q of me.training) { have[q.unit] = (have[q.unit] || 0) + 1; n++; }
     for (const q of me.rebuild ? me.rebuild.list : []) { have[q.unit] = (have[q.unit] || 0) + 1; n++; }
-    if (st.open && opened < st.open.length && t < 3000) return st.open[opened];
+    if (st.open && opened < st.open.length && t < 3000 && answer(st.open[opened]) > -0.6) return st.open[opened];
     let tot = 0; for (const u in st.mix) tot += st.mix[u];
     let best = null, bv = -INF;
     for (const u of ROSTER[faction]) {
@@ -260,7 +261,7 @@ export function createBot({ faction, level = 2, style, seed = 1, apm, off = [] }
       if (slots < (t > 7200 ? ECON.maxSquads - 1 : L.slots || 9) && slots < ECON.maxSquads || (!L.slots && slots < ECON.maxSquads)) { const u = pickUnit(); if (u && P.army >= UNITS[u].power && me.power + UNITS[u].power <= me.cap) want(danger ? 90 : 79, { type: 'buy', unit: u }, () => { opened++; }); }
       const full = slots >= ECON.maxSquads || (me.power + 120 > me.cap && P.army > 140);
       if (full && t >= L.upAt && !no.has('upgrade')) {
-        const s = live.filter((x) => x.linked && x.level < 3 && !x.aboard && x.n >= x.max * 0.6 && P.army >= ECON.upgrade[x.level - 1] + 25 && me.power + UNITS[x.unit].power / 2 <= me.cap).sort((a, b) => a.level - b.level || (st.mix[b.unit] || 0) - (st.mix[a.unit] || 0) || a.id - b.id)[0];
+        const s = live.filter((x) => x.linked && x.level < 3 && !x.aboard && x.n >= x.max * 0.6 && P.army >= ECON.upgrade[x.level - 1] + 25 && me.power + UNITS[x.unit].power / 2 <= me.cap).sort((a, b) => (Math.abs(answer(a.unit) - answer(b.unit)) > 0.5 ? answer(b.unit) - answer(a.unit) : 0) || a.level - b.level || (st.mix[b.unit] || 0) - (st.mix[a.unit] || 0) || a.id - b.id)[0];
         if (s) want(65, { type: 'upgrade', squad: s.id });
       }
     }
