@@ -16,9 +16,11 @@ talk('thousand', { since: ['meal~', sec(38)] }, [[0, 'ruta', 'thousand'], [0.5, 
 // the Seventh Boats
 talk('seven', { since: ['thousand~', sec(16)] }, [[0, 'ding', 'far'], [0.5, 'feng', 'hang'], [0.4, flag('hang'), say('', 'tHang', { vars: { point: 'squad:seven', then: 'fight' }, ...P(38, -22), look: true })]]);
 nag('nagHang', all(done('seven.'), not(done('hung'))), 12, '', 'tHang', { vars: { point: 'squad:seven', then: 'fight' }, ...P(38, -22) });
-T('hung', all({ flag: 'hang' }, { standing: ['seven', 'fight'] }), [{ goal: 'hang' }, flag('engage'), say('ding', 'hung')]);
+const PICKS = ['fight', 'hold', 'surround', 'back']; // whichever he hangs, and the last one counts: m7 lives by it
+PICKS.forEach((k) => triggers.push({ id: 'eng_' + k, if: all({ flag: 'hang' }, { standing: ['seven', k] }), repeat: 20, do: PICKS.map((o) => flag('eng_' + o, o === k ? 1 : 0)) }));
+T('hung', all({ flag: 'hang' }, any(...PICKS.map((k) => ({ standing: ['seven', k] })))), [{ goal: 'hang' }, flag('engage'), say('ding', 'hung')]);
 // they have to be there when it is hung, and in m7: nobody loses them out there, and if somebody does, some are left
-const SEVEN = at(0, 'lancer', 38, -22, { tag: 'seven', then: 'back', keep: true }); // keep: they stay out there whatever comes, or "they're far" is said of boats beside the flagship
+const SEVEN = at(0, 'lancer', 38, -22, { tag: 'seven', then: 'ignore', keep: true }); // keep: they stay out there whatever comes, or "they're far" is said of boats beside the flagship
 triggers.push({ id: 'sevenHeld', if: any(not(done('hung')), near('seven', 38, -22, 8)), repeat: 10, do: { heal: { tag: 'seven', pct: 100 } } });
 T('sevenLeft', all(dead('seven'), not(done('hung'))), [{ spawn: SEVEN }, say('ding', 'spare', P(38, -22))], { delay: sec(3) });
 triggers.push({ id: 'sevenFoe', if: { since: ['seven~', sec(6)] }, do: { spawn: at(2, 'mote', 45, -26, { n: 3, tag: 'sf', ai: { mode: 'path', path: [P(40, -22)] } }) } });
@@ -36,13 +38,16 @@ T('flung', { flag: 'cr_fling' }, [...[0, 1, 2].map((i) => ({ star: { i, state: '
 const chosen = any(done('pulled'), done('flung'));
 T('hold0', chosen, [flag('holding'), timer('hold', 60, key('timer'))]);
 triggers.push(...waves('v', { fired: 'hold0' }, [[3, [sp(2, 'mote', 24, 20), sp(2, 'bulk', 26, 20)]], [20, [sp(1, 'shard', 10, -14), sp(1, 'needle', 13, -12)]], [36, [sp(2, 'spine', 22, 24), sp(2, 'mote', 24, 26)]]]));
+talk('stay', { since: ['hold0', sec(1)] }, [[0, '', 'tHold', { vars: { point: 'squad:flag' }, x: 0, y: 0 }]]);
+// the minute is up and the flagship is somewhere else: that does not count
+triggers.push({ id: 'again', if: all(done('hold0'), { timer: 'hold' }, not(LAMP), not(done('held'))), repeat: sec(1), do: [timer('hold', 20, key('timer')), say('ruta', 'again')] });
 T('held', all(done('hold0'), { timer: 'hold' }, LAMP), [{ goal: 'hold' }, { timerOff: 'hold' }]);
-nag('nagBack', all(done('hold0'), { timer: 'hold' }, not(LAMP)), 6, '', 'gLamp', { vars: { point: 'squad:flag' }, x: 0, y: 0 });
+nag('nagBack', all(done('hold0'), not(done('held')), not(LAMP)), 6, '', 'gLamp', { vars: { point: 'squad:flag' }, x: 0, y: 0 });
 talk('sun', done('held'), [[2.5, 'ding', 'skin'], [0.6, 'ruta', 'burn'], [0.6, 'feng', 'burp'], [0.6, 'marit', 'worth'], [1.5, { win: 0, why: 'lamp' }]]);
 triggers.push({ id: 'calm', if: done('held'), do: [{ command: [{ p: 0, type: 'ceasefire' }, { p: 1, type: 'ceasefire' }, { p: 2, type: 'ceasefire' }] }] }, mend(3));
 
 export default {
-  id: 'm6', teach: true, hud: ['then', 'numbers', 'buy', 'res'], hide: ['sum', 'winch'], keepFlags: ['engage', 'cr_pull', 'cr_fling'],
+  id: 'm6', teach: true, hud: ['then', 'numbers', 'buy', 'res'], hide: ['sum', 'winch'], keepFlags: ['engage', 'eng_fight', 'eng_hold', 'eng_surround', 'eng_back', 'cr_pull', 'cr_fling'],
   map: { id: 'm6', seats: 3, cores: [P(-26, 0), P(30, -30), P(34, 28)], stars: [['neutron', 6, 0], ['neutron', 5, -5], ['neutron', 5, 5], ['white', -14, 12], ['white', 18, 14]].map(([kind, x, y]) => ({ kind, ...P(x, y), home: -1 })) },
   players: [{ faction: 'man', controller: 'human', team: 0 }, { faction: 'fall', controller: 'bot', team: 1, passive: true }, { faction: 'slow', controller: 'bot', team: 2, passive: true }],
   options: { door: false, winch: false, leave: false, thin: false, cut: false },

@@ -10,7 +10,7 @@ const reached = (g, a, b, t0) => { const x = a.x - b.x, y = a.y - b.y, run = (g.
 
 export function eyeOf(g, p) { // where he stands
   const pl = g.players[p], c = g.cores[p];
-  if (pl.faction === 'man' && pl.flag.sq) { const s = squadOf(g, pl.flag.sq); if (s && !s.dead) return { x: s.x, y: s.y, squad: s.id }; }
+  if (pl.faction !== 'slow' && pl.flag.sq) { const s = squadOf(g, pl.flag.sq); if (s && !s.dead) return { x: s.x, y: s.y, squad: s.id }; }
   if (pl.faction === 'slow') { let n = 0, x = 0, y = 0; const K = pl.know.squads; for (const id in K) if (K[id].p === p) { x += K[id].x; y += K[id].y; n++; } if (n) return { x: idiv(x, n), y: idiv(y, n), squad: null }; } // the middle of its body, as far as it knows
   return { x: c.x, y: c.y, squad: null };
 }
@@ -105,12 +105,12 @@ export function updateFlights(g, deliver, lost) {
 }
 export function updateFlag(g) {
   for (const pl of g.players) {
-    if (pl.faction !== 'man') continue;
+    if (pl.faction === 'slow') continue; // man: his flagship, or whatever squad he went aboard. The Falling: an anchor that has come down is their ear
     const f = pl.flag, c = g.cores[pl.i], cur = f.sq && squadOf(g, f.sq);
     if (f.sq && (!cur || cur.dead || cur.p !== pl.i)) { f.sq = 0; f.at = 0; f.to = 0; f.silent = g.tick + FLAG.silent; emit(g, 'flagLost', { x: c.x, y: c.y, silentUntil: f.silent }, pl.i); continue; }
     if (!f.at || g.tick < f.at) continue;
     const T = f.to > 0 ? squadOf(g, f.to) : null; f.at = 0;
-    if (f.to > 0 && (!T || T.dead)) { f.to = 0; continue; }
+    if (f.to > 0 && (!T || T.dead || T.fly)) { if (T && T.fly) emit(g, 'rejected', { cmd: 'flag', reason: 'busy', squad: T.id, x: T.x, y: T.y }, { p: pl.i }); f.to = 0; continue; }
     f.sq = f.to > 0 ? f.to : 0; f.to = 0; const o = eyeOf(g, pl.i); emit(g, 'flagSet', { squad: f.sq || null, x: o.x, y: o.y }, pl.i);
   }
 }
