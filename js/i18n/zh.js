@@ -17,11 +17,11 @@ export default {
   thend: { fight: '追上去打，追八格', back: '往旗舰退，不开火', hold: '守住原地，挨打轻两成', surround: '分两半，从两边打', ignore: '照走不误' },
   act: { go: '行进', strike: '齐射', close: '收拢', hold: '原地' },
   sum: { name: '总数', left: '约还有', any: '随时', day: '第 {d} 天', rule: '总数够了，门就关', why: '从正中往外关，光速。里面的人不会有感觉，也不会有提示。', sooner: '你让门早了 {t}' },
-  lever: { now: '＋{n} 现在', per: '＋{n}/秒', sooner: '门 约早 {t}', later: '门 约晚 {t}', any: '门 随时', less: '收入 －{n}/秒', pull: '拉进 {m}', release: '松手就拉', cost: '先付 {n}，要 {s} 秒，那队不能走', do: '拉进来', fling: '甩出 {m}', flingHow: '往外拖，甩出 {m}', none: '还没有拉进来的星', leave: '再按住：松手离开', stay: '再按住：不走了' },
+  lever: { now: '＋{n} 现在', per: '＋{n}/秒', crew: '＋{n} 队 马上来', sooner: '门 约早 {t}', later: '门 约晚 {t}', any: '门 随时', less: '收入 －{n}/秒', pull: '拉进 {m}', release: '松手就拉', cost: '先付 {n}，要 {s} 秒，那队不能走', do: '拉进来', fling: '甩出 {m}', flingHow: '往外拖，甩出 {m}', none: '还没有拉进来的星', leave: '再按住：松手离开', stay: '再按住：不走了' },
   hud: {
     oneWay: '单程', asks: '还来得及问答', days: '{n} 天', times: '{n} 次', all: '全队', whole: '全身', close: '关闭', cancel: '算了', go: '去这里', attack: '打它', hook: '去挂索', retreat: '撤回旗舰', light: '令要走 {s} 秒', inRing: '圈住 {n} 队', secs: '{s} 秒后动', slingBack: '往后拉', lands: '{s} 秒后落地', together: '{n} 队同时到', ruler: '落点尺：几秒后落地',
     screen: '张盾', ignite: '点灯', board: '移旗', igniteAim: '点一处，两颗小星在那里撞亮', pickFrigate: '先选一队护舰', pulling: '{f} 正在拉 {m}', left: '走了', gone: '甩掉了', hauling: '有颗星正被拖走 {m}', hauled: '拖走了一颗', fast: '四倍速', normal: '原速', hookOn: '索挂上了', torn: '一颗 {m} 被扯掉了', gripLow: '我方核心快撑不住了', cutOff: '断开的那块，开始自己想了', tookBack: '接回来了', outYou: '你被甩出去了', outFoe: '{f}被甩出去了', outLeft: '{f}松手走了',
-    stale: '很久没去看过，也许已经不在', mineRope: '绳在你手里，那队别走开', old: '这是 {s} 秒前的样子', coreMine: '你的核心', coreOf: '{f} 的核心', grip: '握力 {a}/{b}', massOf: '已拉进 {m}', coreHold: '按住，再往外拖：甩掉一颗', coreHoldLeave: '按住：甩掉一颗，或松手离开', coreHook: '派队停在旁边，十秒挂上一根索',
+    landsIn: '{m} 正落下来，还有 {s} 秒', sendThere: '派队去等', stale: '很久没去看过，也许已经不在', mineRope: '绳在你手里，那队别走开', old: '这是 {s} 秒前的样子', coreMine: '你的核心', coreOf: '{f} 的核心', grip: '握力 {a}/{b}', massOf: '已拉进 {m}', coreHold: '按住，再往外拖：甩掉一颗', coreHoldLeave: '按住：甩掉一颗，或松手离开', coreHook: '派队停在旁边，十秒挂上一根索',
   },
   tip: { all: '全队　下一道命令给所有人', whole: '全身　圈住所有人', screen: '张盾　六秒，挨打少六成', ignite: '点灯　撞掉两颗小星，照亮一片六十秒，也暴露自己', board: '移旗　搬到这队，命令从那里出发', act_go: '行进　一起去，路上照打', act_strike: '齐射　同一瞬间打同一处', act_close: '收拢　靠紧，更硬，不开火', act_hold: '原地　守住不动' },
   teach: {

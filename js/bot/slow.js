@@ -38,12 +38,17 @@ export function slow(m) {
   if (post && body.length && (post.h === home || post.f < my * 1.6)) { const x = foes.filter((q) => near(q, post.h, 12)).sort((a, b) => dist(a, post.h) - dist(b, post.h))[0]; go(85, body, x ? m.where(x, 30) : post.h, 140); return; }
   // --- ropes cost no thought, but whoever holds one is a limb: only what the body can keep in reach
   if (!P.rush && (!end || m.left < 60)) {
-    const held = (q, s) => near(q, home, 11.5) || live.some((x) => x !== s && near(x, q, x.unit === 'root' ? 18 : 10.8)), early = t < sec(25) && L.lead, b = m.pickStar(body.filter((s) => !early || s.unit !== 'root'), end ? 6 : 19.5);
-    if (b && (early || held(b.q, b.s))) { m.pull(82, b); return; }
+    const held = (q, s) => near(q, home, 11.5) || live.some((x) => x !== s && near(x, q, x.unit === 'root' ? 18 : 10.8)), early = t < sec(25) && L.lead, b = m.pickStar(body.filter((s) => !early || s.unit !== 'root'), end ? 6 : 19.5, early ? null : held);
+    if (b) { m.pull(82, b); return; }
     const far = !me.lines || me.lines.used === 0 ? m.pickStar(body, 40) : null; if (far && !end && !(b && early)) { go(75, body, toward(far.q, c, 3), 260); return; }
   }
+  if (!end || m.left < 60) m.heave(body, 9);
+  // --- a star is coming down: the whole body, in time
+  if (!end && body.length && L.lead) { const q = m.race(c, 2.3, 8); if (q) { go(74, body, q, 200); return; } }
   // --- while a rope runs, the body stays close to that limb
   const limb = live.filter((s) => m.rope(s)); if (limb.length && !end && m.urge() < 1) { const l = mid(limb); if (dist(l, c) > 6 && body.length) go(66, body, l, 300); if (!m.stars.some((q) => q.state === 'winched' && q.by !== m.p && q.by >= 0 && near(q, l, 14))) return; }
+  // --- worn out: home, where wounds close
+  const full = all.reduce((a, s) => a + s.hp, 0) / (all.reduce((a, s) => a + s.hpMax, 0) || 1); m.worn = m.worn ? full < 0.85 : full < 0.5; if (m.worn && !end && body.length && L.lead && t > sec(60)) { go(64, body, toward(home, c, 4), 500); return; }
   if (!body.length) return; if (P.home) { go(38, body, toward(home, { x: 0, y: 0 }, 3), 900); return; }
   // --- forward, as one
   let b = null, bv = 0; if (t > sec(L.lead ? 30 : L.from * 0.6)) for (const q of m.stars) if (q.state === 'winched' && q.by !== m.p && q.by >= 0) { const k = 26 + q.mass * 2 - dist(q, c) * 0.6 - Math.max(0, m.foeAt(q, 8) - my * 0.8) * 0.4; if (k > bv) { bv = k; b = q; } }

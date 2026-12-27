@@ -20,7 +20,8 @@ export class Input {
   /** Nearest thing on the ground within reach; f filters. */
   near(list, p, f, rad) { let b = null, bd = rad; for (const o of list) if (f(o)) { const q = this.app.r.worldToScreen(o.x, o.y), d = dist(p, q); if (d < bd) { bd = d; b = o; } } return b && { o: b, d: bd }; }
   squadAt(p, f, rad = GRAB) { let b = null, bd = rad; for (const k of this.app.overlay.badges) if (f(k.q)) { const d = Math.min(dist(p, k), dist(p, { x: k.bx, y: k.by })) - (this.sel.includes(k.q.id) ? 9 : 0); if (d < bd) { bd = d; b = k.q; } } return b && { o: b, d: bd }; }
-  starAt(p, rad = GRAB) { return this.near(this.s.view.stars, p, o => o.state === 'free' || o.state === 'winched', rad); }
+  /** A star on the field; one still falling is found where it will land. */
+  starAt(p, rad = GRAB) { return this.near(this.s.view.stars.map(o => (o.state === 'falling' ? { ...o, x: o.tx, y: o.ty } : o)), p, o => o.state === 'free' || o.state === 'winched' || o.state === 'falling', rad); }
 
   // ---------------------------------------------------------------- pointers
   down(e) {
@@ -122,7 +123,7 @@ export class Input {
       const q = s.squad(a.lead); if (!q) return this.abort(); if (!this.sel.length) this.sel = [a.lead];
       if (a.wheel) { const k = petal(a.pt.x - a.wheel.x, a.pt.y - a.wheel.y); if (k === -1) { a.wheel = null; a.pick = null; a.still = null; } else { a.pick = k === null ? null : WHEEL[k]; a.world = a.wheel.world; a.cancel = false; return; } }
       a.world = this.clampW(at()); const foe = !mini && this.squadAt(a.pt, k => !s.own(k), 26), W = a.world, mc = mini && s.view.cores.find(k => k.owner !== s.me && !k.out && dist(k, W) < 5 * C), core = mc ? { o: mc } : !mini && !foe && this.near(s.view.cores, a.pt, k => k.owner !== s.me && !k.out, 40), st = !mini && !foe && !core && this.starAt(a.pt, 26); a.foe = foe && foe.o; a.core = core && core.o; a.star = st && st.o.state === 'free' && q.unit !== 'flagship' && !s.hides('winch') ? st.o : null;
-      const T = a.foe || a.core || a.star || (st && s.hides('winch') ? st.o : null); if (T) a.world = { x: T.x, y: T.y }; const c = a.star ? s.can({ type: 'winch', star: a.star.id, squad: q.id }) : s.can({ type: 'move', squads: this.sel, ...a.world }); a.eta = Math.max(c.eta || 0, ...this.sel.map(id => (s.squad(id) || {}).eta || 0)); a.bad = c.ok ? null : c.reason; a.info = a.star ? s.pullInfo(a.star.id) : null;
+      const T = a.foe || a.core || a.star || (st && (s.hides('winch') || st.o.state === 'falling') ? st.o : null); a.fall = st && st.o.state === 'falling' ? st.o : null; if (T) a.world = { x: T.x, y: T.y }; const c = a.star ? s.can({ type: 'winch', star: a.star.id, squad: q.id }) : s.can({ type: 'move', squads: this.sel, ...a.world }); a.eta = Math.max(c.eta || 0, ...this.sel.map(id => (s.squad(id) || {}).eta || 0)); a.bad = c.ok ? null : c.reason; a.info = a.star ? s.pullInfo(a.star.id) : null;
       if (!a.still || dist(a.still, a.pt) > 5) a.still = { ...a.pt, t: performance.now() }; else if (!last && !a.star && !a.cancel && !a.mini && !(a.p0 && dist(a.p0, a.pt) < 28) && !(q.unit === 'flagship' && this.sel.length === 1) && performance.now() - a.still.t > HOLD.wheel) { a.wheel = { x: a.pt.x, y: a.pt.y, world: a.world }; a.pick = null; this.app.sound('open'); this.buzz(8); this.app.know('wheel'); }
       return;
     }
@@ -130,7 +131,8 @@ export class Input {
     if (a.kind === 'will') { const R = this.ring; if (!R) return this.abort(); a.world = this.clampW(at()); const f = !mini && (this.squadAt(a.pt, k => !s.own(k), 26) || this.near(s.view.cores, a.pt, k => k.owner !== s.me && !k.out, 40)); a.foe = f && f.o; if (f) a.world = { x: f.o.x, y: f.o.y }; if (!a.tap) a.cancel ||= dist(a.world, this.ringAt()) < Math.min(R.r * 0.4, 1.5 * C); else a.cancel = false; a.secs = s.willDelay(R.r, this.ringAt()) / 20; return; }
     if (a.kind === 'throw') return this.pull(a);
     if (a.kind === 'fling') { const c = s.core(), dx = a.pt.x - a.menu.x, dy = a.pt.y - a.menu.y, d = Math.hypot(dx, dy); a.cancel = d < 44 || !a.star; a.dir = a.cancel ? null : { x: dx / d, y: dy / d }; if (a.dir) { const k = this.scale(c), wx = a.dir.x / k.x, wy = a.dir.y / k.y, n = Math.hypot(wx, wy), R = s.view.field.r * 1.6; a.world = { x: Math.round(c.x + wx / n * R), y: Math.round(c.y + wy / n * R) }; } return; }
-    if (a.kind === 'pull') { a.cancel = !a.full || dist(a.pt, a.p0) > 44; return; }
+    if (a.kind === 'pull') { // in the middle: pull in; a little aside: never mind; pulled right out: throw it that way
+      const d = dist(a.pt, a.p0), o = s.star(a.star); a.cancel = !a.full || d > 44; a.dir = null; if (a.full && d > 90 && o) { const k = this.scale(o), wx = (a.pt.x - a.p0.x) / k.x, wy = (a.pt.y - a.p0.y) / k.y, n = Math.hypot(wx, wy), R = s.view.field.r * 1.6, w = { x: Math.round(o.x + wx / n * R), y: Math.round(o.y + wy / n * R) }; if (s.can({ type: 'fling', star: a.star, ...w }).ok) { a.cancel = false; a.dir = { x: (a.pt.x - a.p0.x) / d, y: (a.pt.y - a.p0.y) / d }; a.world = w; } } return; }
     if (a.kind === 'ignite') a.world = this.clampW(at());
   }
   /** Screen pixels per world unit around a place, along x and y. */
@@ -155,6 +157,7 @@ export class Input {
     if (a.kind === 'circle') { if (a.n) this.setRing({ squad: a.squad, dx: 0, dy: 0, r: a.r }); return; }
     if (a.kind === 'will') { const R = this.ring, c = this.ringAt(); if (this.send({ type: 'will', x: Math.round(c.x), y: Math.round(c.y), r: R.r, act: R.act, tx: a.world.x, ty: a.world.y })) { this.ring = null; know('will'); } return; }
     if (a.kind === 'throw') { if (!a.shot) return; const q = s.squad(a.squad); if (this.send({ type: 'launch', squad: a.squad, vx: a.shot.vx, vy: a.shot.vy, ticks: a.shot.ticks }, 'cast')) { this.pend.push({ squad: a.squad, at: a.at, x: a.end.x, y: a.end.y, unit: q && q.unit }); this.ends.set(a.squad, a.end); know('throw'); if (a.n > 1) know('together'); } return; }
+    if (a.kind === 'pull' && a.dir) { if (this.send({ type: 'fling', star: a.star, ...a.world }, 'strike')) know('fling'); return; }
     if (a.kind === 'pull') { if (this.send({ type: 'winch', star: a.star }, 'buy')) know('winch'); return; }
     if (a.kind === 'fling') { if (a.world && this.send({ type: 'fling', star: a.star.id, ...a.world }, 'strike')) know('fling'); return; }
     if (a.kind === 'ignite' && this.send({ type: 'ignite', ...a.world }, 'cast')) know('ignite');

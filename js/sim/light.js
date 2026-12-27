@@ -1,5 +1,5 @@
 // Light. What was seen (history), what is told (events), what is ordered (rings). All of it at LIGHT units per tick.
-import { LIGHT, UNITS, CORE, FLAG, LAMP, D } from './data.js';
+import { SLIP, LIGHT, UNITS, CORE, FLAG, LAMP, D } from './data.js';
 import { squadOf, starOf, emit, looks, near } from './core.js';
 import { idiv } from './fx.js';
 
@@ -28,7 +28,7 @@ function put(g, id, snap) { let L = g._hist.get(id); if (!L) g._hist.set(id, L =
 export function record(g, t = g.tick) {
   for (const s of g.squads) {
     if (s.dead) { if (!s.gone) { s.gone = true; put(g, s.id, { t, x: s.x, y: s.y, dead: true, p: s.p, m: maskAt(g, s.x, s.y, s.p) }); } continue; }
-    const fx = (s.screen > g.tick ? 1 : 0) | (s.close > g.tick ? 2 : 0) | (s.slow > g.tick || s.held > g.tick ? 4 : 0) | (s.pin > g.tick ? 8 : 0) | (s.think ? 16 : 0) | (lit(g, s) ? 32 : 0) | (s.sync > g.tick ? 64 : 0);
+    const fury = g.players[s.p] && g.players[s.p].fury > g.tick; const fx = (fury ? 128 : 0) | (s.screen > g.tick ? 1 : 0) | (s.close > g.tick ? 2 : 0) | (s.slow > g.tick || s.held > g.tick ? 4 : 0) | (s.pin > g.tick ? 8 : 0) | (s.think ? 16 : 0) | (lit(g, s) ? 32 : 0) | (s.sync > g.tick ? 64 : 0);
     const c = s.x * s.x + s.y * s.y < LAMP.near * LAMP.near ? 7 : 0; // under the lamp everybody sees you
     put(g, s.id, { t, p: s.p, unit: s.unit, n: s.n, hp: s.hp, x: s.x, y: s.y, face: s.face, st: s.fly ? 'fly' : s.st, fx, fly: s.fly ? { vx: s.fly.vx, vy: s.fly.vy, t0: s.fly.t0, t1: s.fly.t1 } : null, m: maskAt(g, s.x, s.y, s.p) | (s.from !== undefined && s.p === 3 ? 0 : 0) | (s.lent !== undefined ? 1 << s.lent : 0) | c,
       ord: s.ord ? { type: s.ord.type, x: s.ord.x, y: s.ord.y, star: s.ord.star || 0 } : null, then: s.then, star: s.star, abAt: s.abAt, chargeAt: s.chargeAt, landAt: s.landAt, cutT: s.cutT });
@@ -38,7 +38,7 @@ export function record(g, t = g.tick) {
     if (s.st === 'core') { if (!s.told) { s.told = true; put(g, s.id, { t, x: s.x, y: s.y, st: 'core', by: s.by, m: 7 }); } continue; }
     s.told = false; put(g, s.id, { t, x: s.x, y: s.y, st: s.st, by: s.by, on: !!s.sq, prog: s.prog, vx: s.vx || 0, vy: s.vy || 0, tx: s.tx || 0, ty: s.ty || 0, m: s.st === 'fling' || s.st === 'falling' || t - s.land < 9 ? 7 : maskAt(g, s.x, s.y, s.by) });
   }
-  for (const c of g.cores) put(g, c.id, { t, x: c.x, y: c.y, grip: c.grip, max: c.max, hooks: c.hooks.map((h) => ({ ...h })), out: c.out, leaveAt: g.players[c.p].leaveAt, m: 7 });
+  for (const c of g.cores) put(g, c.id, { t, x: c.x, y: c.y, grip: c.grip, max: c.max, slip: c.slipT >= SLIP.after, hooks: c.hooks.map((h) => ({ ...h })), out: c.out, leaveAt: g.players[c.p].leaveAt, m: 7 });
 }
 const lit = (g, s) => g.zones.some((z) => z.kind === 'lamp' && z.t0 <= g.tick && z.t1 > g.tick && near(z, s, z.r));
 // the newest picture of a thing whose light has reached the eye

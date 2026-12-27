@@ -44,7 +44,7 @@ export class Battle {
   }
   light(v) {
     const st = this.st, f = v.mission ? blueOf(v.day) : matchBlue(v.tick), b = 1 - Math.exp(-(f - 1) * .94); st.lamp(0, 2.4, 0, 6 + 2 * b, { R: 17, f }); st.sh.uBlue.value = b; if (this.cam.sees(0, 0, 24)) st.lampBody(0, 0, 0, 1.25, 1, 1);
-    const fill = v.mission && v.mission.id === 'm9' ? 1 : .02 + .98 * ss(.16, .72, b), key = Math.round(fill * 50); if (key !== this.key) { this.key = key; st.field.set({ fill, dust: 1.5, snow: 1, R: 110, small: mix(1, .7, fill), gain: mix(.8, 1.1, fill), cap: 9, snowR: 66 }); }
+    const fill = v.mission && v.mission.id === 'm9' ? 1 : .007 + .993 * ss(.16, .72, b), key = Math.round(fill * 50); if (key !== this.key) { this.key = key; st.field.set({ fill, dust: 1.5, snow: 1, R: 110, small: mix(1, .7, fill), gain: mix(.8, 1.1, fill), cap: 9, snowR: 66 }); }
   }
 
   // ---------------------------------------------------------------- dead stars
@@ -128,7 +128,7 @@ export class Battle {
     for (const o of v.orders || []) { const x = o.x0 / C, z = o.y0 / C, s = by.get(o.squad), tx = (s ? s.x : o.x1) / C, tz = (s ? s.y : o.y1) / C, D = Math.max(.5, Math.hypot(tx - x, tz - z)), k = (now - o.t0) / Math.max(1, o.t1 - o.t0); if (!(k >= 0 && k <= 1.02)) continue; const a = Math.atan2(tz - z, tx - x), R = D * Math.min(1, k); M.d(DK.wave, x, z, Math.max(.2, R), UI.light, .95, 0, a); M.g(SK.glow, x + Math.cos(a) * R, .1, z + Math.sin(a) * R, .7, UI.light, .9); }
     const m = v.me || {}, w = m.will; if (w) { const x = w.x / C, z = w.y / C, R = w.r / C, k = clamp((now - w.t0) / Math.max(1, w.t1 - w.t0), 0, 1), c = this.col(this.me); // there and back: light must cross the circle before anybody moves
       M.d(DK.hold, x, z, R, c, .85); M.d(DK.wave, x, z, Math.max(.1, R * (k < .5 ? k * 2 : 2 - 2 * k)), c, .9); M.d(DK.arc, x, z, R + .35, c, .9, k); this.goal(w, x, z, R, c); }
-    const f = m.flag, s = f && f.squad && !f.movingUntil && by.get(f.squad); if (s) M.d(DK.ring, s.x / C, s.y / C, 2.1, UI.light, .5);
+    const f = m.flag, s = f && f.squad && !f.movingUntil && by.get(f.squad); if (s) M.d(DK.ring, s.x / C, s.y / C, 2.1, UI.light, .55, 1);
   }
   goal(w, x, z, R, c) { if (w.tx === undefined || w.act === 'hold') return; const M = this.st.marks, tx = w.tx / C, tz = w.ty / C, d = Math.hypot(tx - x, tz - z), hit = w.act === 'strike'; if (d < .5) return; const ux = (tx - x) / d, uz = (tz - z) / d; if (d > R) M.b(BK.order, [x + ux * R, .05, z + uz * R], [tx, .05, tz], .22, c, .8, { over: true, min: 2.4 }); M.d(hit ? DK.danger : w.act === 'close' ? DK.hold : DK.dash, tx, tz, hit ? 2.5 : w.act === 'close' ? 2 : R, hit ? 0xffffff : c, .8, hit ? .55 : 0); }
 

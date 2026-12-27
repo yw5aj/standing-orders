@@ -11,7 +11,7 @@ T_(2887, 'level', say('ding', 'level'));
 letter(2922, 'let1', 'letter', 'letter12'); T_(2928, 'calm', say('ding', 'calm'));
 T_(2981, 'soon', say('largo', 'soon')); T_(3031, 'plumb', say('feng', 'plumb')); T_(3079, 'full', say('marit', 'full')); T_(3127, 'ammo', say('ruta', 'ammo'));
 T_(3151, 'stones', [say('plumb', 'stones'), { rain: [[-6, -5, 'stone'], [6, -4, 'shard'], [0, 7, 'needle']].map(([x, y, unit]) => ({ x: U(x), y: U(y), x0: U(30), y0: U(-20), ticks: sec(20), shown: sec(20), unit, p: 1, dmg: 260, leave: true })) }]);
-T_(3174, 'hooked', say('feng', 'hooked')); T_(3182, 'nine', say('feng', 'nine'));
+T_(3174, 'hooked', say('feng', 'hooked')); T_(3178.5, 'heft', say('feng', 'heft')); T_(3184, 'nine', say('feng', 'nine'));
 T_(3189, 'slot', [flag('slot'), choose('order', key('slot'), [{ id: 'o_fling', key: key('oFling') }, { id: 'o_leave', key: key('oLeave') }, { id: 'o_letgo', key: key('oLetGo') }])]);
 T_(3195, 'checked', say('ruta', 'checked'));
 T_(3208, 'jar', say('ding', 'jar'));

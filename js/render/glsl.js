@@ -6,6 +6,7 @@ uniform float uTime, uTM, uExpo, uLampR, uBlue;
 uniform vec3 uCam, uLampC, uAmb;
 uniform vec4 uLamp;      // xyz, power
 uniform vec4 uStar;      // the nearest burning neutron star: xyz, power
+uniform float uDp;       // drawing buffer px per CSS px
 uniform vec2 uRes;       // drawing buffer px
 uniform float uPx;       // size of one pixel at distance 1
 float h11(float p){ p = fract(p*0.1031); p *= p + 33.33; p *= p + p; return fract(p); }

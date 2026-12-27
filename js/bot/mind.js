@@ -73,6 +73,7 @@ export class Mind {
     this.home = v.cores.find((c) => c.owner === this.p) || { x: 0, y: 0, grip: 1, gripMax: 1, r: 256, hooks: [] };
     this.others = v.cores.filter((c) => c.owner !== this.p && c.owner >= 0 && c.owner < 3 && !c.out);
     this.stars = v.stars.filter((s) => s.state === 'free' || s.state === 'winched');
+    this.drops = v.stars.filter((s) => s.state === 'falling' && s.land > this.t).map((s) => ({ id: s.id, mass: s.mass, x: s.tx, y: s.ty, land: s.land, drop: true })); // on their way down
     this.power = this.live.reduce((a, s) => a + worth(s), 0);
     this.left = v.sum && v.sum.etaHi !== undefined ? (v.sum.etaLo + (v.sum.etaHi - v.sum.etaLo) * this.P.trust) / TPS : 600; // seconds this character believes it still has
     this.mass = massOf(this.me); this.theirs = Math.max(0, ...v.players.map((q, i) => (i === this.p || q.out ? 0 : massOf(q))));
@@ -96,24 +97,39 @@ export class Mind {
   }
   // ------------------------------------------------------------ the lever
   behind() { return !!this.rival && this.home.grip < this.home.gripMax * 0.5 && this.foePower() > this.power * 1.4; }
-  mayPull(mass = 2) {
-    const { P, me } = this, lines = me.lines || { used: 0, max: 2 }; if (this.no.has('winch') || lines.used >= Math.min(lines.max, this.L.lines) || me.money < (mass >= 8 ? 0 : mass * 10)) return false; // old ropes hang on the heavy ones: they cost nothing
+  mayPull(mass = 2, landed = false) { // a star that fell in by itself is free, and half of it counts already
+    const { P, me } = this, lines = me.lines || { used: 0, max: 2 }; if (this.no.has('winch') || lines.used >= Math.min(lines.max, this.L.lines) || me.money < (mass >= 8 || landed ? 0 : mass * 10)) return false; // old ropes hang on the heavy ones: they cost nothing
     if (P.spite >= 1 && this.behind()) return true; const quota = P.quota === 99 ? 999 : P.quota === 0 ? 0 : (P.copies ? this.theirs : Math.max(6, this.theirs)) + P.quota;
+    if (landed) return P.quota > 0 && this.left > Math.min(P.floor, 70) * 0.6 + mass * 2 && this.mass + mass * 0.5 <= quota + 14;
     return this.left > P.floor + mass * 4 && this.mass + mass <= quota;
   }
   starValue(s, from) { // mass now, the way there, who else is there
     const P = this.P, c = Math.sqrt(s.x * s.x + s.y * s.y) / C; if (P.centre && s.mass < 8) return -INF;
-    return s.mass * 3.2 - dist(s, from) * 0.75 - dist(s, this.home) * 0.25 - this.foeAt(s, 8) * 0.12 - this.grave(s, 8) * 0.12 + (s.prog && s.by !== this.p ? 6 : 0) + (P.centre ? 20 - c * 0.2 : 0) + (s.mass >= 8 && this.t < sec(45) && this.L.lead ? 16 : 0); // the race for the roped ones in the middle
+    return s.mass * 3.2 + (s.land ? 8 + s.mass : 0) - dist(s, from) * 0.75 - dist(s, this.home) * 0.25 - this.foeAt(s, 8) * 0.12 - this.grave(s, 8) * 0.12 + (s.prog && s.by !== this.p ? 6 : 0) + (P.centre ? 20 - c * 0.2 : 0) + (s.mass >= 8 && this.t < sec(45) && this.L.lead ? 16 : 0); // the race for the roped ones in the middle
   }
   // the best star for one of these squads. reach: how far a squad may go for it
-  pickStar(list, reach = 99) {
+  pickStar(list, reach = 99, ok = null) {
     let b = null, bv = -INF; for (const q of this.stars) {
-      if (q.by === this.p && q.state === 'winched' || q.sent || this.t - (this.asked.get(q.id) || -999) < 300 || !this.mayPull(q.mass)) continue;
-      for (const s of list) { if (this.rope(s) || dist(s, q) > reach || this.foeAt(q, 7) > worth(s) * 0.7) continue; const k = this.starValue(q, s) + (U(s.unit).pull > 100 ? 5 : 0) - (s.unit === 'flagship' ? 6 : 0); if (k > bv) { bv = k; b = { q, s }; } }
+      if (q.by === this.p && q.state === 'winched' || q.sent || this.t - (this.asked.get(q.id) || -999) < 300 || !this.mayPull(q.mass, !!q.land)) continue;
+      for (const s of list) { if (this.rope(s) || dist(s, q) > reach || (ok && !ok(q, s)) || this.foeAt(q, 7) > worth(s) * 0.7) continue; const k = this.starValue(q, s) + (U(s.unit).pull > 100 ? 5 : 0) - (s.unit === 'flagship' ? 6 : 0); if (k > bv) { bv = k; b = { q, s }; } }
     }
     return b;
   }
   pull(w, b) { this.want(w, { type: 'winch', star: b.q.id, squad: b.s.id }, () => { this.asked.set(b.q.id, this.t); const j = this.job(b.s); j.rope = b.q.id; j.ropeAt = this.t; j.sig = 'rope'; }); }
+  // the landing place worth being at when it comes down. slow: cells per second of whoever would go
+  race(from, speed, ahead = 5) {
+    if (this.no.has('race') || this.P.quota === 0 || this.P.home) return null; let b = null, bv = 4;
+    for (const q of this.drops) { const d = dist(q, from), wait = (q.land - this.t) / TPS; if (wait > d / speed + ahead || !this.mayPull(q.mass, true)) continue; const k = 10 + q.mass * 2.4 - Math.max(0, d / speed - wait) * 0.8 - d * 0.35 - Math.max(0, this.foeAt(q, 9) - this.power * 0.7) * 0.05; if (k > bv) { bv = k; b = q; } }
+    return b;
+  }
+  // a landed star nobody should have: whoever stands at it throws it out of the field, and the door moves away
+  heave(list, reach) {
+    if (this.no.has('heave') || this.level < 2 || this.P.quota === 99 && this.left > 60) return null;
+    const short = this.left < Math.max(this.P.floor, 60) * 0.8; if (!short) return null; let b = null, bv = 0;
+    for (const q of this.stars) { if (!q.land || q.state === 'winched' && q.by === this.p || q.sent || this.t - (this.asked.get(q.id) || -999) < 300) continue; for (const s of list) { if (this.rope(s) || s.unit === 'flagship' || dist(s, q) > reach || this.foeAt(q, 6) > worth(s) * 0.7) continue; const k = 20 + q.mass * 2 - dist(s, q); if (k > bv) { bv = k; b = { q, s }; } } }
+    if (b) { const q = b.q, l = Math.sqrt(q.x * q.x + q.y * q.y) || 1, k = 60 * C / l; this.want(81, { type: 'fling', star: q.id, squad: b.s.id, x: Math.round(q.x * k), y: Math.round(q.y * k) }, () => { this.asked.set(q.id, this.t); const j = this.job(b.s); j.rope = q.id; j.ropeAt = this.t; j.sig = 'heave'; }); }
+    return b;
+  }
   lever() {
     const { P, me, t } = this, spite = P.spite >= 1 && this.behind(), r = this.rival;
     if (!spite && P.save && this.left < P.save && (me.pulled || []).length && t - this.lastFling > sec(20) && r && !this.no.has('fling')) { // winning, and the day is too short: throw one out, at the rival

@@ -1,7 +1,7 @@
 // Dead stars, the winch, the sum, the door, the cores and their hooks.
-import { ARRIVE, START, WINCH, FLING, DOOR, CORE, ECON, STRAY, S, D } from './data.js';
+import { SLIP, STAND, UNITS, ARRIVE, START, WINCH, FLING, DOOR, CORE, ECON, STRAY, S, D } from './data.js';
 import { ownMass } from './light.js';
-import { squadOf, starOf, near, hostile, emit, hurt, kill, massOf, linesOf, thin, radiusAt, idiv, isqrt, dist, fac } from './core.js';
+import { hpMaxOf, squadOf, starOf, near, hostile, emit, hurt, kill, massOf, linesOf, thin, radiusAt, idiv, isqrt, dist, fac } from './core.js';
 
 export const sumOf = (g) => { let m = g.base; for (const pl of g.players) if (!pl.gone) m += massOf(pl); return m; };
 export const FULL = DOOR.time * DOOR.unit;
@@ -99,12 +99,14 @@ export function updateCores(g) {
     if (c.out) continue; const pl = g.players[c.p];
     c.max = Math.round((CORE.grip + CORE.perMass * massOf(pl)) * 20 * (g.opt.thin === false ? 100 : thin(t + g.clock)) / 100);
     for (const s of g.squads) if (!s.dead && !s.fly && s.p !== STRAY && hostile(g, c.p, s.p) && near(c, s, CORE.hookR) && c.hooks.length < CORE.hooks && !c.hooks.some((h) => h.squad === s.id) && !(s.ord && s.ord.type === 'back') && s.unit !== 'flagship' && !(s.hookWait > t)) c.hooks.push({ squad: s.id, owner: s.p, prog: 0, cut: 0, on: false });
+    if (t % 10 === 0) { let own = 0, foe = 0; for (const s of g.squads) if (!s.dead && !s.fly && near(c, s, SLIP.r)) { const v = UNITS[s.unit].cost * s.hp / hpMaxOf(s); if (s.p === c.p) own += v; else if (s.p !== STRAY && hostile(g, c.p, s.p)) foe += v; } c.slipT = c.hooks.length && foe >= own * SLIP.odds ? c.slipT + 10 : 0; }
+    const slip = c.slipT >= SLIP.after;
     c.hooks = c.hooks.filter((h) => {
       const s = squadOf(g, h.squad), off = !s || s.dead || s.fly || !near(c, s, CORE.hookR + D(0.5));
-      if (!off) { if (t - s.hurtT < 30) { if (++h.cut >= CORE.hookCut) { if (h.on) emit(g, 'hookOff', { core: c.id, squad: h.squad, owner: h.owner, x: c.x, y: c.y }); s.hookWait = t + CORE.hookWait; return false; } } else if (h.cut > 0) h.cut--; }
+      if (!off) { if (t - s.hurtT < 30 && !slip) { if (++h.cut >= CORE.hookCut) { if (h.on) emit(g, 'hookOff', { core: c.id, squad: h.squad, owner: h.owner, x: c.x, y: c.y }); s.hookWait = t + CORE.hookWait; return false; } } else if (h.cut > 0) h.cut--; }
       if (off) { if (h.on) emit(g, 'hookOff', { core: c.id, squad: h.squad, owner: h.owner, x: c.x, y: c.y }); return false; }
       if (!h.on && ++h.prog >= CORE.hookTime) { h.on = true; g.rec.hooks++; emit(g, 'hookOn', { core: c.id, squad: h.squad, owner: h.owner, x: c.x, y: c.y }); }
-      if (h.on) pull(g, c, h.owner, CORE.hookRate);
+      if (h.on) pull(g, c, h.owner, CORE.hookRate * (slip ? SLIP.times : 1));
       return true;
     });
     if (pl.leaveAt && c.hooks.some((h) => h.on)) pl.leaveAt++; // nobody walks out while he is on the hook
@@ -124,6 +126,14 @@ export function out(g, p, how, by) {
   for (const s of g.squads) if (s.p === p) kill(g, s, -1);
   for (const w of g.stars) if (w.by === p) { if (w.st === 'core') w.st = 'gone'; else if (w.st === 'winched') { w.sq = 0; w.by = -1; w.pay = 0; w.prog = w.roped; w.st = 'free'; } }
   pl.queue = []; pl.will = null; g.flights = g.flights.filter((f) => f.p !== p);
+}
+export function stand(g, p) { // everything on one throw
+  const pl = g.players[p], c = g.cores[p], m = massOf(pl), before = sumOf(g), R = Math.max(1, dist(c.x, c.y, 0, 0)), n = Math.max(1, Math.min(STAND.most, idiv(m, STAND.mass)));
+  for (const h of c.hooks) { const s = squadOf(g, h.squad); if (s) s.hookWait = g.tick + STAND.free; if (h.on) emit(g, 'hookOff', { core: c.id, squad: h.squad, owner: h.owner, x: c.x, y: c.y }); } c.hooks = []; c.slipT = 0; // the stars going out tear every rope along
+  pl.stood = g.tick; pl.fury = g.tick + STAND.time;
+  for (const q of pl.pulled) { const w = starOf(g, q.id); w.st = 'fling'; w.x = c.x; w.y = c.y; w.vx = idiv(c.x * FLING.speed, R); w.vy = idiv(c.y * FLING.speed, R); w.hitList = []; w.tx = c.x * 2; w.ty = c.y * 2; emit(g, 'starOut', { star: q.id, owner: p, mass: q.mass, dm: -q.mass, x: c.x, y: c.y }, 'all'); }
+  pl.pulled = []; if (m) g.rec.pulls.push({ tick: g.tick, p, star: 0, mass: m, kind: 'out', sooner: ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before - m) }); g.dirtySum = true;
+  for (let i = 0; i < n; i++) g.raise(pl, pl.liked || START[pl.faction][1], i); emit(g, 'stand', { owner: p, n, mass: m, x: c.x, y: c.y }, 'all');
 }
 export function updateDoor(g) { // nobody is told. Only the record knows
   if (!g.opt.door) return;

@@ -5,7 +5,7 @@ const N = ['n1', 'n2', 'n3'], S = ['s1', 's2', 's3'], MID = ['r1', 'r2', 'm1'], 
 const sl = (tag, unit, x, y, o = {}) => at(1, unit, x, y, { tag, ai: { mode: 'guard' }, ...o });
 const go = (tags, x, y) => ({ ai: tags.map((tag, i) => ({ tag, mode: 'path', path: [P(x + (i % 2) * 2, y + (i >> 1) * 2)] })) });
 
-talk('start', { at: sec(1) }, [[0, 'feng', 'dough'], [0.3, 'marit', 'in'], [0.3, '', 'tCut', { vars: { point: 'tag:r1' }, ...P(13, 0), look: true }]]);
+talk('start', { at: sec(1) }, [[0, 'ruta', 'dough'], [0.3, 'marit', 'in'], [0.3, '', 'tCut', { vars: { point: 'tag:r1' }, ...P(13, 0), look: true }]]);
 nag('nagCut', all(done('start.'), not(dead('r1', 'r2'))), 16, '', 'tCut', { vars: { point: 'tag:r1' }, ...P(13, 0) });
 // it comes at you, one half after the other thought
 T('north', { at: sec(24) }, [go(['n1'], -10, -6)]); T('south', { at: sec(40) }, [go(['s1'], -10, 7)]);

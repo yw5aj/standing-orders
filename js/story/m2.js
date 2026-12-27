@@ -10,7 +10,7 @@ const will = (tags, x, y, r, tx, ty) => [{ ai: tags.map((tag) => ({ tag, mode: n
 // they were there; the light of it is still on the glass
 triggers.push({ id: 'image', if: { at: 1 }, do: { reveal: { p: 0, ...P(...IMG), r: U(7), ticks: sec(4.2) } } });
 triggers.push({ id: 'moved', if: { at: sec(4.4) }, do: { order: G1.map((tag, i) => ({ tag, type: 'move', ...P(REAL[0] + (i % 2) * 2.4, REAL[1] + (i >> 1) * 2.4), then: 'ignore' })) } });
-talk('start', { at: sec(1) }, [[0, flag('hud_numbers'), say('ding', 'numbers')], [2, 'feng', 'go', { ...P(...IMG), look: true }], [0.3, '', 'tScout', { vars: { point: 'squad:marit' }, ...P(...IMG) }]]);
+talk('start', { at: sec(1) }, [[0, flag('hud_numbers'), say('ding', 'numbers')], [2, 'ding', 'go', { ...P(...IMG), look: true }], [0.3, '', 'tScout', { vars: { point: 'squad:marit' }, ...P(...IMG) }]]);
 nag('nagScout', all(done('start.'), not({ fired: 'empty~' })), 13, '', 'tScout', { vars: { point: 'squad:marit' }, ...P(...IMG) });
 talk('empty', any(near('marit', ...IMG, 5), near('first', ...IMG, 5), near('second', ...IMG, 5)), [[0.3, 'marit', 'empty'], [0.5, 'marit', 'inside'], [1, { reveal: { p: 0, ...P(...REAL), r: U(9), ticks: sec(400) } }, { goal: 'find' }, say('feng', 'asleep', { ...P(...REAL), look: true })]]);
 T('all', done('empty.'), [...will(G1, REAL[0] + 1, REAL[1] + 1, 7, -4, 2)], { delay: sec(4) });
@@ -24,7 +24,7 @@ T('dry', all({ flag: 'berth' }, near('flag', ...NEXT, 2.5)), [{ goal: 'berth' },
 T('early', done('dry'), [say('ruta', 'early')], { delay: sec(3.5) });
 // and once more, from somewhere else than it looks
 const IMG2 = [24, 6], REAL2 = [6, -22];
-T('second', done('dry'), [{ spawn: body(G2, ['mote', 'bulk', 'spine', 'mote', 'mote'], ...IMG2, { hpPct: 45 }) }, { reveal: { p: 0, ...P(...IMG2), r: U(7), ticks: sec(4) } }, say('feng', 'more', { ...P(...IMG2), look: true })], { delay: sec(9) });
+T('second', done('dry'), [{ spawn: body(G2, ['mote', 'bulk', 'spine', 'mote', 'mote'], ...IMG2, { hpPct: 45 }) }, { reveal: { p: 0, ...P(...IMG2), r: U(7), ticks: sec(4) } }, say('ding', 'more', { ...P(...IMG2), look: true })], { delay: sec(9) });
 triggers.push({ id: 'moved2', if: { since: ['second', sec(13.4)] }, do: { order: G2.map((tag, i) => ({ tag, type: 'move', ...P(REAL2[0] + (i % 3) * 2.2, REAL2[1] + Math.floor(i / 3) * 2.4), then: 'ignore' })) } });
 T('all2', { since: ['second', sec(31)] }, will(G2, REAL2[0] + 2, REAL2[1] + 1, 9, -9, -5));
 triggers.push({ id: 'again', if: { since: ['all2', sec(15)] }, do: { ai: G2.map((tag) => ({ tag, mode: 'hunt' })) } });
@@ -38,7 +38,7 @@ T('real', all(done('two'), touch(NORTH), { alive: 'c1' }), [say('marit', 'real')
 T('south', all(done('two'), touch(SOUTH), { since: ['two~', sec(12)] }), [say('marit', 'south')]);
 T('go3', { since: ['two~', sec(36)] }, will(E, SIDE[0] + 2, SIDE[1], 6, -10, -4));
 T('home', any(...E.map((t) => near(t, -10, -5, 13))), [say('ding', 'home', { ...P(-10, 2), look: true })]);
-T('wake', all({ since: ['two~', sec(78)] }, any(...C.map((t) => ({ alive: t })))), [...will(C, ...NORTH, 7, -9, -5), say('feng', 'wake', { ...P(...NORTH) })]);
+T('wake', all({ since: ['two~', sec(78)] }, any(...C.map((t) => ({ alive: t })))), [...will(C, ...NORTH, 7, -9, -5), say('ruta', 'wake', { ...P(...NORTH) })]);
 triggers.push({ id: 'again3', if: { since: ['go3', sec(16)] }, do: { ai: E.map((tag) => ({ tag, mode: 'hunt' })) } }, { id: 'again4', if: { since: ['wake', sec(18)] }, do: { ai: C.map((tag) => ({ tag, mode: 'hunt' })) } });
 T('won', all(done('two'), dead(...C, ...E)), [{ goal: 'break' }, { win: 0, why: 'scattered' }], { delay: sec(2) });
 triggers.push(mend(3));

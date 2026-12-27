@@ -24,13 +24,13 @@ in vec3 position; in vec4 iA, iB, iC; uniform mat4 viewMatrix, projectionMatrix;
 const DF = FHEAD + /* glsl */`
 in vec2 vP; flat in vec4 fA; flat in vec4 fB; flat in vec4 fC; out vec4 o; uniform sampler2D uTile;
 float ln(float d, float px, float w){ return 1.0 - smoothstep(px*(w - 0.6), px*(w + 0.6), abs(d)); }
-void main(){ float r = length(vP), k = floor(fC.x + 0.5), px = max(fwidth(r), 1e-5), an = atan(vP.y, vP.x), a = 0.0, pr = fC.y, dk = 0.0; vec3 c = fB.rgb; float R = fA.w, w = max(1.0, min(uRes.x, uRes.y)/720.0)*0.9;
-  if(k < 0.5){ a = ln(r - 1.0, px, w) + exp(-abs(r - 1.0)*R*5.0)*0.05; }
+void main(){ float r = length(vP), k = floor(fC.x + 0.5), px = max(length(vec2(dFdx(r), dFdy(r))), 1e-5), an = atan(vP.y, vP.x), a = 0.0, pr = fC.y, dk = 0.0; vec3 c = fB.rgb; float R = fA.w, w = max(0.75, 0.62*uDp);   // half of a 1.25 px line
+  if(k < 0.5){ a = ln(r - 1.0, px, w) + (pr > 0.5 ? 0.0 : exp(-abs(r - 1.0)*R*5.0)*0.05); }
   else if(k < 1.5){ float n = floor(R*6.0); a = ln(r - 1.0, px, w)*smoothstep(0.30, 0.36, abs(fract(an/6.28318*n + uTime*0.05) - 0.5)*2.0 - 0.1)*0.9; }
   else if(k < 2.5){ float d = (1.0 - r)*R; float dir = 1.0; if(fC.z > -8.0){ float da = abs(mod(an - fC.z + 3.14159, 6.28318) - 3.14159); dir = 0.30 + 0.70*exp(-da*da*2.4); } a = d > -px*R ? (smoothstep(-px*R, 0.0, d)*(exp(-d*4.5)*0.16 + exp(-d*1.4)*0.014) + ln(r - 1.0, px, w*1.25)*1.0) : 0.0; a *= dir; }
-  else if(k < 3.5){ float t = mod(an + 1.5708 + 6.28318, 6.28318)/6.28318; float b = ln(r - 0.955, px, w*0.95); float tk = abs(fract(t*48.0 + 0.5) - 0.5)/48.0*6.28318*r, tq = abs(fract(t*4.0 + 0.5) - 0.5)/4.0*6.28318*r; float len = tq < px*w*1.6 ? 0.055 : 0.026; float ti = (1.0 - smoothstep(px*w*0.4, px*w*1.2, tk))*step(0.955, r)*step(r, 0.955 + len); a = b*(t < pr ? 0.85 : 0.13) + ti*(t < pr ? 0.62 : 0.10); float he = (t - pr)*6.28318; a += exp(-he*he*900.0/(1.0 + 0.0*r))*ln(r - 0.955, px, w*2.0)*step(0.002, pr)*step(pr, 0.998); }
+  else if(k < 3.5){ float t = mod(an + 1.5708 + 6.28318, 6.28318)/6.28318; float b = ln(r - 0.985, px, w*1.2), tk = abs(fract(t*12.0 + 0.5) - 0.5)/12.0*6.28318*r, len = max(px*uDp*5.0, 0.0); float ti = (1.0 - smoothstep(px*w*0.7, px*w*1.5, tk))*step(0.985 - len, r)*step(r, 0.985); a = max(b, ti*0.8)*(t < pr ? 0.85 : 0.13); }
   else if(k < 4.5){ a = pow(max(0.0, 1.0 - r), 1.6); }
-  else if(k < 5.5){ float g = smoothstep(0.80, 0.70, abs(fract(an/1.5708 + 0.5) - 0.5)*2.0); a = ln(r - 1.0, px, w*1.7)*(0.25 + 0.75*g) + exp(-abs(r - 1.0)*R*6.0)*0.06; }
+  else if(k < 5.5){ float g = smoothstep(0.80, 0.70, abs(fract(an/1.5708 + 0.5) - 0.5)*2.0); a = ln(r - 1.0, px, w*1.6)*(0.25 + 0.75*g) + exp(-abs(r - 1.0)*R*6.0)*0.06; }
   else if(k < 6.5){ float h = smoothstep(0.42, 0.5, abs(fract((vP.x + vP.y)*R*0.7 + uTime*0.04) - 0.5)); a = step(r, 1.0)*h*0.03*smoothstep(0.0, 0.6, r) + ln(r - 1.0, px, w)*0.55; }
   else if(k < 7.5){ a = ln(r - 1.0, px, w*1.6) + step(r, 1.0)*0.018 + ln(r - pr, px, w*1.2)*0.8; }
   else if(k < 8.5){ float d = r - pr; a = (exp(-d*d*220.0)*1.0 + step(r, pr)*0.02)*(1.0 - pr)*(1.0 - pr); }
@@ -44,7 +44,7 @@ const SF = FHEAD + /* glsl */`
 in vec2 vP; flat in vec4 fB; flat in vec4 fC; flat in float fS; out vec4 o; uniform sampler2D uTile;
 void main(){ float r = length(vP), k = floor(fC.x + 0.5), a = 0.0; vec3 c = fB.rgb; float edge = smoothstep(1.0, 0.75, r);
   if(k < 0.5){ a = (0.010/(r*r + 0.010) - 0.0099)*edge; c = mix(c, vec3(dot(c, vec3(0.4))*1.6), 0.55*exp(-r*r*160.0)); }
-  else if(k < 1.5){ float an = atan(vP.y, vP.x)/6.28318, q = r/fC.y; float n = texture(uTile, vec2(an*2.0, log(max(r,0.01))*0.22 - uTime*0.006)).g, n2 = texture(uTile, vec2(an*5.0 + 0.3, log(max(r,0.01))*0.12 - uTime*0.004)).r; float f = max(q - 1.0, 0.0); a = exp(-f*2.6)*0.46*(0.80 + n*0.28) + exp(-f*0.62)*0.050*(0.75 + 0.45*n2) + 0.0030*exp(-f*0.20); a *= smoothstep(0.97, 1.03, q)*edge; }
+  else if(k < 1.5){ float an = atan(vP.y, vP.x)/6.28318, q = r/fC.y; float n = texture(uTile, vec2(an*2.0, log(max(r,0.01))*0.22 - uTime*0.006)).g, n2 = texture(uTile, vec2(an*5.0 + 0.3, log(max(r,0.01))*0.12 - uTime*0.004)).r; float f = max(q - 1.0, 0.0); a = exp(-f*2.6)*0.25*(0.80 + n*0.28) + exp(-f*0.62)*0.050*(0.75 + 0.45*n2) + 0.0030*exp(-f*0.20); a *= smoothstep(0.97, 1.03, q)*edge; }
   else if(k < 2.5){ a = exp(-r*r*7.0); }
   else if(k < 3.5){ float p = fC.y, an = atan(vP.y, vP.x); float ray = pow(texture(uTile, vec2(an*0.3183 + fC.z, r*0.25 - p*0.2)).g, 3.0)*1.6; float d = r - p*0.9; a = exp(-r*r*mix(60.0, 9.0, p))*(1.0 - p)*2.2 + exp(-d*d*1500.0)*(1.0 - p)*(1.0 - p)*0.45 + ray*exp(-r*5.0)*(1.0 - p)*(1.0 - p)*smoothstep(p + 0.25, p, r)*0.8; a *= edge; }
   else if(k < 4.5){ a = exp(-r*r*26.0)*1.4 + exp(-abs(vP.y)*46.0)*exp(-vP.x*vP.x*6.0)*0.8; a *= edge; }

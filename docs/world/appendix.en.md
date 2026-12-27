@@ -29,6 +29,7 @@ One thing: **the winch**, a machine that moves momentum between two dead stars a
 - **Rotation.** Real things turn. Enough of it and the stars settle into a disc; the date moves, and the door may not close at all.
 - **Lumps.** Real dead stars gather in clumps, and some places would go first. The door need not start in the exact middle.
 - **Collisions.** This is the big one. By a rough count, this many dead stars this close together would collide dozens of times a day at the start and a hundred thousand times a day by the end, and many of those would outshine a galaxy. It would not be this dark in there, or this quiet, and nobody would be alive to fight.
+- **Drawn too close.** When everybody lets go, the dead stars stand about twenty times as far apart as the Earth was from the Sun; when the door closes, a little more than once. On your screen they look like neighbours. And nobody in the story mentions a collision: we left those out as well.
 - **Dates given to the day.** The model is that exact. The world would not be. Anything above would shift them.
 - **In a match, closed is closed.** The real door also depends on what has yet to fall in, and is only settled at the very end. The game goes by the sum at the time.
 - **Dead stars cannot be seen.** They are cold and give no light. The faint glow on your screen is there for your eyes.

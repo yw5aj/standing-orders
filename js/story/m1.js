@@ -42,7 +42,7 @@ talk('gave', all({ flag: 'gave' }, done('yes.')), [[0.2, 'marit', 'horn'], [0.4,
 talk('sink', all(done('start.'), { at: sec(38) }), [[0, 'ruta', 'sink'], [0.5, 'feng', 'lighter']]);
 // the escorts have guns
 const E1 = ['esc1', 'esc2'];
-talk('guards', { at: sec(62) }, [[0, { spawn: [at(2, 'picket', 44, 1, { tag: 'esc1', n: 3 }), at(2, 'frigate', 44, 6, { tag: 'esc2', n: 1 })] }, { ai: E1.map((tag) => ({ tag, mode: 'path', path: [P(24, 3), P(13, 6), P(-10, 0)] })) }, say('feng', 'guards', { ...P(40, 0), look: true })]]);
+talk('guards', { at: sec(62) }, [[0, { spawn: [at(2, 'picket', 44, 1, { tag: 'esc1', n: 3 }), at(2, 'frigate', 44, 6, { tag: 'esc2', n: 1 })] }, { ai: E1.map((tag) => ({ tag, mode: 'path', path: [P(24, 3), P(13, 6), P(-10, 0)] })) }, say('ruta', 'guards', { ...P(40, 0), look: true })]]);
 // the far squad: Seventh Boats at the neutron star, four seconds away
 talk('then', { at: sec(92) }, [[0, 'ding', 'tThen', { kind: 'caption', vars: { point: 'squad:seven', then: true }, ...P(26, -14), look: true }]]);
 T('told', all(done('then'), any(...['fight', 'hold', 'surround'].map((t) => ({ standing: ['seven', t] })))), [say('ding', 'set')]);

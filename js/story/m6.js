@@ -10,7 +10,6 @@ nag('nagLamp', all(done('start.'), not(done('there'))), 16, '', 'gLamp', { vars:
 T('there', LAMP, [{ goal: 'lamp' }]);
 // they eat on time, whoever is standing there
 talk('meal', all(done('there'), done('start.')), [[1, dinner(30), say('plumb', 'meal')], [0.3, '', 'tAside', { vars: { point: 'squad:flag' } }]]);
-triggers.push({ id: 'ate', if: { since: ['meal~', sec(31.5)] }, do: say('marit', 'bright') });
 triggers.push({ id: 'meal2', if: { since: ['meal~', sec(105)] }, do: dinner(16) }, { id: 'meal2b', if: { since: ['meal~', sec(121.5)] }, do: say('plumb', 'meal2') });
 talk('short', { at: sec(44) }, [[0, 'largo', 'short'], [0.5, 'feng', 'quick']]);
 talk('thousand', { since: ['meal~', sec(38)] }, [[0, 'ruta', 'thousand'], [0.5, 'feng', 'somebody']]);
@@ -24,8 +23,9 @@ triggers.push(...waves('w', {}, [[26, [sp(2, 'mote', 20, 30), sp(2, 'bulk', 23, 
 T('way', all({ flag: 'rest_free' }, { at: sec(108) }), [{ spawn: at(0, 'mote', -14, 20, { tag: 'restx', ai: { mode: 'hunt' } }) }], {});
 triggers.push({ id: 'waySay', if: all(done('way'), { since: ['way', sec(12)] }), do: say('rest', 'way', { ...P(-6, 8) }) });
 // their home stars, close by the lamp
+T('eastdoor', all({ flag: 'deal_yes' }, not({ flag: 'deal_broke' }), { since: ['meal~', sec(12)] }), [say('plumb', 'eastdoor')]);
 T('stone', { since: ['meal~', sec(76)] }, [say('plumb', 'stone')]);
-talk('ways', all(done('hung'), { since: ['meal~', sec(126)] }), [[0, 'feng', 'ways'], [0.4, 'ruta', 'cost'], [0.5, 'plumb', 'home', { ...P(6, 0), look: true }], [0.6, choose('cradle', key('ask'), [{ id: 'cr_pull', key: key('pull') }, { id: 'cr_fling', key: key('fling') }])]]);
+talk('ways', all(done('hung'), { since: ['meal~', sec(126)] }), [[0, 'ruta', 'ways'], [0.4, 'ruta', 'cost'], [0.5, 'plumb', 'home', { ...P(6, 0), look: true }], [0.6, choose('cradle', key('ask'), [{ id: 'cr_pull', key: key('pull') }, { id: 'cr_fling', key: key('fling') }])]]);
 T('pulled', { flag: 'cr_pull' }, [...[0, 1, 2].map((i) => ({ star: { i, p: 0 } })), ...CR.map((tag) => ({ remove: tag })), { spawn: [at(0, 'frigate', -5, 2, { tag: 'gain1' }), at(0, 'lancer', -5, -2, { tag: 'gain2' })] }]);
 triggers.push({ id: 'noon', if: { since: ['pulled', sec(22)] }, do: say('ding', 'noon', { x: 0, y: 0 }) });
 T('flung', { flag: 'cr_fling' }, [...[0, 1, 2].map((i) => ({ star: { i, state: 'gone' } })), ...CR.map((tag) => ({ remove: tag })), { remove: ['first', 'third', 'gain0'] }, say('plumb', 'gone')]);

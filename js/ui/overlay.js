@@ -39,11 +39,18 @@ export class Overlay {
   }
   stars(v, s) {
     const g = this.g; for (const o of v.stars) {
+      if (o.state === 'falling') { this.falling(o, v); continue; }
       if (o.state !== 'free' && o.state !== 'winched') continue; const p = this.p(o.x, o.y); if (p.x < -40 || p.y < -40 || p.x > this.W + 40 || p.y > this.H + 40) continue; const k = 13 + o.mass * 1.6;
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `600 12px ${FONT}`; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,13,.8)'; g.strokeText(o.mass, p.x, p.y + k + 9); g.fillStyle = o.stale ? 'rgba(170,180,198,.7)' : '#ffd6b0'; g.fillText(o.mass, p.x, p.y + k + 9);
       if (o.prog > 0) { g.lineWidth = 4; g.strokeStyle = 'rgba(4,7,13,.7)'; g.beginPath(); g.arc(p.x, p.y, k, 0, TAU); g.stroke(); g.lineWidth = 2.6; g.strokeStyle = o.by >= 0 ? this.col(o.by) : COL.dim; g.beginPath(); g.arc(p.x, p.y, k, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(o.prog / (o.progMax || 1), 0, 1)); g.stroke(); }
     }
     const c = s.core(); if (c) for (const m of v.me.pulled) if (m.fling) { const p = this.p(c.x, c.y); g.lineWidth = 2.5; g.strokeStyle = COL.rope; g.beginPath(); g.arc(p.x, p.y, 44, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(1 - m.fling / 240, 0, 1)); g.stroke(); }
+  }
+  /** A star on its way in: where it will lie, and in how many seconds. */
+  falling(o, v) {
+    const g = this.g, p = this.p(o.tx, o.ty), q = this.p(o.x, o.y), k = 15 + o.mass * 1.6; if (p.x < -60 || p.y < -60 || p.x > this.W + 60 || p.y > this.H + 60) return; g.strokeStyle = 'rgba(255,214,176,.8)'; g.lineWidth = 1.6; g.setLineDash([4, 5]); g.beginPath(); g.arc(p.x, p.y, k, 0, TAU); g.stroke(); g.setLineDash([]);
+    const d = dist(p, q); if (d > k + 20) { g.globalAlpha = 0.4; g.lineWidth = 1; g.beginPath(); const u = (d - Math.min(d - k, 170)) / d; g.moveTo(p.x + (q.x - p.x) * k / d, p.y + (q.y - p.y) * k / d); g.lineTo(q.x + (p.x - q.x) * u, q.y + (p.y - q.y) * u); g.stroke(); g.globalAlpha = 1; }
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = 'rgba(4,7,13,.85)'; const s = String(Math.max(0, Math.ceil((o.land - v.tick) / 20))); g.font = `500 16px ${FONT}`; g.strokeText(s, p.x, p.y); g.fillStyle = COL.paper; g.fillText(s, p.x, p.y); g.font = `600 12px ${FONT}`; g.strokeText(o.mass, p.x, p.y + k + 9); g.fillStyle = '#ffd6b0'; g.fillText(o.mass, p.x, p.y + k + 9);
   }
   cores(v, s) {
     const g = this.g; for (const c of v.cores) {
@@ -83,7 +90,7 @@ export class Overlay {
   }
   arrow(a, b, col, w = 2, dash) { const g = this.g, d = dist(a, b); if (d < 8) return; const ux = (b.x - a.x) / d, uy = (b.y - a.y) / d; g.strokeStyle = col; g.lineWidth = w; if (dash) g.setLineDash(dash); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x - ux * 6, b.y - uy * 6); g.stroke(); g.setLineDash([]); g.beginPath(); g.moveTo(b.x - ux * 13 - uy * 6, b.y - uy * 13 + ux * 6); g.lineTo(b.x - ux * 3, b.y - uy * 3); g.lineTo(b.x - ux * 13 + uy * 6, b.y - uy * 13 - ux * 6); g.stroke(); }
   /** What pulling a star brings and what it takes: two lines, same size, same colour. */
-  two(i) { return i ? [{ s: `${t('lever.now', { n: i.now })}　${t('lever.per', { n: +(+i.perSec).toFixed(1) })}`, size: 18 }, this.sooner(i) && { s: this.sooner(i), size: 18 }] : []; }
+  two(i) { return i ? [{ s: `${i.crew ? t('lever.crew', { n: i.crew }) : t('lever.now', { n: i.now })}　${t('lever.per', { n: +(+i.perSec).toFixed(1) })}`, size: 18 }, this.sooner(i) && { s: this.sooner(i), size: 18 }] : []; }
   /** Once it could be any moment, that is all there is to say; no number may run out here. */
   sooner(i) { const S = this.app.session.view.sum; return !S || this.app.noDoor() ? '' : S.etaLo <= 0 ? t('lever.any') : t('lever.sooner', { t: mmss(i.sooner / 20) }); }
 
@@ -92,6 +99,7 @@ export class Overlay {
     if (a.kind === 'order') {
       if (!a.world) return; const to = this.p(a.world.x, a.world.y); for (const id of I.sel) { const k = this.badges.find(b => b.q.id === id), q = s.squad(id); if (!q) continue; this.arrow(k || this.p(q.x, q.y), to, a.cancel || a.bad ? 'rgba(154,166,184,.5)' : rgba(M, id === a.lead ? 0.95 : 0.5), id === a.lead ? 2.4 : 1.4, a.star ? [8, 6] : null); }
       if (a.cancel) return no(); if (a.wheel) return this.wheel(a, s); g.lineWidth = 2; g.strokeStyle = M; g.beginPath(); g.arc(to.x, to.y, 11, 0, TAU); g.stroke(); if (a.bad) return this.say(S.x, S.y, [{ s: t('reason.' + a.bad), col: COL.bad }]);
+      if (a.fall) return this.say(S.x, S.y, [{ s: t('hud.landsIn', { m: a.fall.mass, s: Math.max(0, Math.ceil((a.fall.land - v.tick) / 20)) }), size: 15 }, a.eta > 12 ? { s: t('hud.light', { s: (a.eta / 20).toFixed(a.eta < 60 ? 1 : 0) }), size: 13, col: '#ffeccb' } : null]);
       if (a.star) return this.say(S.x, S.y, [{ s: t('lever.pull', { m: a.star.mass }), size: 14, col: COL.rope }, ...this.two(a.info)]);
       const q = s.squad(a.lead), then = q && q.then && q.unit !== 'flagship' ? ` · ${t('then.' + q.then)}` : ''; return this.say(S.x, S.y, [{ s: (I.sel.length > 1 ? `×${I.sel.length} ` : '') + t(a.core ? 'hud.hook' : a.foe ? 'hud.attack' : 'hud.go') + then, size: 16 }, a.eta > 12 ? { s: t('hud.light', { s: (a.eta / 20).toFixed(a.eta < 60 ? 1 : 0) }), size: 13, col: '#ffeccb' } : null]);
     }
@@ -107,6 +115,7 @@ export class Overlay {
     if (a.kind === 'throw') return this.sling(a, s);
     if (a.kind === 'pull') {
       const o = s.star(a.star); if (!o) return; const p = this.p(o.x, o.y), c = s.core(), k = 30 + o.mass; if (c) this.arrow(p, this.p(c.x, c.y), rgba(COL.rope, 0.35 + 0.5 * a.k), 1.6, [6, 7]); this.dial(p, a.bad ? 0 : a.k, k + 8);
+      if (a.dir) { g.lineCap = 'round'; g.strokeStyle = COL.rope; for (let i = 0; i < 8; i++) { g.globalAlpha = 1 - i / 9; g.lineWidth = 3; g.beginPath(); g.moveTo(p.x + a.dir.x * (k + 14 + i * 34), p.y + a.dir.y * (k + 14 + i * 34)); g.lineTo(p.x + a.dir.x * (k + 34 + i * 34), p.y + a.dir.y * (k + 34 + i * 34)); g.stroke(); } g.globalAlpha = 1; const L = laterBy(v.sum, o.mass); return this.say(p.x, p.y > 190 ? p.y - k - 22 : p.y + k + 110, [{ s: t('lever.fling', { m: o.mass }), size: 16, col: COL.rope }, v.sum && !this.app.noDoor() ? { s: L === null ? t('lever.any') : t('lever.later', { t: mmss(L) }), size: 18 } : null]); }
       const cost = a.info ? { s: t('lever.cost', { n: a.info.cost, s: Math.round(a.info.ticks / 20) }), size: 13, col: COL.dim } : null; return this.say(p.x, p.y > 190 ? p.y - k - 22 : p.y + k + 150, [a.bad ? { s: t('reason.' + a.bad), col: COL.bad } : { s: a.cancel && a.full ? t('hud.cancel') : t(a.full ? 'lever.release' : 'lever.pull', { m: o.mass }), size: 14, col: COL.rope }, ...this.two(a.info), cost]);
     }
     if (a.kind === 'fling') return this.fling(a, s, v);

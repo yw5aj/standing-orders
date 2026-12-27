@@ -30,6 +30,7 @@ export function man(m) {
   // --- ropes. Tugs first, then whoever is near
   const end = m.ready() && m.urge() === 1;
   if (!P.rush) { const tugs = team.filter((s) => s.unit === 'tug'), b = (tugs.length && m.pickStar(tugs)) || (!end || m.left < 60 ? m.pickStar(team.filter((s) => s.unit !== 'flagship' || t < sec(60)), end ? 8 : 40) : null); if (b) { m.pull(82, b); team = team.filter((s) => s !== b.s); } }
+  if (!end || m.left < 60) { const b = m.heave(team, 14); if (b) team = team.filter((s) => s !== b.s); }
   // --- eyes: one fast squad, where the news is oldest
   if (fast.length && !end && !P.home && team.includes(fast[0]) && L.lead) {
     const s = fast[0], j = m.job(s); if (t > sec(12) && !(j.look && t - j.at < 360 && !near(s, j.look, 4))) {
@@ -44,6 +45,7 @@ export function man(m) {
   if (team.length && !P.home) {
     const c = mid(team), my = team.reduce((a, s) => a + worth(s), 0), u = m.urge(); let b = null, bv = 0;
     if (t > sec(L.lead ? 30 : L.from * 0.6)) for (const q of m.stars) if (q.state === 'winched' && q.by !== m.p && q.by >= 0) { const g = m.foeAt(q, 8), k = 24 + q.mass * 2 - dist(q, c) * 0.6 - Math.max(0, g - my * 0.8) * 0.4; if (k > bv) { bv = k; b = q; } }
+    if (u !== 1 && L.lead) { const q = m.race(c, 2.6); if (q) { const k = 34 + q.mass * 2 - dist(q, c) * 0.4; if (k > bv) { bv = k; b = q; } } }
     if (m.rival && m.ready()) { const r = m.rival, g = m.foeAt(r, 12), k = (u === 1 ? 200 : 32) + 40 * (1 - r.grip / r.gripMax) - dist(r, c) * 0.3 - Math.max(0, g - my) * (u === 1 ? 0 : 0.4); if (k > bv) { bv = k; b = r; } }
     if (b) {
       const lone = team.filter((s) => dist(s, c) > 7), d = dist(c, b), g = m.foeAt(b, 9), hot = team.some((s) => s.state === 'fight') || m.foeAt(c, 9, 160) > 0;

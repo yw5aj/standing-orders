@@ -30,9 +30,9 @@ export function createGame({ seed = 1, map, players, options = {}, mission = nul
   for (let i = 0; i < 5; i++) rnd(g, 9); g.base = g.m0 - g.off + rnd(g, 2 * g.off + 1); // nobody is told
   players.forEach((q, i) => {
     g.inbox.push([]); g.eyes.push([]);
-    g.players.push({ i, faction: q.faction, controller: q.controller || 'bot', team: q.team === undefined ? i : q.team, money: ECON.start * 100, capPlus: 0, incomePlus: 0, queue: [], pulled: [], sooner: 0, lampAt: 0, leaveAt: 0, gone: '', ceasefire: false, reveal: [], will: null, rings: [], born: [], seq: 25, fresh: false, leaveWait: 0,
+    g.players.push({ i, faction: q.faction, controller: q.controller || 'bot', team: q.team === undefined ? i : q.team, money: ECON.start * 100, capPlus: 0, incomePlus: 0, queue: [], pulled: [], sooner: 0, lampAt: 0, leaveAt: 0, gone: '', ceasefire: false, reveal: [], will: null, rings: [], born: [], seq: 25, fresh: false, leaveWait: 0, stood: 0, fury: 0,
       flag: { sq: 0, to: 0, at: 0, silent: 0 }, dealt: 0, killed: 0, lost: 0, orders: 0, guess: null, know: { at: 0, sum: g.m0, lo: 0, hi: 0, log: [], in: {}, out: {}, fling: {}, fell: {}, sent: {}, stars: Array.from({ length: N }, () => []), seen: {}, squads: {} } });
-    const c = m.cores[i]; g.cores.push({ id: i + 1, p: i, x: c.x, y: c.y, grip: CORE.grip * 20, max: CORE.grip * 20, calm: -1000, last: -1, torn: 0, hooks: [], hurtBy: [], out: false });
+    const c = m.cores[i]; g.cores.push({ id: i + 1, p: i, x: c.x, y: c.y, grip: CORE.grip * 20, max: CORE.grip * 20, calm: -1000, last: -1, torn: 0, slipT: 0, hooks: [], hurtBy: [], out: false });
   });
   g.addStar = (q) => { const id = ++g.starSeq, T = STAR[q.kind]; g.stars.push({ id, kind: q.kind, mass: q.mass || T.mass, max: T.time * 100, x: q.x, y: q.y, home: q.home === undefined ? -1 : q.home, half: 0, out: null, land: 0, st: q.falling ? 'falling' : 'free', by: -1, prog: q.prog === undefined ? T.time * (T.roped || 0) : q.prog, sq: 0, pay: 0, idle: 0, since: 0 }); g.stars[g.stars.length - 1].roped = g.stars[g.stars.length - 1].prog; if (!q.falling) for (const pl of g.players) pl.know.seen[id] = { t: g.tick, x: q.x, y: q.y, st: 'free', by: -1, prog: g.stars[g.stars.length - 1].prog }; return g.stars[g.stars.length - 1]; };
   scatter(g, m).forEach(g.addStar);
@@ -40,6 +40,7 @@ export function createGame({ seed = 1, map, players, options = {}, mission = nul
     const c = g.cores[pl.i], L = START[pl.faction], R = Math.sqrt(c.x * c.x + c.y * c.y), ux = -c.x / R, uy = -c.y / R;
     L.forEach((u, k) => { const a = START_AT[pl.faction], b = D((k - (L.length - 1) / 2) * 2.4), s = spawnSquad(g, pl.i, u, Math.round(c.x + ux * a - uy * b), Math.round(c.y + uy * a + ux * b)); if (u === 'flagship') { pl.flag.sq = s.id; s.then = 'hold'; } });
   });
+  g.raise = (pl, unit, k) => raise(g, pl, unit, k);
   g.finish = (w, reason) => finish(g, w, reason);
   if (mission) setupMission(g, mission);
   updateEyes(g); record(g, -400); look(g); updateGuess(g, true); sample(g); // everybody knows the field as it lies at the start
@@ -57,11 +58,14 @@ function produce(g) {
     const m = ownMass(g, pl.i), yards = ECON.yards.filter((y) => m >= y).length;
     pl.queue.forEach((q, i) => { if (i < yards && !q.at) q.at = g.tick + UNITS[q.unit].time; });
     for (const q of pl.queue.filter((z) => z.at && g.tick >= z.at)) {
-      pl.queue = pl.queue.filter((z) => z !== q); const c = g.cores[pl.i], R = Math.max(1, Math.sqrt(c.x * c.x + c.y * c.y)), side = D(((pl.made = (pl.made || 0) + 1) % 5 - 2) * 1.1), s = spawnSquad(g, pl.i, q.unit, Math.round(c.x - c.x / R * D(3.2) + c.y / R * side), Math.round(c.y - c.y / R * D(3.2) - c.x / R * side));
-      if (q.unit === 'flagship') { pl.flag.sq = s.id; s.then = 'hold'; emit(g, 'flagSet', { squad: s.id, x: s.x, y: s.y }, pl.i); }
-      pl.born.push({ id: s.id, unit: q.unit }); emit(g, 'trained', { squad: s.id, unit: q.unit, x: s.x, y: s.y }, { p: pl.i });
+      pl.queue = pl.queue.filter((z) => z !== q); raise(g, pl, q.unit);
     }
   }
+}
+function raise(g, pl, unit, k = 0) { // a new squad stands in front of its core
+  const c = g.cores[pl.i], R = Math.max(1, Math.sqrt(c.x * c.x + c.y * c.y)), side = D(((pl.made = (pl.made || 0) + 1) % 5 - 2) * 1.1), a = D(3.2 + k * 0.6), s = spawnSquad(g, pl.i, unit, Math.round(c.x - c.x / R * a + c.y / R * side), Math.round(c.y - c.y / R * a - c.x / R * side));
+  if (unit === 'flagship') { pl.flag.sq = s.id; s.then = 'hold'; emit(g, 'flagSet', { squad: s.id, x: s.x, y: s.y }, pl.i); }
+  pl.born.push({ id: s.id, unit }); emit(g, 'trained', { squad: s.id, unit, x: s.x, y: s.y }, { p: pl.i });
 }
 function sample(g) { g.rec.power.push([g.tick, ...g.players.map((q) => powerOf(g, q.i))]); }
 function finish(g, winner, reason) {

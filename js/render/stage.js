@@ -21,7 +21,7 @@ export class Stage {
     this.bodies = new Bodies(this.sh); this.marks = new Marks(this.sh); this.field = new Field(this.sh, tier); this.ships = new Ships(this.sh); this.ships.parent = this.scene;
     for (const b of [...this.bodies.main, ...this.marks.main]) this.scene.add(b.mesh); for (const b of [...this.bodies.back, ...this.marks.back]) this.back.add(b.mesh); this.back.add(this.field.sheet, this.field.far); this.scene.add(this.field.snow, this.pipe.lensMesh); this.L = { x: 0, y: 3, z: 0 }; this._v = new T.Vector3(); this.parts = []; this.seed = 9; this.look = {}; this.lens = []; this.lampC = [1, .33, .1];
   }
-  static uniforms() { const V = (...a) => ({ value: new T.Vector3(...a) }), n = () => ({ value: null }); return { uTime: { value: 0 }, uTM: { value: 0 }, uExpo: { value: 1 }, uLampR: { value: 12 }, uBlue: { value: 0 }, uCam: V(), uLampC: V(1, .33, .1), uAmb: V(.016, .019, .028), uLamp: { value: new T.Vector4(0, 3, 0, 5) }, uStar: { value: new T.Vector4(0, 0, 0, 0) }, uRes: { value: new T.Vector2(1, 1) }, uPx: { value: .001 }, uCr: n(), uCf: n(), uNo: n(), uTile: n() }; }
+  static uniforms() { const V = (...a) => ({ value: new T.Vector3(...a) }), n = () => ({ value: null }); return { uTime: { value: 0 }, uTM: { value: 0 }, uExpo: { value: 1 }, uLampR: { value: 12 }, uBlue: { value: 0 }, uCam: V(), uLampC: V(1, .33, .1), uAmb: V(.016, .019, .028), uLamp: { value: new T.Vector4(0, 3, 0, 5) }, uStar: { value: new T.Vector4(0, 0, 0, 0) }, uRes: { value: new T.Vector2(1, 1) }, uPx: { value: .001 }, uDp: { value: 1 }, uCr: n(), uCf: n(), uNo: n(), uTile: n() }; }
   rnd() { return (this.seed = (this.seed * 48271) % 2147483647) / 2147483647; }
   begin(time) { this.time = time; this.sh.uTime.value = time % 3600; this.bodies.begin(); this.marks.begin(); this.ships.begin(); this.lens = []; this.look = {}; this.sh.uStar.value.w = 0; }
   /** power 0..; f = blue-shift of its light. The body itself is drawn with lampBody(). */
@@ -54,7 +54,7 @@ export class Stage {
   splash(x, y, z, r, big = 1) { this.part({ x, y, z, k: SK.splash, s: r * 3.2, c: [.75, .88, 1.25], a: 2.2 * big, life: .9, q: this.rnd(), near: r * .4 }); this.part({ x, y, z, k: SK.glow, s: r * 5, c: [.6, .75, 1.3], a: 3 * big, life: .30, near: r * .4 }); this.part({ x, y, z, mark: DK.shock, s: r * 2.6, c: [.6, .7, 1.2], a: 1.0, life: .8 }); this.spray(x, y, z, Math.round(10 * big), [.8, .95, 1.4], r * 3.2, .6); }
 
   end(look = {}) { this.runParts(); this.bodies.flush(); this.marks.flush(); this.ships.flush(); this.lens.sort((a, b) => b.w - a.w); this.pipe.render(this.back, this.scene, this.cam, this.lens, { ...this.look, ...look }); }
-  resize(w, h) { this.sh.uRes.value.set(w, h); this.pipe.size(w, h); }
+  resize(w, h, dpr = 1) { this.sh.uDp.value = dpr; this.sh.uRes.value.set(w, h); this.pipe.size(w, h); }
   dispose() { this.bodies.dispose(); this.marks.dispose(); this.field.dispose(); this.ships.dispose(); this.pipe.dispose(); }
 }
 export const teamLin = (f, alt) => lin(alt ? factionLook(f).alt : factionLook(f).team);
