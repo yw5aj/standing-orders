@@ -49,7 +49,7 @@ void main(){ float r = length(vP), k = floor(fC.x + 0.5), a = 0.0; vec3 c = fB.r
   else if(k < 3.5){ float p = fC.y, an = atan(vP.y, vP.x); float ray = pow(texture(uTile, vec2(an*0.3183 + fC.z, r*0.25 - p*0.2)).g, 3.0)*1.6; float d = r - p*0.9; a = exp(-r*r*mix(60.0, 9.0, p))*(1.0 - p)*2.2 + exp(-d*d*1500.0)*(1.0 - p)*(1.0 - p)*0.45 + ray*exp(-r*5.0)*(1.0 - p)*(1.0 - p)*smoothstep(p + 0.25, p, r)*0.8; a *= edge; }
   else if(k < 4.5){ a = exp(-r*r*26.0)*1.4 + exp(-abs(vP.y)*46.0)*exp(-vP.x*vP.x*6.0)*0.8; a *= edge; }
   else if(k < 5.5){ float px = 1.5/fS; a = 1.0 - smoothstep(0.50 - px, 0.50 + px, r); float g = (r - 0.525)/(0.012 + px); o = vec4(outc(c*exp(-g*g)*fB.a), max(a, 0.0)); return; }
-  else if(k > 6.5){ float an = atan(vP.y, vP.x) - fC.y, ca = cos(an), t = r/0.86 - 1.0, to = pow(0.5 + 0.5*ca, 5.0), ag = pow(0.5 - 0.5*ca, 9.0), px = 1.2/fS, g = (t - 0.03*to + 0.04*ag)/(0.008 + 0.02*to + px); a = exp(-g*g)*(0.16 + 1.9*to + 0.75*ag) + exp(-abs(t)*18.0)*to*0.25; }
+  else if(k > 6.5){ float an = atan(vP.y, vP.x) - fC.y, ca = cos(an), t = r/0.86 - 1.0, to = pow(0.5 + 0.5*ca, 5.0), ag = pow(0.5 - 0.5*ca, 9.0), px = 1.2/fS, g = (t - 0.03*to + 0.04*ag)/(0.008 + 0.02*to + px); a = exp(-g*g)*(0.16 + 1.9*to + 0.75*ag) + exp(-abs(t)*18.0)*to*0.25; a *= smoothstep(0.995, 0.93, r); }
   else { a = exp(-abs(vP.x)*34.0)*exp(-vP.y*vP.y*2.6)*edge; }
   a *= fB.a; o = vec4(outc(c*a), 0.0); }`;
 

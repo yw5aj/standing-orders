@@ -1,55 +1,94 @@
-# python3 tools/ui_check.py [fake|real]  - plays every control with real touch events and checks what reached the sim. Pictures go to $SHOTS or /tmp/uishots.
-import sys, os, json; sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# python3 tools/ui_check.py [hands] [door] [fit]   real touch in headless Chrome on the real rules and the plain map. Screenshots go to $SHOTS (default /tmp/uishots).
+# hands: every gesture of the three peoples does what it says, and jittering or slipping fingers give no order nobody meant.
+# door:  a match whose door closes and the same match whose door never does: HUD, canvases and plates must be equal, pixel for pixel.
+# fit:   both languages on 740x360, 915x412 and 1366x640: no text cut off, no two buttons on each other, nothing under 44 px, no missing text.
+import sys, os, json, math, random; sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ui_harness import *
-mode = sys.argv[1] if len(sys.argv) > 1 else 'fake'; Q = '&fake=sim,bot,story' if mode == 'fake' else ''
-bad = []; n = 0
+os.makedirs(os.environ.get('SHOTS', '/tmp/uiq/s'), exist_ok=True); want = [a for a in sys.argv[1:] if a[0] != '-'] or ['hands', 'door', 'fit']; bad = []; n = 0
 def ok(c, what):
     global n; n += 1
     if not c: bad.append(what)
     print(('ok   ' if c else 'FAIL ') + what, flush=True)
-prog = lambda **k: {'so.progress': {'started': True, 'done': {}, 'learned': {}, 'matches': 1, 'setup': {'me': k.get('me', 'ebb'), 'foe': k.get('foe', 'wane'), 'level': 1}, 'choices': {}}, 'so.settings': {'hints': k.get('hints', False), 'music': 0, 'sfx': 0, 'lefty': k.get('lefty', False)}}
-LOG = "window.__so.app.session.log.map(x=>x[1])"
-SMALL = """()=>{const out=[];for(const b of document.querySelectorAll('#hud button,#screen button,#hud .mini')){const r=b.getBoundingClientRect(),c=getComputedStyle(b);if(!r.width||c.visibility==='hidden')continue;
- if(r.width<43.5||r.height<43.5)out.push(b.className+' '+Math.round(r.width)+'x'+Math.round(r.height));
- const W=innerWidth,H=innerHeight;if(r.left<31||r.right>W-31)if(!b.closest('.list'))out.push('edge '+b.className+' '+Math.round(r.left)+'..'+Math.round(r.right));if(r.bottom>H+1||r.top<-1)if(!b.closest('.list'))out.push('off '+b.className);}
- return out}"""
-CLIP = """()=>{const out=[];for(const e of document.querySelectorAll('#hud .lb,#hud b,#hud .desc,#hud .what,#hud .cost,#hud .tag,#screen button,#screen p,#screen h1')){if(!e.offsetWidth||getComputedStyle(e).visibility==='hidden')continue;if(e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline'&&e.clientWidth)out.push((e.className||e.tagName)+': '+e.textContent.slice(0,40)+' '+e.scrollWidth+'>'+e.clientWidth);}
- return out}"""
-OVER = """()=>{const q=[...document.querySelectorAll('.res,.time,.pausebtn,.mini,.sq,.st,.plus,.ab,.retreat,.lane,.slow,.buildb,.tideb,.flagb,.sixbox')].filter(e=>e.offsetWidth&&getComputedStyle(e).visibility!=='hidden').map(e=>[e.className,e.getBoundingClientRect()]);const o=[];for(let i=0;i<q.length;i++)for(let j=0;j<i;j++){const a=q[i][1],b=q[j][1];if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)o.push(q[i][0]+' x '+q[j][0])}return o}"""
+def store(lang='zh', **p): return {'an.settings': {'lang': lang, 'quality': 'low', 'music': 0, 'sfx': 0, 'hints': False}, 'an.progress': {'done': {}, 'known': {}, 'flags': {}, 'lesson': 2, 'matches': 9, 'setup': {'me': 'man', 'foes': ['slow'], 'level': 1}, **p}}
+UP = 'window.__so&&window.__so.app.session&&window.__so.app.hud&&window.__so.app.overlay&&window.__so.app.overlay.badges.length'
+def match(P, q): P.go(q + '&fake=render,audio', UP); P.js("()=>{const s=window.__so.app.session,o=s.issue.bind(s);window.CMD=[];s.issue=c=>{const r=o(c);CMD.push([c,r.ok]);return r}}")
+def cmds(P): r = P.js('CMD.filter(c=>c[1]).map(c=>c[0])'); P.js('CMD.length=0'); return r
+def mine(P, no='flagship'): return P.js("no=>{const a=window.__so.app;return a.overlay.badges.filter(b=>a.session.own(b.q)&&b.q.unit!==no).map(b=>({id:b.q.id,x:b.bx,y:b.by,gx:b.x,gy:b.y,u:b.q.unit}))}", no)
+def stars(P): return P.js("()=>{const a=window.__so.app;return a.session.view.stars.filter(o=>o.state==='free').map(o=>({id:o.id,m:o.mass,...a.r.worldToScreen(o.x,o.y)})).filter(p=>p.x>130&&p.x<a.W-200&&p.y>80&&p.y<a.H-60)}")
+def empty(P, away=70): return P.js("d=>{const a=window.__so.app,B=[...a.overlay.badges.flatMap(b=>[{x:b.x,y:b.y},{x:b.bx,y:b.by}]),...a.session.view.stars.map(o=>a.r.worldToScreen(o.x,o.y)),...a.session.view.cores.map(o=>a.r.worldToScreen(o.x,o.y))];for(let i=0;i<4000;i++){const x=200+(i*137)%(a.W-430),y=100+(i*71)%(a.H-190);if(B.every(b=>Math.hypot(b.x-x,b.y-y)>d))return [x,y]}return null}", away)
+
+def hands(b, base):
+    P = Phone(b, base, store=store()); match(P, '?skirmish=man,slow,1&seed=7'); P.wait(400); vis = P.js("()=>{const a=window.__so.app,s=a.session,c=s.core(),d=o=>Math.hypot(o.x-c.x,o.y-c.y);return s.view.stars.slice().sort((x,y)=>d(x)-d(y)).slice(0,3).map(o=>a.r.worldToScreen(o.x,o.y)).every(p=>p.x>110&&p.x<a.W-185&&p.y>70&&p.y<a.H-10)}"); ok(vis, 'man: the three nearest stars lie free of every plate at the start')
+    m = mine(P); e = empty(P); q = m[0]; P.drag([(q['x'], q['y']), e]); P.wait(80); c = cmds(P); ok(len(c) == 1 and c[0]['type'] == 'move' and 'then' not in c[0], f'drag a squad: one order, standing order unchanged {c}')
+    P.drag([(q['x'], q['y']), e], hold=True); P.wait(700); w = P.js('!!window.__so.app.input.aim.wheel'); P.shot('wheel'); P.t('touchEnd', []); P.wait(80); c = cmds(P); ok(w and len(c) == 1 and 'then' not in c[0], 'pause opens the wheel; let go in the middle: as before')
+    P.drag([(q['x'], q['y']), e], hold=True); P.wait(700); P.t('touchMove', [(e[0] + 15, e[1] - 6)]); P.wait(90); P.t('touchEnd', []); P.wait(60); c = cmds(P); ok(len(c) == 1 and 'then' not in c[0], 'a slip of 16 px chooses nothing')
+    P.drag([(q['x'], q['y']), e], hold=True); P.wait(700); [(P.t('touchMove', [(e[0], e[1] + 10 * i)]), P.wait(30)) for i in range(1, 7)]; P.wait(120); P.t('touchEnd', []); P.wait(60); c = cmds(P); ok(len(c) == 1 and c[0].get('then') == 'back', f'slide down 60 px: fall back {c}')
+    P.drag([(q['x'], q['y']), e, (q['x'] + 4, q['y'] + 3)]); P.wait(60); ok(not cmds(P), 'dragged back onto the squad: nothing')
+    P.t('touchStart', [(q['x'], q['y'])]); [P.t('touchMove', [(q['x'] + 12 * i, q['y'])]) for i in range(1, 6)]; P.t('touchStart', [(q['x'] + 60, q['y']), (500, 300)]); P.t('touchEnd', []); P.wait(60); ok(not cmds(P), 'a second finger calls it off')
+    P.tap_el('.all'); P.wait(80); m = mine(P); P.drag([(m[1]['x'], m[1]['y']), e]); P.wait(80); c = cmds(P); ok(len(c) == 1 and len(c[0]['squads']) == len(m), f'all, then drag any of them: everybody goes ({len(m)})'); a = P.box('.all'); P.js('()=>window.__so.app.input.select([])'); P.drag([(a[0], a[1]), e]); P.wait(80); c = cmds(P); ok(len(c) == 1 and len(c[0]['squads']) == len(m), 'the button itself can be dragged')
+    mm = P.box('.mini'); P.drag([(m[0]['x'], m[0]['y']), (mm[0] + 20, mm[1])]); P.wait(80); c = cmds(P); ok(len(c) == 1 and c[0]['x'] > 2000, f"dropped on the small map: goes there {c[0]['x'] if c else c}")
+    s = stars(P)[0]; P.tap(s['x'], s['y'], 330); P.wait(60); ok(not cmds(P), 'star held too short: nothing'); P.js('()=>window.__so.app.hud.closeCard()'); s = [k for k in stars(P) if k['id'] == s['id']][0]; P.t('touchStart', [(s['x'], s['y'])]); P.wait(760); P.shot('lever'); P.t('touchMove', [(s['x'] + 70, s['y'])]); P.wait(80); P.t('touchEnd', []); P.wait(60); ok(not cmds(P), 'held, then slid away: nothing')
+    P.tap(s['x'], s['y'], 760); P.wait(80); c = cmds(P); ok(len(c) == 1 and c[0]['type'] == 'winch' and c[0]['star'] == s['id'], f'held to the end: pulled {c}')
+    e = empty(P); x0 = P.js('window.__so.app.r.camera.x'); P.drag([e, (e[0] - 90, e[1])]); P.wait(60); ok(not cmds(P) and P.js('window.__so.app.r.camera.x') > x0, 'empty space only moves the view'); P.drag([e, (e[0] + 90, e[1])]); P.wait(300)
+    z = P.js('window.__so.app.r.camera.zoom'); P.t('touchStart', [(400, 200)]); P.t('touchStart', [(400, 200), (500, 200)]); [(P.t('touchMove', [(400 - 5 * i, 200), (500 + 5 * i, 200)]), P.wait(10)) for i in range(1, 9)]; P.t('touchEnd', []); P.wait(60); ok(P.js('window.__so.app.r.camera.zoom') > z * 1.3 and not cmds(P), 'pinch'); P.js('()=>{const a=window.__so.app;a.homeView(a.session)}'); P.wait(100)
+    random.seed(4); wrong = 0; miss = 0; T = 60
+    for i in range(T): # small drags of the view and taps with an unsteady finger, all over the field
+        e = empty(P, 58); j = lambda: random.uniform(-8, 8); k = random.random(); x, y = e[0] + j(), e[1] + j(); (P.tap(x, y, 60) if k < .4 else P.drag([(x, y), (x + 30 + j(), y + j())], steps=3, ms=4)); wrong += len(cmds(P))
+    ok(wrong <= T * .03, f'{T} unsteady touches on empty space: {wrong} orders nobody meant')
+    m = mine(P)
+    for i in range(20): q = random.choice(mine(P)); e = empty(P); P.drag([(q['x'] + random.uniform(-9, 9), q['y'] + random.uniform(-9, 9)), e], steps=5, ms=6); P.wait(30); c = cmds(P); miss += not (len(c) == 1 and c[0]['type'] == 'move')
+    ok(miss <= 1, f'20 drags of a squad, 9 px beside it: {miss} lost'); m = P.js("CMD.length"); P.tap_el('.cell[data-u=picket]'); P.wait(60); c = cmds(P); ok(len(c) <= 1, f'buying {c}'); ok(not P.errors, f'no errors {P.errors[:3]}'); P.close()
+    # the slow
+    P = Phone(b, base, store=store()); match(P, '?skirmish=slow,man,1&seed=7'); P.wait(400); m = mine(P); q = m[0]; P.drag([(q['x'], q['y']), (q['x'] + 120, q['y'] + 10)], hold=True); P.wait(120); P.shot('circle'); P.t('touchEnd', []); P.wait(80); ok(P.js('!!window.__so.app.input.ring') and not cmds(P), 'slow: a drag draws the circle, no order yet'); e = empty(P)
+    r = P.js("()=>{const a=window.__so.app;const c=a.input.ringAt();return a.r.worldToScreen(c.x,c.y)}"); P.drag([(r['x'], r['y']), e], hold=True); P.wait(100); P.shot('will'); P.t('touchEnd', []); P.wait(100); c = cmds(P); ok(len(c) == 1 and c[0]['type'] == 'will' and c[0]['act'] == 'go' and c[0]['r'] > 256, f'drag it: the thought {c}'); ok(P.js('!window.__so.app.input.ring'), 'and the hand is empty again')
+    P.wait(200); w = P.js("()=>{const a=window.__so.app,w=a.session.view.me.will;return w&&a.r.worldToScreen(w.x,w.y)}"); 
+    if w: P.tap(w['x'], w['y']); P.wait(80); c = cmds(P); ok([k['type'] for k in c] == ['unwill'], f'tap the middle of it: never mind {c}')
+    P.tap_el('.all'); P.wait(100); ok(P.js('!!window.__so.app.input.ring'), 'the button: a circle around all of it'); P.tap_el('.act[data-a=hold]'); P.wait(80); c = cmds(P); ok(len(c) == 1 and c[0]['act'] == 'hold', 'stay: at once'); ok(not P.errors, f'no errors {P.errors[:3]}'); P.close()
+    # the falling
+    P = Phone(b, base, store=store()); match(P, '?skirmish=fall,man,1&seed=7'); P.wait(400); m = mine(P, 'anchor')
+    def pull(q, dx, dy, shot=None): P.drag([(q['x'], q['y']), (q['x'] + dx, q['y'] + dy)], hold=True, steps=6); P.wait(160); a = P.js("(()=>{const a=window.__so.app.input.aim;return a&&{met:a.met,n:a.n,end:a.end,bad:a.bad,at:a.at}})()"); shot and P.shot(shot); P.t('touchEnd', []); P.wait(80); return a
+    a = pull(m[0], -15, 3); ok(not cmds(P), 'fall: a pull of 15 px throws nothing'); q = m[0]; P.drag([(q['x'], q['y']), (q['x'] - 60, q['y']), (q['x'] - 6, q['y'])]); P.wait(60); ok(not cmds(P), 'pulled, then back: nothing')
+    a = pull(m[0], -88, 0); c = cmds(P); ok(len(c) == 1 and c[0]['type'] == 'launch' and c[0]['vx'] > 0, f'pull left: flies right {c}'); d = P.js("([x,y])=>{const a=window.__so.app;const p=a.r.worldToScreen(x,y);return [p.x,p.y]}", [a['end']['x'], a['end']['y']]); m2 = [k for k in mine(P, 'anchor') if k['id'] != m[0]['id']]
+    if m2: k = P.js('window.__so.app.r.worldToScreen(0,0).x-window.__so.app.r.worldToScreen(-256,0).x'); L = P.js("([id,x,y])=>{const a=window.__so.app,q=a.session.squad(id),s=a.input.scale(q);return [(x-q.x)*s.x/4.2,(y-q.y)*s.y/4.2]}", [m2[0]['id'], a['end']['x'], a['end']['y']]); g = math.hypot(*L); u = (g + 20) / g; b2 = pull(m2[0], -L[0] * u, -L[1] * u, 'together'); c = cmds(P); ok(len(c) == 1 and b2['met'], f"second throw to the same place joins the mark: {b2['met']}, {b2['at'] - a['at']} ticks apart")
+    P.wait(300); P.shot('ruler'); ok(not P.errors, f'no errors {P.errors[:3]}'); P.close()
+
+FREEZE = """()=>{const a=window.__so.app;a.frame=()=>{};window.CLK=1e6;performance.now=()=>window.CLK;Math.random=()=>.5;a.follow=null;const s=a.session;a.homeView(s);a.toast=()=>{};window.STEP=n=>{for(let i=0;i<n&&!s.over();i++){s.tick();window.CLK+=50}a.input.frame(16);a.r.frame({view:s.view,prevView:s.prev,alpha:1,colors:a.colors,me:s.me,dt:.05});a.overlay.frame({alpha:1,now:window.CLK});a.hud.miniT=a.hud.bandT=0;a.hud.touch();a.hud.update(window.CLK)};window.SEE=()=>[document.getElementById('hud').innerHTML,...[...document.querySelectorAll('canvas')].map(c=>c.toDataURL())]}"""
+def door(b, base):
+    for me, foe in (('man', 'slow'), ('fall', 'man')):
+        A, B = [Phone(b, base, store=store(), dpr=1) for _ in 'ab']
+        for P in (A, B): match(P, f'?skirmish={me},{foe},1&seed=11'); P.js('()=>{const a=window.__so.app;cancelAnimationFrame(a.raf)}')
+        # both start again from the same first tick, with the same clock; in B the door never closes. Nobody may win early: the hooks are blunt in both
+        for P in (A, B): P.js("async()=>{const a=window.__so.app;await a.start({...a.cfg,seed:11})}"); P.js(FREEZE); P.js("()=>{const g=window.__so.app.session.game;for(const c of g.cores){let v=c.grip;Object.defineProperty(c,'grip',{get:()=>v,set:x=>{v=Math.max(x,400)},enumerable:true,configurable:true})}}")
+        B.js("()=>{Object.defineProperty(window.__so.app.session.game,'shutAt',{get:()=>0,set(){},enumerable:true,configurable:true})}"); diff = []; shut = None; seen = 0
+        for k in range(400):
+            fine = k > 0 and A.js('window.__so.app.session.view.sum.etaLo') < 1200; step = 20 if fine else 200
+            for P in (A, B): P.js(f'STEP({step})')
+            t = A.js('window.__so.app.session.view.tick'); shut = shut or (A.js('window.__so.app.session.game.shutAt') or None)
+            if A.js('window.__so.app.session.over()'): break
+            x, y = A.js('SEE()'), B.js('SEE()'); seen += 1
+            if x != y: diff.append((t, [i for i, (p, q) in enumerate(zip(x, y)) if p != q]))
+            if shut and t < shut + 40: A.shot('door_' + me)
+        ok(shut and seen > 40 and not diff, f'{me}: {seen} pictures compared, door closed at tick {shut}, over at {t}; different: {diff[:4]}'); A.close(); B.close()
+
+FIT = """()=>{const out=[],R=e=>e.getBoundingClientRect(),vis=e=>{const r=R(e);return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'};const st=document.getElementById('stage');
+ for(const e of st.querySelectorAll('button,p,b,h1,h3,span,i,.lab,td,th,.teach,.toast')){if(!vis(e)||!e.textContent.trim()||e.closest('.dots'))continue;const own=[...e.childNodes].some(n=>n.nodeType===3&&n.data.trim());if(!own)continue;const r=R(e);if(e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline')out.push('cut: '+e.textContent.slice(0,30));const b=e.closest('button')||e.parentElement,q=R(b);if(b.tagName==='BUTTON'&&(r.left<q.left-1||r.right>q.right+1||r.bottom>q.bottom+2||r.top<q.top-2))out.push('out of button: '+e.textContent.slice(0,30)+' '+Math.round(r.right-q.right));if((r.right>innerWidth+1||r.left<-1||r.bottom>innerHeight+1)&&!e.closest('.list'))out.push('off screen: '+e.textContent.slice(0,30));}
+ const B=[...st.querySelectorAll('button,.mini')].filter(e=>vis(e)&&!e.closest('[hidden]'));for(const e of B){const r=R(e),k=e.matches('.rv,.qi')?14:0;if(r.width+k<43.5||r.height+k<43.5)out.push('small: '+(e.className||e.textContent).slice(0,20)+' '+Math.round(r.width)+'x'+Math.round(r.height));}
+ for(let i=0;i<B.length;i++)for(let j=0;j<i;j++){const a=R(B[i]),b=R(B[j]);if(B[i].contains(B[j])||B[j].contains(B[i])||B[i].closest('.list')&&!B[j].closest('.list'))continue;const w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);if(w>3&&h>3)out.push('overlap: '+B[i].className+' / '+B[j].className);}
+ const T=st.querySelectorAll('.sum,.res,.mapbox,.radio:not([hidden]),.teach:not([hidden]),.left,.right');for(let i=0;i<T.length;i++)for(let j=0;j<i;j++){const a=R(T[i]),b=R(T[j]),w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);if(w>2&&h>2)out.push('plates: '+T[i].className+' / '+T[j].className);}
+ return [...new Set(out)]}"""
+def fit(b, base):
+    for lang in ('zh', 'en'):
+        for w, h in ((740, 360), (915, 412), (1366, 640)):
+            P = Phone(b, base, w, h, store=store(lang)); P.go('?title&fake=render,audio'); P.wait(300); A = 'window.__so.app'; tag = f'{lang}_{w}'
+            def look(k): P.wait(120); r = P.js(FIT); P.shot(f'{tag}_{k}'); ok(not r, f'{tag} {k}: {r[:5]}')
+            look('title')
+            for s in ('setup', 'campaign', 'options', 'appendix'): P.js(f"()=>{A}.screens.show('{s}','title')"); look(s)
+            P.js("()=>{const S=window.__so.progress.setup;S.foes=['fall','man'];S.me='slow';window.__so.app.screens.show('setup')}"); look('three')
+            for f, foes in (('man', 'slow'), ('slow', 'fall,man'), ('fall', 'man')):
+                match(P, f'?skirmish={f},{foes},1&seed=7'); P.js(f"()=>{{const a={A},s=a.session;for(let i=0;i<700;i++)s.tick();a.input.send({{type:'buy',unit:s.roster()[0]}});a.input.select(s.mine().slice(1,2).map(q=>q.id));a.hud.teach(a.hud.root.ownerDocument.defaultView.T||'{'拖过去，停住，选一条。' if lang == 'zh' else 'Three squads, beside their core.'}');if(s.faction==='slow')a.input.ringAll()}}"); P.wait(300); look(f)
+            P.js(f"()=>{{const a={A};a.togglePause(true)}}"); look('pause'); P.js("()=>{const p=[[1,0,0,0],[2000,4,2,8],[6000,12,20,16],[9000,16,36,20],[10400,16,36,20]],a=window.__so.app,s=a.session;a.end();window.R={result:{winner:-1,reason:'noRecord',apparent:0,record:{doorTick:9800,endTick:10660,mass:p,outs:[{tick:10300,p:1,how:'flung'}],pulls:[{tick:1200,p:0,star:1,mass:4,kind:'in',sooner:420},{tick:3300,p:1,star:2,mass:8,kind:'in',sooner:640},{tick:8000,p:1,star:3,mass:8,kind:'in',sooner:150}]}},me:0,players:[{faction:'fall'},{faction:'man'},{faction:'slow'}],colours:a.colors.concat('#7df0d0').slice(0,3),ticks:10660};a.screens.show('result',R)}"); look('result'); P.js("()=>{R.result.reason='flung';R.result.winner=0;R.won=true;R.lesson=1;window.__so.app.screens.show('result',R)}"); look('win')
+            miss = P.js("import('/js/ui/i18n.js').then(m=>[...m.missing])"); ok(not miss, f'{tag}: every text exists {miss[:6]}'); ok(not P.errors, f'{tag}: no errors {P.errors[:3]}'); P.close()
 sv = serve(); base = f'http://127.0.0.1:{sv.server_port}'
 with chrome() as b:
-    # ---- gestures on the reference phone
-    P = Phone(b, base, store=prog()); P.go('?skirmish=ebb,wane,1&seed=5' + (Q + ',render' if Q else '&fake=render'), 'window.__so&&window.__so.app.session&&window.__so.app.hud'); P.wait(2500)
-    print(P.js('window.__so.status')); last = lambda: (P.js(LOG) or [None])[-1]; count = lambda: len(P.js(LOG)); sq = lambda: P.box('.row:not(.none) .sq')
-    P.js("(()=>{const a=window.__so.app,o=a.end.bind(a);a.end=()=>{console.error('END '+new Error().stack);o()}})()"); a = sq(); P.drag([(a[0], a[1]), (520, 210)]); P.wait(120); c = last(); ok(c and c['type'] == 'move' and c['mode'] == 'attack' and len(c['path']) == 1, 'straight drag = one-leg attack ' + json.dumps(c)[:120])
-    ok(P.box('.undo')[2] > 40, 'undo is offered'); u = P.box('.undo'); P.tap(u[0], u[1]); P.wait(150); ok(not P.js("window.__so.app.session.undo"), 'undo within a second')
-    P.wait(300); P.drag([(a[0], a[1]), (260, 330), (420, 350), (560, 190)], shot='curve'); P.wait(120); c = last(); ok(c['type'] == 'move' and len(c['path']) >= 3, 'curved drag = flank with way points ' + str(len(c.get('path', []))))
-    k = count(); P.drag([(a[0], a[1]), (300, 200), (a[0] + 4, a[1] + 10)]); P.wait(80); ok(count() == k, 'dropping back on the column cancels')
-    P.drag([(a[0], a[1]), (400, 200)], hold=True); P.cancel(); P.wait(80); ok(count() == k and not P.js('!!window.__so.app.input.aim'), 'touchcancel sends nothing and clears the arrow')
-    P.t('touchStart', [(a[0], a[1])]); P.t('touchMove', [(400, 200)]); P.t('touchStart', [(400, 200), (600, 250)]); P.t('touchMove', [(420, 220), (610, 260)]); P.t('touchEnd', []); P.wait(80); ok(count() == k, 'a second finger while aiming calls it off')
-    P.tap(a[0], a[1]); P.wait(80); P.tap(480, 230); P.wait(100); ok(last()['type'] == 'move' and count() == k + 1, 'tap emblem, tap ground = move')
-    m = P.box('.mini'); P.drag([(a[0], a[1]), (400, 150), (m[0], m[1])], shot='tomini'); P.wait(100); e = last(); ok(e['type'] == 'move' and abs(e['path'][-1]['x'] - 48 * 256) < 6 * 256, 'drag to the minimap sends the squad to that place')
-    k = count(); P.tap_el('.retreat'); P.wait(100); ok(last()['type'] == 'retreat', 'retreat button')
-    P.tap_el('.row:not(.none) .st'); P.wait(100); ok(last()['type'] == 'stance', 'stance chip')
-    P.js('for(let i=0;i<3;i++)document.querySelectorAll(".lane")[1].dataset.x=1'); P.tap(*P.box('.lane:nth-child(2)')[:2]); P.wait(100); ok(last()['type'] == 'priority' and last()['lane'] == 'expand', 'income switch is one tap')
-    x0 = P.js('window.__so.app.r.camera.x'); P.drag([(600, 200), (400, 200)]); P.wait(80); ok(P.js('window.__so.app.r.camera.x') > x0 + 200, 'dragging the ground pans')
-    z0 = P.js('window.__so.app.r.camera.zoom'); P.t('touchStart', [(400, 200)]); P.t('touchStart', [(400, 200), (500, 200)]); [P.t('touchMove', [(400 - i * 8, 200), (500 + i * 8, 200)]) for i in range(1, 8)]; P.t('touchEnd', []); P.wait(80); ok(P.js('window.__so.app.r.camera.zoom') > z0 * 1.2, 'pinch zooms')
-    P.js('window.__so.app.r.camera.zoom=1'); 
-    f = P.box('[data-slot=scout]'); k = count(); P.drag([(f[0], f[1]), (500, 200), (f[0], f[1])]); P.wait(80); ok(count() == k, 'ability dropped back on the pad cancels'); P.drag([(f[0], f[1]), (500, 200)]); P.wait(80); ok(last()['type'] == 'scout', 'ability dragged out fires where it is let go')
-    P.tap_el('.slow'); P.wait(400); ok(P.js('window.__so.app.session.slow'), 'slow motion'); P.tap_el('.slow'); P.wait(200)
-    P.tap_el('.pausebtn'); P.wait(200); P.shot('pause'); t0 = P.js('window.__so.app.session.view.tick'); P.wait(500); ok(P.js('window.__so.app.session.view.tick') == t0 and P.js("window.__so.app.session.issue({type:'priority',lane:'army'}).reason") == 'paused', 'pause stops time and orders'); P.tap_el('.pan .go'); P.wait(300); ok(P.js('!window.__so.app.session.paused'), 'resume')
-    P.js("(()=>{const s=window.__so.app.session;if(s.data.fake)s.game.st.slice(0,2).forEach(c=>c.hp=1e9);while(s.view.tick<3700&&!s.over())s.tick()})()"); P.wait(500)
-    f = P.box('[data-slot=strike]'); P.drag([(f[0], f[1]), (520, 200)], hold=True); P.wait(250); P.shot('strike_aim'); P.t('touchEnd', []); P.wait(200); ok(last()['type'] == 'strike', 'strike'); P.wait(2500); P.shot('strike_count'); ok(P.js("window.__so.app.session.view.me.strike&&true"), 'strike state')
-    print('\n'.join(e for e in P.errors if 'GPU stall' not in e and '404' not in e and 'not available' not in e)); ok(not [e for e in P.errors if e.startswith('PAGE') or '[so] frame' in e], 'no script errors'); P.close()
-    # ---- layouts
-    for (w, h) in [(915, 412), (800, 360), (740, 360), (1366, 768)]:
-        for lang in ['zh-CN', 'en-US']:
-            L = lang[:2]; P = Phone(b, base, w, h, lang, touch=w < 1000, dpr=1.5 if w < 1000 else 1, store=prog(me='ebb')); tag = f'{w}_{L}_'
-            P.go('?title' + Q); P.wait(300); P.shot(tag + 'title')
-            for scr, arg in [('setup', ''), ('options', "'title'"), ('campaign', '')]:
-                P.js(f"window.__so.app.screens.show('{scr}',{arg or 'undefined'})"); P.wait(150); P.shot(tag + scr); r = P.js(SMALL) + P.js(CLIP); ok(not r, f'{tag}{scr} {r}')
-            P.js("window.__so.app.startSkirmish()"); P.p.wait_for_function('window.__so.app.session&&window.__so.app.hud'); P.wait(2000); (P.tap_el if w < 1000 else P.p.click)('.row:not(.none) .sq'); P.wait(300); P.shot(tag + 'hud'); r = P.js(SMALL) + P.js(CLIP) + P.js(OVER); ok(not r, f'{tag}hud {r}')
-            P.js("window.__so.app.hud.toggleDrawer(true,'squads')"); P.wait(250); P.shot(tag + 'drawer'); r = P.js(SMALL) + P.js(CLIP); ok(not r, f'{tag}drawer {r}')
-            P.js("window.__so.app.hud.toggleDrawer(true,'tech')"); P.wait(250); P.shot(tag + 'tech'); r = P.js(SMALL) + P.js(CLIP); ok(not r, f'{tag}tech {r}')
-            P.js("window.__so.app.hud.toggleDrawer(false)"); P.js("(()=>{const a=window.__so.app;a.rec.events.push({tick:900,key:'minersKilledBy',side:1,w:1.2});const s=a.session;while(s.view.tick<2400&&!s.over())s.tick();s.view.result={winner:s.me};a.finish()})()"); P.wait(400); P.shot(tag + 'result'); r = P.js(SMALL) + P.js(CLIP); ok(not r, f'{tag}result {r}'); m = P.js("import('./js/ui/i18n.js').then(m=>[...m.missing])"); ok(not [x for x in m if ':unit' not in x or mode != 'fake'], f'{tag}no missing text {m}'); P.close()
+    for w in want: globals()[w](b, base)
 print(f'{n - len(bad)}/{n} passed'); [print('FAIL', x) for x in bad]; sys.exit(bool(bad))

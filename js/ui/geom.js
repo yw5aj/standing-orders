@@ -14,4 +14,4 @@ export function band(sum) { if (!sum || sum.etaLo === undefined) return null; re
 /** Seconds the door moves later when a mass is thrown out (the square-root law of the match). */
 export function laterBy(sum, mass) { if (!sum || sum.etaLo <= 0) return null; const mid = (sum.etaLo + sum.etaHi) / 2; return Math.max(0, mid * (Math.sqrt(sum.mass / Math.max(1, sum.mass - mass)) - 1) / 20); }
 /** Where the thumb was a moment before it left: a lifting finger always slips a little. */
-export function settled(trail, ms = 60) { if (!trail.length) return null; const end = trail[trail.length - 1].t; for (let i = trail.length - 1; i >= 0; i--) if (end - trail[i].t >= ms) return trail[i]; return trail[0]; }
+export function settled(trail, end, ms = 60) { if (!trail.length) return null; for (let i = trail.length - 1; i >= 0; i--) if (end - trail[i].t >= ms) return trail[i]; return trail[0]; }

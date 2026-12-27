@@ -11,7 +11,7 @@ export function flyStep(f, stars) {
 export const pullers = (stars) => stars.filter((w) => { const s = w.st || w.state; return s === 'free' || s === 'winched'; });
 export function launch(g, s, c) {
   s.star = 0; s.ord = null;
-  s.fly = { X: s.x * 16, Y: s.y * 16, vx: Math.round(c.vx), vy: Math.round(c.vy), t0: g.tick, t1: g.tick + Math.round(c.ticks) }; s.face = face32(c.vx, c.vy);
+  s.fly = { X: s.x * 16, Y: s.y * 16, vx: Math.round(c.vx), vy: Math.round(c.vy), t0: g.tick, t1: g.tick + Math.round(c.ticks) - 1 }; s.face = face32(c.vx, c.vy);
   emit(g, 'launch', { squad: s.id, unit: s.unit, owner: s.p, x: s.x, y: s.y, vx: c.vx, vy: c.vy });
 }
 export function updateThrows(g) {
@@ -28,7 +28,7 @@ function land(g, s, ticks) {
   let k = 0; for (const q of g.lands) if (q.p === s.p && near(q, s, THROW.r)) k++;
   g.lands.push({ t, p: s.p, x: s.x, y: s.y }); k = Math.min(2, k);
   let dmg = idiv(U.blast * s.n * Math.min(THROW.full, ticks), U.n * THROW.full); dmg = idiv(dmg * THROW.more[k], 100); let sum = 0;
-  g.zones.push({ id: ++g.seq, kind: 'burst', x: s.x, y: s.y, r: THROW.r, t0: t, t1: t + 16, owner: s.p });
+  g.zones.push({ id: ++g.seq * 4 + 3, kind: 'burst', x: s.x, y: s.y, r: THROW.r, t0: t, t1: t + 16, owner: s.p });
   for (const q of g.squads) if (!q.dead && !q.fly && hostile(g, s.p, q.p) && near(q, s, THROW.r)) sum += hurt(g, q, dmg, s.p, s.unit);
   if (sum && !g.firstShot) g.firstShot = t;
   if (s.unit === 'anchor') for (const q of g.squads) if (!q.dead && !q.fly && hostile(g, s.p, q.p) && near(q, s, THROW.holdR)) q.held = t + THROW.holdT;

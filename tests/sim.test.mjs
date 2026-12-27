@@ -1,0 +1,48 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { createGame, step, view, hash, canDo, aim, trace, STAR, D, S, LIGHT, SKIRMISH_MAPS, getMap, UNITS } from '../js/sim/index.js';
+import { sumOf } from '../js/sim/stars.js'; import { kill } from '../js/sim/core.js'; import { player } from '../tools/players.mjs';
+const man2 = [{ faction: 'man' }, { faction: 'man' }], bots = (f, st, seed) => f.map((_, i) => player({ style: st[i % st.length], seed: seed * 10 + i }));
+function run({ f = ['man', 'man'], st = ['normal'], seed = 1, look = true, each, prep, max = 20000 }) {
+  const g = createGame({ seed, map: f.length === 3 ? 'three' : 'pair', players: f.map((faction) => ({ faction })) }), B = bots(f, st, seed); if (prep) prep(g);
+  while (!g.result && g.tick < max) { const V = f.map((_, p) => (look ? view(g, p) : null)); if (each) each(g, V); step(g, look ? B.flatMap((b, p) => b.think(V[p]).map((c) => ({ ...c, p }))) : []); }
+  return g;
+}
+for (const f of [['man', 'slow'], ['fall', 'man'], ['man', 'slow', 'fall']]) test(`the closing shows nowhere: ${f}`, () => {
+  const seen = []; const a = run({ f, st: ['peace', 'peace'], seed: 5, each: (g, V) => { if (g.tick % 3 === 0 || g.shutAt) seen.push([g.tick, JSON.stringify(V)]); } });
+  assert.ok(a.shutAt, 'this match should reach the closing'); assert.equal(a.result.reason, 'noRecord');
+  let i = 0; run({ f, st: ['peace', 'peace'], seed: 5, max: a.tick - 1, prep: (g) => { g.prog = -1e13; }, each: (g, V) => { if (seen[i] && seen[i][0] === g.tick) { assert.equal(JSON.stringify(V), seen[i][1], 'tick ' + g.tick); i++; } } });
+  assert.ok(i > seen.length - 3);
+});
+test('looking changes nothing', () => {
+  const a = createGame({ seed: 4, players: man2 }), b = createGame({ seed: 4, players: man2 }), B = bots(['man', 'man'], ['normal'], 4);
+  for (let t = 0; t < 3000; t++) { const c = B.flatMap((q, p) => q.think(view(a, p)).map((z) => ({ ...z, p }))); step(a, c); step(b, c); } assert.equal(hash(a), hash(b));
+});
+test('the shown sum always holds the true one, and all state is whole numbers', () => {
+  for (const [f, seed] of [[['man', 'man'], 2], [['slow', 'fall'], 3], [['man', 'slow', 'fall'], 7]]) {
+    let n = 0, miss = 0; const g = run({ f, st: ['normal', 'greed'], seed, each: (g) => { if (g.tick % 10 !== 1) return; for (const pl of g.players) if (!pl.gone) { n++; const m = sumOf(g); if (m < pl.guess.lo || m > pl.guess.hi) miss++; } } });
+    assert.equal(miss, 0, `${miss} of ${n} (${f})`);
+    const walk = (o, w) => { for (const k in o) { if (k[0] === '_' || k === 'opt' || k === 'map') continue; const v = o[k]; if (typeof v === 'number') assert.ok(Number.isInteger(v), `${w}.${k} = ${v}`); else if (v && typeof v === 'object') walk(v, w + '.' + k); } }; walk(g, 'g');
+  }
+});
+test('a far death is known when its light comes, not before', () => {
+  const make = () => { const g = createGame({ seed: 1, players: man2 }); const q = g.squads.find((s) => s.p === 0 && s.unit === 'picket'); q.x = D(20); q.y = D(20); q.home = { x: q.x, y: q.y }; for (let i = 0; i < 200; i++) step(g, []); return [g, q]; };
+  const [a, qa] = make(), [b] = make(); kill(a, qa, 1); const e = view(a, 0).eye, wait = Math.floor(Math.hypot(qa.x - e.x, qa.y - e.y) / LIGHT); assert.ok(wait > 90);
+  const order = { p: 0, type: 'move', squad: qa.id, x: 0, y: 0 }; assert.deepEqual(canDo(a, 0, order), canDo(b, 0, order));
+  for (let i = 0; i < wait - 6; i++) { const c = i === 5 ? [order] : []; step(a, c); step(b, c); assert.equal(JSON.stringify(view(a, 0)), JSON.stringify(view(b, 0)), 'after ' + i); }
+  for (let i = 0; i < 20; i++) step(a, []); assert.ok(!view(a, 0).squads.some((s) => s.id === qa.id));
+});
+test('nothing beats light: flag and will', () => {
+  const g = createGame({ seed: 1, players: man2 }), q = g.squads.find((s) => s.p === 0 && s.unit === 'picket'); q.x = D(20); q.y = 0; q.home = { x: q.x, y: 0 }; for (let i = 0; i < 200; i++) step(g, []);
+  assert.ok(canDo(g, 0, { type: 'flag', squad: q.id }).eta > 60 + 100);
+  const h = createGame({ seed: 1, players: [{ faction: 'slow' }, { faction: 'man' }] }), s = h.squads[0]; s.x = D(12); s.y = 0; s.home = { x: s.x, y: 0 }; for (let i = 0; i < 200; i++) step(h, []);
+  const v = view(h, 0), m = v.squads.find((z) => z.id === s.id), c = { type: 'will', x: m.x, y: m.y, r: D(1), act: 'hold' }; assert.ok(canDo(h, 0, c).eta >= Math.hypot(m.x - v.eye.x, m.y - v.eye.y) / LIGHT);
+});
+test('no hopping on the spot, one star thrown at a time', () => {
+  const g = createGame({ seed: 1, players: [{ faction: 'fall' }, { faction: 'man' }] }), s = g.squads[0]; assert.equal(canDo(g, 0, { type: 'launch', squad: s.id, vx: 0, vy: 0, ticks: 240 }).ok, false);
+  const p = g.players[0]; for (const w of g.stars.slice(0, 2)) { w.st = 'core'; w.by = 0; p.pulled.push({ id: w.id, kind: w.kind, mass: w.mass, at: 0, tx: 0, ty: 0 }); p.know.stars[0].push(w.id); p.know.in[w.id] = 1; } p.money = 1e5;
+  const c = (i) => ({ p: 0, type: 'fling', star: g.stars[i].id, x: 0, y: 0 }); assert.ok(canDo(g, 0, c(0)).ok); step(g, [c(0)]); assert.equal(canDo(g, 0, c(1)).reason, 'busy');
+});
+test('a throw lands where it was aimed', () => {
+  for (let seed = 1; seed < 9; seed++) { const g = createGame({ seed, players: [{ faction: 'fall' }, { faction: 'man' }] }); for (let i = 0; i < 40; i++) step(g, []); const v = view(g, 0), s = v.squads.find((q) => q.owner === 0), to = { x: D(-5), y: D(12) }, a = aim(v, { squad: s.id, ...to, speed: 90 }); assert.ok(a); const T = trace(v, { squad: s.id, ...a }); step(g, [{ p: 0, type: 'launch', squad: s.id, ...a }]); let l = null; for (let i = 0; i < 300 && !l; i++) { step(g, []); const q = g._sq.get(s.id); if (q.landAt) l = q; } assert.ok(l && Math.hypot(l.x - T.x, l.y - T.y) < 60, `off by ${Math.round(Math.hypot(l.x - T.x, l.y - T.y))}`); }
+});
+test('maps are fair and complete', () => { for (const id of SKIRMISH_MAPS) { const m = getMap(id); assert.equal(m.cores.length, m.seats); assert.equal(m.stars.length % m.seats, 0); } assert.equal(STAR.iron.time, S(16)); assert.ok(UNITS.picket); });

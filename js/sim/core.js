@@ -72,6 +72,7 @@ export function hurt(g, t, dmg, by, unit) { // by = player, unit = who shot (for
 }
 export function kill(g, s, by = -1, quiet = false) {
   if (s.dead) return;
+  if (s.ord && s.ord.paid) emit(g, 'reward', { amount: idiv(s.ord.paid, 100), pay: s.ord.paid, why: 'back', x: s.x, y: s.y, to: s.p }, { p: s.p });
   s.dead = true; s.n = 0; s.hp = 0; s.fly = null; g.anyDead = true;
   if (!quiet) emit(g, 'squadLost', { squad: s.id, unit: s.unit, owner: s.p, by, x: s.x, y: s.y });
   if (s.p < g.players.length) g.players[s.p].lost++;

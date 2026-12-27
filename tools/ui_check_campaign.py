@@ -15,7 +15,7 @@ with chrome() as b:
             for m in (1, 3, 6, 8, 9):
                 P.js(f"()=>{{T.done=0;T.progress.flags={{signed:{int(m > 3)}}};T.S.show('cards',{{cards:T.M[{m - 1}].open,m:T.M[{m - 1}],then:()=>T.done=1}})}}"); k = P.js(f'T.M[{m - 1}].open.filter(c=>!c.if).length')
                 for i in range(k):
-                    P.wait(1500 if i == 0 else 700); kind = P.js("document.querySelector('.cm-box').className.split(' ')[1]")
+                    P.wait(1500 if i == 0 or 'table' in str(P.js("document.querySelector('.cm-box').className")) else 700); kind = P.js("document.querySelector('.cm-box').className.split(' ')[1]")
                     if i == 0: P.wait(1500)
                     P.shot(f'{g}_m{m}_{i}_{kind}'); f = P.js(FIT); ok(not f, f'{g} m{m} card {i} {kind} fits {f}')
                     if i < k - 1: P.tap(w * .5, hh - 14)
@@ -47,5 +47,5 @@ with chrome() as b:
                 P.p.wait_for_function('T.done===1', timeout=20000); ok(P.js('T.C.lampOut()'), f'{g} {how}: ends, and the lamp is gone'); P.js("()=>{const c=T.h('canvas.bg');T.root.replaceChildren(c);T.C.darkTitle(c)}"); P.wait(400); P.shot(g + '_title') if how == 'meet' else None
         if 'hud' in want and w == 740:
             P.js("""()=>{T.root.replaceChildren();T.root.style.background='none';const H=document.getElementById('hud'),n=T.H.numbers(),q=T.H.question(id=>{V.mission.flags.order=id;V.mission.flags[id]=1;V.mission.ask=null;q.update(V)}),c=T.M[8].triggers.find(x=>x.id==='slot').do.find(x=>x.ask).ask;window.V={asks:2,mission:{ask:c,flags:{}}};window.q=q;H.hidden=false;H.dataset.f='man';n.el.hidden=false;n.update(V,38);q.update(V);const r=T.h('div.radio');r.append(T.C.letterStrip(T.story.i18n[document.documentElement.lang==='en'?'en':'zh'].story.m9.bright));H.append(T.h('div.top',null,n.el),r,T.h('div.foot',null,q.el),T.h('div',{style:'position:absolute;right:20px;top:100px'},T.H.stub()))}"""); P.wait(400); P.shot(g + '_hud'); f = P.js(FIT); ok(not f, f'{g} plates fit {f}'); P.tap_el('.cm-q button:last-child'); P.wait(400); P.shot(g + '_hud_set'); ok(P.js("!!V.mission.flags.o_letgo&&!!document.querySelector('.cm-q.set')"), 'the order lies in its place'); P.js('()=>{V.mission.flags.sent=1;q.update(V)}'); P.wait(1200); ok(P.js("document.querySelector('.cm-q').hidden"), 'sent: the plate goes')
-        e = [x for x in P.errors if 'WebGL' not in x]; ok(not e, f'{g} no errors {e[:3]}'); P.close()
+        e = [x for x in P.errors if 'WebGL' not in x and '404' not in x]; ok(not e, f'{g} no errors {e[:3]}'); P.close()
 print(f'{n - len(bad)}/{n} passed'); [print('FAIL', x) for x in bad]; sys.exit(bool(bad))

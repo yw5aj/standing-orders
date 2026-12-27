@@ -2,7 +2,7 @@
 import { DATA, U, C, dist, near, mid, toward, worth, sec, INF, clamp } from './mind.js';
 
 const wait = (r) => 2 * r / (DATA.LIGHT || 123);       // ticks light needs to cross a circle
-const ring = (list) => { const c = mid(list); let r = 0; for (const s of list) r = Math.max(r, dist(s, c)); return { ...c, r: r + 1.2 }; };
+const ring = (list) => { const c = mid(list); let r = 0; for (const s of list) r = Math.max(r, dist(s, c) + (s.state === 'move' ? 1.6 + (s.age || 0) * 0.01 : 0)); return { ...c, r: r + 1.2 }; }; // who walks is no longer quite where the light shows it
 const reachOf = (s) => (s.unit === 'root' ? 18 : 10.5); // how far from the others before a thread frays
 export function slow(m) {
   const { t, me, live, home, L, P } = m; if (!live.length) { m.buy({ bulk: 1, spine: 1 }); return; }

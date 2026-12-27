@@ -1,7 +1,7 @@
 // The drawn things of the campaign: pencil figures, one voice, one glass of water, a light meter, the outpost's two last films. No text in here.
 import { makeFall, inward } from '../sim/fall.js';
 const NS = 'http://www.w3.org/2000/svg';
-export function s(tag, at, ...kids) { const e = document.createElementNS(NS, tag); for (const k in at) if (at[k] !== undefined) e.setAttribute(k, at[k]); for (const c of kids.flat()) if (c) e.append(c); return e; }
+export function s(tag, at, ...kids) { const e = document.createElementNS(NS, tag); for (const k in at) if (at[k] !== undefined) e.setAttribute(k, at[k]); for (const c of kids.flat(3)) if (c) e.append(c); return e; }
 /** Always the same numbers for the same seed: a page looks the same every time it is opened. */
 export const rnd = seed => { let a = seed * 2654435761 >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let q = Math.imul(a ^ a >>> 15, 1 | a); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; }; };
 export const clamp01 = x => Math.max(0, Math.min(1, x)), ease = x => { x = clamp01(x); return x * x * (3 - 2 * x); };
@@ -22,9 +22,9 @@ export function pencilPath(str, x, y, h = 16, seed = 1) {
   return d;
 }
 /** The line of the thumb. L: offsets kept from the signing, about -1..1. */
-export function linePath(L, x0, x1, y, k = 1) {
-  const n = L.length; if (n < 2) return ''; const X = i => x0 + (x1 - x0) * i / 40, Y = i => y + L[i] * 4.5; let d = `M${X(0).toFixed(1)} ${Y(0).toFixed(1)}`;
-  for (let i = 1; i < n * k; i++) d += `Q${X(i - 0.5).toFixed(1)} ${((Y(i - 1) + Y(i)) / 2).toFixed(1)} ${X(i).toFixed(1)} ${Y(i).toFixed(1)}`; return d;
+export function linePath(L, x0, x1, y, amp = 4.5) {
+  const n = L.length; if (n < 2) return ''; const X = i => x0 + (x1 - x0) * i / 40, Y = i => y + L[i] * amp; let d = `M${X(0).toFixed(1)} ${Y(0).toFixed(1)}`;
+  for (let i = 1; i < n; i++) d += `Q${X(i - 0.5).toFixed(1)} ${((Y(i - 1) + Y(i)) / 2).toFixed(1)} ${X(i).toFixed(1)} ${Y(i).toFixed(1)}`; return d;
 }
 /** Graphite on paper: the stroke breaks where the paper is rough. Once per page. */
 export const graphite = () => s('defs', {}, s('filter', { id: 'cm-gr', x: '-5%', y: '-20%', width: '110%', height: '140%' }, s('feTurbulence', { type: 'fractalNoise', baseFrequency: '.9', numOctaves: 2, seed: 4, result: 'n' }), s('feColorMatrix', { in: 'n', type: 'matrix', values: '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.6 2.15', result: 'g' }), s('feDisplacementMap', { in: 'SourceGraphic', in2: 'n', scale: 1.1, result: 'd' }), s('feComposite', { in: 'd', in2: 'g', operator: 'in' })));
@@ -41,9 +41,9 @@ export function live(cv, draw) {
 /** The desk of the reporter: a line, a glass standing on it, and the voice written on the same line once the water is level. */
 export function desk(cv, { quiet = false, x0 = 0, still = 1.0 } = {}) {
   return live(cv, (g, W, H, t) => {
-    const y = H - 9.5, gx = W - 74, gw = 27, gh = 40, a = Math.exp(-t * 3.4) * (t < still * 1.6 ? 1 : 0), lv = y - 25; g.lineCap = 'round';
+    const y = H - 27.5, gx = W - 74, gw = 27, gh = 40, a = Math.exp(-t * 3.4) * (t < still * 1.6 ? 1 : 0), lv = y - 25; g.lineCap = 'round';
     const L = g.createLinearGradient(0, 0, W, 0); L.addColorStop(0, 'rgba(205,218,240,.5)'); L.addColorStop(0.8, 'rgba(205,218,240,.34)'); L.addColorStop(1, 'rgba(205,218,240,0)'); g.strokeStyle = L; g.lineWidth = 1;
-    const u = clamp01((t - still) / 3.2), X0 = x0, X1 = W - 130; g.beginPath(); g.moveTo(0, y); if (!quiet && u > 0) { for (let x = X0; x <= X0 + (X1 - X0) * u; x += 0.75) g.lineTo(x, y - Math.max(-0.35, 1) * voice((x - X0) / (X1 - X0)) * (H - 18) * 0.42); } g.lineTo(W, y); g.stroke();
+    const u = clamp01((t - still) / 3.2), X0 = x0, X1 = W - 130; g.beginPath(); g.moveTo(0, y); if (!quiet && u > 0) { for (let x = X0; x <= X0 + (X1 - X0) * u; x += 0.75) g.lineTo(x, y - voice((x - X0) / (X1 - X0)) * 24); } g.lineTo(W, y); g.stroke();
     g.fillStyle = 'rgba(160,196,240,.13)'; g.beginPath(); g.moveTo(gx + 2.4, y - 1); for (let i = 0; i <= 12; i++) { const k = i / 12; g.lineTo(gx + 1.2 + (gw - 2.4) * k, lv + Math.sin(k * 5 - t * 17) * 4.5 * a + (k - 0.5) * 9 * a * Math.cos(t * 11)); } g.lineTo(gx + gw - 2.4, y - 1); g.fill();
     g.strokeStyle = 'rgba(226,238,255,.9)'; g.lineWidth = 1.2; g.beginPath(); for (let i = 0; i <= 12; i++) { const k = i / 12; g[i ? 'lineTo' : 'moveTo'](gx + 1.4 + (gw - 2.8) * k, lv + Math.sin(k * 5 - t * 17) * 4.5 * a + (k - 0.5) * 9 * a * Math.cos(t * 11)); } g.stroke();
     g.strokeStyle = 'rgba(205,220,245,.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(gx - 0.5, y - gh); g.lineTo(gx + 2, y - 1); g.lineTo(gx + gw - 2, y - 1); g.lineTo(gx + gw + 0.5, y - gh); g.stroke();

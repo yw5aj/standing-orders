@@ -26,7 +26,7 @@ export class Stage {
   begin(time) { this.time = time; this.sh.uTime.value = time % 3600; this.bodies.begin(); this.marks.begin(); this.ships.begin(); this.lens = []; this.look = {}; this.sh.uStar.value.w = 0; }
   /** power 0..; f = blue-shift of its light. The body itself is drawn with lampBody(). */
   lamp(x, y, z, power = 5, { R = 12, f = 1, colour } = {}) { this.L = { x, y, z }; this.sh.uLamp.value.set(x, y, z, power); this.sh.uLampR.value = R; const c = colour || lampColour(f); this.lampC = c; this.sh.uLampC.value.set(...c); }
-  view(pos, look, fov, up = [0, 1, 0]) { const c = this.cam, r = this.sh.uRes.value; c.fov = fov; c.aspect = r.x / r.y; c.position.set(...pos); c.up.set(...up); c.lookAt(...look); this.camDone(); }
+  view(pos, look, fov, up = [0, 1, 0]) { const c = this.cam, r = this.sh.uRes.value; c.fov = fov; c.near = .5; c.far = 400; c.aspect = r.x / r.y; c.position.set(...pos); c.up.set(...up); c.lookAt(...look); this.camDone(); }
   camDone() { const c = this.cam; c.updateProjectionMatrix(); c.updateMatrixWorld(true); c.matrixWorldInverse.copy(c.matrixWorld).invert(); this.sh.uCam.value.copy(c.position); this.sh.uPx.value = 2 * Math.tan(c.fov * Math.PI / 360) / this.sh.uRes.value.y; }
   project(x, y, z) { const v = this._v.set(x, y, z).project(this.cam); return { x: v.x * .5 + .5, y: v.y * .5 + .5, on: v.z < 1, d: this.cam.position.distanceTo(this._v.set(x, y, z)) }; }
   /** Heavy body: light bends here. e = radius of the ring in cells, s = radius of a shadow (black hole) or 0, k = how bright the ring itself burns. */
