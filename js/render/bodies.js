@@ -22,7 +22,7 @@ void main(){ hit(); float seed = fB.x, heat = fB.z, vis = fB.w; vec3 q = Q; q = 
   vec3 no = normalize(q + (fa - q)*0.62 + (ff - q)*0.30*lod); vec3 dq = no - q; dq = seed > 0.5 ? dq.zxy : dq.yzx; dq *= seed > 0.5 ? vec3(1.0) : vec3(1.0); vec3 n = normalize(N + transpose(fR)*dq);
   vec3 L = uLamp.xyz - P; float dl = length(L); L /= dl; float I = lampAt(P)*vis; float geom = dot(N, L), term = smoothstep(-0.05, 0.22, geom); float d = max(dot(n, L), 0.0)*term;
   float id = fract(dot(A.xyz, vec3(17.3, 31.7, 47.1))), id2 = fract(dot(F.xyz, vec3(27.3, 11.7, 37.1)));
-  vec3 ax = normalize(cross(fa, vec3(0.31, 0.77, 0.55))); float ph = dot(q, ax)*150.0; float twin = 0.5 + 0.5*sin(ph + id*30.0); twin = mix(0.5, twin, 0.6*clamp(1.5 - fwidth(ph)*1.3, 0.0, 1.0));   // growth lines of the crystal
+  vec3 ax = normalize(cross(fa, vec3(0.31, 0.77, 0.55))); float ph = dot(q, ax)*150.0; float twin = 0.5 + 0.5*sin(ph + id*30.0); twin = mix(0.5, twin, 0.55*clamp(1.2 - fwidth(ph)*2.2, 0.0, 1.0));   // growth lines of the crystal
   vec3 alb = mix(vec3(0.050,0.055,0.066), vec3(0.128,0.128,0.134), id)*(0.55 + 0.9*id2)*(0.80 + 0.36*twin)*(0.6 + 0.8*M.r)*0.72;
   float ec = smoothstep(0.0, 0.05, A.w), ef = smoothstep(0.0, 0.06, F.w); alb *= mix(1.0, 0.72 + 0.28*ef, lod)*(0.55 + 0.45*ec);
   vec3 H = normalize(L + V); float sp = pow(max(dot(n, H), 0.0), mix(26.0, 130.0, id2))*term*(0.25 + 3.0*id2*id2*ef); float fr = pow(1.0 - mu, 4.0);
