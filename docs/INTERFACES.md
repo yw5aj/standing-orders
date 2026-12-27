@@ -93,6 +93,9 @@ Renderer: m2, the climax. Flag `_over` = the player's own overload: the river sh
 m8: flag `_hail` to timer `ten`: a lamp in the hinge that goes out when the timer `ten` ends (squad `six` is removed then).
 m4: only `unit`, `retreat`, `slow` at the start; `hud_build` comes with the first well, `hud_strike` at 3:00. On the panel itself please show ONLY "build a squad" until the first one is bought; upgrade, repair, disband and beacon after that, one at a time (the story cannot switch single buttons of that panel). Panel height and X must not move.
 m9: flag `fired` = the gap in the tongue of fire has closed again because the Reef tower left it (terrain does it; a flare-up there would say it best). m1 goal 1 now counts the five enemy squads and its marker follows whoever is left (`{squad, x, y, off}`).
+m9 release: `sixOut`, `gateFalls` and the falling gate (one `terrain`) now come together 3 s after "let go", the win 0.5 s later: the film has to start on `sixOut`. This replaces the 1.6 s steps above.
+Backdrop: the river still flows behind the closing cards of m9, after the gate has shut. A scene without the river is missing (cards `disc`, `wheat`, `dark` of m9).
+m7 press `tie`: `open: true` (never dim, cards stay usable), `until: '_tower~'` (close when that flag is set).
 UI: m3 `story.m3.tTide` was covered by the button's own ring (r2a_33f). m7: Ting picks up and sets down by herself when she stops beside a squad, on the dead tower, or at home; no button needed. m2 and m3 start with fewer controls (`hud`). m5 `story.m5.tCease` must stay clear of Ada's badge. "All squads" must not move when the number of squads changes (cost a run in m8).
 **Sim.** minersKilled fires (and steals 60) when a well with no miners is hit; please skip it when st.miners was 0 already.
 

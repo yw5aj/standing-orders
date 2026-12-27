@@ -24,6 +24,7 @@ export class Overlay {
     if (!nat.badges) for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) { const a = list[j], b = list[i]; if (Math.abs(a.x - b.x) < 30 && Math.abs(a.y - b.y) < 34) b.x = a.x + (b.x >= a.x ? 31 : -31); }
     if (!nat.badges) for (const b of list) this.badge(b, sel, now); else for (const b of list) if (b.q.morale === 'rout') this.label(t('hud.rout'), b.x, b.y - 32, { size: 12, bar: COL.bad });
     this.badges = list; if (!quiet) { this.names(list); this.flights(list, v, now); this.marks(v); if (goal && !aim) this.goal(goal, now); }
+    if (!quiet) this.coreFire(v, aim);
     if (arm && (arm.kind === 'node' || arm.kind === 'structure') && !arm.st) for (const k of v.structures) if (k.owner === s.me && k.kind !== 'gate' && k.kind !== 'centre' && k.kind !== 'tech' && (arm.id === 'sling' || k.kind !== 'core')) this.circle(k.x, k.y, 1.8 * C, 'rgba(201,222,255,.9)', 'rgba(201,222,255,.08)', [5, 5], 2.5); // what may be tapped
     if (aim) this.aim(aim, now);
     const hd = this.handEl ||= document.getElementById('hand'); if (hd && hd.hidden !== !hand) hd.hidden = !hand; if (hand) this.hand(hand, now, hd);
@@ -44,6 +45,11 @@ export class Overlay {
     }
     const cx = this.W / 2, cy = this.H / 2, dx = p.x - cx, dy = p.y - cy, u = Math.min(dx > 0 ? (x1 - cx) / dx : dx < 0 ? (x0 - cx) / dx : 1e9, dy > 0 ? (y1 - cy) / dy : dy < 0 ? (y0 - cy) / dy : 1e9), x = cx + dx * u, y = cy + dy * u;
     g.save(); g.translate(x, y); g.rotate(Math.atan2(dy, dx)); g.translate(Math.sin(now / 300) * 3, 0); g.beginPath(); g.moveTo(15, 0); g.lineTo(-9, -11); g.lineTo(-4, 0); g.lineTo(-9, 11); g.closePath(); g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(6,5,8,.85)'; g.stroke(); g.fillStyle = COL.call; g.fill(); g.restore();
+  }
+  /** An enemy core shoots back: a thin ring once somebody of yours comes near it, or an order points there. */
+  coreFire(v, aim) {
+    for (const k of v.structures) { if (k.kind !== 'core' || k.owner === this.s.me || !(k.owner >= 0) || !k.fire || !k.fire.r) continue; const near = q => Math.hypot(q.x - k.x, q.y - k.y) < k.fire.r + 4 * C, go = aim && aim.world && !aim.cancel && near(aim.world); if (!go && !v.squads.some(q => this.s.own(q) && near(q.linked ? q : q.lastSeen || q))) continue;
+      const c = this.circle(k.x, k.y, k.fire.r, 'rgba(255,106,86,.9)', null, null, 1.5); const y = c.y + c.ry + 12; if (c.x > 160 && c.x < this.W - 200 && y > 60 && y < this.H - 70) this.label(t('hud.coreFire', { n: k.fire.dps }), c.x, y, { size: 12, bar: COL.bad }); else if (c.x > 100 && c.x < this.W - 100) this.label(t('hud.coreFire', { n: k.fire.dps }), Math.max(230, Math.min(this.W - 280, c.x)), Math.max(110, Math.min(this.H - 80, c.y - c.ry - 12)), { size: 12, bar: COL.bad }); }
   }
   /** Ways out and things to tow. */
   marks(v) {
