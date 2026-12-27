@@ -10,8 +10,8 @@ export function man(m) {
   };
   // --- outnumbered: out of it. Who is merely hurt goes home by itself
   for (const s of live) {
-    if (s.state !== 'fight' && s.state !== 'winch' || P.rush || near(s, home, 7) || m.miss()) continue; const f = m.foeAt(s, 8, 160), o = m.ourAt(s, 8);
-    if (f > 60 && o < f * 0.45 && t - (m.job(s).ran || -999) > 200) m.want(90, { type: 'retreat', squad: s.id }, () => { const j = m.job(s); j.ran = t; j.sig = 'ran'; j.rope = 0; j.till = t + 200; });
+    if (s.state !== 'fight' && s.state !== 'winch' || P.rush || near(s, home, 7) || m.miss()) continue; const tied = s.state === 'winch', f = m.foeAt(s, tied ? 11 : 8, 160), o = m.ourAt(s, 8);
+    if (f > 60 && o < f * (tied ? 0.6 : 0.45) && t - (m.job(s).ran || -999) > 200) m.want(90, { type: 'retreat', squad: s.id }, () => { const j = m.job(s); j.ran = t; j.sig = 'ran'; j.rope = 0; j.till = t + 200; });
   }
   // --- the screen goes up by itself under fire; before a landing somebody has to think of it
   for (const s of live) if (s.unit === 'frigate' && !s.cd && !m.no.has('ability') && !m.miss() && (m.v.flying || []).some((q) => q.owner !== m.p && near({ x: q.x + q.vx / 16 * 25, y: q.y + q.vy / 16 * 25 }, s, 4))) m.want(88, { type: 'ability', squad: s.id });
@@ -20,7 +20,9 @@ export function man(m) {
   const raid = m.opening === 'raid' && t < sec(100) && L.lead; let raiders = [];
   if (raid) { // the fast ones together, from the first second: whoever pulls is tied
     raiders = fast.filter((s) => !m.rope(s) && m.job(s).till < t); const c = raiders.length ? mid(raiders) : home, my = raiders.reduce((a, s) => a + worth(s), 0), hv = m.stars.filter((q) => q.mass >= 8 && !q.land), q = m.prey(c, my * 1.4).b || hv.sort((a, b) => dist(a, m.rival || home) - dist(b, m.rival || home))[0];
-    if (raiders.length && q) { const g = m.foeAt(q, 7); if (g > my * 1.7 && dist(q, c) < 14) go(84, raiders, toward(q, home, 12), 'back', 'off' + q.id + (t / 160 | 0)); else go(84, raiders, q, raiders.length > 1 ? 'surround' : 'fight', 'raid' + q.id + (g > 0)); }
+    const own = raiders.length && t > sec(9) && L.lines > 0 && m.pickStar(raiders, 9, (x) => x.mass >= 4); // nobody there to be driven off: then it is ours
+    if (own) { m.pull(86, own); raiders = raiders.filter((s) => s !== own.s); }
+    if (raiders.length && q) { const g = m.foeAt(q, 7); if (g > my * 1.7 && dist(q, c) < 14) go(84, raiders, toward(q, home, 12), 'back', 'off' + q.id + (t / 160 | 0)); else go(84, raiders, q, raiders.length > 1 ? 'surround' : 'fight', 'raid' + q.id + (g > 0), 500); }
   }
   let team = live.filter((s) => !m.rope(s) && m.job(s).till < t && !(s.unit === 'flagship' && me.escort) && !raiders.includes(s)); const taken = new Set(); // the flagship keeps behind the army by itself
   // --- somebody hangs on our core, or stands at our rope
