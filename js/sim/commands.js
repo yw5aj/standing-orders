@@ -2,10 +2,10 @@
 import { STAND, UNITS, ROSTER, THEN, ACTS, WINCH, FLING, ECON, LEAVE, LAMP, FLAG, SCREEN, THROW, STRAY, D, S } from './data.js';
 import { squadOf, starOf, emit, idiv, dist } from './core.js';
 import { etaTo, sendOrder, eyeOf, seenAt, delay, gap } from './light.js';
-import { stand, lineCount, linesKnown, letGo, giveBack } from './stars.js';
+import { stand, roped, lineCount, linesKnown, letGo, giveBack } from './stars.js';
 import { think, drop, willDelay, inCircle } from './slow.js';
 import { launch } from './throw.js';
-import { screenUp, sidesOf } from './squads.js';
+import { depart, screenUp, sidesOf } from './squads.js';
 import { capOf } from './view.js';
 
 const no = (reason, more) => ({ ok: false, reason, ...more });
@@ -22,7 +22,8 @@ function guardFor(g, p, c) { // which squad goes to that star
 }
 export function usedBy(g, p) { // room taken in the army, as far as he knows; what cut itself off still counts
   const pl = g.players[p], K = pl.know.squads; let a = 0;
-  for (const id in K) if (K[id].unit !== 'flagship' && (K[id].p === p || (K[id].p === STRAY && squadOf(g, id) && squadOf(g, id).from === p))) a += UNITS[K[id].unit].cost;
+  for (const id in K) if (K[id].unit !== 'flagship' && K[id].p === p && !pl.know.apart[id]) a += UNITS[K[id].unit].cost;
+  for (const id in pl.know.apart) a += UNITS[pl.know.apart[id]].cost;
   for (const q of pl.queue) if (q.unit !== 'flagship') a += UNITS[q.unit].cost;
   return a + pl.born.reduce((x, q) => x + UNITS[q.unit].cost, 0);
 }
@@ -46,7 +47,7 @@ export function canDo(g, p, c) {
       if (c.type === 'fling' && mine(pl, c.star)) return flingOwn(g, pl, c);
       if (c.type === 'fling' && !num(c.x, c.y)) return no('noTarget');
       if (!g.opt.winch) return no('off'); const w = starOf(g, c.star), k = pl.know, m = k.seen[c.star]; if (!w || !m || k.in[w.id]) return no('noTarget'); if (m.st === 'falling') return no('early');
-      if ((m.by === p && m.on) || k.sent[w.id]) return no('busy'); if (lineCount(g, p) >= linesKnown(g, p)) return no('lines');
+      if ((m.by === p && m.on && roped(g, p, w.id)) || k.sent[w.id]) return no('busy'); if (lineCount(g, p) >= linesKnown(g, p)) return no('lines');
       const cost = c.type === 'fling' || m.by === p || (w.roped && m.by < 0) || w.land ? 0 : WINCH.cost * w.mass; // what fell in by itself costs nothing but the squad
       if (pl.money < cost * 100) return no('money', { cost });
       const id = guardFor(g, p, c), q = id && k.squads[id]; if (!q || q.unit === 'flagship') return no('noSquad'); if (dist(q.x, q.y, m.x, m.y) > reachOf(pl.faction)) return no('tooFar');
@@ -128,7 +129,7 @@ export function deliver(g, s, c) { // the light has arrived
   }
   if (s.ord && s.ord.paid && c.type !== 'ability') { giveBack(g, s, s.ord.paid, s.p); s.ord.paid = 0; }
   if (c.type !== 'ability') { const w = s.star && starOf(g, s.star); if (w && w.sq === s.id && c.star !== w.id) letGo(g, w, 'ordered'); s.star = 0; s.trig = 0; s.home = { x: s.x, y: s.y }; }
-  if (c.type === 'move') { s.ord = { type: 'go', x: c.x, y: c.y }; s.then = c.then || s.then; s.side = c.side || 0; s.ax = c.ax || 0; s.ay = c.ay || 0; }
+  if (c.type === 'move') { s.ord = { type: 'go', x: c.x, y: c.y }; s.then = c.then || s.then; s.side = c.side || 0; s.ax = c.ax || 0; s.ay = c.ay || 0; depart(g, s); }
   if (c.type === 'retreat') { const e = eyeOf(g, s.p), h = e.squad && e.squad !== s.id ? e : g.cores[s.p] || e; s.ord = { type: 'back', x: h.x + (s.id % 3 - 1) * 300, y: h.y + (s.id % 2 ? 300 : -300) }; }
   if (c.type === 'ability') { screenUp(g, s); }
   if (c.type === 'winch') { s.gratis = false; const at = g.players[s.p] && g.players[s.p].know.seen[c.star] || s; s.ord = { type: 'winch', star: c.star, x: at.x, y: at.y, paid: c.paid || 0, out: c.out || null }; s.star = c.star; }

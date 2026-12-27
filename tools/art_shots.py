@@ -48,6 +48,12 @@ def main(b):
                 P.js(f"()=>{SO}.togglePause(true)"); take(P, 'pause'); P.js(f"()=>{SO}.screens.show('quit')"); take(P, 'quit')
             P.close()
     @group
+    def melee():
+        """Everybody at one place: do the emblems still leave the ships free?"""
+        if not want('melee'): return
+        P = Phone(b, base, w, hh, store=store()); P.go('?skirmish=man,slow,3&seed=5' + FAKE, UP)
+        n = P.js(f"""()=>{{const a={SO},s=a.session,near=()=>{{const M=s.mine();return s.view.squads.filter(q=>!s.own(q)&&M.some(m=>Math.hypot(m.x-q.x,m.y-q.y)<1500)).length}};let n=0;for(let i=0;i<7000&&!s.over();i++){{s.tick();if(i%200===0)for(const u of s.roster())s.issue({{type:'buy',unit:u}});if(i>1500&&i%300===0){{const c=s.view.cores.find(c=>c.owner!==s.me&&!c.out);s.issue({{type:'move',squads:s.mine().filter(q=>q.unit!=='flagship').map(q=>q.id),x:Math.round(c.x*.75),y:Math.round(c.y*.75)}})}}n=near();if(n>=5&&s.mine().filter(q=>q.state==='fight').length>=3)break}}const f=s.mine().find(q=>q.state==='fight')||s.mine()[0];a.camTo(f);return n}}"""); print('  foes near:', n); take(P, 'melee', 1500 if real else 500); P.close()
+    @group
     def teaching():
         for i in (0, 1, 2):
             if not want(f'lesson{i}'): continue

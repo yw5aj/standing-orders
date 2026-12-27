@@ -72,6 +72,7 @@ function learn(g, p, e) { // what a player now knows for good, and what is paid 
   if (e.type === 'starFell') { k.log.push({ t: e.tick, dm: e.dm }); k.fell[e.star] = 1; pl.fresh = true; }
   if (e.type === 'starOut') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); k.in[e.star] = 1; pl.fresh = true; if (e.owner === p) soon(g, pl, e.dm); }
   if (e.type === 'starTorn') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); delete k.in[e.star]; k.seen[e.star] = { t: e.tick, x: e.x, y: e.y, st: 'free', by: -1, on: false, prog: 0 }; pl.fresh = true; if (e.owner === p) soon(g, pl, e.dm); }
+  if (e.type === 'cutOff' && e.owner === p) k.apart[e.squad] = e.unit; if ((e.type === 'tookBack' && e.owner === p) || e.type === 'apartLost') delete k.apart[e.squad]; // they still take room in the army, seen or not
   if (e.type === 'stand') { k.stood[e.owner] = 1; pl.fresh = true; }
   if (e.type === 'coreOut') { k.log.push({ t: e.tick, dm: -e.mass }); k.out[e.owner] = 1; k.stars[e.owner] = []; if (e.owner === p) pl.flings = {}; pl.fresh = true; }
   if (e.type === 'truce') k.truce[e.owner] = e.on ? 1 : 0;

@@ -47,16 +47,23 @@ export const NASTY = {
   centre: { floor: 45, save: 0, quota: 99, trust: 0.5, bold: 1.1, from: 110, spite: 0, centre: 1 },
   peace: { floor: 100, save: 60, quota: 8, trust: 0.5, bold: 99, from: 99999, spite: 0, home: 1 },
 };
+// Two really different first minutes for everybody, chosen by the seed. Level 1 has none: it does the plain thing.
+export const OPENINGS = {
+  man: ['heavies', 'raid'],     // the heavy stars beside the lamp | small stars at home, and two fast squads that let nobody else pull
+  slow: ['centre', 'home'],     // the whole body to the lamp, a heavy star in each hand | near stars first, then forward with a heavy third squad
+  fall: ['heavies', 'ambush'],  // the first two throws are for the heavy stars | wait until somebody is tied to one, then all of us on his head
+};
 const massOf = (q) => (q.pulled || []).length ? (typeof q.pulled[0] === 'object' ? q.pulled.reduce((a, s) => a + s.mass, 0) : q.mass || 0) : q.mass || 0;
 
 export class Mind {
-  constructor({ faction, level = 2, persona, style, seed = 1, apm, off = [] }) {
+  constructor({ faction, level = 2, persona, style, opening, seed = 1, apm, off = [] }) {
     let r = (Math.imul(seed | 0, 2654435761) ^ 0x5bd1e995) | 0 || 1;
     this.rnd = () => { r ^= r << 13; r ^= r >>> 17; r ^= r << 5; return (r >>> 0) / 4294967296; };
     for (let i = 0; i < 4; i++) this.rnd();
     const names = Object.keys(PERSONAS); this.persona = persona || style || names[Math.floor(this.rnd() * names.length)];
     this.P = PERSONAS[this.persona] || NASTY[this.persona] || PERSONAS.careful;
     this.L = LEVELS[level] || LEVELS[2]; this.level = level; this.faction = faction; this.no = new Set(off); this.rate = (apm || this.L.apm) / 1200;
+    const O = OPENINGS[faction] || ['']; this.opening = opening || (level > 1 && PERSONAS[this.persona] ? O[Math.floor(this.rnd() * O.length)] : level > 1 ? O[0] : '');
     this.tokens = this.L.burst; this.last = -99; this.pipe = []; this.foes = new Map(); this.jobs = new Map(); this.bad = new Map(); this.hooked = new Map(); this.graves = []; this.wish = [];
     this.lastPull = -999; this.lastFling = -9999; this.bought = 0; this.asked = new Map();
   }
@@ -112,6 +119,7 @@ export class Mind {
   }
   starValue(s, from) { // mass now, the way there, who else is there
     const P = this.P, c = Math.sqrt(s.x * s.x + s.y * s.y) / C; if (P.centre && s.mass < 8) return -INF;
+    if ((this.opening === 'raid' || this.opening === 'home') && this.t < sec(40) && s.mass >= 8 && !s.land) return -INF; // that is the other opening
     return s.mass * 3.2 + (s.land ? 8 + s.mass : 0) - dist(s, from) * 0.75 - dist(s, this.home) * 0.25 - this.foeAt(s, 8) * 0.12 - this.grave(s, 8) * 0.12 + (s.prog && s.by !== this.p ? 6 : 0) + (P.centre ? 20 - c * 0.2 : 0) + (s.mass >= 8 && this.t < sec(45) && this.L.lead ? 16 : 0); // the race for the roped ones in the middle
   }
   // the best star for one of these squads. reach: how far a squad may go for it
