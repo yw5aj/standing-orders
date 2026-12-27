@@ -101,7 +101,7 @@ export class App {
   }
   end() { if (this.input) this.input.dispose(); this.input = null; this.session = null; this.teach = null; this.radioQ = []; const H = $('hud'); H.hidden = true; H.replaceChildren(); if (this.overlay) this.overlay.clear(); }
   toTitle() { this.end(); this.scene('title'); this.screens.show('title'); }
-  togglePause(on) { const s = this.session; if (!s || s.over()) return; on = on ?? !s.paused; if (on === s.paused) return; this.sound(on ? 'close' : 'open'); s.paused = on; this.input.abort(); if (on) { this.audio && this.audio.suspend(); this.screens.show('pause'); } else { this.audio && this.audio.resume(); this.screens.show(null); this.last = 0; this.fullscreen(); } }
+  togglePause(on) { const s = this.session; if (!s || s.over()) return; on = on ?? !s.paused; if (on === s.paused) return; this.sound(on ? 'close' : 'open'); s.paused = on; this.input.abort(); if (on) { this.audio && this.audio.suspend(); this.screens.show('pause'); } else { this.audio && this.audio.resume(); this.screens.show(null); this.last = 0; this.perf.grace(4000); this.fullscreen(); } }
   mood(x) { const s = this.session; try { this.audio && this.audio.setMood && this.audio.setMood({ intensity: x, faction: s.faction }); } catch (e) { console.warn('[so] audio', e); } }
 
   onTick(v) {
@@ -146,7 +146,7 @@ export class App {
 async function boot() {
   const app = new App(); window.__so = { app, status, settings, progress }; setLang(settings.lang); document.title = t('app.name'); app.resize();
   for (const ev of ['resize', 'orientationchange']) addEventListener(ev, () => app.resize()); document.addEventListener('fullscreenchange', () => setTimeout(() => app.resize(), 60));
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (app.session) app.togglePause(true); else app.audio && app.audio.suspend(); } else if (!app.session) app.audio && app.audio.resume(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (app.session) app.togglePause(true); else app.audio && app.audio.suspend(); } else { app.perf.grace(5000); if (!app.session) app.audio && app.audio.resume(); } }); // coming back from a dark screen, slow frames mean nothing
   addEventListener('contextmenu', e => e.preventDefault()); addEventListener('gesturestart', e => e.preventDefault()); addEventListener('pointerdown', () => app.unlock(), { capture: true }); reliableTaps($('stage'), id => app.tips.used.has(id));
   addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b) { const at = performance.now(); setTimeout(() => { if (!(app.sndAt >= at - 90)) app.sound('tap'); }, 0); } }, true); // no button is ever mute
   app.m = await loadModules(); window.__soUp = true; preloadRenderer(); setupWorker(app);

@@ -28,6 +28,7 @@ export class Teach {
       const c = s.core(); if ((k === 'together' || k === 'throw' || k === 'circle' || k === 'winch' || k === 'fling') && c && !this.app.input.main && !this.path(k)) this.app.jump({ x: c.x * 0.86, y: c.y * 0.86 }); this.cur = k; this.at = now; this.app.hud.teach(t('teach.' + k)); }
     if (!READ[k] && k !== 'hook' && !this.app.input.main && now - (this.app.movedAt || 0) > 2500 && now - (this.back || 0) > 5000 && !this.path(k)) { this.back = now; const q = k === 'winch' || k === 'fling' ? null : s.mine().find(q => q.unit !== 'flagship' && !q.pending && (k !== 'far' || (q.eta || 0) > 24)), c = q || s.core(); if (c) this.app.jump(q || { x: c.x * 0.86, y: c.y * 0.86 }); } // nothing here to show it with: go where there is
     if (!READ[k]) this.app.hud.teach((now - this.at) % 15000 < 5500 ? t('teach.' + k) : null); // said, then out of the way; the ghost finger stays
+    if (k === 'together' && now - this.at > 45000) return this.next(500);
     if (READ[k] && now - this.at > READ[k]) return this.next(1500); if (k === 'hook' && s.view.cores.some(c => c.owner !== s.me && (c.hooks || []).some(h => h.owner === s.me && h.on))) this.next(0);
   }
   /** Where the ghost finger goes, on screen: {a, b?, hold?, ring?, wheel?, sling?} */
