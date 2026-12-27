@@ -150,11 +150,16 @@ export class Mind {
     let b = null, bv = 0; const st = this.P.steal || 0; if (this.P.calm) return { b, bv };
     for (const q of this.stars) if (q.state === 'winched' && q.by !== this.p && q.by >= 0) { const done = q.prog / (q.progMax || 1), k = 26 + q.mass * 2 + st * (6 + 14 * done) - dist(q, c) * (0.6 - st * 0.2) - Math.max(0, this.foeAt(q, 8) - my * 0.8) * 0.4; if (k > bv) { bv = k; b = q; } }
     // somebody of theirs all alone: a body that has lost a limb, a flagship left behind, a root without its guard
-    if (!this.no.has('hunt') && this.L.lead) for (const f of this.foes.values()) {
+    if (false && this.L.lead) for (const f of this.foes.values()) {
       if (f.owner === this.p || f.owner > 2 || this.t - f.at > 160) continue; const at = this.where(f, 20), g = this.foeAt(at, 6.5, 240); if (g > my * 0.6 || (this.rival && near(at, this.rival, 7) && !this.ready())) continue;
       const k = 21 + st * 4 + (f.unit === 'flagship' ? 10 : f.unit === 'root' ? 8 : 0) + 8 * (1 - f.hp / (f.hpMax || 1)) - dist(at, c) * 0.6; if (k > bv) { bv = k; b = { id: 'f' + f.id, x: at.x, y: at.y, mass: 0 }; }
     }
     return { b, bv };
+  }
+  // how far from home somebody has to be met: the further off the army stands, the earlier it turns back. Not when they fall first
+  watch(c) {
+    const { home, rival } = this, d = dist(c, home); if (d < 16 || this.no.has('watch')) return 12; if (rival && dist(c, rival) < 9 && rival.grip < rival.gripMax * 0.45) return 12;
+    const r = clamp(d * 0.9, 12, 27); return this.foeAt(home, r, 160) > Math.max(140, this.ourAt(home, 13) * 1.1) ? r : 12;
   }
   // when it first goes for somebody
   begun(late) { const { P, L, t } = this; return !P.calm && t > sec(P.begin !== undefined ? P.begin : L.lead ? late : L.from * 0.6); }

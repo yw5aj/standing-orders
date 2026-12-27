@@ -89,7 +89,7 @@ function squadView(g, pl, s, q, own, vis, eye) {
   const o = { id: s.id, owner: q.p, unit: q.unit, n: q.n, max: U.n, hp: Math.max(0, q.hp), hpMax: U.n * U.hp, x: pos.x, y: pos.y, face: q.face, state: q.st, age: vis ? t - q.t : 0, seen: q.t, visible: vis, fx: q.fx, tag: s.tag || null };
   if (own) {
     const fr = s.unit === 'frigate', f = U.faction, at = fr ? q.abAt : f === 'slow' ? q.chargeAt : f === 'fall' ? (q.landAt || -999) + THROW.rest : 0;
-    Object.assign(o, { order: q.ord ? { ...q.ord, then: q.then } : null, then: q.then, care: q.care, pending: pl.rings.filter((r) => r.squad === s.id).length, cd: Math.max(0, at - t), cdMax: fr ? SCREEN.cd : f === 'slow' ? MIND.strikeCd : THROW.rest, star: q.star, flag: pl.flag.sq === s.id, cutIn: q.cutT ? Math.max(1, MIND.cut - q.cutT) : 0, eta: etaTo(g, pl.i, s, eye), ally: !!s.ai, lent: s.lent === pl.i });
+    Object.assign(o, { order: q.ord ? { ...q.ord, then: q.then } : null, then: q.then, far: s.far || 0, care: q.care, pending: pl.rings.filter((r) => r.squad === s.id).length, cd: Math.max(0, at - t), cdMax: fr ? SCREEN.cd : f === 'slow' ? MIND.strikeCd : THROW.rest, star: q.star, flag: pl.flag.sq === s.id, cutIn: q.cutT ? Math.max(1, MIND.cut - q.cutT) : 0, eta: etaTo(g, pl.i, s, eye), ally: !!s.ai, lent: s.lent === pl.i });
   }
   return o;
 }
@@ -98,8 +98,9 @@ function flyView(g, s, q, own) {
   if (own) { o.ticksLeft = Math.max(0, q.fly.t1 - g.tick); o.t0 = q.fly.t0; } return o;
 }
 const rainView = (g) => g.rain.filter((r) => r.shown <= g.tick).map((r) => { const d = r.t1 - r.t0, u = Math.max(0, Math.min(d, g.tick - r.t0)); return { id: r.id, owner: r.p, unit: r.unit, n: r.n || 1, x: r.x0 + idiv((r.x - r.x0) * u, d), y: r.y0 + idiv((r.y - r.y0) * u, d), vx: idiv((r.x - r.x0) * 16, d), vy: idiv((r.y - r.y0) * 16, d), age: 0, ticksLeft: r.t1 - g.tick, tx: r.x, ty: r.y, r: r.r, announced: true }; });
+const farRing = (g, f, s) => { const q = squadOf(g, f.squad), far = q && q.far, d = far ? dist(f.x, f.y, s.x, s.y) : 0, a = Math.max(0, g.tick - f.t0); return far ? { t1: Math.max(g.tick + 1, f.t0 + Math.max(far, delay(f, s))), r: Math.round(d * Math.min(1, a / Math.max(far, delay(f, s)))) } : { t1: Math.max(g.tick + 1, f.t0 + delay(f, s)), r: a * LIGHT }; };
 function ordersView(g, p) { // his own rings, drawn to where he believes the squads to be
-  const pl = g.players[p]; return pl.rings.map((f) => { const s = pl.know.squads[f.squad]; return s && { id: f.id, squad: f.squad, x0: f.x, y0: f.y, x1: s.x, y1: s.y, t0: f.t0, t1: Math.max(g.tick + 1, f.t0 + delay(f, s)), r: Math.max(0, g.tick - f.t0) * LIGHT, kind: f.kind, then: f.then }; }).filter(Boolean);
+  const pl = g.players[p]; return pl.rings.map((f) => { const s = pl.know.squads[f.squad]; return s && { id: f.id, squad: f.squad, x0: f.x, y0: f.y, x1: s.x, y1: s.y, t0: f.t0, ...farRing(g, f, s), kind: f.kind, then: f.then }; }).filter(Boolean);
 }
 // where to draw the ships of a squad; for the eye only
 export function shipsOf(s) {
