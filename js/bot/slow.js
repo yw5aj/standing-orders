@@ -1,5 +1,5 @@
 // The Slow: one thought at a time, for everybody inside one circle. A small body thinks fast; a scattered one falls apart.
-import { DATA, TPS, U, C, dist, near, mid, toward, worth, sec, INF, clamp } from './mind.js';
+import { DATA, TPS, priceOf, U, C, dist, near, mid, toward, worth, sec, INF, clamp } from './mind.js';
 
 const LINK = (DATA.MIND.link || 3072) / C, ROOT = (DATA.MIND.root || 5120) / C, CUT = (DATA.MIND.cut || 400) / TPS;
 const wait = (r) => 2 * r / (DATA.LIGHT || 123);       // ticks light needs to cross a circle
@@ -22,8 +22,11 @@ export function slow(m) {
   const fray = live.filter((s) => s.cutIn > 0 && s.cutIn < CUT * 15).sort((a, b) => a.cutIn - b.cutIn)[0];
   if (fray && t - (m.job(fray).back || -999) > 120) { const lump = lumps.find((l) => l.includes(fray)).filter((s) => !m.rope(s) || s.cutIn < 120), near1 = live.filter((s) => s !== fray).sort((a, b) => dist(a, fray) - dist(b, fray))[0]; if (lump.length && near1 && say(94, lump, 'go', toward(near1, fray, 5))) m.job(fray).back = t; }
   else { const far = lumps.slice(1).filter((l) => !l.some((s) => m.rope(s)) && dist(mid(l), c) > 9)[0]; if (far && t - m.job(far[0]).at > 160) say(72, far, 'go', c); }
+  // --- we are about to go far: one part stays behind on purpose and guards the house by its own mind
+  if (!m.stayed && L.lead && !P.rush && !P.home && !m.no.has('stay') && m.urge() > 0 && live.length >= 6 && dist(c, home) < 22 && t > sec(150)) {
+    const g = live.filter((s) => near(s, home, 13) && !m.rope(s) && s.hp > s.hpMax * 0.6 && s.unit !== 'root' && !live.some((x) => x !== s && near(x, s, 1.7))).sort((a, b) => priceOf(b.unit) - priceOf(a.unit))[0]; if (g && say(73, [g], 'hold', g)) m.stayed = true; }
   // --- the stray part: a circle over it and two of ours takes it back
-  const lost = [...m.foes.values()].find((f) => f.owner === 3 && t - f.at < 300 && near(f, c, 16)); if (lost && body.length > 1 && !end) { if (!near(lost, c, 5)) say(70, body, 'go', lost); else say(80, body.concat([lost]), 'close', lost); }
+  const lost = [...m.foes.values()].find((f) => f.owner === 3 && !m.stayed && t - f.at < 300 && near(f, c, 16)); if (lost && body.length > 1 && !end) { if (!near(lost, c, 5)) say(70, body, 'go', lost); else say(80, body.concat([lost]), 'close', lost); }
   // --- one blow: as many as can reach, aimed where they will be when light has crossed us
   const guns = all.filter((s) => !s.cd), foes = [...m.foes.values()].filter((f) => t - f.at < 140);
   if (guns.length >= Math.min(3, all.length) && !m.miss() && !m.no.has('strike')) {
