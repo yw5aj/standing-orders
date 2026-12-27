@@ -121,8 +121,8 @@ export class Input {
     if (a.kind === 'order') {
       const q = s.squad(a.lead); if (!q) return this.abort(); if (!this.sel.length) this.sel = [a.lead];
       if (a.wheel) { const k = petal(a.pt.x - a.wheel.x, a.pt.y - a.wheel.y); if (k === -1) { a.wheel = null; a.pick = null; a.still = null; } else { a.pick = k === null ? null : WHEEL[k]; a.world = a.wheel.world; a.cancel = false; return; } }
-      a.world = this.clampW(at()); const foe = !mini && this.squadAt(a.pt, k => !s.own(k), 26), W = a.world, mc = mini && s.view.cores.find(k => k.owner !== s.me && !k.out && dist(k, W) < 5 * C), core = mc ? { o: mc } : !mini && !foe && this.near(s.view.cores, a.pt, k => k.owner !== s.me && !k.out, 40), st = !mini && !foe && !core && this.starAt(a.pt, 26); a.foe = foe && foe.o; a.core = core && core.o; a.star = st && st.o.state === 'free' && q.unit !== 'flagship' ? st.o : null;
-      const T = a.foe || a.core || a.star; if (T) a.world = { x: T.x, y: T.y }; const c = a.star ? s.can({ type: 'winch', star: a.star.id, squad: q.id }) : s.can({ type: 'move', squads: this.sel, ...a.world }); a.eta = Math.max(c.eta || 0, ...this.sel.map(id => (s.squad(id) || {}).eta || 0)); a.bad = c.ok ? null : c.reason; a.info = a.star ? s.pullInfo(a.star.id) : null;
+      a.world = this.clampW(at()); const foe = !mini && this.squadAt(a.pt, k => !s.own(k), 26), W = a.world, mc = mini && s.view.cores.find(k => k.owner !== s.me && !k.out && dist(k, W) < 5 * C), core = mc ? { o: mc } : !mini && !foe && this.near(s.view.cores, a.pt, k => k.owner !== s.me && !k.out, 40), st = !mini && !foe && !core && this.starAt(a.pt, 26); a.foe = foe && foe.o; a.core = core && core.o; a.star = st && st.o.state === 'free' && q.unit !== 'flagship' && !s.hides('winch') ? st.o : null;
+      const T = a.foe || a.core || a.star || (st && s.hides('winch') ? st.o : null); if (T) a.world = { x: T.x, y: T.y }; const c = a.star ? s.can({ type: 'winch', star: a.star.id, squad: q.id }) : s.can({ type: 'move', squads: this.sel, ...a.world }); a.eta = Math.max(c.eta || 0, ...this.sel.map(id => (s.squad(id) || {}).eta || 0)); a.bad = c.ok ? null : c.reason; a.info = a.star ? s.pullInfo(a.star.id) : null;
       if (!a.still || dist(a.still, a.pt) > 5) a.still = { ...a.pt, t: performance.now() }; else if (!last && !a.star && !a.cancel && !a.mini && !(a.p0 && dist(a.p0, a.pt) < 70) && !(q.unit === 'flagship' && this.sel.length === 1) && performance.now() - a.still.t > HOLD.wheel) { a.wheel = { x: a.pt.x, y: a.pt.y, world: a.world }; a.pick = null; this.app.sound('open'); this.buzz(8); this.app.know('wheel'); }
       return;
     }
@@ -149,7 +149,7 @@ export class Input {
   commit() {
     const a = this.aim, s = this.s; this.aim = null; this.app.hud.touch(); if (!a) return; if (a.cancel) { this.app.sound('cancel'); return; } const know = k => this.app.know(k);
     if (a.kind === 'order') {
-      if (a.star && !a.wheel) { if (this.send({ type: 'winch', star: a.star.id, squad: a.lead }, 'buy')) know('winch'); return; }
+      if (a.star && !a.wheel) { if (this.send({ type: 'winch', star: a.star.id, squad: a.lead }, 'buy')) { know('order'); know('winch'); } return; }
       if (this.send({ type: 'move', squads: this.sel.slice(), x: a.world.x, y: a.world.y, ...(a.pick ? { then: a.pick } : {}) })) { know('order'); if (a.pick) know('then'); } return;
     }
     if (a.kind === 'circle') { if (a.n) this.setRing({ squad: a.squad, dx: 0, dy: 0, r: a.r }); return; }
@@ -167,12 +167,12 @@ export class Input {
   // ---------------------------------------------------------------- holds, and the view following the hand
   hold(P, now) {
     const s = this.s, ms = now - P.t0, a = this.main === P ? this.aim : null; if ((P.moved && !(a && a.lever)) || !s.live || P.ring || (this.main && !a)) return;
-    if (P.star !== undefined) {
+    if (P.star !== undefined && !s.hides('winch')) {
       if (!a) { if (ms < 160) return; const st = s.star(P.star); if (!st || st.state !== 'free') return; const c = s.can({ type: 'winch', star: P.star }); this.main = P; this.aim = { kind: 'pull', star: P.star, pt: P.p, p0: P.p0, info: s.pullInfo(P.star), k: 0, bad: c.ok ? null : c.reason, cancel: true }; this.app.hud.closeCard(); return; }
       if (a.kind === 'pull') { a.k = clamp((ms - 160) / (HOLD.pull - 160), 0, 1); if (a.k >= 1 && !a.full) { a.full = a.lever = true; if (!a.bad) { this.buzz(20); this.app.sound('select'); } } } return;
     }
     if (P.core !== undefined) {
-      if (!a) { if (ms < HOLD.core) return; const L = s.view.me.pulled.filter(o => !o.fling).sort((x, y) => y.mass - x.mass); this.main = P; this.aim = { kind: 'fling', lever: true, star: L.find(o => o.id === P.pick) || L[0], menu: { ...P.p0 }, pt: P.p, cancel: true }; this.app.hud.closeCard(); this.app.sound('open'); this.buzz(12); return; }
+      if (!a) { if (ms < HOLD.core || (s.hides('fling') && s.hides('leave'))) return; const L = s.view.me.pulled.filter(o => !o.fling).sort((x, y) => y.mass - x.mass); this.main = P; this.aim = { kind: 'fling', lever: true, star: L.find(o => o.id === P.pick) || L[0], menu: { ...P.p0 }, pt: P.p, cancel: true }; this.app.hud.closeCard(); this.app.sound('open'); this.buzz(12); return; }
       a.leave = s.view.canLeave && !a.dir ? clamp((ms - HOLD.core) / (HOLD.leave - HOLD.core), 0, 1) : 0; if (a.dir) P.t0 = now; if (a.leave >= 1) { const on = !s.view.me.leaveAt; this.main = null; this.aim = null; P.dead = true; this.send({ type: 'leave', on }, 'retreat'); this.buzz([20, 40, 20]); } return;
     }
     if (P.squad !== undefined && s.faction === 'man') {

@@ -3,7 +3,7 @@ Built on docs/world/design_review.md. **v2 differs from v1 in: stars are not own
 
 ## 1. Units and frame
 - **256 units = 1 cell. Origin (0,0) = the lamp, the middle of the field.** x right, y down, signed. 20 ticks = 1 s.
-- The field is a **circle**, radius `view.field.r`: 48 cells at the start, 24 after twelve minutes. Everything on it (squads, stars, cores, targets) drifts inward with it, smoothly, by itself. No terrain, no path finding, no grid.
+- The field is a **circle**, radius `view.field.r`: 48 cells at the start, 24 after twelve minutes. Everything on it (squads, stars, cores, targets) drifts inward with it, smoothly, by itself. No terrain, no path finding, no grid. Whoever stands within 9 cells of the lamp (LAMP.near) is seen by everybody.
 - Light: `LIGHT` = 123 units per tick (9.6 cells/s): rim to rim 10 s at the start, 5 s late.
 - `view.day` in tenths of a day; 0.6 days per second.
 - Mass: small star 2, middle 4, heavy 8. The whole front starts at about 40 (1 v 1) or 60 (three-way).
@@ -86,3 +86,11 @@ Timed order of mission 9: `if:{day:32216.05}, do:{ring:{id:'last', ticks:600}}`,
 
 ## 8. Physics (`js/sim/fall.js`, owner: physicist)
 Used for the campaign, the letters and the record; the match uses its square-root law in integers. In missions view.oneWay and view.asks may come from it (start.clock).
+
+## 9. Where the rules differ from the design review, and why
+- Third and fourth rope at 12 and 28 mass, more grip, home repair and home damage per mass, 25 % less damage while pulling: greed never won against a normal player before (0 of 12). A star must be felt in a fight.
+- Hooks tear a star off at 75, 50 and 25 % grip: raids pay before the kill, trophies can be lost, the sum falls again.
+- Two heavy stars beside the lamp, half pulled and free: people meet in the first minute. Everybody within 9 cells of the lamp is seen by all.
+- The Slow starts 14 cells out and may send a squad 20 cells to a star, or it never reached the middle. Its thought also waits for the light from the middle of its body.
+- The Falling are fed by landing beside a star or at home: they cannot walk home to mend, and with equal numbers they lost 40 of 40 to man.
+- Hidden offset 3 (three-way 4) instead of 4 and 6: the band was wider than wanted.

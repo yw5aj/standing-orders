@@ -51,14 +51,14 @@ export class Battle {
   drawStars(v) {
     const st = this.st, list = [], core = new Map((v.cores || []).map(c => [c.owner, c]));
     for (const s of v.stars || []) { if (s.state === 'gone') continue; const [x, z] = this.at(this.pSt, s); let r = this.stars.get(s.id); if (!r) this.stars.set(s.id, r = { seed: H1(s.id, 3), spin: H1(s.id) * 6, hold: s.by >= 0 ? 1 : 0 }); r.spin += this.sdt * .05; if (this.cam.sees(x, z, 4)) list.push([s, r, x, z]); }
-    list.sort((a, b) => b[0].r - a[0].r || a[0].id - b[0].id); let nl = 0; const maxL = st.tier > 1 ? 6 : 4;
+    list.sort((a, b) => b[0].r - a[0].r || a[0].id - b[0].id); let nl = 0; const maxL = st.tier > 1 ? 8 : 4;
     for (const [s, r, x, z] of list) {
       const own = s.by >= 0 && s.state !== 'free', col = this.col(own ? s.by : -1), R = s.r / C, big = s.state === 'core' ? .72 : 1, dim = s.stale ? .45 : 1; r.hold += ((own ? 1 : 0) - r.hold) * Math.min(1, this.sdt * 3); const k = r.hold;
       const c = own ? [0, 1, 2].map(i => mix(st.lampC[i], col[i], .75 * k)) : null, plain = nl++ >= maxL, e = R * big * 1.62, o = { seed: r.seed, spin: r.spin, vis: dim * mix(.25, 1, st.bodies.light(x, z, st.L)), hold: [...col, own && this.fac[s.by] === 'slow' ? .35 * k : 0] };
       if (s.kind === 'neutron') { st.body('neutron', x, 0, z, R * .30 * big, { ...o, heat: s.stale ? .25 : own ? .75 : .45, bend: 0 }); st.bend(x, 0, z, R * 1.35 * big, { k: 1.1 * dim, c: c || [.55, .7, 1.1], plain }); } else { st.body(s.kind === 'iron' ? 'black' : s.kind, x, 0, z, R * big, o); st.bend(x, 0, z, e, { k: (own ? 1.25 : .85) * dim, c, plain }); }
       if (s.state === 'winched') { // the rope: this one falls in, something else has to go out
         const h = core.get(s.by), a = h ? Math.atan2(h.y / C - z, h.x / C - x) : 0, ca = Math.cos(a), sa = Math.sin(a); st.marks.d(DK.arc, x, z, e * 1.38, col, 1, s.progMax ? s.prog / s.progMax : 0);
-        for (const q of v.squads) if (q.state === 'winch' && q.owner === s.by && Math.hypot(q.x / C - x, q.y / C - z) < 5) { const g = this.recs.get(q.id); for (const p of g ? g.ships.slice(0, 3) : []) { const d = Math.hypot(p.x - x, p.z - z) || 1; st.rope([p.x, .25, p.z], [x + (p.x - x) / d * R * .9, .1, z + (p.z - z) / d * R * .9], col, .75, .11); } }
+        for (const q of v.squads) if (q.state === 'winch' && q.owner === s.by && Math.hypot(q.x / C - x, q.y / C - z) < 5) { const g = this.recs.get(q.id); for (const p of g ? g.ships.slice(0, 3) : []) { const d = Math.hypot(p.x - x, p.z - z) || 1; st.rope([p.x, .25, p.z], [x + (p.x - x) / d * R * .9, .1, z + (p.z - z) / d * R * .9], col, .8, .075); } }
         st.marks.b(BK.trail, [x + ca * e, 0, z + sa * e], [x + ca * (e + 2.6), 0, z + sa * (e + 2.6)], .10, col, .8, { p: 1, q: 0, min: 1.2 }); st.marks.b(BK.trail, [x - ca * e, 0, z - sa * e], [x - ca * (e + 7), 0, z - sa * (e + 7)], .05, [.5, .52, .6], .6, { p: 1, q: 0, min: 1 }); }
       if (s.state === 'fling') { const p = s.progMax ? s.prog / s.progMax : .5, h = core.get(s.by); st.marks.d(DK.arc, x, z, e * 1.38, 0xffeccb, .9, p); if (h) st.rope([h.x / C, 0, h.y / C], [x, 0, z], 0xffeccb, .5 + p * .6, .12, 1 + p * 3); }
     }

@@ -1,5 +1,5 @@
 // Light. What was seen (history), what is told (events), what is ordered (rings). All of it at LIGHT units per tick.
-import { LIGHT, UNITS, CORE, FLAG, D } from './data.js';
+import { LIGHT, UNITS, CORE, FLAG, LAMP, D } from './data.js';
 import { squadOf, starOf, emit, looks, near } from './core.js';
 import { idiv } from './fx.js';
 
@@ -29,7 +29,7 @@ export function record(g, t = g.tick) {
   for (const s of g.squads) {
     if (s.dead) { if (!s.gone) { s.gone = true; put(g, s.id, { t, x: s.x, y: s.y, dead: true, p: s.p, m: maskAt(g, s.x, s.y, s.p) }); } continue; }
     const fx = (s.screen > g.tick ? 1 : 0) | (s.close > g.tick ? 2 : 0) | (s.slow > g.tick || s.held > g.tick ? 4 : 0) | (s.pin > g.tick ? 8 : 0) | (s.think ? 16 : 0) | (lit(g, s) ? 32 : 0) | (s.sync > g.tick ? 64 : 0);
-    const c = Math.abs(s.x) < D(6) && Math.abs(s.y) < D(6) ? 7 : 0; // under the lamp everybody sees you
+    const c = s.x * s.x + s.y * s.y < LAMP.near * LAMP.near ? 7 : 0; // under the lamp everybody sees you
     put(g, s.id, { t, p: s.p, unit: s.unit, n: s.n, hp: s.hp, x: s.x, y: s.y, face: s.face, st: s.fly ? 'fly' : s.st, fx, fly: s.fly ? { vx: s.fly.vx, vy: s.fly.vy, t0: s.fly.t0, t1: s.fly.t1 } : null, m: maskAt(g, s.x, s.y, s.p) | (s.from !== undefined && s.p === 3 ? 0 : 0) | (s.lent !== undefined ? 1 << s.lent : 0) | c,
       ord: s.ord ? { type: s.ord.type, x: s.ord.x, y: s.ord.y, star: s.ord.star || 0 } : null, then: s.then, star: s.star, abAt: s.abAt, chargeAt: s.chargeAt, landAt: s.landAt, cutT: s.cutT });
   }

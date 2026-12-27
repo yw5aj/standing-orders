@@ -45,8 +45,8 @@ const E1 = ['esc1', 'esc2'];
 talk('guards', { at: sec(62) }, [[0, { spawn: [at(2, 'picket', 44, 1, { tag: 'esc1', n: 3 }), at(2, 'frigate', 44, 6, { tag: 'esc2', n: 1 })] }, { ai: E1.map((tag) => ({ tag, mode: 'path', path: [P(24, 3), P(13, 6), P(-10, 0)] })) }, say('feng', 'guards', { ...P(40, 0), look: true })]]);
 // the far squad: Seventh Boats at the neutron star, four seconds away
 talk('then', { at: sec(92) }, [[0, 'ding', 'tThen', { kind: 'caption', vars: { point: 'squad:seven', then: true }, ...P(26, -14), look: true }]]);
-T('told', all(done('then'), { event: { type: 'orderSent', tag: 'seven' } }), [say('ding', 'set')]);
-nag('nagThen', all(done('then.'), not(done('told')), not({ at: sec(125) })), 11, '', 'tThen', { vars: { point: 'squad:seven', then: true }, ...P(26, -14) });
+T('told', all(done('then'), any(...['fight', 'hold', 'surround'].map((t) => ({ standing: ['seven', t] })))), [say('ding', 'set')]);
+nag('nagThen', all(done('then.'), not(done('told')), not({ at: sec(125) })), 9, '', 'tWheel', { vars: { point: 'squad:seven', then: true }, ...P(26, -14) });
 T('raid', { at: sec(122) }, [{ spawn: [at(2, 'picket', 43, -20, { tag: 'esc3', n: 5 })] }, { ai: { tag: 'esc3', mode: 'path', path: [P(27, -14)], loop: true } }]);
 T('fired', all(done('told'), { event: { type: 'standing', tag: 'seven' } }), [say('ruta', 'fired')]);
 talk('mine', all({ at: sec(150) }, done('guards.')), [[0, 'feng', 'mine'], [0.6, 'ding', 'ask']]);
@@ -54,6 +54,7 @@ T('last', { at: sec(185) }, [{ spawn: [at(2, 'picket', 44, 12, { tag: 'esc4', n:
 T('mark', { at: T0 + sec(RING * 0.62) }, [say('ding', 'mark')]);
 T('lost1', { flag: 'lost', is: 1 }, [say('ruta', 'lost1')], { delay: sec(3) });
 T('lost2', { flag: 'lost', is: 2 }, [say('ruta', 'lost2')], { delay: sec(3) });
+T('lost3', { flag: 'lost', is: 3 }, [say('ruta', 'lost3')], { delay: sec(3) });
 triggers.push({ id: 'mend', repeat: 40, if: { at: 40 }, do: { heal: { p: 0, pct: 2 } } }); // ships are patched up under way
 
 // ---- it arrives
@@ -81,7 +82,7 @@ export default {
   goals: [{ id: 'stop', key: key('gStop') }, { id: 'keep', key: key('gKeep') }],
   // the cease-fire with the tugs is there from the first tick; the escorts never heard of it
   triggers: [{ id: 'peace', do: [truce(0), truce(1)] }, ...triggers],
-  lose: any({ flag: 'lost', is: 3 }, dead('flag')),
+  lose: any({ flag: 'lost', is: 4 }, dead('flag')),
   open: [{ kind: 'report', day: 0, oneWay: 366 }, story('open1', { scene: 'lamp' }), story('open2', { scene: 'fall' }), story('open3', { scene: 'outpost' }), story('letter', { kind: 'letter', by: key('letterBy'), day: -365 })],
   close: [story('close1', { scene: 'fall' }), story('close2', { scene: 'dark' })],
 };

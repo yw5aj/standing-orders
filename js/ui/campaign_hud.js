@@ -21,3 +21,7 @@ export function stub() {
   let a = 0; const r = rnd(3), sv = s('svg', { viewBox: '0 0 64 16', width: 58, height: 15 }, s('path', { d: 'M20 2H61V14H20Z', fill: '#8a6a2c' }), s('path', { d: 'M20 5.6H61M20 10H61', stroke: '#5f4719', 'stroke-width': 0.8 }), s('path', { d: 'M20 2L7 7L7 9L20 14Z', fill: '#cfb184' }), s('path', { d: 'M8.5 6.4L3 8L8.5 9.7Z', fill: '#3a3a40' }), s('path', { d: 'M61 2L63 5L60.5 8L62.5 11L61 14', fill: '#cfb184' }));
   const b = h('button.cm-stub', { type: 'button', 'aria-hidden': 'true', on: { click: () => { a += 360 + (r() - 0.5) * 24; sv.style.transform = `rotate(${a}deg)`; } } }, sv); return b;
 }
+/** Mission 8 (hud 'bigsum'): the sum, large, one step lower with every star thrown out. Read from the mission's flag `sum`; in English it counts billions. */
+export function bigSum() {
+  const n = h('b'), el = h('div.cm-big', { hidden: true }, h('i', { text: t('sum.name') }), n); let was; return { el, update(v) { const x = ((v.mission || {}).flags || {}).sum; el.hidden = x === undefined; if (x === was || x === undefined) return; txt(n, has('story.m8.n994') && t('story.m8.n994').startsWith('99.4') ? (x / 10).toFixed(1) : x); if (was !== undefined) { n.classList.remove('step'); void n.offsetWidth; n.classList.add('step'); } was = x; } };
+}

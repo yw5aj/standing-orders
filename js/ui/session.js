@@ -9,7 +9,7 @@ export class Session {
     const h = this.players.findIndex(p => p.controller !== 'bot'); this.me = h < 0 ? 0 : h; this.colours = sideColours(this.players, this.me);
     this.game = mods.sim.createGame({ seed: cfg.seed, map: M && M.map !== undefined ? M.map : cfg.map, players: this.players, options: cfg.options || {}, mission: M || null, carry: cfg.carry || {} });
     this.bots = []; this.players.forEach((p, i) => { if ((i !== this.me || cfg.watch) && !p.passive) this.bots[i] = mods.bot.createBot({ faction: p.faction, level: p.level || cfg.level || 1, style: p.style, seed: cfg.seed + i * 7919 }); });
-    this.queue = []; this.log = []; this.acc = 0; this.paused = false; this.speed = 1; this.onTick = null; this.view = this.prev = mods.sim.view(this.game, this.me);
+    this.queue = []; this.log = []; this.acc = 0; this.paused = false; this.speed = 1; this.onTick = null; this.view = this.prev = this.look();
   }
   get faction() { return (this.view && this.view.me.faction) || this.players[this.me].faction; }
   /** May the player give orders now? */
@@ -29,6 +29,10 @@ export class Session {
   issue(cmd) { const r = this.can(cmd); if (r.ok) { this.queue.push({ ...cmd, p: this.me }); this.log.push([this.view.tick, cmd]); } return r; }
   /** A mission question answered by the player's own hand. */
   answer(id) { this.queue.push({ type: 'answer', id, p: this.me }); this.log.push([this.view.tick, { type: 'answer', id }]); }
+  /** Is something not part of this mission (its own list, or forbidden at this moment)? */
+  hides(k) { const M = this.cfg.mission, V = this.view.mission; return !!M && ((M.hide || []).includes(k) || !!(V && (V.deny || []).includes(k))); }
+  /** Homes of sides that do not play are not shown where the mission has nothing to do with them. */
+  look() { const v = this.m.sim.view(this.game, this.me), M = this.cfg.mission; if (M && (M.id === 'm1' || (M.hide || []).includes('cores'))) v.cores = v.cores.filter(c => c.owner === this.me); return v; }
   get flags() { return (this.view.mission && this.view.mission.flags) || {}; }
   sim(name, ...a) { try { return this.m.sim[name] ? this.m.sim[name](...a) : null; } catch (e) { console.warn('[so] ' + name, e); return null; } }
   trace(a) { return this.sim('trace', this.view, a); }
@@ -46,6 +50,6 @@ export class Session {
   tick() {
     const cmds = this.queue; this.queue = [];
     this.bots.forEach((b, i) => { if (!b) return; try { for (const c of b.think(this.m.sim.view(this.game, i)) || []) cmds.push({ ...c, p: i }); } catch (e) { if (!this.botDead) console.error('[so] bot', e); this.botDead = true; } });
-    this.m.sim.step(this.game, cmds); this.prev = this.view; this.view = this.m.sim.view(this.game, this.me); if (this.onTick) this.onTick(this.view, this.prev);
+    this.m.sim.step(this.game, cmds); this.prev = this.view; this.view = this.look(); if (this.onTick) this.onTick(this.view, this.prev);
   }
 }

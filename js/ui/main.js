@@ -63,9 +63,9 @@ export class App {
   who(k) { return has('story.who.' + k) ? t('story.who.' + k) : has(k) ? t(k) : ''; }
   cardsOf(m, kind) { const F = progress.flags, L = Array.isArray(m[kind]) ? m[kind].slice() : []; if (!L.length) for (let i = 1; has(`story.${m.id}.${kind}${i}`); i++) L.push(`story.${m.id}.${kind}${i}`); return L.filter(c => typeof c === 'string' || ((!c.if || F[c.if]) && (!c.ifNot || !F[c.ifNot]))); }
   oneWayDays(v) { return v.oneWayDays ?? Math.round(v.oneWay * DAY); }
-  goalList() { const s = this.session, M = s.cfg.mission, F = s.flags; return ((s.view.mission || {}).goals || []).filter(g => { const d = (M.goals || []).find(x => x.id === g.id); return g.done || !d || !d.from || F[d.from]; }).map(g => { const k = [g.text, `story.${M.id}.goal_${g.id}`, `story.${M.id}.goals.${g.id}`].find(k => k && has(k)); return { id: g.id, done: g.done, text: k ? t(k) : g.text || g.id }; }); }
+  goalList() { const s = this.session, M = s.cfg.mission, F = s.flags; return ((s.view.mission || {}).goals || []).filter(g => { const d = (M.goals || []).find(x => x.id === g.id); return g.done || !d || !d.from || F[d.from]; }).map(g => { const k = [g.key, g.text, `story.${M.id}.goal_${g.id}`, `story.${M.id}.goals.${g.id}`].find(k => k && has(k)); return { id: g.id, done: g.done, text: k ? t(k) : g.text || g.id }; }); }
   /** No door in this match, so nothing to show about one. */
-  noDoor() { const s = this.session, M = s.cfg.mission; return (s.cfg.options || {}).door === false || !!(M && (M.options || {}).door === false && !(M.hud || []).includes('sum')); }
+  noDoor() { const s = this.session, M = s.cfg.mission; return (s.cfg.options || {}).door === false || !!(M && ((M.hide || []).includes('sum') || (M.options || {}).door === false)); }
 
   /** One renderer for the title and every match. */
   ensureRenderer() { return (this.rp ||= makeRenderer($('gl'), { quality: settings.quality }).then(R => { this.r = R.r; this.plain = status.render === 'plain'; if (settings.quality === 'auto' && this.perf.tier !== 'med') this.perf.apply(); this.perf.grace(4000); if (R.lite) this.liteNote = true; this.r.resize(this.W, this.H); return this.r; })); }
@@ -111,7 +111,7 @@ export class App {
       case 'standing': if (s.mine().some(q => q.id === e.squad)) O.word(e.x, e.y, t('then.' + e.then), col); break;
       case 'land': if (e.owner === me && e.together > 1) O.word(e.x, e.y, t('hud.together', { n: e.together }), '#fff'); break;
       case 'willDone': if (e.n) O.word(e.x, e.y, '×' + e.n, FCOL.slow); break;
-      case 'starIn': if (e.owner === me) O.word(e.x, e.y, '+' + Math.round(e.mass * 20), '#ffd9b0'); break;
+      case 'starIn': if (e.owner !== me && s.cfg.mission) this.toast(t('hud.hauled')); if (e.owner === me) O.word(e.x, e.y, '+' + Math.round(e.mass * 20), '#ffd9b0'); break;
       case 'hookOn': if (e.owner === me) this.toast(t('hud.hookOn')); break;
       case 'gripLow': case 'cutOff': case 'tookBack': this.toast(t('hud.' + e.type)); break;
       case 'starTorn': if (e.owner === me) this.toast(t('hud.torn', { m: e.mass })); break;
@@ -121,8 +121,8 @@ export class App {
       case 'missionEvent': this.line(e); break; case 'goalDone': this.sound('confirm'); break;
     }
   }
-  line(e) { const k = e.key || e.line || e.text; if (k) this.radioQ.push({ who: e.who ? this.who(e.who) : '', text: t(k, e.vars), ms: e.ms, letter: e.kind === 'letter', look: e.look && e.x !== undefined ? { x: e.x, y: e.y } : null }); }
-  radio(now) { if (this.radioUp && now < this.radioUp) return; const q = this.radioQ.shift(); if (q) { this.hud.radio(q.who, q.text, q.letter); this.radioUp = now + (q.ms ? Math.max(2400, q.ms) : Math.max(3200, q.text.length * (settings.lang === 'zh' ? 230 : 75))); if (q.look && !this.input.ptrs.size && now - (this.movedAt || 0) > 4000) this.jump(q.look); } else if (this.radioUp) { this.radioUp = 0; this.hud.radio(null, null); } }
+  line(e) { const k = e.key || e.line || e.text; if (k && e.kind === 'caption') return void this.radioQ.push({ cap: e.vars || {}, text: t(k, e.vars), ms: e.ms }); if (k) this.radioQ.push({ who: e.who ? this.who(e.who) : '', text: t(k, e.vars), ms: e.ms, letter: e.kind === 'letter', look: e.look && e.x !== undefined ? { x: e.x, y: e.y } : null }); }
+  radio(now) { if (this.radioUp && now < this.radioUp) return; const q = this.radioQ.shift(); if (q && q.cap) { this.hud.radio(null, null); this.teach.caption(q.text, q.cap, q.ms); this.radioUp = now + Math.min(q.ms || 5500, 5500); return; } if (q) { this.hud.radio(q.who, q.text, q.letter); this.radioUp = now + (q.ms ? Math.max(2400, q.ms) : Math.max(3200, q.text.length * (settings.lang === 'zh' ? 230 : 75))); if (q.look && !this.input.ptrs.size && now - (this.movedAt || 0) > 4000) this.jump(q.look); } else if (this.radioUp) { this.radioUp = 0; this.hud.radio(null, null); } }
 
   finish() {
     const s = this.session, r = s.view.result, M = s.cfg.mission, team = s.players[s.me].team, won = r.winner === s.me || (r.winner >= 0 && team !== undefined && (s.players[r.winner] || {}).team === team); for (const k of (M && M.keepFlags) || []) if (s.flags[k] !== undefined) progress.flags[k] = s.flags[k];

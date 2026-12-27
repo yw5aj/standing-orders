@@ -6,7 +6,7 @@ import { Badges } from './badges.js';
 import { Battle, LOOK, H1 } from './battle.js';
 import { Films, LENGTH, wide } from './films.js';
 
-const C = 256, PITCH = 55 * Math.PI / 180, SP = Math.sin(PITCH), FOV = 26, TAN = Math.tan(FOV * Math.PI / 360), ROWS = 22, TIERS = { low: 0, med: 1, mid: 1, medium: 1, high: 2, auto: 1 }, MAXR = [1.25, 1.75, 2.25], clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const C = 256, PITCH = 55 * Math.PI / 180, SP = Math.sin(PITCH), FOV = 26, TAN = Math.tan(FOV * Math.PI / 360), ROWS = 22, TIERS = { low: 0, med: 1, mid: 1, medium: 1, high: 2, auto: 2 }, MAXR = [1.25, 1.75, 2.25], clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
 export function createRenderer(canvas, { quality = 'auto' } = {}) {
   let tier = TIERS[quality] ?? 1, auto = quality === 'auto', ratio = 9, W = 1, H = 1, lost = false, disposed = false, frames = 0, ema = 16, slow = 0, fast = 0, args = null, films = null, limit = 48, titleT = 0;
@@ -30,7 +30,7 @@ export function createRenderer(canvas, { quality = 'auto' } = {}) {
   function resize(w, h) { W = Math.max(1, w || canvas.clientWidth || canvas.width); H = Math.max(1, h || canvas.clientHeight || canvas.height); ratio = Math.min(ratio, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1, MAXR[tier]); size(); }
   function size() { gl.setPixelRatio(ratio); gl.setSize(W, H, false); st.resize(canvas.width, canvas.height); }
   function setTier(t) { if (t === tier) return; tier = t; tear(); build(); ratio = 9; frames = 0; resize(W, H); }
-  function pace(dt) { const ms = dt * 1000; if (ms <= 0 || ms > 250) return; ema += (ms - ema) * .06; if (frames < 40) return; const dev = Math.min(devicePixelRatio || 1, MAXR[tier]); if (ema > 21) { slow++; fast = 0; } else if (ema < 17.4) { fast++; slow = 0; } else slow = fast = 0; if (slow > 45) { slow = 0; if (ratio > .85) { ratio = Math.max(.8, ratio * .86); size(); } else if (tier > 0) setTier(tier - 1); } else if (fast > 600 && ratio < dev - .02) { ratio = Math.min(dev, ratio * 1.08); fast = 0; size(); } }
+  function pace(dt) { const ms = Math.min(dt * 1000, 60); if (ms <= 0 || dt > .25) return; if (frames < 90) return; ema += (ms - ema) * .04; /* hitches while things load prove nothing */ const dev = Math.min(devicePixelRatio || 1, MAXR[tier]); if (ema > 21) { slow++; fast = 0; } else if (ema < 17.4) { fast++; slow = 0; } else slow = fast = 0; if (slow > 110) { slow = 0; if (ratio > .85) { ratio = Math.max(.8, ratio * .86); size(); } else if (tier > 0) setTier(tier - 1); } else if (fast > 600 && ratio < dev - .02) { ratio = Math.min(dev, ratio * 1.08); fast = 0; size(); } }
 
   // ---------------------------------------------------------------- the field
   function setGame() { battle.reset(); args = null; }
