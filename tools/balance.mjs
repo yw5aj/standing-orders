@@ -56,6 +56,8 @@ export function report(res, log = console.log) {
   log('\npairing            games  first wins   median   core/drain/both');
   const pairs = {}; for (const r of res) { const flip = F(r, 0) > F(r, 1), a = flip ? 1 : 0, k = F(r, a) + ' v ' + F(r, 1 - a); const q = pairs[k] || (pairs[k] = { n: 0, w: 0, t: [], why: {} }); q.n++; q.w += r.winner < 0 ? 0.5 : r.winner === a ? 1 : 0; q.t.push(r.tick); q.why[r.reason] = (q.why[r.reason] || 0) + 1; }
   for (const k of Object.keys(pairs).sort()) { const q = pairs[k]; log(`${k.padEnd(18)} ${String(q.n).padStart(5)}   ${pct(q.w, q.n)} %      ${mmss(med(q.t))}    ${q.why.core || 0}/${q.why.drain || 0}/${(q.why.both || 0) + (q.why.time || 0)}`); }
+  const pm = {}; for (const r of res) { const a = F(r, 0) > F(r, 1) ? 1 : 0, k = F(r, a) + ' v ' + F(r, 1 - a), q = ((pm[r.job.map] ||= {})[k] ||= { n: 0, w: 0, t: [] }); q.n++; q.w += r.winner < 0 ? 0.5 : r.winner === a ? 1 : 0; q.t.push(r.tick); }
+  for (const m in pm) log(m.padEnd(8) + Object.keys(pm[m]).sort().map((k) => `${k} ${pct(pm[m][k].w, pm[m][k].n)} % (${pm[m][k].n}, ${mmss(med(pm[m][k].t))})`).join('   '));
   const line = (name, m) => log(name + ' ' + Object.keys(m).sort().map((k) => `${k} ${pct(m[k].w, m[k].n).trim()}% (${m[k].n})`).join(', '));
   line('faction:', rate(res, F)); line('style:', rate(res, (r, p) => F(r, p) + '/' + r.styles[p])); line('side:', rate(res, (r, p) => (p ? 'right' : 'left'))); line('map x faction:', rate(res, (r, p) => r.job.map + '/' + F(r, p)));
   const n = {}, us = {}, by = {}; let dead = 0, out = 0, back = 0, won = 0, cmd = 0, tk = 0, lost = 0, lv = 0;
