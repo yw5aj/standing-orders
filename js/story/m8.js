@@ -1,7 +1,7 @@
 // m8 Last Collection. One thing only: throw stars out until the sum is under 970, and hold it there for a minute. It works. Then the next card.
 import { book, P, U, at, sec, flag, done, all, any, not, dead, mend, choose, timer } from './kit.js';
 const { triggers, say, T, talk, nag, story, key } = book('m8');
-const OWN = 7, CREW = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7']; // every star thrown out takes a squad with it: there is nothing left to keep it on
+const OWN = 7, CREW = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7']; // every star thrown out takes a squad with it: there is nothing left to keep it on. The last two stay: whoever throws as fast as he is asked to must still be able to hold a minute
 const down = (n) => (q) => flag('sum', q.flags.sum - n);
 const raid = (p, unit, x, y, n) => at(p, unit, x, y, { ...(n ? { n } : {}), ai: { mode: 'core', p: 0 } });
 
@@ -9,7 +9,7 @@ talk('start', { at: sec(1) }, [[0, 'ruta', 'plan'], [0.4, 'feng', 'house'], [0.3
 nag('nagFling', all(done('start.'), not(done('mine'))), 14, '', 'tFling', { vars: { point: 'pulled' } });
 // ours: one star, three hundred million a piece of the sum, one squad gone
 T('mine', { event: { type: 'starOut', owner: 0 } }, []);
-triggers.push({ id: 'out', if: { event: { type: 'starOut', owner: 0 } }, repeat: 1, do: [down(3), (q) => { const n = (q.flags.thrown || 0) + 1, tag = CREW.slice().reverse().find((t) => q.alive(t)); return [flag('thrown', n), ...(tag ? [{ remove: tag }] : [])]; }] });
+triggers.push({ id: 'out', if: { event: { type: 'starOut', owner: 0 } }, repeat: 1, do: [down(3), (q) => { const n = (q.flags.thrown || 0) + 1, tag = CREW.slice().reverse().find((t) => q.alive(t)); return [flag('thrown', n), ...(tag && n <= 5 ? [{ remove: tag }] : [])]; }] });
 // a star that is torn off is as good as thrown: it cannot be pulled in again here, and without it 970 could be out of reach
 const torn = (q) => q.events.filter((e) => e.type === 'starTorn' && e.owner === 0).length;
 triggers.push({ id: 'torn', if: torn, repeat: 1, do: (q) => down(3 * torn(q))(q) });

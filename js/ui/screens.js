@@ -62,7 +62,9 @@ export class Screens {
     return h('div.opts.diag', null, h('div.opt.wide', null, h('div', null, h('b', { text: t('opt.perf') }), line), h('div.seg', null, btn)), box);
   }
 
-  pause() { const a = this.app; return h('div.scr.over', null, h('div.pan', null, h('h1', { text: t('pause.title') }), h('div.menu', null, this.b('go', t('pause.resume'), () => a.togglePause(false), { autofocus: true }), this.b('m', t('title.options'), () => this.show('options', 'pause')), this.b('m', t('pause.restart'), () => a.restart()), this.b('m', t('pause.quit'), () => this.show('quit'))))); }
+  pause() { const a = this.app; return h('div.scr.over', null, h('div.pan', null, h('h1', { text: t('pause.title') }), this.goals(), h('div.menu', null, this.b('go', t('pause.resume'), () => a.togglePause(false), { autofocus: true }), this.b('m', t('title.options'), () => this.show('options', 'pause')), this.b('m', t('pause.restart'), () => a.restart()), this.b('m', t('pause.quit'), () => this.show('quit'))))); }
+  /** What is to be done here: in the pause of a mission, beside the menu. */
+  goals() { const a = this.app, s = a.session, G = s && s.cfg.mission ? a.goalList() : []; return G.length ? h('div.pgoals', null, G.map(g => h('p' + (g.done ? '.done' : ''), null, icon(g.done ? 'check' : 'go', 15), h('span', { text: g.text })))) : ''; }
   quit() { const a = this.app; return h('div.scr.over', null, h('div.pan', null, h('h1', { text: t('pause.quit') }), h('p', { text: t('pause.quitAsk') }), h('div.menu', null, this.b('go', t('pause.no'), () => this.show('pause')), this.b('m', t('pause.yes'), () => a.toTitle())))); }
 
   // ---------------------------------------------------------------- after a match
