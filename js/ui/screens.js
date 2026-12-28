@@ -12,6 +12,7 @@ import { mapSteel } from './deck_menu.js';
 const FACTIONS = ['man', 'slow', 'fall'];
 /** The mark of a people: a window, a closed ring, a curve that falls. */
 export function mark(f, size = 30) {
+  if (deckOn()) { const m = document.createElement('img'); m.src = `css/skin/menu/fac-${f}.webp`; m.className = 'mark thing'; m.alt = ''; m.height = size; m.draggable = false; return m; } // what they build, not a sign for it
   const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), D = { man: 'M8 26V8h18v18zM17 8v18M8 17h18', slow: 'M17 5a12 12 0 1 0 0 24 12 12 0 0 0 0-24M17 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4', fall: 'M5 7c13 0 19 6 21 18M26 25l-6-3M26 25l3-6' };
   for (const [k, v] of [['viewBox', '0 0 34 34'], ['width', size], ['height', size], ['class', 'mark'], ['aria-hidden', 'true']]) s.setAttribute(k, v); const p = document.createElementNS(NS, 'path'); p.setAttribute('d', D[f]); p.setAttribute('stroke', FCOL[f]); s.append(p); return s;
 }
@@ -47,8 +48,12 @@ export class Screens {
   }
 
   campaign() {
-    const a = this.app, ms = a.missions(), cur = a.currentMission(), rows = ms.map((m, i) => { const done = !!progress.done[m.id], open = a.unlocked(i); return this.b('mis' + (m === cur ? '.cur' : done ? '.done' : ''), [h('span.num', { text: i + 1 }), h('b', { text: open ? a.mText(m, 'title') : '' }), h('p', { text: i === 8 && done && !a.endingOwed() ? t('result.noRecord') : open ? a.mText(m, 'line', true) : '' })], () => (i === 8 && a.endingOwed() ? a.openEnding() : i === 8 && done ? this.show('recordScreen', { then: () => this.show('campaign') }) : a.startMission(m)), { disabled: !open, 'aria-label': open ? null : t('campaign.locked') }); });
-    const scr = h('div.scr', null, this.head(t('title.campaign'), () => this.show('title')), h('div.list', null, rows.length ? h('div.nine', null, rows) : h('p.sub', { text: t('campaign.empty') }))); if (rows.length && deckOn()) requestAnimationFrame(() => mapSteel(scr, { now: Math.max(0, ms.indexOf(cur)), done: ms.filter(m => progress.done[m.id]).length })); return scr;
+    const a = this.app, ms = a.missions(), cur = a.currentMission(), deck = deckOn(), go = i => (i === 8 && a.endingOwed() ? a.openEnding() : i === 8 && progress.done[ms[8].id] ? this.show('recordScreen', { then: () => this.show('campaign') }) : a.startMission(ms[i])), says = i => (i === 8 && progress.done[ms[8].id] && !a.endingOwed() ? t('result.noRecord') : a.mText(ms[i], 'line', true));
+    const brief = h('div.brief'), pick = i => { if (at === i) return go(i); at = i; rows.forEach((r, k) => r.classList.toggle('sel', k === i)); fill(); }; let at = Math.max(0, ms.indexOf(cur));
+    const rows = ms.map((m, i) => { const done = !!progress.done[m.id], open = a.unlocked(i); return this.b('mis' + (m === cur ? '.cur' : '') + (done ? '.done' : '') + (deck && i === at ? '.sel' : ''), [h('span.num', { text: i + 1 }), h('b', { text: open ? a.mText(m, 'title') : '' }), deck ? '' : h('p', { text: open ? says(i) : '' })], () => (deck ? pick(i) : go(i)), { disabled: !open, 'aria-label': open ? null : t('campaign.locked') }); });
+    /** On steel the first tap chooses and tells, the second (or the key) lets go. The one that is next is chosen already. */
+    const fill = () => { const m = ms[at], r = (m.open || []).find(c => c.oneWay), G = (m.goals || []).filter(g => !g.from && has(g.key)).slice(0, 3); brief.replaceChildren(h('div.bt', null, h('p.bw', null, h('span', { text: a.mText(m, 'when', true) }), r ? h('span', { text: `${t('hud.oneWay')} ${t('hud.days', { n: r.oneWay })}` }) : ''), h('h2', { text: a.mText(m, 'title') }), h('p.bl', { text: says(at) })), h('div.bg2', null, G.map(g => h('p', null, icon('go', 13), h('span', { text: t(g.key) })))), this.b('go', t('setup.start'), () => go(at))); };
+    const scr = h('div.scr', null, this.head(t('title.campaign'), () => this.show('title')), h('div.list', null, rows.length ? h('div.nine', null, rows) : h('p.sub', { text: t('campaign.empty') })), rows.length && deck ? brief : ''); if (rows.length && deck) { fill(); requestAnimationFrame(() => mapSteel(scr, { now: at, done: ms.filter(m => progress.done[m.id]).length })); } return scr;
   }
 
   options(from) {

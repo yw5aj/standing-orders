@@ -90,8 +90,13 @@ def hands(b, base):
     a = pull(m[0], -88, 0); c = cmds(P); ok(len(c) == 1 and c[0]['type'] == 'launch' and c[0]['vx'] > 0, f'pull left: flies right {c}'); d = P.js("([x,y])=>{const a=window.__so.app;const p=a.r.worldToScreen(x,y);return [p.x,p.y]}", [a['end']['x'], a['end']['y']]); m2 = [k for k in mine(P, 'anchor') if k['id'] != m[0]['id']]
     if m2: k = P.js('window.__so.app.r.worldToScreen(0,0).x-window.__so.app.r.worldToScreen(-256,0).x'); L = P.js("([id,x,y])=>{const a=window.__so.app,q=a.session.squad(id),s=a.input.scale(q);return [(x-q.x)*s.x/4.2,(y-q.y)*s.y/4.2]}", [m2[0]['id'], a['end']['x'], a['end']['y']]); g = math.hypot(*L); u = (g + 20) / g; b2 = pull(m2[0], -L[0] * u, -L[1] * u, 'together'); c = cmds(P); ok(len(c) == 1 and b2['met'], f"second throw to the same place joins the mark: {b2['met']}, {b2['at'] - a['at']} ticks apart")
     P.wait(300); P.shot('ruler'); ok(not P.errors, f'no errors {P.errors[:3]}'); P.close()
+    # the Falling: taps gather squads, a tap on the rival's home on the small map throws them all there
+    P = Phone(b, base, store=store()); match(P, '?skirmish=fall,man,1&seed=5'); P.wait(500); T = "()=>{const a=window.__so.app,b=a.overlay.badges.find(b=>a.session.own(b.q)&&!a.input.sel.includes(b.q.id)&&!b.lead&&!b.off);return b&&[b.bx,b.by]}"
+    for _ in range(3): q = P.js(T); q and P.tap(*q); P.wait(150)
+    n = P.js('window.__so.app.input.sel.length'); mm = P.js("()=>{const a=window.__so.app;return a.teach.mini(a.session.view.cores.find(c=>c.owner!==0))}"); P.tap(mm['x'], mm['y']); P.wait(500); c = cmds(P); ok(n == 3 and len(c) == 1 and c[0]['type'] == 'launch' and len(c[0].get('squads', [])) == 3 and 'vx' not in c[0], f'three gathered by taps, one tap on the rival on the small map: one order for all {c}'); ok(P.js('window.__so.app.session.view.me.relays.length') == 3, 'by a stop, both arcs known'); ok(not P.errors, f'no errors {P.errors[:3]}'); P.close()
 
 FREEZE = """()=>{const a=window.__so.app;a.frame=()=>{};window.CLK=1e6;performance.now=()=>window.CLK;Math.random=()=>.5;a.follow=null;const s=a.session;a.homeView(s);a.toast=()=>{};window.STEP=n=>{for(let i=0;i<n&&!s.over();i++){s.tick();window.CLK+=50}a.input.frame(16);a.r.frame({view:s.view,prevView:s.prev,alpha:1,colors:a.colors,me:s.me,dt:.05});a.overlay.frame({alpha:1,now:window.CLK});a.hud.miniT=a.hud.bandT=0;a.hud.touch();a.hud.update(window.CLK)};window.SEE=()=>[document.getElementById('hud').innerHTML,...[...document.querySelectorAll('canvas')].map(c=>c.toDataURL())]}"""
+
 def door(b, base):
     for me, foe in (('man', 'slow'), ('slow', 'fall,man'), ('fall', 'man')):
         A, B = [Phone(b, base, store=store(), dpr=1) for _ in 'ab']

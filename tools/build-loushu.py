@@ -13,7 +13,7 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from shapely.affinity import scale
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SRC, OUTDIR = sys.argv[1], root + '/css/fonts'
-CHARS = '·×−‑' # figures and Latin only: the Chinese letters are cut by build-datum.py
+HAN = sorted({c for f in sorted(glob.glob(root + '/js/i18n/*.js') + glob.glob(root + '/js/story/*.js') + glob.glob(root + '/js/ui/**/*.js', recursive=True)) + [root + '/index.html'] for c in open(f, encoding='utf8').read() if '\u3400' <= c <= '\u9fff'}); CHARS = '·×−‑' # Cut has the Chinese letters too, for 22 px and up; below that build-datum.py's letters stand
 D=-180
 def arc(cx,cy,rx,ry,a,b,n=36,e=5.0): # 超椭圆：硬而宽
     o=[]
@@ -77,6 +77,35 @@ def slits(p,gap,w): # 笔画已经连成一片的字体：每个封闭的空心�
         for r in g.interiors:
             x0,y0,x1,y1=r.bounds; q=p.difference(box((x0+x1)/2-gap/2,y1-2,(x0+x1)/2+gap/2,y1+w*1.6)); p=q if not q.is_empty else p
     return p
+def bars(p,w): # 一笔里又长又直的几段：成对的平行边，返回中轴
+    R=[list(r.simplify(5).coords) for r in [p.exterior,*p.interiors]] if p.geom_type=='Polygon' else [list(r.simplify(5).coords) for g in p.geoms for r in [g.exterior,*g.interiors]]; E=[(a,b) for q in R for a,b in zip(q,q[1:]) if math.dist(a,b)>150]; out=[]
+    for i,(a,b) in enumerate(E):
+        L=math.dist(a,b); u=((b[0]-a[0])/L,(b[1]-a[1])/L)
+        for c,d in E[i+1:]:
+            M=math.dist(c,d); v=((d[0]-c[0])/M,(d[1]-c[1])/M)
+            if u[0]*v[0]+u[1]*v[1]>-.985: continue
+            h=(c[0]-a[0])*-u[1]+(c[1]-a[1])*u[0]
+            if not .55*w<abs(h)<1.6*w: continue
+            s0,s1=sorted(((c[0]-a[0])*u[0]+(c[1]-a[1])*u[1],(d[0]-a[0])*u[0]+(d[1]-a[1])*u[1])); s0,s1=max(0,s0),min(L,s1)
+            if s1-s0>190: out.append((s1-s0,[(a[0]+u[0]*t-u[1]*h/2,a[1]+u[1]*t+u[0]*h/2) for t in (s0,s1)],u,abs(h)))
+    return out
+def punch(polys,gap,w): # 断口：每字至多三处，只断长直的笔，离别的笔越远越好；交叉处、密的部件一概不断
+    if len(polys)<2: return polys
+    C=[]; U=unary_union([q.buffer(0) for q in polys]); W=[Polygon(r) for g in getattr(U,'geoms',[U]) for r in g.interiors]; shut=lambda x,y: any(q.contains(Point(x,y)) for q in W)
+    for i,p in enumerate(polys):
+        rest=unary_union([q for j,q in enumerate(polys) if j!=i]) if len(polys)>1 else None
+        for L,(a,b),u,h in bars(p,w):
+            for k in range(9):
+                t=.14+.09*k; x,y=a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t; e=min(t,1-t)*L; n=1e3 if rest is None else rest.distance(LineString([(x-u[1]*h/2,y+u[0]*h/2),(x+u[1]*h/2,y-u[0]*h/2)])); free=min(n,e); m=LineString([(x-u[1]*h*.45,y+u[0]*h*.45),(x+u[1]*h*.45,y-u[0]*h*.45)])
+                if free>=max(62,w*.72) and p.buffer(1).contains(m) and not (shut(x-u[1]*h*.9,y+u[0]*h*.9) and shut(x+u[1]*h*.9,y-u[0]*h*.9)): C.append((min(free,170)+L*.12,i,(x,y),u,h))
+    C.sort(key=lambda c:-c[0]); got=[]; most=3 if len(polys)>=9 else 2 if len(polys)>3 else 1
+    for c in C:
+        if len(got)>=most: break
+        if any(math.dist(c[2],g[2])<330 or (c[1]==g[1] and len(polys)>1) for g in got): continue
+        got.append(c)
+    out=list(polys)
+    for _,i,(x,y),u,h in got: out[i]=out[i].difference(LineString([(x-u[1]*h*1.1,y+u[0]*h*1.1),(x+u[1]*h*1.1,y-u[0]*h*1.1)]).buffer(gap/2,cap_style=2))
+    return out
 def chamfer(p,w): # 削角
     r=w*.30; q=p.buffer(-r,join_style=2,mitre_limit=3).buffer(r,join_style=3); return q if not q.is_empty and q.area>.9*p.area else p
 def draw(shape):
@@ -107,10 +136,10 @@ def contours(gs,name):
             if len(cur)>2: res.append([(x*EM,y*EM) for x,y in cur])
     return res
 def signed(c): return sum(x1*y2-x2*y1 for (x1,y1),(x2,y2) in zip(c,c[1:]+c[:1]))/2
-def make(style, wght, gap, latsw, wide):
+def make(style, wght, gap, latsw, wide, chars=''):
     f=TTFont(SRC); f=instantiateVariableFont(f,{'wght':wght}) if 'fvar' in f else f; cmap=f.getBestCmap(); gs=f.getGlyphSet(); L=latin(); global UPM; UPM=f['head'].unitsPerEm; TT='glyf' in f
     glyphs={'.notdef':TTGlyphPen(None).glyph()}; adv={'.notdef':(1000,0)}; cm={}
-    for ch in sorted(set(CHARS)|set(L)):
+    for ch in sorted(set(CHARS)|set(L)|set(chars)):
         if ord(ch)<32 or ord(ch)==127: continue
         nm='u%04X'%ord(ch)
         if ch in L:
@@ -127,13 +156,15 @@ def make(style, wght, gap, latsw, wide):
             outer=[Polygon(c).buffer(0) for c in cs if signed(c)*sg<0]; holes=[Polygon(c).buffer(0) for c in cs if signed(c)*sg>0]; polys=[]
             for o in outer:
                 for h in holes:
-                    if o.contains(h.representative_point()): o=o.difference(h)
+                    if o.buffer(1).contains(h): o=o.difference(h) # 空心要整个落在这一笔的外框里，横穿的那一笔不算
                 polys.append(o)
             if ch in '，。、：；？！（）“”': a*= .8
             polys=[scale(p,wide,1,origin=(0,0)) for p in polys]; a*=wide; w=width(polys)
-        if gap: polys=[slits(p,gap,w) for p in bridge(polys,gap)]
+        han='\u3400'<=ch<='\u9fff'
+        if gap and not han: polys=[slits(p,gap,w) for p in bridge(polys,gap)]
         polys=[chamfer(p,w) for p in polys]
-        glyphs[nm]=draw(unary_union(polys)) if polys else TTGlyphPen(None).glyph(); adv[nm]=(round(a),0); cm[ord(ch)]=nm
+        if gap and han: polys=punch(polys,gap,w)
+        glyphs[nm]=draw(unary_union([p.buffer(0) for p in polys])) if polys else TTGlyphPen(None).glyph(); adv[nm]=(round(a),0); cm[ord(ch)]=nm
     fb=FontBuilder(1000,isTTF=True); fb.setupGlyphOrder(list(glyphs)); fb.setupCharacterMap(cm); fb.setupGlyf(glyphs)
     fb.setupHorizontalMetrics({k:(v[0],getattr(fb.font['glyf'][k],'xMin',0) or 0) for k,v in adv.items()}); fb.setupHorizontalHeader(ascent=880,descent=-120)
     fam='Loushu '+style
@@ -141,5 +172,5 @@ def make(style, wght, gap, latsw, wide):
     fb.setupOS2(sTypoAscender=880,sTypoDescender=-120,usWinAscent=1000,usWinDescent=300); fb.setupPost()
     p=f'{OUTDIR}/loushu-{style.lower()}.woff2'; fb.font.flavor='woff2'; fb.save(p); print(p,len(glyphs),os.path.getsize(p)//1024,'kB'); return cm
 WG=[float(v) for v in (sys.argv[2] if len(sys.argv)>2 else '620,500').split(',')]; WD=[float(v) for v in (sys.argv[3] if len(sys.argv)>3 else '1.13,1.08').split(',')]
-make('Cut',WG[0],20,104,WD[0]); cm=make('Text',WG[1],0,82,WD[1])
+make('Cut',WG[0],20,104,WD[0],HAN); cm=make('Text',WG[1],0,96,WD[1])
 json.dump(''.join(sorted(map(chr,cm))),open(os.devnull,'w'),ensure_ascii=False)
