@@ -61,3 +61,7 @@ Balance numbers and the two switches on, missions 7 to 9 retuned, levels measure
 派出去的 agent 开工时会自带主人最近的几句话和记忆目录。所以"四个不知情的 agent 十秒就看出来"不能当证据：他们可能看过主人说的"地图要大、多处战争"。
 后来的回测（/home/claude/backtest，6 个时刻，10 份卷子）：3/6 说中，但干净的只有 1 个；两份没毛病的对照卷子也各被挑了三条大毛病。结论：是流程还是智能，判断不了。
 以后要真正不知情的人，得开一个全新的、没有记忆的会话。还要让他能说"没有大问题"，不要规定必须挑三条。
+
+## 主人的最后判断（28 Dec 09:03，项目停止）
+"模型智能不够，记不住我说的关键点，没法在正确的时刻 connect the dots，同时又会 self-defend。"
+灰方块只搭了地基（archive/grey），没有任何结果。单子在 archive/grey/BRIEF.md，以最后一节为准。
