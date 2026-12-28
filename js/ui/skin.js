@@ -1,5 +1,5 @@
 // Which skin the match wears. The deck can be taken off again (?skin=glass, or DEFAULT below): then everything stands where app.css puts it.
-export const DEFAULT = 'glass';
+export const DEFAULT = 'deck';
 const Q = typeof location === 'undefined' ? null : new URLSearchParams(location.search); let want = (Q && Q.get('skin')) || DEFAULT, made = null;
 export const deckOn = () => want === 'deck';
 export const setSkin = n => { want = n; };

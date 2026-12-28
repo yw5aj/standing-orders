@@ -1,5 +1,5 @@
 // State helpers shared by all rules: the falling field, who is whose enemy, events, damage.
-import { PLEDGE, LAMP, FIELD, UNITS, BEATS, MATCHUP, ORDER, SCREEN, MIND, CORE, WINCH, STRAY } from './data.js';
+import { THREE, PLEDGE, LAMP, FIELD, UNITS, BEATS, MATCHUP, ORDER, SCREEN, MIND, CORE, WINCH, STRAY } from './data.js';
 import { d2, dist, isqrt, clamp, idiv, face32, rnd } from './fx.js';
 
 export const squadOf = (g, id) => g._sq.get(+id) || null;
@@ -72,12 +72,14 @@ export function hurt(g, t, dmg, by, unit) { // by = player, unit = who shot (for
   if (t.hp <= 0) kill(g, t, by);
   return dmg;
 }
+export const threeOf = (g) => g.N === 3 && g.opt.three !== false;
 export function kill(g, s, by = -1, quiet = false) {
   if (s.dead) return;
   if (s.ord && s.ord.paid) emit(g, 'reward', { amount: idiv(s.ord.paid, 100), pay: s.ord.paid, why: 'back', x: s.x, y: s.y, to: s.p }, { p: s.p });
   s.dead = true; s.n = 0; s.hp = 0; s.fly = null; g.anyDead = true;
   if (!quiet) emit(g, 'squadLost', { squad: s.id, unit: s.unit, owner: s.p, by, x: s.x, y: s.y });
   if (s.p === STRAY && g.players[s.from]) emit(g, 'apartLost', { squad: s.id, unit: s.unit, x: s.x, y: s.y }, { p: s.from });
+  if (threeOf(g) && !quiet && by >= 0 && by < 3 && s.p < 3 && by !== s.p) for (const pl of g.players) if (pl.i !== by && pl.i !== s.p && !pl.gone) { const pay = UNITS[s.unit].cost * (pl.faction === 'fall' ? THREE.dropFall : THREE.drop); emit(g, 'reward', { amount: idiv(pay, 100), pay, why: 'drop', unit: s.unit, x: s.x, y: s.y, to: pl.i }, { p: pl.i }); }
   if (s.p < g.players.length) g.players[s.p].lost++;
   if (by >= 0 && by < g.players.length && by !== s.p) g.players[by].killed++;
 }
@@ -86,8 +88,8 @@ export const massOf = (pl) => pl.pulled.reduce((a, q) => a + q.mass, 0);
 export const powerOf = (g, p) => { let a = 0; for (const s of g.squads) if (s.p === p && !s.dead && !s.shell) { const U = UNITS[s.unit]; a += idiv(U.cost * s.hp, U.hp * U.n); } return a; };
 export const liveCost = (unit, n) => idiv(UNITS[unit].cost * n, UNITS[unit].n); // only ships that live take room
 export const costOf = (g, p) => { let a = 0; for (const s of g.squads) if ((s.p === p || (s.p === STRAY && s.from === p)) && !s.dead && !s.shell && s.unit !== 'flagship') a += liveCost(s.unit, s.n); for (const q of g.players[p].queue) a += UNITS[q.unit].cost; return a; };
-export function thin(t) { // percent of the grip that is left at this time
-  const T = CORE.thin, P = CORE.thinTo; let i = T.length - 1; // any number of steps
+export function thin(t, T = CORE.thin, P = CORE.thinTo) { // percent of the grip that is left at this time
+  let i = T.length - 1; // any number of steps
   if (t <= T[0]) return P[0]; if (t >= T[i]) return P[i];
   i = 0; while (t >= T[i + 1]) i++; return P[i] - (P[i] - P[i + 1]) * (t - T[i]) / (T[i + 1] - T[i]);
 }

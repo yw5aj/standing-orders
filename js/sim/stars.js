@@ -1,5 +1,5 @@
 // Dead stars, the winch, the sum, the door, the cores and their hooks.
-import { SLIP, STAND, UNITS, ARRIVE, START, WINCH, FLING, DOOR, CORE, ECON, STRAY, S, D } from './data.js';
+import { THREE, LIGHT, SLIP, STAND, UNITS, ARRIVE, START, WINCH, FLING, DOOR, CORE, ECON, STRAY, S, D } from './data.js';
 import { ownMass } from './light.js';
 import { drop } from './slow.js';
 import { hpMaxOf, squadOf, starOf, near, hostile, emit, hurt, kill, massOf, linesOf, thin, radiusAt, idiv, isqrt, dist, fac } from './core.js';
@@ -106,7 +106,10 @@ export function updateCores(g) {
   const t = g.tick;
   for (const c of g.cores) {
     if (c.out) continue; const pl = g.players[c.p];
-    c.max = Math.round((CORE.grip + CORE.perMass * massOf(pl)) * 20 * (g.opt.thin === false ? 100 : thin(t + g.clock)) / 100);
+    const whole = (CORE.grip + CORE.perMass * massOf(pl)) * 20, old = c.max;
+    const loose = c.tight && g.cores.some((q) => q.fell && (!g.opt.light || dist(c.x, c.y, q.fell.x, q.fell.y) <= (t - q.fell.t) * LIGHT)); if (loose) c.tight = false; // it has seen one fall
+    c.max = Math.round(whole * (g.opt.thin === false ? 100 : c.tight ? thin(t + g.clock, THREE.thin, THREE.thinTo) : thin(t + g.clock)) / 100);
+    if (loose) c.grip = Math.min(c.max, Math.round(c.grip * c.max / Math.max(1, old))); // the limit leaps up, the share that is held stays: nothing is torn off by it
     for (const s of g.squads) if (!s.dead && !s.fly && s.p !== STRAY && hostile(g, c.p, s.p) && near(c, s, CORE.hookR) && c.hooks.length < CORE.hooks && !c.hooks.some((h) => h.squad === s.id) && !(s.ord && s.ord.type === 'back') && s.unit !== 'flagship' && !(s.hookWait > t)) c.hooks.push({ squad: s.id, owner: s.p, prog: 0, cut: 0, on: false });
     if (t % 10 === 0) { let own = 0, foe = 0; for (const s of g.squads) if (!s.dead && !s.fly && near(c, s, SLIP.r)) { const v = UNITS[s.unit].cost * s.hp / hpMaxOf(s); if (s.p === c.p) own += v; else if (s.p !== STRAY && hostile(g, c.p, s.p)) foe += v; } c.siege = foe > 0; c.slipT = c.hooks.length && foe >= own * SLIP.odds ? c.slipT + 10 : 0; }
     const slip = c.slipT >= SLIP.after;
@@ -129,7 +132,7 @@ export function updateCores(g) {
 }
 export function out(g, p, how, by) {
   const c = g.cores[p], pl = g.players[p]; if (c.out) return;
-  const m = massOf(pl) + DOOR.core; c.out = true; c.grip = 0; pl.gone = how; g.base -= DOOR.core; g.rec.outs.push({ tick: g.tick, p, how, by }); g.dirtySum = true;
+  const m = massOf(pl) + DOOR.core; c.out = true; c.fell = { t: g.tick, x: c.x, y: c.y }; c.grip = 0; pl.gone = how; g.base -= DOOR.core; g.rec.outs.push({ tick: g.tick, p, how, by }); g.dirtySum = true;
   if (massOf(pl)) g.rec.pulls.push({ tick: g.tick, p, star: 0, mass: massOf(pl), kind: 'gone', sooner: 0 });
   emit(g, 'coreOut', { owner: p, by, how, mass: m, x: c.x, y: c.y }, 'all');
   let all = 0; const share = {}; for (const h of c.hurtBy) if (g.tick - h.t <= S(20)) { share[h.p] = (share[h.p] || 0) + h.a; all += h.a; }

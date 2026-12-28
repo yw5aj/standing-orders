@@ -24,11 +24,11 @@ export function layout(W, H, o = {}) {
   if (o.lefty) for (const q of S) if (!/^(mini|pause|foe|sum|num|goal)|^ask(s|set)$/.test(q.id)) { q.x = W - q.x - q.w; q.tx = W - q.tx - q.tw; for (const m of q.marks || []) m.x += q.x - (W - q.x - q.w); }
   // inside a cell the picture and the words each have their own room; neither may lie on the other
   for (const q of S) {
-    const m = 4 * k; if (q.kind === 'berth') { q.art = { x: q.x + 3, y: q.y + 3, w: q.w - 6, h: q.h - 17 }; q.text = { x: q.x + 4, y: q.y + q.h - 14, w: q.w - 8, h: 11 }; }
-    else if (q.id[0] === 'u') { q.art = q.wide ? { x: q.x + m, y: q.y + m, w: q.w * 0.41 - m, h: q.h - 2 * m } : { x: q.x + 3, y: q.y + 3, w: q.w - 6, h: q.h - 20 }; q.text = q.wide ? { x: q.x + q.w * 0.42, y: q.y + m, w: q.w * 0.58 - 3, h: q.h - 2 * m } : { x: q.x + 2, y: q.y + q.h - 17, w: q.w - 4, h: 15 }; }
-    else if (q.answer && !o.pics) q.text = { x: q.x + 3, y: q.y + q.h / 2 - 10, w: q.w - 6, h: 20 };
-    else if (q.answer) { q.art = { x: q.x + 4, y: q.y + 3, w: q.w - 8, h: q.h - 23 }; q.text = { x: q.x + 2, y: q.y + q.h - 20, w: q.w - 4, h: 17 }; }
-    else if (q.kind === 'key' && q.id !== 'pause') { q.art = { x: q.x + 3, y: q.y + 3, w: q.w - 6, h: q.h - 21 }; q.text = { x: q.x + 1, y: q.y + q.h - 18, w: q.w - 2, h: 15 }; }
+    const m = 4 * k, u = q.w < 74 * k ? 0.35 : 0.41; if (q.kind === 'berth') { q.art = { x: q.x + 3, y: q.y + 3, w: q.w - 6, h: q.h - 17 }; q.text = { x: q.x + 4, y: q.y + q.h - 14, w: q.w - 8, h: 11 }; }
+    else if (q.id[0] === 'u') { q.art = q.wide ? { x: q.x + m, y: q.y + m, w: q.w * u - m, h: q.h - 2 * m } : { x: q.x + 3, y: q.y + 3, w: q.w - 6, h: q.h - 20 * k }; q.text = q.wide ? { x: q.x + q.w * u + 2, y: q.y + m, w: q.w * (1 - u) - 4, h: q.h - 2 * m } : { x: q.x + 2, y: q.y + q.h - 17 * k, w: q.w - 4, h: 15 * k }; }
+    else if (q.answer && !o.pics) q.text = { x: q.x + 3, y: q.y + q.h / 2 - 10 * k, w: q.w - 6, h: 20 * k };
+    else if (q.answer) { q.art = { x: q.x + 4, y: q.y + 3, w: q.w - 8, h: q.h - 23 * k }; q.text = { x: q.x + 2, y: q.y + q.h - 20 * k, w: q.w - 4, h: 17 * k }; }
+    else if (q.kind === 'key' && q.id !== 'pause') { q.art = { x: q.x + 3, y: q.y + 3, w: q.w - 6, h: q.h - 21 * k }; q.text = { x: q.x + 1, y: q.y + q.h - 18 * k, w: q.w - 2, h: 15 * k }; }
     else if (q.kind === 'holo') { q.art = { x: q.x, y: q.y - 22 * k, w: q.w * 0.54, h: q.h + 20 * k }; q.text = { x: q.x + q.w * 0.54, y: q.y + 3, w: q.w * 0.46 - 6, h: q.h - 6 }; } /* the picture rises out of its well */
   }
   const at = Object.fromEntries(S.map(q => [q.id, q]));

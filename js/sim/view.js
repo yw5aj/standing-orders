@@ -1,6 +1,6 @@
 // What one player may legally know. Bots, HUD and renderer see the match only through this.
-import { SLIP, STAND, PLEDGE, ARRIVE, UNITS, STAR, ECON, WINCH, LEAVE, CORE, DOOR, STALE, LIGHT, FIELD, SCREEN, MIND, THROW, D } from './data.js';
-import { squadOf, starOf, near, radiusAt, carry, idiv, dist } from './core.js';
+import { THREE, SLIP, STAND, PLEDGE, ARRIVE, UNITS, STAR, ECON, WINCH, LEAVE, CORE, DOOR, STALE, LIGHT, FIELD, SCREEN, MIND, THROW, D } from './data.js';
+import { threeOf, squadOf, starOf, near, radiusAt, carry, idiv, dist } from './core.js';
 import { pledgedMass, eyeOf, newest, trailAt, seenAt, delay, etaTo, ownMass, massOfIds } from './light.js';
 import { doorFrom } from './arrive.js';
 import { rate, standOf, lineCount, linesKnown } from './stars.js';
@@ -41,6 +41,8 @@ export const ghostOf = (g, m, t) => (g.still ? { x: m.x, y: m.y } : { x: carry(m
 
 // a picture of a thrown star or a core, moved on to the newest light
 const now = (g, id, a, eye) => { const n = a && !a.out ? newest(g, id, a.t - 1, eye) : -1; if (n < 0) return a; const q = trailAt(g, id, n, eye); return { ...a, t: n, x: q.x, y: q.y, ...(a.grip === undefined ? null : { grip: q.v }) }; };
+// [[tick, percent]..] of the grips while three stand; a clock that everybody can read, it has nothing to do with the sum
+export const tightSteps = (g) => THREE.thin.map((t, i) => [t - g.clock, THREE.thinTo[i]]);
 export function view(g, p) {
   const pl = g.players[p], t = g.tick, eye = eyeOf(g, p), k = pl.know, squads = [], flying = [], stars = [], cores = [], sight = []; let power = 0;
   for (const id in k.squads) {
@@ -80,6 +82,7 @@ export function view(g, p) {
     squads, stars, cores, flying: flying.concat(rainView(g, p)), links: linksOf(squads.filter((s) => s.visible && s.state !== 'fly' && s.owner < 3 && UNITS[s.unit].faction === 'slow'), k.road === 'long' ? p : -1), zones, orders: ordersView(g, p), rings: ringsView(g), sight,
     sum: g.opt.door && G ? { mass: G.mass, lo: G.lo, hi: G.hi, etaLo: Math.max(0, G.a - t), etaHi: Math.max(0, G.b - t), at: G.at, stale: G.stale } : null,
     oneWay: one, asks: g.asks >= 0 ? g.asks : G ? Math.max(0, Math.floor((G.at + DOOR.after - t) / (2 * one))) : 0,
+    tight: threeOf(g) && g.opt.thin !== false && !Object.keys(k.out).length ? { on: t + g.clock >= THREE.thin[0], steps: tightSteps(g) } : null,
     canLeave: g.opt.leave !== false && t >= LEAVE.from && !k.out[p], events: g.inbox[p].slice(), mission: g.mission ? missionView(g, p) : null, result: g.over && g.over.told[p] ? JSON.parse(JSON.stringify(g.over.result)) : null,
   };
 }

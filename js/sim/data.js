@@ -11,7 +11,7 @@ export const ACTS = ['go', 'strike', 'close', 'hold'];
 
 export const FIELD = { r0: D(48), half: S(720), min: 0.36 };
 // The door: progress += sqrt(M / M0) every tick; full after `time` at M0. The law of a free fall (fall.js).
-export const DOOR = { time: S(900), unit: 100000, base: { 2: 40, 3: 60 }, off: { 2: 3, 3: 4 }, after: S(43), core: 10, lag: S(10.5) };
+export const DOOR = { time: S(900), unit: 100000, base: { 2: 40, 3: 80 }, off: { 2: 3, 3: 4 }, after: S(43), core: 10, lag: S(10.5) };
 
 export const STAR = {
   iron: { mass: 2, r: D(0.7), time: S(16) },
@@ -41,6 +41,9 @@ export const STAND = { grip: 70, mass: 4, most: 6, blow: 8, blowMax: 200, blowR:
 // double: an order to go carries a second standing order. twin: two thoughts at once, circles of `circle` at most. again: thrown again right after a landing, once in `again` for a squad
 // dark: pickets that have not fired for `quiet` are seen within `near` only, or in the light of a lamp. long: threads `long` percent as long. shell: an empty hull is thrown that looks like the squad until it comes down
 export const PLEDGE = { from: 12, mass: 4, roads: { man: ['double', 'dark'], slow: ['twin', 'long'], fall: ['again', 'shell'] }, circle: D(6), again: S(20), quiet: S(5), near: D(5), long: 150, shell: { cost: 15, wait: S(8) } };
+// Only with three seats, and not in missions. One too many: as long as nobody has fallen every grip thins by this table instead of CORE.thin (percent at those ticks); a core goes back to CORE.thin
+// when it sees the first one fall. What two waste, the third picks up: when one player destroys a squad of another, the third is paid `drop` percent of its price, the Falling `dropFall`
+export const THREE = { thin: [S(180), S(300), S(420)], thinTo: [100, 50, 20], drop: 60, dropFall: 120 };
 export const LEAVE = { from: S(300), time: S(20), again: S(10) };
 // refit: hurt squads in the circle of their own core get new ships for money, by themselves: thousandths of a full squad per s, at `price` percent of what they cost new; `siege` percent as fast while a foe stands within 10 cells of the core
 export const REPAIR = { refit: 60, price: 50, siege: 33, calm: S(8), core: D(8), near: D(5), pct: 12, home: 1 }; // home: this many thousandths more for each mass pulled in // thousandths of full health per s
