@@ -6,17 +6,26 @@ export const LESSONS = [
   { me: 'man', foes: ['slow'], level: 1, steps: ['sum', 'winch', 'in', 'wait'] },
   { me: 'man', foes: ['fall'], level: 1, steps: ['winch', 'fling'] },
   { me: 'slow', foes: ['man'], level: 1, steps: ['circle', 'will', 'small'] },
-  { me: 'fall', foes: ['man'], level: 1, steps: ['throw', 'together', 'winch'] },
+  { me: 'fall', foes: ['man'], level: 1, steps: ['throw', 'together', 'winch', 'trio', 'home', 'arcs'] },
 ];
 /** Outside the lessons the first match with a people still shows its own hand once. */
-const OWN = { man: ['order', 'winch', 'then'], slow: ['circle', 'will', 'winch'], fall: ['throw', 'together', 'winch'] };
+const OWN = { man: ['order', 'winch', 'then'], slow: ['circle', 'will', 'winch'], fall: ['throw', 'together', 'winch', 'trio', 'home', 'arcs'] };
 /** Said once; after AGAIN another way of saying it; after SHOW the ghost hand, and it goes on showing until the player has done it himself. Nothing here ever ends by a clock. */
-const AGAIN = 7000, SHOW = 12000, ROUND = 17000, WATCH = new Set(['in', 'hooked']), HOME = new Set(['winch', 'fling', 'throw', 'circle', 'together']);
+const AGAIN = 7000, SHOW = 12000, ROUND = 17000, WATCH = new Set(['in', 'hooked', 'arcs']), HOME = new Set(['winch', 'fling', 'throw', 'circle', 'together']);
 
 let HAND = null;
 export class Teach {
   constructor(app, known) { const s = app.session, L = app.cfg.lesson; this.app = app; this.known = known; this.done = new Set(); this.steps = L !== undefined ? LESSONS[L].steps.slice() : app.settings.hints && !s.cfg.mission && !s.cfg.watch ? OWN[s.faction].filter(k => !known[k]) : []; this.at = performance.now(); this.wait = 1600; this.cur = null; }
   know(k) { this.done.add(k); if (this.cap && k === 'order') { this.cap = null; this.app.hud.teach(null); } if (this.cur && (this.cur === k || (this.cur === 'far' && k === 'order'))) { this.app.sound('confirm'); this.next(900); } }
+  /** The Falling's landing on a rival's home: three chosen, one tap, two arcs, all in one second. Missed, he is told by how much and it begins again. */
+  sent(ids) { const i = this.steps.indexOf('arcs'); if (i < 0 || ids.length < 3) return; this.steps = this.steps.slice(i); this.cur = null; this.at = performance.now(); this.wait = 0; this.salvo = { ids, until: this.app.session.view.tick + 1200 }; this.app.sound('confirm'); }
+  relayIn(e) {
+    if (!this.salvo) return; const s = this.app.session; if (!e.squads.some(id => this.salvo.ids.includes(id)) || !s.view.cores.some(c => c.owner !== s.me && dist(c, e) < 3000)) return; this.salvo = null; const late = e.n >= 3 && e.spread > 20;
+    if (e.n >= 3 && !late) { this.steps = []; this.cur = null; this.app.hud.teach(null); for (const k of ['trio', 'home', 'arcs']) this.app.know(k); this.app.input.buzz([30, 40, 90]); this.app.sound('strike'); this.app.radioQ.push({ who: this.app.who('plumb'), text: t('story.fallHome') }); return; } this.again(late ? t('teach.late', { s: (e.spread / 20).toFixed(1) }) : null);
+  }
+  again(text) { this.salvo = null; this.steps = ['trio', 'home', 'arcs']; this.cur = null; this.at = performance.now(); this.wait = 1500; if (text) { this.home = performance.now() + 5000; this.app.hud.teach(text); } else this.app.hud.teach(null); }
+  /** Squads of his that lie ready to be thrown. */
+  ready() { const s = this.app.session; return s.mine().filter(q => !q.pending && s.can({ type: 'launch', squad: q.id, vx: 1000, vy: 0, ticks: 60 }).ok); }
   /** A mission shows something itself: one line and the ghost finger from one place to another. */
   caption(text, v, ms) { this.cap = { text, from: v.point || v.to, to: v.point ? v.to : undefined, pulled: v.point === 'pulled', wheel: !!v.then, hold: v.point === 'pulled' || (String(v.point || '').startsWith('star:') && !v.to), at: performance.now(), until: performance.now() + (ms || 9000) }; const A = this.app, o = this.cap.from && this.spot(this.cap.from); A.hud.teach(text); if (o && !this.inPicture(A.r.worldToScreen(o.x, o.y)) && !A.follow && performance.now() - (A.movedAt || 0) > 2500) A.jump(o); /* first the thing itself, then what to do with it */ }
   /** The world place a hint means: 'squad:TAG' | 'star:TAG or index' | 'at:X,Y' | 'pulled' (own core, where the pulled stars hang). */
@@ -34,22 +43,23 @@ export class Teach {
   far(q) { return q.unit !== 'flagship' && (q.eta || 0) >= 30; }
   /** Is there anything on the field yet to do this step with? */
   can(k) {
-    const s = this.app.session, v = s.view, L = s.mine().filter(q => q.unit !== 'flagship'); if (k === 'fling') return v.me.pulled.some(p => !p.fling); if (k === 'far') return L.some(q => this.far(q)); if (k === 'hook') return L.length > 3; if (k === 'together') return L.length > 1; if (k === 'army') return true; if (k === 'wait') return v.stars.some(o => o.state === 'falling' && o.land - v.tick > 160);
+    const s = this.app.session, v = s.view, L = s.mine().filter(q => q.unit !== 'flagship'); if (k === 'fling') return v.me.pulled.some(p => !p.fling); if (k === 'trio') return v.cores.some(c => c.owner !== s.me && !c.out) && this.ready().length > 2; if (k === 'home' || k === 'arcs') return true; if (k === 'far') return L.some(q => this.far(q)); if (k === 'hook') return L.length > 3; if (k === 'together') return L.length > 1; if (k === 'army') return true; if (k === 'wait') return v.stars.some(o => o.state === 'falling' && o.land - v.tick > 160);
     if (k === 'buy') return this.app.hud.cells.some(c => s.can({ type: 'buy', unit: c.u }).ok); if (k === 'winch' && s.faction === 'fall') return L.length > 0 && v.stars.some(o => o.state === 'free'); if (k === 'winch') return v.stars.some(o => o.state === 'free' && s.can({ type: 'winch', star: o.id }).ok); return L.length > 0;
   }
   /** Steps that are seen, not touched. */
-  seen(k) { const s = this.app.session, v = s.view; return k === 'army' ? s.mine().filter(q => q.unit !== 'flagship').length > 3 : k === 'away' ? s.mine().some(q => this.far(q)) : k === 'in' ? v.me.pulled.length > 0 : k === 'hooked' ? v.cores.some(c => c.owner !== s.me && (c.out || (c.hooks || []).some(h => h.owner === s.me && h.on))) : false; }
+  seen(k) { const s = this.app.session, v = s.view; return k === 'trio' ? this.app.input.sel.length > 2 : k === 'army' ? s.mine().filter(q => q.unit !== 'flagship').length > 3 : k === 'away' ? s.mine().some(q => this.far(q)) : k === 'in' ? v.me.pulled.length > 0 : k === 'hooked' ? v.cores.some(c => c.owner !== s.me && (c.out || (c.hooks || []).some(h => h.owner === s.me && h.on))) : false; }
   frame(now) {
     if (this.cap) { const n = now - this.cap.at; if (now > this.cap.until) { this.cap = null; this.app.hud.teach(null); } else if (n > 5500) this.app.hud.teach(null); return; }
     const s = this.app.session; if (this.home) { if (now > this.home) { this.home = 0; this.app.hud.teach(null); } return; }
     if (this.app.settings.hints && !(s.cfg.mission && s.cfg.mission.noTips) && s.live && !this.steps.length && !this.told && s.faction === 'man' && !this.known.retreat && !this.app.input.ptrs.size && s.mine().some(q => q.unit !== 'flagship' && q.state === 'fight' && q.hp < q.hpMax * 0.55)) { this.told = true; this.home = now + 6000; this.app.hud.teach(t('teach.retreat')); return; } // the way out of a fight, said when it is needed
+    if (this.salvo && (s.view.tick > this.salvo.until || !this.salvo.ids.some(id => s.squad(id)))) this.again(null); if (this.steps[0] === 'home' && this.app.input.sel.length < 3) { this.steps.unshift('trio'); this.cur = null; this.at = now; this.wait = 600; }
     const k = this.steps[0]; if (!k || !s.live || this.app.radioUp) { if (this.cur) { this.app.hud.teach(null); this.cur = null; } return; }
     if (!this.cur) { if (now - this.at < this.wait) return; if (this.done.has(k) && k !== 'far') return this.next(300); if (!this.can(k)) return; this.cur = k; this.at = now; }
-    if (this.app.cfg.lesson === undefined && now - this.at > AGAIN + 2 * ROUND) return this.next(900); /* in an ordinary match a hint is offered three times; in a lesson until it is done */
+    if (this.app.cfg.lesson === undefined && now - this.at > AGAIN + 2 * ROUND && k !== 'arcs') { if (k === 'trio' || k === 'home') this.steps = [k]; return this.next(900); } /* in an ordinary match a hint is offered three times; in a lesson until it is done */
     if (this.seen(k)) { this.app.sound('confirm'); return this.next(900); }
     if (k === 'hooked' && now - this.at > 4000) { const f = s.view.cores.find(o => o.owner !== s.me && !o.out), near = f && s.mine().some(q => q.unit !== 'flagship' && (q.pending || (q.order && dist(q.order, f) < 3600) || dist(q, f) < 3600)); if (!near) { this.steps.unshift(...(s.mine().length > 4 ? ['hook'] : ['army', 'hook'])); this.done.delete('hook'); this.done.delete('army'); this.cur = null; this.at = now; this.wait = 0; return; } } // beaten back: once more
     if (this.app.input.ptrs.size) return; // nobody talks while the finger is busy
-    const n = now - this.at, r = n < AGAIN ? 0 : (n - AGAIN) % ROUND, fk = s.faction === 'fall' && has('teach.' + k + '_fall') ? k + '_fall' : k, two = has('teach2.' + fk) ? 'teach2.' + fk : 'teach.' + fk; this.app.hud.teach(n < 5500 ? t('teach.' + fk) : n >= AGAIN && r < 5500 ? t(two) : null);
+    const n = now - this.at, r = n < AGAIN ? 0 : (n - AGAIN) % ROUND, fk = s.faction === 'fall' && has('teach.' + k + '_fall') ? k + '_fall' : k, two = has('teach2.' + fk) ? 'teach2.' + fk : 'teach.' + fk; this.app.hud.teach(n < 5500 ? t('teach.' + fk) : n >= AGAIN && r < 5500 && k !== 'arcs' ? t(two) : null);
     // nothing in the picture to show it with: go where there is
     if (n > 4000 && !this.app.fired && /* never once shots have been fired: then the eye belongs to the fight */ !WATCH.has(k) && !this.app.input.main && !this.app.follow && now - (this.app.movedAt || 0) > 2500 && now - (this.back || 0) > 4000 && !this.path(k)) {
       this.back = now; const c = s.core(), v = s.view, f = k === 'wait' && v.stars.find(o => o.state === 'falling'), near = k === 'winch' && v.stars.filter(o => o.state === 'free' && s.can({ type: 'winch', star: o.id }).ok)[0], q = near ? near : k === 'far' ? s.mine().find(q => this.far(q)) : f ? { x: f.tx * 0.8 + (c ? c.x * 0.2 : 0), y: f.ty * 0.8 + (c ? c.y * 0.2 : 0) } : !HOME.has(k) && s.mine().find(q => q.unit !== 'flagship' && !q.pending), to = q || (c && { x: c.x * 0.86, y: c.y * 0.86 }); if (to) this.app.jump(to);
@@ -64,6 +74,8 @@ export class Teach {
   /** Where the ghost finger goes, on screen: {a, b?, hold?, ring?, wheel?, sling?} */
   path(k) {
     const s = this.app.session, w = o => this.app.r.worldToScreen(o.x, o.y), st = this.app.size(), on = p => p.x > 120 && p.x < st.w - 190 && p.y > 70 && p.y < st.h - 40, mid = p => ({ x: clamp(p.x, 130, st.w - 200), y: clamp(p.y, 90, st.h - 60) }), c = s.core();
+    if (k === 'trio') { const sel = this.app.input.sel, R = new Set(this.ready().map(q => q.id)), b = this.app.overlay.badges.find(b => R.has(b.q.id) && !sel.includes(b.q.id) && !b.lead && !b.off); return b ? { a: { x: b.bx, y: b.by }, tap: true } : null; }
+    if (k === 'home') { const f = s.view.cores.find(o => o.owner !== s.me && !o.out); return f ? { a: this.mini(f), tap: true } : null; }
     if (k === 'winch') { const ok = s.view.stars.filter(o => o.state === 'free' && s.can({ type: 'winch', star: o.id }).ok); if (s.faction === 'fall' && !ok.length) return this.toStar(w, on); const o = ok.map(o => ({ p: w(o), d: c ? dist(o, c) : 0 })).filter(x => on(x.p)).sort((a, b) => a.d - b.d)[0]; return o && { a: o.p, hold: true }; }
     if (k === 'fling') { const p = c && w(c); return p && on(p) ? { a: p, b: mid({ x: p.x + 130, y: p.y }), hold: true } : null; }
     if (k === 'buy' || k === 'army') { const e = this.app.hud.cells.find(c => s.can({ type: 'buy', unit: c.u }).ok), r = e && this.app.rectOf(e.el); return r && { a: { x: r.x + r.w / 2, y: r.y + r.h / 2 }, tap: true }; }
