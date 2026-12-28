@@ -100,3 +100,39 @@ Bots no longer "leave" against somebody who never attacked them: star-puller 50 
 `go` of the Slow ends at most 4 cells from the place meant (it was up to 18 behind it with a wide circle). Beginner with the Slow v level 1: nr 75 -> 25 %.
 Level 3 is now slower than the bot of these tables, which is level 4 and not for players.
 24 per people, share of ALL matches won by the scripted beginner against level 1: man 100, Falling 75, Slow 63. "Person" script v level 2 50 %, v level 3 21 % of the decided (36 each).
+
+## 12. The method changes (27 Dec, 20:30)
+Until here rules, bots and numbers moved while we measured, tables of 32 to 48 were read as facts (+-14 points), and the same seeds were tuned on all day. Worse, **from about 15:00 to 20:24 the Slow's bot opened with four single squads instead of one body** (the shorter threads of no. 5 had shrunk the radius by which it knows itself). Everything about the Slow in no. 5 to 11 was measured with that. The notes for the analyst (/home/claude/balance_study/notes_from_lead.md) name every known defect.
+From now on: rules and bots frozen, many numbers varied at once by design, the same seeds for every setting, a logistic fit for each pairing, and one confirmation on fresh seeds. Tool: tools/experiment.mjs. Model and choice of points: the analyst.
+
+### Run 1 (copy X2, snapshot 4f6d4828; 32 settings of a 2^(9-4) fraction, resolution IV, and the centre four times; 36 a pairing and setting, 3888 matches, 42 min)
+Points of win rate (first named) for half the range of a factor, near 50 %, standard error 1.8 to 2.4:
+| factor, range | M v S | M v F | S v F | ahead wins (+-1.2) |
+|---|---|---|---|---|
+| rope of man 107-131 | +1 | +9 | . | -3 |
+| rope of the Slow 76-100 | -11 | . | +9 | -2 |
+| hulls of the Slow x 0.8-1.0 | -13 | . | +15 | -2 |
+| rope of the Falling 80-100 | . | -12 | -6 | 0 |
+| slope of money and room per mass x 0.5-1, same at 26 mass | 0 | +6 | -5 | **+6** |
+| landing blow x 0.8-1.25 | . | -12 | -10 | -3 |
+| share of a blow in the net 15-45 | . | . | -21 | 0 |
+| threads 7-8 cells, cut 8-12 s | **-24** | . | +23 | -2 |
+| thicker grips early 100-170 % | 0 | 0 | 0 | 0 |
+A dot stands for a pairing the factor cannot touch. Man v Falling has only 16 different corners (four factors do nothing there), so its errors are larger than the fit says.
+Numbers of the tree at that time, by the fit: M v S 10, M v F 39, S v F 75; ahead wins 77; no record 7 / 21 / 40.
+Who leads (army + 10 x mass) at 1/4, 1/2, 3/4 of a decided match wins: slope 1: 76 / 85 / 92 %, slope 0.5: 69 / 76 / 87 %. Chance of the better side at half time above 90 % / 75 to 90 % / closer: slope 1: 53 / 26 / 22 % of the matches, slope 0.5: 19 / 36 / 44 % (wanted 25 / 35 / 40).
+Maps: with the repaired bot no pairing depends on the map beyond the error (4 to 5 points).
+
+### Run 2 (copy Y1 = X2 with two bug fixes in js/sim; round the solution of run 1; 3888 matches on new seeds, 45 min)
+| factor, range | M v S | M v F | S v F | no record | length |
+|---|---|---|---|---|---|
+| rope of man 122-136 | +4 | +10 | . | . | 0 to +0.1 min |
+| rope of the Falling 74-86 | . | -3 | -2 | +3 to +4 | 0 to +0.2 |
+| hulls of the Slow x 0.80-0.92 | -11 | . | +10 | +4 (S v F) | +0.1 to +0.25 |
+| slope x 0.4-0.7 | -3 | 0 | -2 | -2 to -6 | -0.2 to 0 |
+| blow x 1.0-1.32 | . | -13 | -9 | -3 to +3 | -0.1 |
+| share 15-31 | . | . | -11 | -3 | -0.1 |
+| threads 7-7.8 cells | -26 | . | +25 | -2 to -6 | -0.4 (S v F) |
+| base sum of the horizon 40-60 | 0 | +4 | -2 | -6 (M v S), 0, -2 | +0.2 to +0.4 |
+| pull of a hook 10-16 | 0 | 0 | -3 | -1 to -4 | 0 to -0.2 |
+Points per half range, standard error about 2. Half-time shares (above 90 % / 75-90 / closer): slope 0.4: 10 / 32 / 58, 0.55: 9 / 39 / 52, 0.7: 24 / 33 / 42. Leader wins at 1/4, 1/2, 3/4: 69 / 74 / 85 at 0.4, 69 / 75 / 86 at 0.7. So slope 0.7; the first quarter is decided by the opening fight, not by the snowball.
