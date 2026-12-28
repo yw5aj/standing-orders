@@ -58,6 +58,7 @@ export const OPENINGS = {
 const t0 = (m) => m.t > sec(75);
 const massOf = (q) => (q.pulled || []).length ? (typeof q.pulled[0] === 'object' ? q.pulled.reduce((a, s) => a + s.mass, 0) : q.mass || 0) : q.mass || 0;
 
+const v0 = (m) => m.v.eye || m.home; // the order for the stand travels from the eye: whoever is far away gives it earlier
 const L_ = (m) => m.level > 1;
 export class Mind {
   constructor({ faction, level = 2, persona, style, opening, seed = 1, apm, off = [] }) {
@@ -67,7 +68,7 @@ export class Mind {
     const names = Object.keys(PERSONAS); this.persona = persona || style || names[Math.floor(this.rnd() * names.length)];
     this.P = PERSONAS[this.persona] || NASTY[this.persona] || PERSONAS.careful;
     this.L = LEVELS[level] || LEVELS[2]; this.level = level === 'person' ? 2 : level; this.faction = faction; this.no = new Set(off); this.rate = (apm || this.L.apm) / 1200;
-    const O = OPENINGS[faction] || ['']; this.opening = opening || (level > 1 && PERSONAS[this.persona] ? O[Math.floor(this.rnd() * O.length)] : level > 1 ? O[0] : '');
+    const O = OPENINGS[faction] || ['']; this.free = !opening && level > 2 && !!PERSONAS[this.persona]; this.opening = opening || (level > 1 && PERSONAS[this.persona] ? O[Math.floor(this.rnd() * O.length)] : level > 1 ? O[0] : '');
     this.first = DATA.ARRIVE && DATA.ARRIVE.open ? DATA.ARRIVE.open.land : -1; this.runs = !!(DATA.ARRIVE && DATA.ARRIVE.open) && this.L.lead > 0 && !this.P.rush && this.P.quota !== 0 && !(faction === 'fall' && this.opening === 'heavies') && (this.persona === 'thief' || ['raid', 'centre', 'blow', 'ambush'].includes(this.opening) || this.rnd() < 0.4); // who goes for the opening star, and who takes what lies at home meanwhile
     this.tokens = this.L.burst; this.last = -99; this.pipe = []; this.foes = new Map(); this.jobs = new Map(); this.bad = new Map(); this.hooked = new Map(); this.graves = []; this.wish = [];
     this.kills = 0; this.lastPull = -999; this.lastFling = -9999; this.bought = 0; this.asked = new Map();
@@ -89,6 +90,7 @@ export class Mind {
       if (e.type === 'rejected') this.bad.set(e.cmd, { t: this.t, why: e.reason });
       if (e.type === 'hookOn' && e.owner !== this.p) this.hooked.set(e.owner, (this.hooked.get(e.owner) || 0) + 1);
     }
+    if (!this.chose) { this.chose = true; if (this.free && this.rnd() < 0.7) { const f = v.players.filter((q, i) => i !== this.p).map((q) => q.faction), w = this.faction === 'slow' && f.includes('fall') ? 'centre' : this.faction === 'man' && f.includes('slow') ? 'heavies' : ''; if (w) this.opening = w; } } // against some it is better to know with whom one has to do
     this.home = v.cores.find((c) => c.owner === this.p) || { x: 0, y: 0, grip: 1, gripMax: 1, r: 256, hooks: [] };
     this.others = v.cores.filter((c) => c.owner !== this.p && c.owner >= 0 && c.owner < 3 && !c.out);
     this.stars = v.stars.filter((s) => s.state === 'free' || s.state === 'winched');
@@ -195,7 +197,7 @@ export class Mind {
     // a star for a road: never to be thrown out again, so whoever fears the door pledges late or not at all
     const J = me.pledge; if (J && J.roads.length && !J.used && !J.next && t - (this.sworn || -999) > 240 && L_(this) && !this.no.has('pledge') && this.mass >= Math.max(J.from, P.pledge === undefined ? 20 : P.pledge)) { const q = (me.pulled || []).filter((x) => x.mass >= J.mass && !x.fling && !x.pledged).sort((a, b) => a.mass - b.mass)[0]; if (q) this.want(71, { type: 'pledge', star: q.id, road: this.pickRoad(J.roads) }, () => { this.sworn = t; }); }
     // the last stand: while there are still stars to burn and somebody close enough to be hit by it
-    if (me.canStand && !this.no.has('stand')) { const share = this.home.grip / this.home.gripMax, f = this.foeAt(this.home, 8, 120), o = this.ourAt(this.home, 9), line = this.level === 1 ? 0.25 : P.stand || 0.5; if (f > 150 && f > o * 1.2 && (share < line || this.home.slip) && this.mass >= 8) this.want(97, { type: 'stand' }); }
+    if (me.canStand && !this.no.has('stand')) { const share = this.home.grip / this.home.gripMax, f = this.foeAt(this.home, 8, 120), o = this.ourAt(this.home, 9), line = this.level === 1 ? 0.25 : (P.stand || 0.5) + Math.min(0.12, dist(v0(this), this.home) * 0.003); if (f > 150 && f > o * 1.2 && (share < line || this.home.slip) && this.mass >= 8) this.want(97, { type: 'stand' }); }
     if (this.v.canLeave && !me.leaveAt && this.level > 1 && !P.spite && !P.home && this.home.grip < this.home.gripMax * 0.35 && this.power < this.foePower() * 0.35 && !this.no.has('leave')) this.want(91, { type: 'leave', on: true });
     // the band is closing and this will not be won in time: go while one still can, twenty seconds before nobody can. The other one has won then, but there is a record
     if (this.v.canLeave && !me.leaveAt && this.level > 1 && !P.home && !this.no.has('leave') && r) {
@@ -239,6 +241,6 @@ export class Mind {
     let best = open[this.bought], bv = -INF, tot = 0; for (const u in mix) tot += mix[u];
     if (!best) for (const u in mix) { if (!mix[u] || !U(u).hp) continue; let a = 0, b = 0; for (const f of this.foes.values()) { a += worth(f) * beats(u, f.unit); b += worth(f); } const k = mix[u] / tot - (have[u] || 0) / Math.max(4, slots + 1) + (b ? 0.4 * this.L.lead * a / b : 0) + this.rnd() * 0.05; if (k > bv) { bv = k; best = u; } }
     const keep = this.mayPull(4) && this.left > 200 && this.mine.length >= 3 && !(me.lines && me.lines.used) ? 20 : 0; // a little for the next rope
-    if (best && me.money >= priceOf(best) + keep && (me.used === undefined ? me.power : me.used) + priceOf(best) <= me.cap) this.want(77, { type: 'buy', unit: best }, () => { this.bought++; });
+    if (best && me.money >= priceOf(best) + keep && ((me.used === undefined ? me.power : me.used) + priceOf(best) <= me.cap || (this.level > 1 && me.reserveMax && (me.reserve || []).length < me.reserveMax && me.money > priceOf(best) + 160))) this.want(77, { type: 'buy', unit: best }, () => { this.bought++; });
   }
 }

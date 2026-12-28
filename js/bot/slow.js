@@ -17,11 +17,12 @@ export function slow(m) {
   const lumps = []; for (const s of live) { const hit = lumps.filter((q) => q.some((x) => near(x, s, Math.min(7.5, LINK * 0.8)))); if (!hit.length) lumps.push([s]); else { hit[0].push(s); for (const h of hit.slice(1)) { hit[0].push(...h); lumps.splice(lumps.indexOf(h), 1); } } }
   const sumOf = (l) => l.reduce((a, s) => a + worth(s), 0); lumps.sort((a, b) => sumOf(b) - sumOf(a));
   const all = lumps[0], body = all.filter((s) => !m.rope(s)), c = mid(all), my = sumOf(all), end = m.ready() && m.urge() === 1;
-  m.chores(toward(c, home, 2)); // the young ones walk to where the body is
+  const thrown = m.rival && m.v.players[m.rival.owner].faction === 'fall' && t > sec(100) && L.lead && !P.rush && false; // tried: a guard at home against the thrown ones. It only made the body smaller (Slow v Fall 36 -> 14 %) // they come out of the sky, and to an empty house if there is one
+  m.chores(thrown ? toward(home, c, 4) : toward(c, home, 2)); // the young ones walk to where the body is
   // --- a thread is fraying: draw together before that part starts to think for itself
   const fray = live.filter((s) => s.cutIn > 0 && s.cutIn < CUT * 15).sort((a, b) => a.cutIn - b.cutIn)[0];
   if (fray && t - (m.job(fray).back || -999) > 120) { const lump = lumps.find((l) => l.includes(fray)).filter((s) => !m.rope(s) || s.cutIn < 120), near1 = live.filter((s) => s !== fray).sort((a, b) => dist(a, fray) - dist(b, fray))[0]; if (lump.length && near1 && say(94, lump, 'go', toward(near1, fray, 5))) m.job(fray).back = t; }
-  else { const far = lumps.slice(1).filter((l) => !l.some((s) => m.rope(s)) && dist(mid(l), c) > 9)[0]; if (far && t - m.job(far[0]).at > 160) say(72, far, 'go', c); }
+  else { const far = lumps.slice(1).filter((l) => !l.some((s) => m.rope(s)) && dist(mid(l), c) > 9 && !(thrown && near(mid(l), home, 11) && sumOf(l) < Math.max(230, my * 0.45)))[0]; if (far && t - m.job(far[0]).at > 160) say(72, far, 'go', c); }
   // --- we are about to go far: one part stays behind on purpose and guards the house by its own mind
   if (!m.stayed && L.lead && !P.rush && !P.home && !m.no.has('stay') && m.urge() > 0 && live.length >= 6 && dist(c, home) < 22 && t > sec(150)) {
     const g = live.filter((s) => near(s, home, 13) && !m.rope(s) && s.hp > s.hpMax * 0.6 && s.unit !== 'root' && !live.some((x) => x !== s && near(x, s, 1.7))).sort((a, b) => priceOf(b.unit) - priceOf(a.unit))[0]; if (g && say(73, [g], 'hold', g)) m.stayed = true; }

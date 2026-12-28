@@ -100,7 +100,7 @@ export class Overlay {
   }
   cores(v, s) {
     const g = this.g; for (const c of v.cores) {
-      if (c.out) continue; const p = this.p(c.x, c.y); if (p.x < -60 || p.y < -60 || p.x > this.W + 60 || p.y > this.H + 60) continue; const y = p.y - 40, w = 60; if (c.grip >= c.gripMax && !(c.hooks || []).length && c.owner === s.me) continue;
+      if (c.out) continue; const p = this.p(c.x, c.y); if (p.x < -60 || p.y < -60 || p.x > this.W + 60 || p.y > this.H + 60) continue; const y = p.y - 40, w = 60; if (c.grip >= c.gripMax && !(c.hooks || []).length && c.owner === s.me && !v.me.stand) continue;
       g.fillStyle = 'rgba(4,7,13,.7)'; g.fillRect(p.x - w / 2 - 1, y - 1, w + 2, 6); g.fillStyle = this.col(c.owner); g.fillRect(p.x - w / 2, y, w * clamp(c.grip / Math.max(1000, c.gripMax), 0, 1), 4); if (c.slip) { g.font = `400 12px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,13,.8)'; g.strokeText(t('hud.slip'), p.x, y + 15); g.fillStyle = this.col(c.owner); g.fillText(t('hud.slip'), p.x, y + 15); }
       this.standMark(c, p, v, s);
       (c.hooks || []).forEach((h, i) => { const x = p.x - 20 + i * 20, yy = y - 14; this.glyph('hook', x, yy, 14, h.on ? this.col(h.owner) : 'rgba(238,243,251,.5)', 2); if (!h.on) { g.lineWidth = 2; g.strokeStyle = this.col(h.owner); g.beginPath(); g.arc(x, yy, 9.5, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(h.prog / (h.progMax || 1), 0, 1)); g.stroke(); } });
@@ -108,9 +108,9 @@ export class Overlay {
   }
   /** From the first hook on, for both sides: how many squads will stand up at this core, and in how long its grip will be low enough. Reckoned from what is seen. */
   standMark(c, p, v, s) {
-    const D = s.data.STAND, H = (this.grips ||= new Map()), k = c.owner, G = H.get(k) || []; if (!D || s.cfg.mission || k > 2 || this.stoodUp.has(k) || (k === s.me && v.me.stood) || !(c.hooks || []).length) { H.delete(k); return; }
+    const D = s.data.STAND, H = (this.grips ||= new Map()), k = c.owner, G = H.get(k) || [], W = k === s.me && v.me.stand; if (!D || s.cfg.mission || k > 2 || this.stoodUp.has(k) || (!W && ((k === s.me && v.me.stood) || !(c.hooks || []).length))) { H.delete(k); return; }
     if (!G.length || v.tick - G[G.length - 1][0] >= 10) { G.push([v.tick, c.grip]); if (G.length > 9) G.shift(); H.set(k, G); }
-    const g = this.g, n = k === s.me ? v.me.standN || 1 : Math.max(1, Math.min(D.most, Math.floor(((v.players[k] || {}).mass || 0) / D.mass))), low = c.gripMax * D.grip / 100, a = G[0], z = G[G.length - 1], rate = (a[1] - z[1]) / Math.max(1, z[0] - a[0]), left = c.grip <= low ? 0 : rate > 0.01 ? Math.ceil((c.grip - low) / rate / 20) : null, hot = left !== null && left < 6, col = this.col(k), Y = p.y + 58, w = 92, x0 = p.x - w / 2;
+    const g = this.g, kept = v.stars.reduce((a, o) => a + (o.pledged && o.by === k ? o.mass : 0), 0), n = W ? W.n : k === s.me ? v.me.standN || 1 : Math.max(1, Math.min(D.most, Math.floor((((v.players[k] || {}).mass || 0) - kept) / D.mass))), low = c.gripMax * D.grip / 100, a = G[0], z = G[G.length - 1], rate = (a[1] - z[1]) / Math.max(1, z[0] - a[0]), left = W ? Math.max(0, Math.ceil((W.at - v.tick) / 20)) /* ordered: on its way */ : c.grip <= low ? 0 : rate > 0.01 ? Math.ceil((c.grip - low) / rate / 20) : null, hot = left !== null && left < 6, col = this.col(k), Y = p.y + 58, w = 92, x0 = p.x - w / 2;
     g.fillStyle = 'rgba(4,7,13,.86)'; g.fillRect(x0, Y, w, 28); g.fillStyle = col; g.globalAlpha = hot ? 0.55 + 0.45 * Math.sin(this.now / 130) : 1; g.fillRect(x0, Y, 3, 28); g.globalAlpha = 1; this.glyph('hold', x0 + 18, Y + 14, 19, col, 2); this.label(x0 + 45, Y + 14, '×' + n, 17, '#fff'); this.label(x0 + 75, Y + 14, left === null ? '–' : left ? String(left) : '!', 16, hot ? '#ffb27a' : '#c6d1e3'); this.app.standSeen(k, n);
   }
   /** Orders in flight: light walking out from where you stand. (The 3D view draws its own; this is for the plain map.) */

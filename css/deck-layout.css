@@ -44,3 +44,5 @@ html[lang=en] #hud.deck .ab .lb,html[lang=en] #hud.deck .act span,html[lang=en] 
 #stage:has(#screen .over) :is(#dk,.dks,#hud){filter:brightness(.38)}
 .card .pl{margin-top:9px;padding-top:8px;border-top:1px solid rgba(214,230,255,.16)}.card .roads{display:flex;gap:8px;margin-top:8px}.card .road{flex:1;min-width:128px;min-height:56px;margin:0;padding:7px 10px;display:flex;flex-direction:column;gap:3px;align-items:flex-start;text-align:left;height:auto;white-space:normal;letter-spacing:0}.card .road b{font-size:15px;font-weight:500;line-height:1.2}.card .road small{font-size:12px;line-height:1.35;opacity:.85}.card .road.armed{box-shadow:inset 0 0 0 2px var(--mine)}.card:has(.roads){max-width:350px;font-size:13px;line-height:1.35}
 html[lang=en] #hud.deck:not([data-f=man]) .cell.wide .lb{font-size:calc(11.5px*var(--k));letter-spacing:-.06em}
+#hud.deck .queue{display:block}#hud.deck .queue .qi{position:absolute;bottom:0;padding:0 0 4px}
+#hud .qi.rs{opacity:.6}
