@@ -252,3 +252,6 @@ test('care for the Falling: a hurt squad throws itself home, with a stop beyond 
 test('a hurt squad that is sent somewhere by hand goes there, and care waits', () => {
   const g = quiet('man'), s = g.squads.find((q) => q.p === 0 && q.unit === 'frigate'); s.x = D(-14); s.y = D(10); s.home = { x: s.x, y: s.y }; s.care = false; run4(g, 120); s.hp = 150; s.n = 1; s.care = true; step(g, [{ p: 0, type: 'move', squad: s.id, x: D(-8), y: D(20) }]); s.care = false; run4(g, 80); s.care = true; run4(g, 500); assert.ok(at(s, { x: D(-8), y: D(20) }) < 3, `${at(s, { x: D(-8), y: D(20) }).toFixed(1)} cells away`);
 });
+test('a mission squad may take its standing order from what was chosen earlier', () => {
+  for (const [flags, want] of [[{}, 'fight'], [{ eng_hold: 1 }, 'hold']]) { const g = createGame({ seed: 1, mission: M_({ start: { squads: [{ p: 0, unit: 'flagship', x: D(-30), y: 0, tag: 'f' }, { p: 0, unit: 'picket', x: 0, y: 0, tag: 'q', then: (F) => (F.eng_hold ? 'hold' : 'fight') }] } }), carry: { flags } }); const v = view(g, 0); assert.equal(v.squads.find((s) => s.id === v.mission.tags.q).then, want); }
+});

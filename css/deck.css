@@ -14,3 +14,5 @@
 #hud.deck .cell .ct{color:var(--fire);font-family:var(--cut-face)}#hud.deck .cell.no :is(.lb,.ct){color:#77818f}
 #hud.deck .hp{background:rgba(0,0,0,.75)}#hud.deck .hp u{background:var(--fire)}#hud.deck .hp u.low{background:#ff5a34}
 #hud.deck .holo{color:var(--holo)}
+/* a key with an object on it carries its word below */
+#hud.deck.drawn :is(.ab,.act,.all)>span{position:absolute;left:0;right:0;top:calc(var(--t) + var(--h) - 19px);text-align:center;line-height:16px;white-space:nowrap}

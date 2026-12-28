@@ -4,7 +4,7 @@
    START   (replaces the standard set-up; standard:true keeps it)  squads:[SQUAD], pulled:[{p,star}] (star = index), stars:[{i | kind,x,y, off:true}] (change or add), players:[{money, cap, income, grip (percent)}],
            sum (base mass), clock: ticks (how far the field has already shrunk), still:true (no drift), day: tenths of a day at tick 0, fall:true (oneWay and asks from the campaign's one clock, fall.js),
            flags, timers:[TIMER], flag: tag, deny:[command types], may:[command types of another people the hero may use]
-   SQUAD   { p, unit, x, y, tag, n, hpPct, then, order: COMMAND without squad, ai: AI, asleep, keep }     unit may be of any people. p:3 = the stray part
+   SQUAD   { p, unit, x, y, tag, n, hpPct, then, order: COMMAND without squad, ai: AI, asleep, keep }     unit may be of any people. p:3 = the stray part. then: also (flags) => name
            far: ticks = every order to it takes that long, whatever the distance on the glass, and the UI leaves it out of "all"; wild:true = it fights other peoples' wild squads, cease-fire or not. ACTION wild:{tag, on}
    AI      { mode:'guard' } stays | { mode:'path', path:[{x,y}..], loop } | { mode:'hunt' } nearest enemy | { mode:'core', p } goes for that core | { mode:'follow', tag }      obeys nobody but triggers
    TIMER   { id, ticks, key }
@@ -50,7 +50,7 @@ function star(g, q) { const w = g.addStar(q); if (q.tag) g.mission.stars[q.tag] 
 function take(g, i, p) { const w = g.stars[i], c = g.cores[p]; w.by = p; starIn(g, w, null, true); c.max += CORE.perMass * w.mass * 20; c.grip += CORE.perMass * w.mass * 20; for (const pl of g.players) { pl.know.in[w.id] = 1; pl.know.stars[p].push(w.id); pl.know.sum += w.mass; } }
 function addTimer(g, q) { const T = g.mission.timers.filter((z) => z.id !== q.id); T.push({ id: q.id, key: q.key || '', at: g.tick + q.ticks }); g.mission.timers = T; }
 function spawn(g, q) {
-  const s = spawnSquad(g, q.p, q.unit, q.x, q.y, { n: q.n, then: q.then });
+  const s = spawnSquad(g, q.p, q.unit, q.x, q.y, { n: q.n, then: typeof q.then === 'function' ? q.then(g.mission.flags) : q.then });
   if (q.hpPct) { s.hp = idiv(s.hp * q.hpPct, 100); s.n = Math.max(1, Math.ceil(s.hp / UNITS[s.unit].hp)); }
   if (q.tag) { g.mission.tags[q.tag] = s.id; s.tag = q.tag; }
   if (q.ai) s.ai = copy(q.ai); if (q.asleep) s.asleep = true; if (q.far) s.far = q.far; if (q.wild) s.wild = true; if (q.keep) { s.ord = { type: 'hold', x: s.x, y: s.y }; s.keep = true; } if (q.from !== undefined) s.from = q.from;
