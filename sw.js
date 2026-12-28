@@ -2,8 +2,8 @@
 // If the server is half way through a deploy, a checksum fails, the install is dropped and the old release keeps running whole.
 // The list is written by: node tools/build-sw.mjs   (run it as the last step before every deploy)
 /*BEGIN*/
-const VERSION = 'ee803574ee', FILES = {
- "index.html": "3a04cd96673c7a82",
+const VERSION = 'f40dd96566', FILES = {
+ "index.html": "76c51c896f6949fc",
  "manifest.webmanifest": "bc6c4ef718cee45b",
  "assets/sfx/ack.fall.back-0.ogg": "ddebe0e95b440777",
  "assets/sfx/ack.fall.back-1.ogg": "5100768a67e0d12b",
@@ -279,8 +279,8 @@ const VERSION = 'ee803574ee', FILES = {
  "js/bot/man.js": "869b4003d645bf56",
  "js/bot/mind.js": "6e0119705d6fa1a5",
  "js/bot/slow.js": "49fb563dcbbad6d8",
- "js/i18n/en.js": "2fb89fbafbec5888",
- "js/i18n/zh.js": "7450f4ef1f05f897",
+ "js/i18n/en.js": "012b02a1f0941d6a",
+ "js/i18n/zh.js": "b4a57dbba153ba85",
  "js/render/badges.js": "d9fc6e51c3124d3b",
  "js/render/battle.js": "e608f05502bd3334",
  "js/render/blasts.js": "5a2d6acc19d38c3d",
@@ -347,14 +347,14 @@ const VERSION = 'ee803574ee', FILES = {
  "js/ui/i18n.js": "c16b9d1162d6fad0",
  "js/ui/icons.js": "bb45d19aeb207895",
  "js/ui/input.js": "492021cac609f52a",
- "js/ui/keep.js": "8bd54596d2d4e7d5",
+ "js/ui/keep.js": "ce83b1fc418d4e71",
  "js/ui/layout.js": "b975dd72386d3403",
- "js/ui/main.js": "00324b86b593b746",
+ "js/ui/main.js": "a478cb46b05fbf1b",
  "js/ui/modules.js": "5ee30b140b8367f1",
- "js/ui/offline.js": "8687f1a1e341ad5f",
+ "js/ui/offline.js": "f60db38043a42ab3",
  "js/ui/overlay.js": "cdac2918bea7154c",
  "js/ui/perf.js": "c75af96f6ea3833a",
- "js/ui/screens.js": "698f570efb3c0079",
+ "js/ui/screens.js": "c417b29472f313ac",
  "js/ui/session.js": "b04988905c4cf6e1",
  "js/ui/settings.js": "009ccbaa95585b87",
  "js/ui/skin.js": "55da03039df5ca0e",
@@ -362,7 +362,7 @@ const VERSION = 'ee803574ee', FILES = {
  "js/ui/teach.js": "b3448c6415bc60b7",
  "js/ui/theme.js": "e0ca8dd250a97c9f",
  "js/ui/tips.js": "c2b7fbc3bddaa7e7",
- "js/ui/version.js": "65337dc8d4a3de23",
+ "js/ui/version.js": "3d38e3d83bee1465",
  "js/ui/when.js": "662e44b1bbcc15c5",
  "vendor/three.core.js": "f84ae785ebe5b5de",
  "vendor/three.module.js": "a8894a2da424bbce"
@@ -392,18 +392,39 @@ async function relieve() {
   if (!(await before())) return; for (let i = 0; i < 60; i++) { const L = await windows(); if (!L.length) return; if (L.every(c => c.visibilityState === 'hidden')) { instead = true; return self.skipWaiting(); } await new Promise(r => setTimeout(r, 1000)); }
 }
 self.addEventListener('install', e => e.waitUntil(fill().then(() => relieve().catch(() => {}))));
+// An unfinished match belongs to the release it began in (its orders are played again, tick by tick). The page leaves its version in the cache `an-hold` under `hold` while there is one (js/ui/keep.js).
+// If this worker takes charge while it lies there, it goes on serving that old release, whole: the pin {v, tries}. The pin ends when the page says `go` (match over, or the player wants it),
+// at a start with no match kept any more, or when the old release cannot start: a script did not load (`dead`), a file is gone, or four starts running without a sign of life (`up`).
+const BOX = 'an-hold', TRIES = 4; let known; // the pin: undefined = not read yet, null = none
+const note = async (k, v) => { const c = await caches.open(BOX), u = ROOT + k; if (v === undefined) { const r = await c.match(u); return r ? r.text() : null; } if (v === null) return void await c.delete(u); await c.put(u, new Response(v)); };
+const pin = async () => { if (known === undefined) { try { const p = JSON.parse(await note('pin')); if (known === undefined) known = p && p.v !== VERSION && await caches.has('so-' + p.v) ? p : null; } catch { known = null; } } return known; };
+const setPin = async p => { known = p; await note('pin', p ? JSON.stringify(p) : null); };
+const unpin = async () => { const p = await pin(); await setPin(null); await note('hold', null); if (p) await caches.delete('so-' + p.v); };
 self.addEventListener('activate', e => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k.startsWith('so-') && k !== NAME) await caches.delete(k);
+  const v = await note('hold').catch(() => null), old = v && v !== VERSION && await caches.has('so-' + v) ? v : null; await setPin(old ? { v: old, tries: 0 } : null).catch(() => {});
+  for (const k of await caches.keys()) if (k.startsWith('so-') && k !== NAME && k !== 'so-' + old) await caches.delete(k);
   await self.clients.claim(); if (instead) for (const c of await windows()) await c.navigate(c.url).catch(() => {});
-  for (const c of await self.clients.matchAll()) c.postMessage({ type: 'version', version: VERSION });
+  for (const c of await self.clients.matchAll()) c.postMessage({ type: 'version', version: VERSION, pin: old });
 })()));
 self.addEventListener('message', e => {
-  if (e.data && e.data.type === 'go') self.skipWaiting();
-  if (e.data && e.data.type === 'version?' && e.source) e.source.postMessage({ type: 'version', version: VERSION });
+  const d = e.data || {}, say = m => e.source && e.source.postMessage(m), run = f => e.waitUntil(f().catch(() => {}));
+  if (d.type === 'go') run(async () => { if (self.registration.waiting) { /* the page speaks to the waiting one first: this is it */ await note('hold', null).catch(() => {}); return self.skipWaiting(); } await unpin(); say({ type: 'gone' }); });
+  if (d.type === 'version?') run(async () => { const p = await pin(); say({ type: 'version', version: VERSION, pin: p ? p.v : null }); });
+  if (d.type === 'up' || d.type === 'dead') run(async () => { const p = await pin(); if (p) await setPin({ ...p, tries: d.type === 'up' ? 0 : TRIES }); });
 });
+/** Which release a page that is just being opened gets: the pinned one while it is needed and works. */
+async function opened() {
+  const p = await pin(); if (!p) return; const lost = !(await (await caches.open('so-' + p.v)).match(ROOT + 'index.html')), idle = !(await note('hold')) && !(await windows()).length;
+  if (lost || idle || p.tries >= TRIES) await unpin(); else await setPin({ ...p, tries: p.tries + 1 });
+}
+async function serve(e, f) {
+  if (f === 'index.html' && e.request.mode === 'navigate') await opened().catch(() => {});
+  const p = await pin(), r = p || f in FILES ? await (await caches.open(p ? 'so-' + p.v : NAME)).match(ROOT + f) : null;
+  return r || (f in FILES ? Response.error() : fetch(e.request)); // never a file from another release
+}
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || !u.href.startsWith(ROOT)) return;
   let f = u.href.slice(ROOT.length).split(/[?#]/)[0]; if (e.request.mode === 'navigate' && (f === '' || f === 'index.html')) f = 'index.html';
-  if (!(f in FILES)) return;                                             // not part of the game: leave it to the browser
-  e.respondWith(caches.open(NAME).then(c => c.match(ROOT + f)).then(r => r || Response.error())); // never a file from another release
+  if (!(f in FILES) && known === null) return;                           // not part of the game: leave it to the browser
+  e.respondWith(serve(e, f));
 });

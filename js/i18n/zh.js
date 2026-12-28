@@ -1,6 +1,6 @@
 // 界面文字。短、干，像电报。不用感叹号。剧情文字由 js/story 通过 register() 加入。
 export default {
-  app: { name: '一切正常', sub: '一百万亿年后，全星系只剩一盏灯。三家同时往那里落。', rotate: '把手机横过来', update: '新版本已备好', updateGo: '更新', offline: '已可离线游玩', fail: '没能启动。请重新打开页面。', broke: '这一局出错停住了。点一下回标题；设置里可以复制诊断。', lite: '图形加速不可用，已换简图。', join: '接回刚才那一局', lost: '刚才那一局没能接回来。点一下继续。', gl: '画面断了，这一局停在这里。点一下重开，会接着打。' },
+  app: { name: '一切正常', sub: '一百万亿年后，全星系只剩一盏灯。三家同时往那里落。', rotate: '把手机横过来', update: '新版本已备好', updateHeld: '新版本已备好，等这局打完', updateLose: '现在更新，这局就没了', updateSure: '照样更新', updateGo: '更新', offline: '已可离线游玩', fail: '没能启动。请重新打开页面。', broke: '这一局出错停住了。点一下回标题；设置里可以复制诊断。', lite: '图形加速不可用，已换简图。', join: '接回刚才那一局', lost: '刚才那一局没能接回来。点一下继续。', gl: '画面断了，这一局停在这里。点一下重开，会接着打。' },
   title: { first: '第一局', lesson: '接着学', continue: '继续战役', rejoin: '接着打', campaign: '战役', skirmish: '对战', veteran: '老手入口', veterand: '直接对战', options: '设置', appendix: '附录' },
   setup: { title: '对战', back: '返回', me: '你', size: '人数', n1: '一对一', n2: '三方', foe: '对手', level: '水平', l1: '生手', l2: '老手', l3: '行家', l1d: '出手慢，常漏看', l2d: '会挑时机', l3d: '手快，算得准', start: '松手' },
   faction: {

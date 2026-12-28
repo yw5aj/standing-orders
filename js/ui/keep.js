@@ -5,12 +5,15 @@ const read = () => { try { const K = JSON.parse(localStorage.getItem(KEY)); retu
 export const kept = () => read();
 /** Left only a moment ago (a call, the camera, a page the phone threw away): then he is put back without asking. */
 export const fresh = K => !!K && Date.now() - K.at < SOON && !(K.tries > 1);
-export function forget() { try { localStorage.removeItem(KEY); } catch { /* private mode */ } }
+export function forget() { try { localStorage.removeItem(KEY); } catch { /* private mode */ } hold(false); }
+/** Tells sw.js, which cannot read localStorage, that a match of this release is unfinished: until it is over no other release takes its place, not even after a restart. One after the other, in the order asked for. */
+let last = Promise.resolve();
+export function hold(on = true) { if (typeof caches === 'undefined' || typeof location === 'undefined') return last; const url = new URL('./hold', location.href).href; return (last = last.then(async () => { const c = await caches.open('an-hold'); if (on) await c.put(url, new Response(VERSION)); else await c.delete(url); }).catch(() => { /* private mode */ })); }
 /** Called whenever the match may be about to vanish. */
 export function keep(app) {
   const s = app.session, c = app.cfg; if (!s || !c || s.cfg.watch || s.view.tick < 40) return; if (s.over()) return forget(); const { mission, ...cfg } = c, k = app.r && app.r.camera, T = app.teach;
   const K = { v: VERSION, at: Date.now(), cfg: { ...cfg, mission: mission ? mission.id : undefined }, tick: s.view.tick, sum: s.sum(), log: s.log, cam: k && [Math.round(k.x), Math.round(k.y), k.zoom], teach: T && [T.steps, [...T.done]], waits: app.input ? [...app.input.waits] : [] };
-  try { localStorage.setItem(KEY, JSON.stringify(K)); } catch { /* private mode, or full: this match lives as long as the page */ }
+  hold(); try { localStorage.setItem(KEY, JSON.stringify(K)); } catch { /* private mode, or full: this match lives as long as the page */ }
 }
 /** After a loss: the point to play on from. list = ticks, loss = when it was lost, last = {tick, loss} of the time before. 40 s or more before the loss; no further than last time from the same point: the one before it. */
 export function redoFrom(list, loss, last) { const L = (list || []).filter(t => t <= loss - 800); if (last && L.length && L[L.length - 1] === last.tick && loss <= last.loss) L.pop(); return L.length ? L[L.length - 1] : null; }

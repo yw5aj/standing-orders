@@ -18,7 +18,7 @@ import { reliableTaps } from './taps.js';
 import { Tips } from './tips.js';
 import { Perf } from './perf.js';
 import { stayAwake } from './awake.js';
-import { kept, fresh, keep, forget, replay, trying, redoFrom } from './keep.js';
+import { kept, fresh, keep, forget, hold, replay, trying, redoFrom } from './keep.js';
 import { setupBack } from './back.js';
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), DAY = 0.03 /* days per tick */, OWN_ONLY = new Set(['gripLow', 'tookBack', 'cutOff']);
 
@@ -113,7 +113,7 @@ export class App {
     try {
       this.cfg = { ...cfg, seed: cfg.seed ?? (Q.has('seed') ? Number(Q.get('seed')) : (Date.now() ^ (Math.random() * 1e9)) >>> 0) }; if (!cfg.mission) this.cfg.map = cfg.map || this.mapFor(1 + cfg.foes.length); await Promise.all([this.ensureRenderer(), deckReady([cfg.mission ? 'man' : cfg.me])]); /* the steel is there before the match, not after it */
       const s = new Session({ mods: this.m, cfg: this.cfg }); if (K) { this.screens.show('joining'); if (!(await replay(s, K, k => this.screens.joined(k)))) { console.warn('[so] the kept match came out different, tick', s.view.tick, 'of', K.tick); this.starting = false; return this.lostMatch(); } }
-      this.session = s; this.colors = s.colours; this.stage.style.setProperty('--mine', FCOL[s.faction]);
+      this.session = s; if (!this.cfg.watch) hold(); this.colors = s.colours; this.stage.style.setProperty('--mine', FCOL[s.faction]);
       if (this.r.setGame) this.r.setGame((this.m.maps.getMap && typeof this.cfg.map === 'string' && this.m.maps.getMap(this.cfg.map)) || s.game.map || null, { me: s.me, players: s.players, factions: s.players.map(p => p.faction), seed: this.cfg.seed, mission: this.cfg.mission || null }); this.perf.grace(4000);
       this.screens.show(null); this.radioQ = []; this.radioUp = 0; this.doneAt = 0; this.fired = this.dropTold = false; this.scraps = []; this.scrapAt = 0; this.apart = new Set(); this.said = new Set(); this.lookBack = null; this.input = new Input(this); this.hud = new Hud(this, $('hud')); this.overlay = new Overlay(this, $('ov')); this.teach = new Teach(this, progress.known); if (K && K.teach) { this.teach.steps = K.teach[0]; this.teach.done = new Set(K.teach[1]); } if (K && K.waits) this.input.waits = new Map(K.waits); this.resize(); s.onTick = v => this.onTick(v);
       this.homeView(s); if (K && K.cam) { const c = this.r.camera; c.zoom = K.cam[2]; c.jumpTo(K.cam[0], K.cam[1], true); } if (!K) { progress.matches++; saveProgress(); } if (this.liteNote) { this.liteNote = false; this.toast(t('app.lite')); } this.mood(0); this.wake(); this.keptAt = performance.now(); if (K || document.hidden) this.togglePause(true); this.light();

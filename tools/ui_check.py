@@ -6,7 +6,7 @@
 # fit:   both languages on 740x360, 915x412 and 1366x640: no text cut off, no two buttons on each other, nothing under 44 px, no missing text.
 import sys, os, json, math, random, time; sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ui_harness import *
-os.makedirs(os.environ.get('SHOTS', '/tmp/uiq/s'), exist_ok=True); want = [a for a in sys.argv[1:] if a[0] != '-'] or ['hands', 'life', 'door', 'plates', 'fit']; bad = []; n = 0
+os.makedirs(os.environ.get('SHOTS', '/tmp/uiq/s'), exist_ok=True); want = [a for a in sys.argv[1:] if a[0] != '-'] or ['hands', 'life', 'update', 'door', 'plates', 'fit']; bad = []; n = 0
 def ok(c, what):
     global n; n += 1
     if not c: bad.append(what)
@@ -96,6 +96,47 @@ def hands(b, base):
     n = P.js('window.__so.app.input.sel.length'); mm = P.js("()=>{const a=window.__so.app;return a.teach.mini(a.session.view.cores.find(c=>c.owner!==0))}"); P.tap(mm['x'], mm['y']); P.wait(500); c = cmds(P); ok(n == 3 and len(c) == 1 and c[0]['type'] == 'launch' and len(c[0].get('squads', [])) == 3 and 'vx' not in c[0], f'three gathered by taps, one tap on the rival on the small map: one order for all {c}'); ok(P.js('window.__so.app.session.view.me.relays.length') == 3, 'by a stop, both arcs known'); ok(not P.errors, f'no errors {P.errors[:3]}'); P.close()
 
 FREEZE = """()=>{const a=window.__so.app;a.frame=()=>{};window.CLK=1e6;performance.now=()=>window.CLK;Math.random=()=>.5;a.follow=null;const s=a.session;a.homeView(s);a.toast=()=>{};window.STEP=n=>{for(let i=0;i<n&&!s.over();i++){s.tick();window.CLK+=50}a.input.frame(16);a.r.frame({view:s.view,prevView:s.prev,alpha:1,colors:a.colors,me:s.me,dt:.05});a.overlay.frame({alpha:1,now:window.CLK});a.hud.miniT=a.hud.bandT=0;a.hud.touch();a.hud.update(window.CLK)};const flat=e=>e.nodeType===3?JSON.stringify(e.data):e.nodeType!==1?'':'<'+e.tagName+' '+[...e.attributes].map(x=>x.name+'='+JSON.stringify(x.value)).sort().join(' ')+'>'+[...e.childNodes].map(flat).join('')+'</>';window.SEE=()=>[flat(document.getElementById('hud')),...[...document.querySelectorAll('canvas')].map(c=>c.classList.contains('dks')&&c.style.opacity==='0'?'unseen':c.toDataURL())]}"""
+
+def update(b, base):
+    # a real Chrome with a profile on disk, two builds of this very tree, and an unfinished match between them. The browser is closed for every "restart"
+    import tempfile, shutil, subprocess, threading
+    D = tempfile.mkdtemp(prefix='nominal-upd-'); ig = shutil.ignore_patterns('.git', 'node_modules', 'lab', 'shots', 'docs', '__pycache__')
+    for v in ('v1', 'v2'): shutil.copytree(ROOT, f'{D}/{v}', ignore=ig)
+    open(f'{D}/v2/css/app.css', 'a').write('\n/* next */\n')
+    for v in ('v1', 'v2'): subprocess.run(['node', 'tools/build-sw.mjs'], cwd=f'{D}/{v}', check=True, capture_output=True)
+    ver = {v: open(f'{D}/{v}/js/ui/version.js').read().split("'")[1] for v in ('v1', 'v2')}; at = {'d': f'{D}/v1'}
+    class R(H):
+        def translate_path(self, q): self.directory = at['d']; return super().translate_path(q)
+    sv = S(('127.0.0.1', 0), R); threading.Thread(target=sv.serve_forever, daemon=True).start(); url = f'http://127.0.0.1:{sv.server_port}/?sw'; A = 'window.__so.app'; prof = f'{D}/profile'
+    SEE = "async()=>({v:(await import('./js/ui/version.js')).VERSION,cur:window.__so.app.screens.cur,playing:!!window.__so.app.session,tick:window.__so.app.session?window.__so.app.session.view.tick:0,ready:!!window.__so.app.updateReady,kept:!!localStorage.getItem('an.match'),caches:(await caches.keys()).filter(k=>k.startsWith('so-')).sort()})"
+    def visit(fn, q='', offline=False):
+        c = b.browser_type.launch_persistent_context(prof, executable_path='/usr/bin/google-chrome', headless=True, viewport={'width': 740, 'height': 360}, args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+        try:
+            c.add_init_script("if(!localStorage.getItem('an.settings'))localStorage.setItem('an.settings',JSON.stringify({lang:'zh',quality:'low',music:0,sfx:0,hints:false}))"); g = c.pages[0]; c.set_offline(offline); g.goto(url + q); g.wait_for_function(f"window.__so&&{A}&&({A}.session||{A}.screens.cur)", timeout=120000); return fn(g)
+        finally: c.close()
+    def until(g, f, sec=60):
+        t = time.time(); r = None
+        while time.time() - t < sec:
+            try: r = g.evaluate(SEE)
+            except Exception: r = r # it is changing over
+            if r and f(r): return r
+            g.wait_for_timeout(500)
+        return r
+    try:
+        r = visit(lambda g: until(g, lambda r: r['caches'] == ['so-' + ver['v1']] and g.evaluate('!!navigator.serviceWorker.controller'))); ok(r['v'] == ver['v1'], f'first release installed {r}')
+        def play(g):
+            g.wait_for_function(f"{A}.session&&{A}.session.view.tick>60", timeout=120000); at['d'] = f'{D}/v2'; g.evaluate("navigator.serviceWorker.getRegistration().then(r=>r.update())"); return until(g, lambda r: r['ready'], 90)
+        r = visit(play, '&skirmish=man,slow,1'); ok(r['ready'] and r['v'] == ver['v1'] and r['playing'], f'the next release comes down during a match: nothing changes {r}')
+        for i in range(3): r = visit(lambda g: (g.wait_for_timeout(4000), g.evaluate(SEE))[1], offline=i == 1); ok(r['v'] == ver['v1'] and r['kept'] and r['playing'] and r['tick'] > 60, f'start {i + 1} after it{", offline" if i == 1 else ""}: the old release, the same match {r}')
+        def title(g): g.wait_for_timeout(6000); g.screenshot(path=os.environ.get('SHOTS', '/tmp/uiq/s') + '/update_held.png'); return {**g.evaluate(SEE), 'foot': g.evaluate("document.querySelector('.foot').textContent"), 'fit': g.evaluate(FIT)}
+        r = visit(title, '&title'); ok(r['v'] == ver['v1'] and r['cur'] == 'title' and r['kept'] and r['ready'] and '更新' in r['foot'] and not r['fit'], f'title: resume and the line about the new version, no change by itself {r}')
+        def once(g): g.wait_for_timeout(4000); g.evaluate("document.querySelector('.foot .u').click()"); g.wait_for_timeout(2500); return {**g.evaluate(SEE), 'foot': g.evaluate("document.querySelector('.foot').textContent")}
+        r = visit(once, '&title'); ok(r['v'] == ver['v1'] and r['kept'] and '没了' in r['foot'], f'one tap only says what it costs {r}'); shutil.copytree(prof, prof + '2', ignore_dangling_symlinks=True, ignore=shutil.ignore_patterns('Singleton*'))
+        r = visit(lambda g: (g.evaluate(f"{A}.session&&{A}.toTitle()"), until(g, lambda r: r['v'] == ver['v2'] and r['cur'] == 'title'))[1]); ok(r['v'] == ver['v2'] and not r['kept'] and r['caches'] == ['so-' + ver['v2']], f'match given up: the new release at once, the old one cleared away {r}')
+        prof = prof + '2'
+        def twice(g): g.wait_for_timeout(4000); [(g.evaluate("document.querySelector('.foot .u').click()"), g.wait_for_timeout(300)) for _ in 'ab']; return until(g, lambda r: r['v'] == ver['v2'])
+        r = visit(twice, '&title'); ok(r['v'] == ver['v2'] and not r['kept'], f'two taps: changed, the match is gone as he was told {r}')
+    finally: sv.shutdown(); shutil.rmtree(D, ignore_errors=True)
 
 def door(b, base):
     for me, foe in (('man', 'slow'), ('slow', 'fall,man'), ('fall', 'man')):
