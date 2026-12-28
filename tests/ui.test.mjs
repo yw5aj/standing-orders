@@ -41,6 +41,7 @@ test('the deck: nothing on anything, every key wide enough for a thumb, from the
   for (const [W, H] of [[740, 360], [800, 360], [915, 412], [960, 432], [1366, 640], [1920, 1000]]) for (const faction of ['man', 'slow', 'fall']) for (const lefty of [false, true]) for (const foes of [1, 2]) {
     const L = layout(W, H, { faction, lefty, foes }), S = L.slots, T = S.filter(q => ['berth', 'key', 'dial'].includes(q.kind) && !q.loose), at = `${W} ${faction}${lefty ? ' lefty' : ''}`;
     S.forEach((a, i) => { assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= W && a.y + a.h <= H, `${at}: ${a.id} in the picture`); if (/^(b|u|a\d|all|res|holo|ruler)/.test(a.id)) assert.ok(a.y >= Math.max(L.lip(a.x), L.lip(a.x + a.w)), `${at}: ${a.id} on the deck`); for (const b of S.slice(0, i)) assert.ok(!over(a, b, ''), `${at}: ${a.id} on ${b.id}`); });
+    for (const a of S) if (a.art && a.text) assert.ok(!over(a.art, a.text, ''), `${at}: words on the picture of ${a.id}`);
     T.forEach((a, i) => { assert.ok(a.tw >= 44 && a.th >= 44, `${at}: ${a.id} too small to touch`); for (const b of T.slice(0, i)) assert.ok(!over(a, b, 't'), `${at}: touch ${a.id} on ${b.id}`); });
   }
 });
