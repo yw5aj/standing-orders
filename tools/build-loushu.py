@@ -13,7 +13,7 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from shapely.affinity import scale
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SRC, OUTDIR = sys.argv[1], root + '/css/fonts'
-CHARS = ''.join(open(f, encoding='utf8').read() for f in sorted(glob.glob(root + '/js/i18n/*.js') + glob.glob(root + '/js/story/*.js') + glob.glob(root + '/js/ui/**/*.js', recursive=True)) + [root + '/index.html']) + '，。、：；？！“”‘’（）《》…—·×−‑'
+CHARS = '·×−‑' # figures and Latin only: the Chinese letters are cut by build-datum.py
 D=-180
 def arc(cx,cy,rx,ry,a,b,n=36,e=5.0): # 超椭圆：硬而宽
     o=[]
@@ -142,4 +142,4 @@ def make(style, wght, gap, latsw, wide):
     p=f'{OUTDIR}/loushu-{style.lower()}.woff2'; fb.font.flavor='woff2'; fb.save(p); print(p,len(glyphs),os.path.getsize(p)//1024,'kB'); return cm
 WG=[float(v) for v in (sys.argv[2] if len(sys.argv)>2 else '620,500').split(',')]; WD=[float(v) for v in (sys.argv[3] if len(sys.argv)>3 else '1.13,1.08').split(',')]
 make('Cut',WG[0],20,104,WD[0]); cm=make('Text',WG[1],0,82,WD[1])
-json.dump(''.join(sorted(map(chr,cm))),open(OUTDIR+'/loushu.json','w'),ensure_ascii=False)
+json.dump(''.join(sorted(map(chr,cm))),open(os.devnull,'w'),ensure_ascii=False)
