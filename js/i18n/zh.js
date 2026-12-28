@@ -24,12 +24,19 @@ export default {
     landsIn: '{m} 正落下来，还有 {s} 秒', leaveHow: '再点一次就留下。六十秒内接不回来', leftBehind: '留下了。那里归它自己守', noOrder: '没下令', thenPull: '落稳就拉', ropeDrops: '它一走，绳就松开', sendThere: '派队去等', stale: '很久没去看过，也许已经不在', mineRope: '绳在你手里，那队别走开', old: '这是 {s} 秒前的样子', coreWord: '核心', coreMine: '你的核心', coreOf: '{f} 的核心', grip: '握力 {a}/{b}', massOf: '已拉进 {m}', coreHold: '按住，再往外拖：甩掉一颗', coreHoldLeave: '按住：甩掉一颗，或松手离开', coreHook: '派队停在旁边，十秒挂上一根索',
   },
   tip: { all: '全队　下一道命令给所有人，正在拉星的除外', whole: '全身　圈住所有人', screen: '张盾　六秒，挨打少六成', ignite: '点灯　撞掉两颗小星，照亮一片六十秒，也暴露自己', recall: '收回　追上刚发的命令，也走光速，可能来不及', stand: '死守　扔掉所有拉进来的星，换来守军。一局一次', board: '移旗　搬到这队，命令从那里出发', act_go: '行进　一起去，路上照打', act_strike: '齐射　同一瞬间打同一处', act_close: '收拢　靠紧，更硬，不开火', act_hold: '留下　圈里的归它自己：守在那里，不再听你的，六十秒后才接得回来' },
+  // 押一颗星：一局一次，换一条路。title 卡片标题；how 代价；early 还不到十二；sure 点第二下之前键上的字；took 自己押成了；foe 看见别人押了
+  pledge: {
+    title: '押一颗星', how: '它不再来钱，也甩不出去了。一局只押一次。', early: '拉进来的还不到十二。再拉几颗。', sure: '真押？', took: '押上了。收不回来。', foe: '{f}押了一颗星。换了什么，看不出来。', shellKey: '空壳',
+    double: { name: '双令', line: '一队带两条预令，办完头一条换第二条。' }, dark: { name: '熄灯', line: '快艇停火五秒，五格外就看不见。' },
+    twin: { name: '两念', line: '同时想两个念头，圈得画小。' }, long: { name: '长丝', line: '丝多长一半，多的那截别人看不见。' },
+    again: { name: '连弹', line: '落地马上能再扔，每队二十秒一次。' }, shell: { name: '空壳', line: '扔个空壳骗人。十五块，八秒一个。' },
+  },
   teach: {
     l0: '拉星，挂索', l1: '总数', l2: '看清，甩出', l3: '迟：画圈', l4: '垂：同时到',
     retreat: '按住一队，它就往回撤。', order: '拖一队，去那边。', winch: '按住一颗星，拉进来。', winch_fall: '落到星旁边，再按住那颗星。', buy: '买一队。', away: '派一队去远处。', far: '再叫它。远的，听见得晚。', then: '拖过去，停住，选一条。', army: '再买两队，凑够四队。', hook: '全队，去对方核心。', hooked: '停住十秒，索就挂上。', sum: '点一下总数。', in: '看亮带，它在往左走。', wait: '有星要落，派一队去等。', fling: '按住核心，往外拖。', circle: '从一队往外拉。', will: '再指一处。', small: '再画一个，小一点。', throw: '往后拉，放手。', together: '两队，扔到同一处。', trio: '选三队。', home: '点对方老家。', arcs: '两道弧。三队一起到。', late: '差了 {s} 秒。再来一次。',
   },
   teach2: { winch_fall: '落在它六格以内，才拉得动。', order: '手指放在队徽上，拖开。', winch: '按着别放，等圈走满。', buy: '右下角，点一格。', away: '拖到右上角的小地图上。', far: '拖它一下，看那圈光。', then: '停着别放，再滑向一边。', army: '钱不够就多拉一颗星。', hook: '从“全队”拖到小地图那头。', hooked: '别走开，敌人会来打断。', sum: '最上面，中间那一条。', in: '星到家，门就近一点。', wait: '拖一队到虚线圈里。', fling: '先按住不动，再往外拖。', circle: '从队徽上往外拖。', will: '点一个地方就行。', small: '圈越小，动得越快。', throw: '像弹弓，往反方向拉。', together: '扔远些，马上再扔一队。', trio: '点队徽，点满三个。', home: '小地图上，对方那颗大的。' },
-  reason: { full: '兵力到顶了', money: '钱不够', cap: '兵力到顶，多拉星才能多养兵', queue: '队列满了', notYours: '不是你的', noTarget: '那里没有目标', noSquad: '附近没有空着的队', thinking: '还在想上一个念头', pledged: '许过的，收不回来', tooFar: '太远', tooNear: '太近', cooldown: '还没好', busy: '正忙着', lines: '绳都在用，等一根空出来', early: '五分钟后才能松手', off: '这局不能用', dead: '已经没了', faction: '这一族不会', light: '要两颗已拉进来的小星', out: '你已经不在场上', paused: '暂停中', over: '已经结束', empty: '圈里没有人', ceasefire: '停火中', invalid: '不行', reload: '还没歇过来' },
+  reason: { full: '兵力到顶了', money: '钱不够', cap: '兵力到顶，多拉星才能多养兵', queue: '队列满了', notYours: '不是你的', noTarget: '那里没有目标', noSquad: '附近没有空着的队', thinking: '还在想上一个念头', pledged: '押过的，收不回来', tooFar: '太远', tooNear: '太近', cooldown: '还没好', busy: '正忙着', lines: '绳都在用，等一根空出来', early: '五分钟后才能松手', off: '这局不能用', dead: '已经没了', faction: '这一族不会', light: '要两颗已拉进来的小星', out: '你已经不在场上', paused: '暂停中', over: '已经结束', empty: '圈里没有人', ceasefire: '停火中', invalid: '不行', reload: '还没歇过来' },
   pause: { title: '已暂停', resume: '继续', restart: '重打', quit: '退出这局', quitAsk: '退出后这局不保存。', yes: '退出', no: '不退' },
   opt: { lang: '语言', lefty: '左手操作', leftyd: '队徽和买兵左右对调', music: '音乐', sfx: '音效', buzz: '手机跟着动', buzzd: '自己的船没了、大的一下打到时', quality: '画质', qauto: '自动', qlow: '低', qmed: '中', qhigh: '高', hints: '操作提示', calm: '减少闪光', calmd: '爆炸和强光变柔', hintsd: '第一次用一族时教一遍手势', on: '开', off: '关', perf: '性能', perfNow: '{f} 帧/秒，{q}画质', perfNone: '{q}画质，进游戏后显示帧数', perfDown: '，太慢，自动降过一档', copy: '复制诊断', copied: '已复制，粘贴发出来就行', copyBy: '长按下面的字，手动复制' },
   campaign: { locked: '先打完上一关', empty: '战役还在路上，先打一局对战。', skip: '跳过', next: '下一张' },
