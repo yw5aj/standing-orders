@@ -44,8 +44,13 @@ function atHome(g, p, m) { // the order is there
   }
 }
 // room in the army as the core can know it: the least that he has known of for as long as his word needs to get there
-export function roomAtHome(g, p) { const R = g.players[p].rooms, since = g.tick - homeWay(g, p); let m = capOf(g, p) - usedBy(g, p); for (let i = R.length - 1; i >= 0; i--) { m = Math.min(m, R[i].v); if (R[i].t <= since) break; } return m; }
-export function noteRoom(g) { for (const pl of g.players) { const v = capOf(g, pl.i) - usedBy(g, pl.i), R = pl.rooms; if (!R.length || R[R.length - 1].v !== v) R.push({ t: g.tick, v }); while (R.length > 1 && R[1].t < g.tick - DOOR.lag - 20) R.shift(); } }
+// room as he knows it. Where parts that were cut off fill the army and fewer than two squads still obey, there is always room for those two: without them nobody could ever take a part back
+export function roomKnown(g, p) {
+  const pl = g.players[p], K = pl.know, room = capOf(g, p) - usedBy(g, p); if (!Object.keys(K.apart).length) return room; let own = queued(pl).filter((q) => q.unit !== 'flagship').length + pl.born.length;
+  for (const id in K.squads) if (K.squads[id].p === p && !K.apart[id] && K.squads[id].unit !== 'flagship') own++; return own < 2 ? Math.max(room, ...ROSTER[pl.faction].map((u) => UNITS[u].cost)) : room;
+}
+export function roomAtHome(g, p) { const R = g.players[p].rooms, since = g.tick - homeWay(g, p); let m = roomKnown(g, p); for (let i = R.length - 1; i >= 0; i--) { m = Math.min(m, R[i].v); if (R[i].t <= since) break; } return m; }
+export function noteRoom(g) { for (const pl of g.players) { const v = roomKnown(g, pl.i), R = pl.rooms; if (!R.length || R[R.length - 1].v !== v) R.push({ t: g.tick, v }); while (R.length > 1 && R[1].t < g.tick - DOOR.lag - 20) R.shift(); } }
 export function usedBy(g, p) { // room taken in the army, as far as he knows; what cut itself off still counts
   const pl = g.players[p], K = pl.know.squads; let a = 0;
   for (const id in K) if (K[id].unit !== 'flagship' && K[id].p === p && !pl.know.apart[id] && !(squadOf(g, +id) && squadOf(g, +id).shell)) a += liveCost(K[id].unit, K[id].n);
@@ -67,7 +72,7 @@ export function canDo(g, p, c) {
     case 'buy': {
       const U = UNITS[c.unit]; if (!g.opt.buy || !U || !(ROSTER[pl.faction].includes(c.unit) || (c.unit === 'flagship' && pl.faction === 'man'))) return no('off');
       if (c.unit === 'flagship' && (Object.values(pl.know.squads).some((q) => q.p === p && q.unit === 'flagship') || pl.born.some((q) => q.unit === 'flagship') || queued(pl).some((q) => q.unit === 'flagship'))) return no('busy');
-      const full = c.unit !== 'flagship' && usedBy(g, p) + U.cost > capOf(g, p); if (full && queued(pl, true).length >= ECON.reserve) return no('cap', { cost: U.cost }); if (!full && queued(pl).length >= ECON.queue) return no('queue');
+      const full = c.unit !== 'flagship' && U.cost > roomKnown(g, p); if (full && queued(pl, true).length >= ECON.reserve) return no('cap', { cost: U.cost }); if (!full && queued(pl).length >= ECON.queue) return no('queue');
       if (full) return pl.money < U.cost * 100 ? no('money', { cost: U.cost }) : { ok: true, cost: U.cost, reserve: true, eta: homeWay(g, p) }; // paid now, built when there is room
       return pl.money < U.cost * 100 ? no('money', { cost: U.cost }) : { ok: true, cost: U.cost, eta: homeWay(g, p) };
     }

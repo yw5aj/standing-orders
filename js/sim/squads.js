@@ -57,7 +57,7 @@ function attack(g, s, t, stand = false) {
 }
 function standing(g, s, t) { // the standing order goes off
   s.trig = g.tick; s.home = { x: s.x, y: s.y };
-  if (s.p < 3 && fac(g, s.p) === 'man' && s.then !== 'fight') emit(g, 'standing', { squad: s.id, then: s.then, target: t.id, x: s.x, y: s.y }, 'at');
+  if (s.p < 3 && fac(g, s.p) === 'man' && s.then !== 'fight') emit(g, 'standing', { squad: s.id, then: s.then, target: t.id, x: s.x, y: s.y }, { p: s.lent === undefined ? s.p : s.lent }); // to whoever commands it alone: it would tell others of a dark picket
   if (s.then === 'back') { const e = eyeOf(g, s.p), dx = e.x - s.x, dy = e.y - s.y, d = Math.max(1, dist(e.x, e.y, s.x, s.y)); const run = Math.min(d, ORDER.back); s.ord = { type: 'back', x: s.x + idiv(dx * run, d), y: s.y + idiv(dy * run, d) }; }
   if (s.then === 'hold') s.ord = { type: 'hold', x: s.x, y: s.y };
 }
