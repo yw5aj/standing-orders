@@ -44,7 +44,7 @@ talk('stay', { since: ['hold0', sec(1)] }, [[0, '', 'tHold', { vars: { point: 's
 triggers.push({ id: 'again', if: all(done('hold0'), { timer: 'hold' }, not(LAMP), not(done('held'))), repeat: sec(1), do: [timer('hold', 20, key('timer')), say('ruta', 'again')] });
 T('held', all(done('hold0'), { timer: 'hold' }, LAMP), [{ goal: 'hold' }, { timerOff: 'hold' }]);
 nag('nagBack', all(done('hold0'), not(done('held')), not(LAMP)), 6, '', 'gLamp', { vars: { point: 'squad:flag' }, x: 0, y: 0 });
-talk('sun', done('held'), [[2.5, 'ding', 'skin'], [0.6, 'ruta', 'burn'], [0.6, 'feng', 'burp'], [0.6, 'marit', 'worth'], [1.5, { win: 0, why: 'lamp' }]]);
+talk('sun', done('held'), [[2.5, 'ding', 'skin'], [0.6, 'ruta', 'burn'], [0.6, 'marit', 'worth'], [1.5, { win: 0, why: 'lamp' }]]);
 triggers.push({ id: 'calm', if: done('held'), do: [{ command: [{ p: 0, type: 'ceasefire' }, { p: 1, type: 'ceasefire' }, { p: 2, type: 'ceasefire' }] }] }, mend(3));
 
 export default {

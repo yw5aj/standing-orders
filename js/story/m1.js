@@ -61,7 +61,7 @@ triggers.push({ id: 'mend', repeat: 40, if: { at: 40 }, do: { heal: { p: 0, pct:
 const off = all(...TUGS.map(([t]) => ({ flag: 'off_' + t })));
 T('off', off, [{ timerOff: 'stop' }, { goal: 'stop' }, { goal: 'keep' }, truce(2), { ai: ['esc1', 'esc2', 'esc3', 'esc4', 'esc5'].map((tag) => ({ tag, mode: 'guard' })) }]);
 talk('end', done('off'), [
-  [1, 'feng', 'quiet'], [0.8, 'marit', 'owed'], [2.5, 'ding', 'still', { ms: 5200 }], [0.5, flag('rimFalls')], [3, 'ding', 'three'], [0.8, 'ruta', 'which'], [0.8, 'ding', 'same'], [1.6, 'ruta', 'low'], [3, { win: 0, why: 'stopped' }],
+  [1, 'feng', 'quiet'], [0.8, 'marit', 'owed'], [3, 'ding', 'near'], [3, 'ding', 'still', { ms: 5200 }], [0.5, flag('rimFalls')], [3, 'ding', 'three'], [0.8, 'ruta', 'which'], [0.8, 'ding', 'same'], [1.6, 'ruta', 'low'], [3, { win: 0, why: 'stopped' }],
 ]);
 
 export default {

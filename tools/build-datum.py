@@ -105,7 +105,7 @@ def punct(c, w):
       '“': (lambda: two(lambda d: ln((210 + d, 800), (150 + d, 640)), 170), 500), '”': (lambda: two(lambda d: ln((170 + d, 800), (110 + d, 640)), 170), 500), '‘': (lambda: ln((210, 800), (150, 640)), 320), '’': (lambda: ln((170, 800), (110, 640)), 320),
       '（': (lambda: ln((400, 840), (270, 650), (270, 90), (400, -100)), 500), '）': (lambda: ln((100, 840), (230, 650), (230, 90), (100, -100)), 500), '《': (lambda: two(lambda d: ln((280 + d, 690), (110 + d, 370), (280 + d, 50)), 190), 580), '》': (lambda: two(lambda d: ln((110 + d, 690), (280 + d, 370), (110 + d, 50)), 190), 580)}[c]
 MARKS = '，。、：；·—…！？“”‘’（）《》'
-FINER = dict.fromkeys('惯密牵阅嘴爆露赢影熟配哼温漏慢最', .88) # strokes that lie closer than the count of them tells
+FINER = dict.fromkeys('惯密牵阅嘴爆露赢影熟配哼温漏慢最', .88) | {'零': .66, '燃': .76, '管': .86} # strokes that lie closer than the count of them tells
 def font(name, w0, room, SK, cut=34):
     order = ['.notdef']; gl = {'.notdef': TTGlyphPen(None).glyph()}; mt = {'.notdef': (500, 0)}; cm = {}; used = {}
     for c in HAN + list(MARKS):

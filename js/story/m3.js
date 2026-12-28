@@ -8,7 +8,7 @@ const drop = (i, s, unit, o = {}) => ({ x: U(STARS[i][1] + (o.dx || 0)), y: U(ST
 talk('start', { at: sec(1) }, [[0, 'ruta', 'signed'], [0.3, 'ruta', 'check'], [0.4, 'feng', 'one'], [0.6, 'feng', 'stop'], [0.3, '', 'tPull', { vars: { point: 'star:' + star(0) }, ...P(-9, 8), look: true }]]);
 nag('nagPull', all(done('start.'), not(done('pulling'))), 12, '', 'tPull', { vars: { point: 'star:' + star(0) }, ...P(-9, 8) });
 T('pulling', { event: { type: 'winchStart', owner: 0 } }, []);
-talk('sill', all(done('pulling'), done('start.')), [[0.5, 'ruta', 'heavy'], [2, 'ding', 'what'], [0.5, 'ruta', 'sill']]);
+talk('sill', all(done('pulling'), done('start.')), [[0.5, 'ruta', 'heavy'], [2, 'ding', 'what'], [0.5, 'ruta', 'wide']]);
 talk('plumb', all({ flag: 'in' }, done('sill.')), [
   [2, { rain: [drop(2, 40, 'shard', { dmg: 260, leave: true, shown: 6 })] }, say('plumb', 'curse')], [0.5, 'marit', 'who'],
 ]);
@@ -52,6 +52,6 @@ export default {
   goals: [{ id: 'pull', key: key('gPull'), count: { flag: 'in', of: 6 } }],
   triggers, lose: any({ out: 0 }, all(dead('flag', 'marit', 'first', 'tug'), { fewer: [0, 1] }), { at: sec(900) }),
   wonKey: [{ if: 'east', key: key('wonEast') }],
-  open: [{ kind: 'report', day: 735, oneWay: 349 }, story('letter', { kind: 'letter', by: key('letterBy'), day: 370 }), story('open1', { scene: 'dark' }), story('table', { kind: 'table' }), { kind: 'ledger', page: 'm3', sign: true, flag: 'signed' }],
+  open: [{ kind: 'report', day: 735, oneWay: 349 }, story('letter', { kind: 'letter', by: key('letterBy'), day: 370 }), story('open1', { scene: 'dark' }), story('table', { kind: 'table' }), story('sill', { who: 'ruta', scene: 'dark' }), { kind: 'ledger', page: 'm3', sign: true, flag: 'signed' }],
   close: [story('close1', { scene: 'fall' })],
 };
