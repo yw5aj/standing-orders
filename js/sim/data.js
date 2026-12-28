@@ -80,7 +80,8 @@ export const ORDER = {
 };
 // What squads do without being told (12:55): care = below `low` percent a squad with `care` on goes home, and back to the rally point at `well`. escort = the flagship keeps this far behind the army.
 export const AUTO = { low: 30, well: 90, screen: 60, escort: D(8) };
-export const SCREEN = { time: S(6), cd: S(30), pct: 40 };
+// percent that gets through a raised screen: pct = of shots, land = of the blow of a squad of the Falling that comes down
+export const SCREEN = { time: S(6), cd: S(30), pct: 40, land: 40 };
 export const LAMP = { near: D(9), r: D(14), time: S(60), cd: S(90), need: 2, range: D(2) }; // near: whoever is this close to the red lamp in the middle is seen by everybody
 export const FLAG = { board: S(3), silent: S(3) };
 // act 'hold' = stay behind: the squads in the circle become a part of their own, on purpose. It guards the place against everybody but the Slow, obeys nobody, still takes room in the army,

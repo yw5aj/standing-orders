@@ -117,7 +117,7 @@ shot {squad, target, owner, x1, y1, unit}, death {unit, owner}, squadLost {squad
 ## 6. Units: fast beats far beats heavy beats fast, 25 % each. About 100 energy a squad
 | | fast | heavy | far | special |
 |---|---|---|---|---|
-| man | `picket` | `frigate` (screen: 6 s of 60 % less damage, also against landings) | `lancer` | `tug` (pulls 1.6 x, mends, hardly armed) |
+| man | `picket` | `frigate` (screen for 6 s: `SCREEN.pct` = percent of a shot that gets through, `SCREEN.land` = percent of the blow of a landing squad) | `lancer` | `tug` (pulls 1.6 x, mends, hardly armed) |
 | slow | `mote` | `bulk` (slows what is near) | `spine` | `root` (thread 14 cells instead of 8, mends) |
 | fall | `shard` | `stone` | `needle` | `anchor` (after landing it holds what is near in place) |
 

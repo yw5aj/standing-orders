@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { createGame, step, view, hash, canDo, aim, trace, STAR, D, S, LIGHT, SKIRMISH_MAPS, getMap, UNITS, pullInfo, sidesOf, THROW, MIND, relay, CORE } from '../js/sim/index.js';
-import { LEAVE, TWO } from '../js/sim/data.js'; import { COMMANDS } from '../js/sim/commands.js'; import { readFileSync } from 'node:fs';
-import { sumOf, starIn, pullsLeft } from '../js/sim/stars.js'; import { kill } from '../js/sim/core.js'; import { player } from '../tools/players.mjs';
+import { LEAVE, TWO, SCREEN } from '../js/sim/data.js'; import { COMMANDS } from '../js/sim/commands.js'; import { readFileSync } from 'node:fs';
+import { sumOf, starIn, pullsLeft } from '../js/sim/stars.js'; import { kill, hurt } from '../js/sim/core.js'; import { player } from '../tools/players.mjs';
 const man2 = [{ faction: 'man' }, { faction: 'man' }], bots = (f, st, seed) => f.map((_, i) => player({ style: st[i % st.length], seed: seed * 10 + i }));
 function run({ f = ['man', 'man'], st = ['normal'], seed = 1, look = true, each, prep, max = 20000 }) {
   const g = createGame({ seed, map: f.length === 3 ? 'three' : 'pair', players: f.map((faction) => ({ faction })) }), B = bots(f, st, seed); if (prep) prep(g);
@@ -419,4 +419,8 @@ test('three seats: a home flung out counts always; at the end the newest last pu
 test('two seats, switched on by data: all grips loosen evenly, by the same percentage, down to the floor; it is announced, and off it is off', () => {
   const T = { start: 200, every: 100, step: 10, floor: 40 }, g = calmTwo({ loosen: T }), off = calmTwo(); let told = 0; const v0 = view(g, 0).tight; assert.deepEqual([v0.on, v0.steps], [false, [[200, 100], [800, 40]]]); g.cores[1].grip = Math.floor(g.cores[1].max * 0.82); for (const q of [g]) q.cores[1].torn = 0; let last_ = 1e9, drop = 0; const full = g.cores[0].max;
   for (let i = 0; i < 1000; i++) { g.cores[1].calm = g.tick; step(g, []); step(off, []); for (const L of g.inbox) if (L.some((e) => e.type === 'loosening')) told++; const m = g.cores[0].max; assert.ok(m <= last_); if (last_ < 1e9) drop = Math.max(drop, last_ - m); last_ = m; assert.ok(Math.abs(g.cores[1].grip / g.cores[1].max - 0.82) < 0.004, 'the share stays'); assert.ok(g.cores[0].grip >= m - 2, 'whole stays whole'); } assert.equal(told, 2); assert.equal(Math.round(100 * last_ / full), 40); assert.ok(drop <= full * 0.0011, 'no steps'); assert.ok(view(g, 0).tight.on); assert.equal(off.cores[0].max, full); assert.equal(view(off, 0).tight, null); assert.equal(TWO.on, false);
+});
+test('a raised screen lets SCREEN.land of a landing through and SCREEN.pct of a shot, each by its own number', () => {
+  const was = SCREEN.land, blow = (up) => { const g = createGame({ seed: 1, players: [{ faction: 'man' }, { faction: 'fall' }], options: { arrivals: false } }), s = g.squads.find((q) => q.p === 0 && q.unit === 'frigate'), a = g.squads.find((q) => q.p === 1 && q.unit === 'stone'); g.squads.forEach((q, i) => { q.asleep = true; q.x = D(q.p ? 30 : -30); q.y = D(-34 + i * 9); }); s.hp = 1e5; s.x = 0; s.y = D(20); s.screen = up ? 1e6 : 0; a.x = D(2); a.y = D(20); a.fly = { X: a.x * 16, Y: a.y * 16, vx: 0, vy: 0, t0: -100, t1: 0 }; step(g, []); const land = 1e5 - s.hp; s.hp = 1e5; hurt(g, s, 1000, 1, null); return [land, 1e5 - s.hp]; };
+  const [whole, shot] = blow(false); assert.ok(whole > 50 && shot === 1000); try { for (const pct of [was, 0, 70, 100]) { SCREEN.land = pct; const [l, q] = blow(true); assert.ok(Math.abs(l - Math.max(1, whole * pct / 100)) <= 1, `${l} of ${whole} at ${pct}`); assert.equal(q, 10 * SCREEN.pct); } } finally { SCREEN.land = was; }
 });
