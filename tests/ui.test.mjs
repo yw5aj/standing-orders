@@ -56,6 +56,6 @@ test('the deck: nothing on anything, every key wide enough for a thumb, from the
 });
 test('played again from a point after a loss: an order still on its way there is not given again, what was bought is', async () => {
   const { replay } = await import('../js/ui/keep.js'), mods = { sim, data, bot: { createBot: () => ({ think: () => [] }) } }, cfg = { me: 'man', foes: ['slow'], seed: 4, level: 1, map: 'pair', options: {} }, a = new Session({ mods, cfg }), id = a.mine().find(q => q.unit === 'picket').id, T = 300;
-  for (let i = 0; i < 340; i++) { if (i === 100) a.issue({ type: 'move', squads: [id], x: 0, y: 0 }); if (i === T - 3) a.issue({ type: 'move', squads: [id], x: 3000, y: 3000 }); if (i === T - 1) a.issue({ type: 'buy', unit: 'picket' }); a.tick(); }
+  for (let i = 0; i < 340; i++) { if (i === 100) a.issue({ type: 'move', squads: [id], x: 0, y: 0 }); if (i === T - 3) a.issue({ type: 'move', squads: [id], x: 3000, y: 3000 }); if (i === T - 30) a.issue({ type: 'buy', unit: 'picket' }); /* early enough for the order to have reached the core */ a.tick(); }
   const b = new Session({ mods, cfg }); assert.ok(await replay(b, { tick: T, log: a.log.filter(q => q[0] + (q[2] || 0) < T) })); assert.equal(b.view.orders.length, 0); assert.equal(b.view.me.queue.length, 1);
 });

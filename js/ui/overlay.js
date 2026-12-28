@@ -99,12 +99,19 @@ export class Overlay {
     if (this.under(p.x, p.y)) return; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = 'rgba(4,7,13,.85)'; const s = String(Math.max(0, Math.ceil((o.land - v.tick) / 20))); g.lineWidth = 3; g.font = `500 13px ${FONT}`; g.strokeText(s, p.x, p.y); g.fillStyle = COL.paper; g.fillText(s, p.x, p.y); g.strokeText(this.app.mass(o.mass), p.x, p.y + k + 9); g.fillStyle = '#ffd6b0'; g.fillText(this.app.mass(o.mass), p.x, p.y + k + 9);
   }
   cores(v, s) {
+    { const c = s.core(); if (c && !c.out) this.sent(c, v); }
     const g = this.g; for (const c of v.cores) {
       if (c.out) continue; const p = this.p(c.x, c.y); if (p.x < -60 || p.y < -60 || p.x > this.W + 60 || p.y > this.H + 60) continue; const y = p.y - 40, w = 60; if (c.grip >= c.gripMax && !(c.hooks || []).length && c.owner === s.me && !v.me.stand) continue;
       g.fillStyle = 'rgba(4,7,13,.7)'; g.fillRect(p.x - w / 2 - 1, y - 1, w + 2, 6); g.fillStyle = this.col(c.owner); g.fillRect(p.x - w / 2, y, w * clamp(c.grip / Math.max(1000, c.gripMax), 0, 1), 4); if (c.slip) { g.font = `400 12px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,13,.8)'; g.strokeText(t('hud.slip'), p.x, y + 15); g.fillStyle = this.col(c.owner); g.fillText(t('hud.slip'), p.x, y + 15); }
       this.standMark(c, p, v, s);
       (c.hooks || []).forEach((h, i) => { const x = p.x - 20 + i * 20, yy = y - 14; this.glyph('hook', x, yy, 14, h.on ? this.col(h.owner) : 'rgba(238,243,251,.5)', 2); if (!h.on) { g.lineWidth = 2; g.strokeStyle = this.col(h.owner); g.beginPath(); g.arc(x, yy, 9.5, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(h.prog / (h.progMax || 1), 0, 1)); g.stroke(); } });
     }
+  }
+  /** Orders to his own core that the light has not brought there yet, and letting go: a key he has touched never seems dead. */
+  sent(c, v) {
+    const me = v.me, p = this.p(c.x, c.y), M = this.mine, sec = n => Math.max(0, Math.ceil((n - v.tick) / 20)), L = (me.sent || []).filter(o => o.type !== 'buy' && o.type !== 'cancel' && o.type !== 'leave' && o.at > v.tick); if (p.x < -40 || p.y < -40 || p.x > this.W + 40 || p.y > this.H + 40) return;
+    if (L.length) { const at = Math.min(...L.map(o => o.at)), g = this.g, u = (this.now / 900) % 1; g.lineWidth = 2; g.strokeStyle = rgba('#ffeccb', 1 - u); g.beginPath(); g.arc(p.x, p.y, 74 - 26 * u, 0, TAU); g.stroke(); this.label(p.x + 66, p.y - 6, `${sec(at)}`, 14, '#ffeccb'); }
+    const W = me.leave; if (W && W.on) this.label(p.x, p.y + 100, W.at > v.tick ? t('hud.leaveSent', { s: sec(W.at) }) : t('hud.leaveOut', { s: sec(W.out) }), 15, '#ffb27a'); else if (W && W.at > v.tick) this.label(p.x, p.y + 100, t('hud.staySent', { s: sec(W.at) }), 15, '#ffeccb');
   }
   /** From the first hook on, for both sides: how many squads will stand up at this core, and in how long its grip will be low enough. Reckoned from what is seen. */
   standMark(c, p, v, s) {

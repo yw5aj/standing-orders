@@ -46,3 +46,4 @@ html[lang=en] #hud.deck .ab .lb,html[lang=en] #hud.deck .act span,html[lang=en] 
 html[lang=en] #hud.deck:not([data-f=man]) .cell.wide .lb{font-size:calc(11.5px*var(--k));letter-spacing:-.06em}
 #hud.deck .queue{display:block}#hud.deck .queue .qi{position:absolute;bottom:0;padding:0 0 4px}
 #hud .qi.rs{opacity:.6}
+#hud .qi.sent{opacity:.7}#hud .qi.back{opacity:.35}

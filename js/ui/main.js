@@ -156,6 +156,7 @@ export class App {
       case 'recalled': if (s.mine().some(q => q.id === e.squad)) { O.word(e.x, e.y, t(e.late ? 'hud.tooLate' : 'hud.recalled'), e.late ? '#ffb27a' : col); if (e.late) this.toast(t('hud.tooLateLong')); } break;
       case 'relayIn': if (e.n > 1 && e.spread <= 20) O.word(e.x, e.y, t('hud.together', { n: e.n }), '#fff'); if (this.teach) this.teach.relayIn(e); break;
       case 'pledge': if (e.owner !== me) this.toast(t('pledge.foe', { f: fs(e.owner) })); break; case 'road': this.toast(t('pledge.took')); break;
+      case 'unwilled': if (e.late > 0) this.toast(t('hud.unwilled', { n: e.late })); break;
       case 'oneTooMany': if (has('story.tooMany.' + s.faction)) this.radioQ.push({ who: this.who({ man: 'ruta', slow: 'largo', fall: 'plumb' }[s.faction]), text: t('story.tooMany.' + s.faction) }); break;
       case 'stand': O.stoodUp.add(e.owner); if (e.owner === me && e.kept > 0 && has('story.standKept')) this.radioQ.unshift({ who: '', text: t('story.standKept') }); this.toast(e.owner === me ? t('hud.stood') : t('hud.stoodFoe', { f: fs(e.owner) })); break;
       case 'starTorn': if (e.owner === me) this.toast(t('hud.torn', { m: e.mass })); break;
