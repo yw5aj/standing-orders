@@ -54,6 +54,7 @@ export const OPENINGS = {
   slow: ['centre', 'home'],     // the whole body to the lamp, a heavy star in each hand | near stars first, then forward with a heavy third squad
   fall: ['heavies', 'ambush'],  // the first two throws are for the heavy stars | wait until somebody is tied to one, then all of us on his head
 };
+const t0 = (m) => m.t > sec(75);
 const massOf = (q) => (q.pulled || []).length ? (typeof q.pulled[0] === 'object' ? q.pulled.reduce((a, s) => a + s.mass, 0) : q.mass || 0) : q.mass || 0;
 
 const L_ = (m) => m.level > 1;
@@ -95,6 +96,8 @@ export class Mind {
     this.left = v.sum && v.sum.etaHi !== undefined ? (v.sum.etaLo + (v.sum.etaHi - v.sum.etaLo) * this.P.trust) / TPS : 600; // seconds this character believes it still has
     this.mass = massOf(this.me); this.theirs = Math.max(0, ...v.players.map((q, i) => (i === this.p || q.out ? 0 : massOf(q))));
     for (const id of this.jobs.keys()) if (!this.mine.some((s) => s.id === id)) this.jobs.delete(id);
+    this.top = -1; if (this.others.length > 1 && this.L.lead) { // with three: who is running away with it, by what light has shown of him. He is everybody's business, and the other one is not
+      const k = (o) => massOf(v.players[o] || {}) + this.foePower(o) / 25, a = this.others.map((c) => ({ o: c.owner, k: k(c.owner) })).sort((x, y) => y.k - x.k); if (t0(this) && a[0].k > a[1].k * 1.15 && a[0].k > (this.mass + this.power / 25) * 0.9) this.top = a[0].o; }
     this.rival = this.pickRival();
   }
   // which of the two roads: what suits the character, what suits the rival, and now and then the other one
@@ -103,6 +106,7 @@ export class Mind {
     let b = roads[0], bv = -INF; for (const q of roads) { const k = (like.includes(q) ? 1 : 0) + (suits.includes(q) ? 0.8 : 0) + this.rnd() * 1.6; if (k > bv) { bv = k; b = q; } } return b;
   }
   road() { return (this.me.pledge && this.me.pledge.road) || ''; }
+  side(owner) { return this.top < 0 || owner < 0 || owner > 2 ? 0 : owner === this.top ? 1 : -1; }
   job(s) { let j = this.jobs.get(s.id); if (!j) this.jobs.set(s.id, j = { sig: '', at: -999, till: 0 }); return j; }
   rope(s) { return !!s.star || s.state === 'winch' || (this.job(s).rope && this.t - this.job(s).ropeAt < 200); } // tied to a star
   where(f, ahead = 0) { const a = Math.min(200, this.t - f.at + ahead) * this.L.lead; return { x: f.x + f.vx * a, y: f.y + f.vy * a }; } // old light, corrected
@@ -113,7 +117,7 @@ export class Mind {
   pickRival() { // whose core: the weakest grip, the nearest, and for some the one who started it
     let b = null, bv = -INF;
     for (const c of this.others) {
-      const k = -dist(c, this.home) * 0.5 + 60 * (1 - c.grip / (c.gripMax || 1)) - this.foePower(c.owner) * (this.others.length > 1 ? 0.02 : 0.08) + massOf(this.v.players[c.owner] || {}) * (this.others.length > 1 ? 1.1 : 0.5) + (this.P.spite * 8 + 3) * Math.min(4, this.hooked.get(c.owner) || 0) + (this.rival && this.rival.owner === c.owner ? 12 : 0);
+      const k = -dist(c, this.home) * 0.5 + 60 * (1 - c.grip / (c.gripMax || 1)) - this.foePower(c.owner) * (this.others.length > 1 ? 0.02 : 0.08) + massOf(this.v.players[c.owner] || {}) * (this.others.length > 1 ? 1.1 : 0.5) + (this.P.spite * 8 + 3) * Math.min(4, this.hooked.get(c.owner) || 0) + (this.rival && this.rival.owner === c.owner ? 12 : 0) + (this.top === c.owner ? 15 : 0);
       if (k > bv) { bv = k; b = c; }
     }
     return b;
@@ -158,11 +162,11 @@ export class Mind {
   // of the ropes of others: which one to hit. The thief waits until most of the work is done
   prey(c, my) {
     let b = null, bv = 0; const st = this.P.steal || 0; if (this.P.calm) return { b, bv };
-    for (const q of this.stars) if (q.state === 'winched' && q.by !== this.p && q.by >= 0) { const done = q.prog / (q.progMax || 1), k = 26 + q.mass * 2 + st * (6 + 14 * done) - dist(q, c) * (0.6 - st * 0.2) - Math.max(0, this.foeAt(q, 8) - my * 0.8) * 0.4; if (k > bv) { bv = k; b = q; } }
+    for (const q of this.stars) if (q.state === 'winched' && q.by !== this.p && q.by >= 0) { const done = q.prog / (q.progMax || 1), k = 26 + q.mass * 2 + st * (6 + 14 * done) - dist(q, c) * (0.6 - st * 0.2) - Math.max(0, this.foeAt(q, 8) - my * 0.8) * 0.4 + this.side(q.by) * 3; if (k > bv) { bv = k; b = q; } }
     // somebody of theirs all alone: a body that has lost a limb, a flagship left behind, a root without its guard
     if (!this.no.has('hunt') && this.L.lead) for (const f of this.foes.values()) {
       if (f.owner === this.p || f.owner > 2 || this.t - f.at > 160) continue; const at = this.where(f, 20), g = this.foeAt(at, 6.5, 240); if (g > my * 0.6 || (this.rival && near(at, this.rival, 7) && !this.ready())) continue;
-      const k = 21 + st * 4 + (f.unit === 'flagship' ? 10 : f.unit === 'root' ? 8 : 0) + 8 * (1 - f.hp / (f.hpMax || 1)) - dist(at, c) * 0.6; if (k > bv) { bv = k; b = { id: 'f' + f.id, x: at.x, y: at.y, mass: 0 }; }
+      const k = 21 + st * 4 + (f.unit === 'flagship' ? 10 : f.unit === 'root' ? 8 : 0) + 8 * (1 - f.hp / (f.hpMax || 1)) - dist(at, c) * 0.6 + this.side(f.owner) * 3; if (k > bv) { bv = k; b = { id: 'f' + f.id, x: at.x, y: at.y, mass: 0 }; }
     }
     return { b, bv };
   }
