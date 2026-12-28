@@ -39,7 +39,8 @@ export function relay(v, c) {
   const all = Math.max(...L.map((q) => q.land2 || q.land1)); return L.map((q) => { const p = trace(v, { squad: q.squad, ...q.leg }), z = q.next && trace(...q.next); return { squad: q.squad, stop: q.stop, land1: q.stop ? q.land1 : all, land2: q.stop ? all : 0, path1: p ? p.path : [], path2: z ? z.path : [] }; });
 }
 export const rested = (pl, q, s, t) => (q.landAt || -999) + THROW.rest <= t || (pl.know.road === 'again' && (s.againAt || 0) <= t);
-const free = (g, pl, id) => { const q = pl.know.squads[id], s = squadOf(g, id); return !!q && !!s && q.st !== 'fly' && !pl.rings.some((r) => r.squad === id) && rested(pl, q, s, g.tick); };
+export const casting = (pl, id) => pl.rings.some((r) => r.squad === id && r.kind === 'launch'); // a throw is on its way to it. Any other order under way arrives first and is overruled by a newer one
+const free = (g, pl, id) => { const q = pl.know.squads[id], s = squadOf(g, id); return !!q && !!s && q.st !== 'fly' && !casting(pl, id) && rested(pl, q, s, g.tick); };
 export function setRelay(g, pl, ids, c) { // the order is taken: from here on `updateRelays` sees to it
   const t = g.tick, was = new Map(pl.relays.flatMap((r) => r.sq.map((q) => [q.id, q]))), sq = ids.map((id) => { const o = was.get(id); return { id, out: o ? o.out : 0, key: o ? o.key : -1, limit: o ? o.limit : 0, stop: false, x: 0, y: 0, land1: 0, land2: 0, last: false, miss: 0 }; });
   dropRelay(pl, ids); const wait = Math.max(0, ...ids.map((id) => (free(g, pl, id) ? 0 : pl.know.squads[id].st === 'fly' ? THROW.maxTicks + THROW.rest : THROW.rest)));
@@ -47,8 +48,9 @@ export function setRelay(g, pl, ids, c) { // the order is taken: from here on `u
 }
 export function updateRelays(g) { // at the end of a tick, for the next one: exactly when a hand could act on what is seen
   for (const pl of g.players) {
-    if (!pl.relays.length) continue; const p = pl.i, t = g.tick, K = pl.know.squads; if (pl.gone || pl.know.out[p]) { pl.relays = []; pl.auto = []; continue; }
-    let v = null; const V = () => v || (v = view(g, p)), send = (q, a, eta) => { pl.auto.push({ type: 'launch', squad: q.id, vx: a.vx, vy: a.vy, ticks: a.ticks }); q.out = t + 1; q.key = K[q.id].landAt === undefined ? -1 : K[q.id].landAt; q.limit = t + 2 * eta + S(3); q.miss = 0; };
+    if (!pl.relays.length && !pl.late.length) continue; const p = pl.i, t = g.tick, K = pl.know.squads; if (pl.gone || pl.know.out[p]) { pl.relays = []; pl.auto = []; pl.late = []; continue; }
+    for (const id of pl.late) if (pl.casts[id] && K[id] && squadOf(g, id)) { dropRelay(pl, [id]); setRelay(g, pl, [id], pl.casts[id]); } pl.late = []; // the throw came too late, the squad had already thrown itself (home, to the rally point): the order still holds, from where it comes down
+    let v = null; const V = () => v || (v = view(g, p)), send = (q, a, eta, later) => { pl.auto.push({ type: 'launch', squad: q.id, vx: a.vx, vy: a.vy, ticks: a.ticks, later }); q.out = t + 1; q.key = K[q.id].landAt === undefined ? -1 : K[q.id].landAt; q.limit = t + 2 * eta + S(3); q.miss = 0; };
     const fail = (r, q) => { if (++q.miss < 20) return; r.sq = r.sq.filter((z) => z !== q); emit(g, 'rejected', { cmd: 'launch', reason: 'tooFar', squad: q.id }, p); };
     for (const r of pl.relays) {
       r.sq = r.sq.filter((q) => { const k = K[q.id], s = squadOf(g, q.id); if (!k || !s || (k.p !== p && s.lent !== p)) return false;
@@ -57,10 +59,10 @@ export function updateRelays(g) { // at the end of a tick, for the next one: exa
       if (!r.sq.length && r.down.length) { const T = r.down.map((q) => q.t); emit(g, 'relayIn', { squads: r.down.map((q) => q.id), n: r.down.length, of: r.of, spread: Math.max(...T) - Math.min(...T), x: r.x, y: r.y }, p); continue; }
       const open = r.sq.filter((q) => !q.last), ready = open.filter((q) => !q.out && free(g, pl, q.id)); if (!ready.length) continue;
       const long = ready.filter((q) => far(K[q.id], r) > THROW.reach), taken = open.filter((q) => q.stop).map((q) => ({ x: q.x, y: q.y }));
-      for (const q of long) { const a = plan(V(), q.id, r, taken); if (!a || !a.stop) { fail(r, q); continue; } taken.push(a.stop); Object.assign(q, { stop: true, x: a.stop.x, y: a.stop.y, land1: a.land1, land2: a.land2 }); r.until = Math.min(r.t0 + RELAY.most, Math.max(r.until, a.go + RELAY.wait)); send(q, a.leg, a.eta); }
+      for (const q of long) { const a = plan(V(), q.id, r, taken); if (!a || !a.stop) { fail(r, q); continue; } taken.push(a.stop); const later = q.stop; Object.assign(q, { stop: true, x: a.stop.x, y: a.stop.y, land1: a.land1, land2: a.land2 }); r.until = Math.min(r.t0 + RELAY.most, Math.max(r.until, a.go + RELAY.wait)); send(q, a.leg, a.eta, later); }
       const L = ready.filter((q) => !long.includes(q)); if (!L.length || (t < r.until && L.length < open.length)) continue; // the last leg: together, but nobody waits for ever
       const A = L.map((q) => [q, plan(V(), q.id, r)]).filter(([q, a]) => { if (!a) fail(r, q); return a; }), T = Math.max(...A.map(([, a]) => a.eta + a.leg.ticks));
-      for (const [q, a] of A) { const n = T - a.eta, b = (n !== a.leg.ticks && n <= THROW.maxTicks && aim(V(), { squad: q.id, x: r.x, y: r.y, ticks: n })) || a.leg; q.last = true; if (q.stop) q.land2 = t + 1 + a.eta + b.ticks; else q.land1 = t + 1 + a.eta + b.ticks; send(q, b, a.eta); }
+      for (const [q, a] of A) { const n = T - a.eta, b = (n !== a.leg.ticks && n <= THROW.maxTicks && aim(V(), { squad: q.id, x: r.x, y: r.y, ticks: n })) || a.leg; q.last = true; if (q.stop) q.land2 = t + 1 + a.eta + b.ticks; else q.land1 = t + 1 + a.eta + b.ticks; send(q, b, a.eta, q.stop); }
     }
     pl.relays = pl.relays.filter((r) => r.sq.length);
   }

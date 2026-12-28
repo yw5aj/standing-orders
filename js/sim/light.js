@@ -115,7 +115,7 @@ function learn(g, p, e) { // what a player now knows for good, and what is paid 
   if (e.type === 'coreOut') { k.log.push({ t: e.tick, dm: -e.mass }); k.out[e.owner] = 1; k.stars[e.owner] = []; if (e.owner === p) pl.flings = {}; pl.fresh = true; }
   if (e.type === 'pledge') k.pledge[e.star] = e.owner; if (e.type === 'road') { k.road = e.road; k.sworn = 1; }
   if ((e.type === 'starTorn' || e.type === 'starOut') && k.pledge[e.star] !== undefined) { delete k.pledge[e.star]; if (e.owner === p) k.road = ''; }
-  if (e.type === 'standing' && e.then === 'care') dropRelay(pl, [e.squad]); // it has turned for home
+  if (e.type === 'orderLate') pl.late.push(e.squad); if (e.type === 'standing' && e.then === 'care') dropRelay(pl, [e.squad]); // it has turned for home
   if (e.type === 'truce') k.truce[e.owner] = e.on ? 1 : 0;
   if (e.type === 'reward' && e.to === p) pl.money += e.pay;
 }
@@ -140,7 +140,9 @@ export function updateFlights(g, deliver, lost) {
   const held = new Set(), rest = [], now = [];
   for (const f of g.flights) {
     const s = squadOf(g, f.sq); if (!s || s.dead || (s.p !== f.p && s.lent !== f.p)) { lost(g, f, s); continue; }
-    if (held.has(f.sq) || s.fly || (g.opt.light && (g.tick < f.t0 || (s.far && g.tick < f.t0 + s.far) || !reached(g, s, f, f.t0)))) { held.add(f.sq); rest.push(f); } else now.push([s, f]);
+    const way = g.opt.light && (g.tick < f.t0 || (s.far && g.tick < f.t0 + s.far) || !reached(g, s, f, f.t0));
+    if (!way && f.cmd.key !== undefined && (s.fly || (s.landAt === undefined ? -1 : s.landAt) !== f.cmd.key)) { if (f.cmd.shell || f.cmd.later) lost(g, f, s); else deliver(g, s, { late: { p: f.p } }); continue; }
+    if (held.has(f.sq) || s.fly || way) { held.add(f.sq); rest.push(f); } else now.push([s, f]);
   }
   g.flights = rest;
   for (const [s, f] of now) { if (g.tick > f.t0 + 1) emit(g, 'orderHere', { id: f.id, squad: s.id, kind: f.cmd.type, x: s.x, y: s.y }, { p: f.p }); deliver(g, s, f.cmd); }

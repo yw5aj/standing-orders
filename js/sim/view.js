@@ -105,7 +105,7 @@ function squadView(g, pl, s, q, own, vis, eye) {
   const o = { id: s.id, owner: q.p, unit: q.unit, n: q.n, max: U.n, hp: Math.max(0, q.hp), hpMax: U.n * U.hp, x: pos.x, y: pos.y, face: q.face, state: q.st, age: vis ? t - q.t : 0, seen: q.t, visible: vis, fx: q.fx, tag: s.tag || null };
   if (own) {
     const fr = s.unit === 'frigate', f = U.faction, at = fr ? q.abAt : f === 'slow' ? q.chargeAt : f === 'fall' ? (pl.know.road === 'again' && (q.againAt || 0) <= t ? 0 : (q.landAt || -999) + THROW.rest) : 0;
-    Object.assign(o, { order: q.ord ? { ...q.ord, then: q.then, then2: q.then2 || null } : null, then: q.then, then2: q.then2 || null, far: s.far || 0, shell: !!s.shell, care: q.care, pending: pl.rings.filter((r) => r.squad === s.id).length, cd: Math.max(0, at - t), cdMax: fr ? SCREEN.cd : f === 'slow' ? MIND.strikeCd : THROW.rest, star: q.star, flag: pl.flag.sq === s.id, cutIn: q.cutT ? Math.max(1, MIND.cut - q.cutT) : 0, eta: etaTo(g, pl.i, s, eye), ally: !!s.ai, lent: s.lent === pl.i });
+    Object.assign(o, { order: q.ord ? { ...q.ord, then: q.then, then2: q.then2 || null } : null, then: q.then, then2: q.then2 || null, far: s.far || 0, shell: !!s.shell, care: q.care, pending: pl.rings.filter((r) => r.squad === s.id && r.kind !== 'care').length, cd: Math.max(0, at - t), cdMax: fr ? SCREEN.cd : f === 'slow' ? MIND.strikeCd : THROW.rest, star: q.star, flag: pl.flag.sq === s.id, cutIn: q.cutT ? Math.max(1, MIND.cut - q.cutT) : 0, eta: etaTo(g, pl.i, s, eye), ally: !!s.ai, lent: s.lent === pl.i });
   }
   return o;
 }

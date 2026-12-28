@@ -31,7 +31,7 @@ export function driftAll(g) {
   for (const c of g.cores) at(c);
   for (const z of g.zones) at(z);
   for (const z of g.thoughts) at(z);
-  for (const pl of g.players) { for (const m of pl.mail) if (m.x !== undefined) at(m); for (const w of pl.tails) { at(w); w.tx = f(w.tx); w.ty = f(w.ty); } at(pl.rally); at(pl.mid); for (const r of pl.relays) { at(r); r.sq.forEach(at); } if (pl.rallyNext) at(pl.rallyNext.at); for (const w of [pl.will, pl.will2]) if (w) { at(w); w.tx = f(w.tx); w.ty = f(w.ty); } for (const q of pl.pulled) if (q.at) { q.tx = f(q.tx); q.ty = f(q.ty); } }
+  for (const pl of g.players) { for (const m of pl.mail) if (m.x !== undefined) at(m); for (const w of pl.tails) { at(w); w.tx = f(w.tx); w.ty = f(w.ty); } at(pl.rally); at(pl.mid); for (const r of pl.relays) { at(r); r.sq.forEach(at); } for (const id in pl.casts) if (g.tick >= pl.casts[id].from) at(pl.casts[id]); if (pl.rallyNext) at(pl.rallyNext.at); for (const w of [pl.will, pl.will2]) if (w) { at(w); w.tx = f(w.tx); w.ty = f(w.ty); } for (const q of pl.pulled) if (q.at) { q.tx = f(q.tx); q.ty = f(q.ty); } }
   for (const q of g.flights) if (q.cmd.x !== undefined && q.cmd.type === 'move') at(q.cmd);
 }
 // ---- events. how: a player number = told at once; 'at' = by light to whoever looks there; 'all' = bright, by light to everybody
