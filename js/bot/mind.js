@@ -113,7 +113,7 @@ export class Mind {
   pickRival() { // whose core: the weakest grip, the nearest, and for some the one who started it
     let b = null, bv = -INF;
     for (const c of this.others) {
-      const k = -dist(c, this.home) * 0.5 + 60 * (1 - c.grip / (c.gripMax || 1)) - this.foePower(c.owner) * (this.others.length > 1 ? 0.02 : 0.08) + massOf(this.v.players[c.owner] || {}) * 0.5 + (this.P.spite * 8 + 3) * Math.min(4, this.hooked.get(c.owner) || 0) + (this.rival && this.rival.owner === c.owner ? 12 : 0);
+      const k = -dist(c, this.home) * 0.5 + 60 * (1 - c.grip / (c.gripMax || 1)) - this.foePower(c.owner) * (this.others.length > 1 ? 0.02 : 0.08) + massOf(this.v.players[c.owner] || {}) * (this.others.length > 1 ? 1.1 : 0.5) + (this.P.spite * 8 + 3) * Math.min(4, this.hooked.get(c.owner) || 0) + (this.rival && this.rival.owner === c.owner ? 12 : 0);
       if (k > bv) { bv = k; b = c; }
     }
     return b;
