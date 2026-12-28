@@ -7,6 +7,8 @@ import { backdrop } from './backdrop.js';
 import { LESSONS } from './teach.js';
 import * as Camp from './campaign.js';
 import { kept } from './keep.js';
+import { deckOn } from './skin.js';
+import { mapSteel } from './deck_menu.js';
 const FACTIONS = ['man', 'slow', 'fall'];
 /** The mark of a people: a window, a closed ring, a curve that falls. */
 export function mark(f, size = 30) {
@@ -16,7 +18,7 @@ export function mark(f, size = 30) {
 
 export class Screens {
   constructor(app, root) { this.app = app; this.root = root; this.cur = null; }
-  show(name, arg) { this.stop && this.stop(); this.stop = null; this.cur = name; this.arg = arg; this.root.replaceChildren(); if (name) this.root.append(this[name](arg)); const f = this.root.querySelector('[autofocus]'); if (f && this.app.keyboard) f.focus(); this.app.light(); }
+  show(name, arg) { this.stop && this.stop(); this.stop = null; this.cur = name; this.arg = arg; this.root.classList.toggle('deck', deckOn()); this.root.replaceChildren(); if (name) this.root.append(this[name](arg)); const f = this.root.querySelector('[autofocus]'); if (f && this.app.keyboard) f.focus(); this.app.light(); }
   redraw() { if (this.cur) { const l = this.root.querySelector('.list'), y = l ? l.scrollTop : 0; this.show(this.cur, this.arg); const n = this.root.querySelector('.list'); if (n) n.scrollTop = y; } }
   b(c, kids, go, extra) { return h('button.' + c, { type: 'button', on: { click: () => { this.app.sound('tap'); go(); } }, ...extra }, kids); }
   head(title, back) { return h('div.head', null, h('button.lnk', { type: 'button', on: { click: () => { this.app.sound('back'); back(); } } }, icon('prev', 20), t('setup.back')), h('h1', { text: title }), h('span.hs')); }
@@ -46,7 +48,7 @@ export class Screens {
 
   campaign() {
     const a = this.app, ms = a.missions(), cur = a.currentMission(), rows = ms.map((m, i) => { const done = !!progress.done[m.id], open = a.unlocked(i); return this.b('mis' + (m === cur ? '.cur' : done ? '.done' : ''), [h('span.num', { text: i + 1 }), h('b', { text: open ? a.mText(m, 'title') : '' }), h('p', { text: i === 8 && done && !a.endingOwed() ? t('result.noRecord') : open ? a.mText(m, 'line', true) : '' })], () => (i === 8 && a.endingOwed() ? a.openEnding() : i === 8 && done ? this.show('recordScreen', { then: () => this.show('campaign') }) : a.startMission(m)), { disabled: !open, 'aria-label': open ? null : t('campaign.locked') }); });
-    return h('div.scr', null, this.head(t('title.campaign'), () => this.show('title')), h('div.list', null, rows.length ? h('div.nine', null, rows) : h('p.sub', { text: t('campaign.empty') })));
+    const scr = h('div.scr', null, this.head(t('title.campaign'), () => this.show('title')), h('div.list', null, rows.length ? h('div.nine', null, rows) : h('p.sub', { text: t('campaign.empty') }))); if (rows.length && deckOn()) requestAnimationFrame(() => mapSteel(scr, { now: Math.max(0, ms.indexOf(cur)), done: ms.filter(m => progress.done[m.id]).length })); return scr;
   }
 
   options(from) {

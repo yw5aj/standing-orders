@@ -18,9 +18,7 @@ export function newcomer(f, seed) {
     if (f === 'slow') { let cx = 0, cy = 0; for (const s of mine) { cx += s.x; cy += s.y; } cx /= mine.length; cy /= mine.length; if (me.will) return []; return [{ type: 'will', x: Math.round(cx), y: Math.round(cy), r: Math.round(late ? Math.min(30 * C, Math.sqrt(Math.max(...mine.map((q) => d2(q, { x: cx, y: cy })))) + 2 * C) : 14 * C), act: r() < 0.25 && foes.length ? 'strike' : 'go', tx: x, ty: y }]; }
     if (f === 'man' && idle.length > 3 && r() < 0.5) return [{ type: 'move', squads: idle.map((q) => q.id), x, y }]; // the button All is on the screen
     const s = idle[Math.floor(r() * idle.length)];
-    if (f === 'fall') { // two or three of them to the same place, roughly together
-      const speed = Math.round(((THROW && THROW.min) || 51) * 1.4), out = []; for (const q of idle.slice().sort((a, b) => d2(a, at) - d2(b, at)).slice(0, r() < 0.6 ? 3 : 1)) { const far = Math.sqrt(d2(q, at)), k = Math.min(1, ((THROW.reach || 1e9) * 0.95) / Math.max(1, far)), a = SIM.aim && SIM.aim(v, { squad: q.id, x: Math.round(q.x + (x - q.x) * k + (r() - 0.5) * 5 * C), y: Math.round(q.y + (y - q.y) * k + (r() - 0.5) * 5 * C), speed }); if (a) out.push({ type: 'launch', squad: q.id, vx: a.vx, vy: a.vy, ticks: a.ticks }); }
-      return out; }
+    if (f === 'fall') { const L = idle.filter((q) => !(q.cd > 0)), all = r() < 0.6 ? L : L.slice().sort((a, b) => d2(a, at) - d2(b, at)).slice(0, 1); return all.length ? [{ type: 'launch', squads: all.map((q) => q.id), x, y }] : []; } // it taps the place; the way there is the relay's business
     return [{ type: 'move', squad: s.id, x, y }];
   } };
 }

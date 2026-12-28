@@ -33,7 +33,7 @@ export class Overlay {
 
   frame({ alpha, now }) {
     const g = this.g, s = this.app.session, v = s.view, I = this.app.input; g.setTransform(this.d, 0, 0, this.d, 0, 0); g.clearRect(0, 0, this.W, this.H); this.mine = FCOL[s.faction]; this.now = now; const old = new Map(s.prev.squads.map(q => [q.id, q])); this.plates(now);
-    this.dk = this.app.hud && this.app.hud.L ? this.app.hud.dk : null; if (this.dk && this.dk.cable) this.rope(v, s, now); this.rings(v, s); rainMarks(this, v, s); this.stars(v, s); this.cores(v, s); if (this.app.plain) this.orders(v, alpha); if (I.ring || v.me.will) this.circle(v, I, alpha); this.squads(v, s, I, old, alpha); this.speak(now); if (I.aim && I.aim.pt) this.hand(I.aim, s, v, I); if (this.app.teach) this.app.teach.draw(this, now);
+    this.dk = this.app.hud && this.app.hud.L ? this.app.hud.dk : null; if (this.dk && this.dk.cable) this.rope(v, s, now); this.rings(v, s); rainMarks(this, v, s); this.stars(v, s); this.cores(v, s); if (this.app.plain) this.orders(v, alpha); if (I.ring || v.me.will) this.circle(v, I, alpha); if (v.me.relays && v.me.relays.length) this.relays(v, I, now); else if (this.stops) this.stops = null; this.squads(v, s, I, old, alpha); this.speak(now); if (I.aim && I.aim.pt) this.hand(I.aim, s, v, I); if (this.app.teach) this.app.teach.draw(this, now);
   }
   /** The rope of this deck: tight to the star it is hauling, loose to one whose crew is on its way, else no rope at all. Let go of, it whips off in half a second. */
   rope(v, s, now) {
@@ -58,6 +58,18 @@ export class Overlay {
   }
   col(o) { const c = this.app.session.colours[o]; return c ? c : o === 3 ? FCOL.stray : FCOL.none; }
 
+  /** Throws by a stop: both arcs, how long until they rest and until they are all down, and a flash where one has come to rest. */
+  relays(v, I, now) {
+    const g = this.g, M = this.mine, S = this.stops ||= new Map(), sec = n => String(Math.max(0, Math.ceil((n - v.tick) / 20))), ends = new Map(), line = (P, a) => { if (!P || P.length < 2) return; g.globalAlpha = a; g.beginPath(); P.forEach((o, i) => { const p = this.p(o.x, o.y); if (i) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); }); g.stroke(); g.globalAlpha = 1; };
+    g.lineWidth = 2; g.strokeStyle = M; for (const q of v.me.relays) {
+      const w = I.arcs && I.arcs.get(q.squad), k = `${Math.round(q.x)},${Math.round(q.y)}`, last = q.land2 || q.land1, E = ends.get(k); if (!E || E.t < last) ends.set(k, { x: q.x, y: q.y, t: last, n: (E ? E.n : 0) + 1 }); else E.n++;
+      const near = w && q.stop && w.stop && Math.hypot(w.stop.x - q.stop.x, w.stop.y - q.stop.y) < 600, P1 = near || (w && !q.stop) ? w.path1 : null, P2 = q.stop && (near ? w.path2 : [q.stop, q]); g.setLineDash([7, 5]); if (q.leg === 1) line(P1, 0.8); if (P2) line(P2, q.leg === 2 ? 0.8 : 0.45); g.setLineDash([]);
+      if (!q.stop) continue; const p = this.p(q.stop.x, q.stop.y), down = q.leg === 2 || (!q.on && v.tick >= q.land1); if (down && !S.has(q.squad)) S.set(q.squad, now); const f = S.has(q.squad) ? (now - S.get(q.squad)) / 700 : 2; if (q.leg === 1 && !down) { S.delete(q.squad); g.lineWidth = 1.5; g.beginPath(); g.arc(p.x, p.y, 9, 0, TAU); g.stroke(); g.fillStyle = rgba(M, 0.35); g.fill(); g.lineWidth = 2; this.label(p.x, p.y + 20, sec(q.land1), 13, '#fff'); } else if (q.leg === 1) { g.beginPath(); g.arc(p.x, p.y, 9, 0, TAU); g.fillStyle = M; g.fill(); }
+      if (f < 1) { g.globalAlpha = 1 - f; g.lineWidth = 3; g.strokeStyle = '#fff'; g.beginPath(); g.arc(p.x, p.y, 10 + 34 * f, 0, TAU); g.stroke(); g.globalAlpha = 1; g.lineWidth = 2; g.strokeStyle = M; }
+    }
+    for (const o of ends.values()) { const p = this.p(o.x, o.y); g.beginPath(); g.arc(p.x, p.y, 58, 0, TAU); g.globalAlpha = 0.7; g.stroke(); g.globalAlpha = 1; this.label(p.x, p.y - 74, sec(o.t), 22, '#fff'); if (o.n > 1) this.label(p.x + 30, p.y - 74, '×' + o.n, 13, M); }
+  }
+  label(x, y, s, size, col) { const g = this.g; g.font = `500 ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = 'rgba(4,7,13,.85)'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); g.lineWidth = 2; g.strokeStyle = this.mine; }
   /** A circle of light that belongs to nobody's squad: an old order on its way over the whole field. */
   rings(v, s) {
     const g = this.g, L = (v.mission && v.mission.rings) || [], M = s.cfg.mission; for (const o of L) { g.lineWidth = 1; g.strokeStyle = 'rgba(255,236,203,.9)'; this.ring(o.x, o.y, o.r); g.stroke(); g.lineWidth = 5; g.strokeStyle = 'rgba(255,236,203,.13)'; g.stroke();
@@ -182,10 +194,10 @@ export class Overlay {
   /** Four standing orders around the thumb. */
   wheel(a, s) {
     const g = this.g, x = a.wheel.mini ? a.wheel.x : clamp(a.wheel.x, 112, this.W - 112), y = a.wheel.mini ? a.wheel.y : clamp(a.wheel.y, 112, Math.max(112, this.floor(x) - (this.floor(x) < this.H ? 100 : 108))), q = s.squad(a.lead), cur = a.pick || (q && WHEEL.includes(q.then) ? q.then : null),  D = g.createRadialGradient(x, y, 0, x, y, 136); D.addColorStop(0, 'rgba(4,7,13,.93)'); D.addColorStop(0.8, 'rgba(4,7,13,.93)'); D.addColorStop(1, 'rgba(4,7,13,0)'); g.fillStyle = D; g.beginPath(); g.arc(x, y, 136, 0, TAU); g.fill();
-    g.lineWidth = 1; g.strokeStyle = rgba(this.mine, 0.3); g.beginPath(); for (let i = 0; i < 4; i++) { const an = Math.PI / 4 + i * Math.PI / 2; g.moveTo(x + Math.cos(an) * 34, y + Math.sin(an) * 34); g.lineTo(x + Math.cos(an) * 96, y + Math.sin(an) * 96); } g.stroke();
+    g.lineWidth = 1; g.strokeStyle = rgba(this.mine, 0.3); g.beginPath(); if (!this.dk) for (let i = 0; i < 4; i++) { const an = Math.PI / 4 + i * Math.PI / 2; g.moveTo(x + Math.cos(an) * 34, y + Math.sin(an) * 34); g.lineTo(x + Math.cos(an) * 96, y + Math.sin(an) * 96); } g.stroke();
     PET.forEach(([ux, uy], i) => {
       const k = WHEEL[i], on = cur === k, a0 = Math.atan2(uy, ux), px = x + ux * 66, py = y + uy * 66; if (on) { const I = g.createRadialGradient(x, y, 34, x, y, 96); I.addColorStop(0, rgba(this.mine, 0)); I.addColorStop(1, rgba(this.mine, a.pick ? 0.5 : 0.18)); g.fillStyle = I; g.beginPath(); g.arc(x, y, 96, a0 - 0.74, a0 + 0.74); g.arc(x, y, 34, a0 + 0.74, a0 - 0.74, true); g.closePath(); g.fill(); g.lineWidth = 2; g.strokeStyle = rgba(this.mine, a.pick ? 1 : 0.5); g.beginPath(); g.arc(x, y, 96, a0 - 0.72, a0 + 0.72); g.stroke(); }
-      const c = on ? '#ffffff' : 'rgba(233,240,250,.85)'; this.glyph(k, px, py - 9, 20, c); g.font = `500 13px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(t('then.' + k), px, py + 12);
+      const c = on ? '#ffffff' : 'rgba(233,240,250,.85)'; if (!(this.dk && this.dk.order && this.dk.order(g, k, px, py - 9, 40, on))) this.glyph(k, px, py - 9, 20, c); g.font = this.dk ? `400 13px "Loushu Key", ${FONT}` : `500 13px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(t('then.' + k), px, py + 12);
     });
     const lines = [{ s: t('then.if'), size: 13, col: COL.dim }, cur ? { s: t('thend.' + cur), size: 15 } : null]; if (y > 200) this.say(x, y - 116, lines); else this.say(x, y + 172, lines);
   }

@@ -81,3 +81,22 @@ Man v Fall 77, Man v Slow 52, Slow v Fall 67; median 8:10; nr 9 %, left 43 %; co
 | the same, hull x 0.95 and rope of the Slow 112 | 48 | 35 | 52 | 80 | 18 | 7:48 |
 Taken: the bold row. **Confirmed with 300 a pair: 50 / 50 / 47, maps 44 to 55, nr 19 %, median 7:42, comebacks 45 %.**
 Three-way (90): Slow 76, man 22, Falling 2, nr 46 %.
+
+## 10. Three seats (60 matches a variant; Slow / man / Falling, share of the decided)
+| variant | Slow | man | Fall | nr |
+|---|---|---|---|---|
+| tree of no. 9 (90 matches) | 76 | 22 | 2 | 46 |
+| bots gang up on the leader | 90 | 10 | 0 | 67 |
+| DOOR.base 3: 90 | 82 | 16 | 3 | 37 |
+| hidden damage factor 105/75/130 (man/Slow/Fall); 110/65/160 | 50; 29 | 28; 29 | 22; 43 | 70; 77 |
+| base 80 and grips that thin from 3:00 while three stand | 82 | 11 | 7 | 27 |
+| the same, the third is paid 40 % (Falling 80 %) of what two destroy | 62 | 23 | 15 | 35 |
+| **the same, 60 % (120 %)** | 59 | 26 | 15 | 23 |
+| in the tree, as the rules lead built it (36 matches) | 50 | 38 | 12 | 28 |
+The hidden factor is rejected although it balances: nobody would end a match, and a player would see the same ship hit differently.
+
+## 11. Bots and levels
+Bots no longer "leave" against somebody who never attacked them: star-puller 50 -> 8 %, turtle 40 -> 6 % (their matches end without a record instead, 67 and 71 %).
+`go` of the Slow ends at most 4 cells from the place meant (it was up to 18 behind it with a wide circle). Beginner with the Slow v level 1: nr 75 -> 25 %.
+Level 3 is now slower than the bot of these tables, which is level 4 and not for players.
+24 per people, share of ALL matches won by the scripted beginner against level 1: man 100, Falling 75, Slow 63. "Person" script v level 2 50 %, v level 3 21 % of the decided (36 each).

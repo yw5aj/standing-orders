@@ -3,7 +3,7 @@
 const DIR = new URL('../../css/skin/deck/', import.meta.url).href, art = new Map();
 const img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().then(() => ok(i), () => ok(i)) : ok(i)); i.onerror = () => no(new Error('no picture ' + src)); i.src = src; });
 /** The pictures of one people. One direction of light is enough to begin; the other three come later. */
-function load(f) {
+export function load(f) {
   if (art.has(f)) return art.get(f); const p = (async () => {
     const m = await (await fetch(DIR + f + '.json')).json(), a = { m, strip: [], parts: [], f }, one = async i => { [a.strip[i], a.parts[i]] = await Promise.all([img(`${DIR}${f}-strip-${i}.webp`), img(`${DIR}${f}-parts-${i}.webp`)]); }, first = m.lights.includes(1) ? 1 : m.lights[0];
     [a.things] = await Promise.all([img(`${DIR}${f}-things.webp`), one(first)]); a.have = [first]; a.rest = Promise.all(m.lights.filter(i => i !== first).map(one)).then(() => { a.have = m.lights.slice(); }, () => {}); return a;
