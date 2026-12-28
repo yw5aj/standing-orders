@@ -15,7 +15,7 @@ export function newcomer(f, seed) {
     if (f === 'fall' && me.lines.used < me.lines.max && all.length && r() < (late ? 0.2 : 0.5)) { const q = idle[Math.floor(r() * idle.length)], w = all.slice().sort((a, b) => d2(a, q) - d2(b, q))[0], a = d2(w, q) > (5 * C) ** 2 && SIM.aim && SIM.aim(v, { squad: q.id, x: w.x + Math.round((r() - 0.5) * 3 * C), y: w.y + Math.round((r() - 0.5) * 3 * C), speed: 80 }); if (a) return [{ type: 'launch', squad: q.id, vx: a.vx, vy: a.vy, ticks: a.ticks }]; } // it throws one to the next star
     const danger = foes.filter((s) => d2(s, home) < (13 * C) ** 2)[0]; let at = danger || (v.tick > 3000 ? foe : foes[0]) || null; const go = late && r() < 0.6; if (!at) return [];
     if (go) at = foe; const x = Math.round(at.x), y = Math.round(at.y);
-    if (f === 'slow') { let cx = 0, cy = 0; for (const s of mine) { cx += s.x; cy += s.y; } cx /= mine.length; cy /= mine.length; if (me.will) return []; return [{ type: 'will', x: Math.round(cx), y: Math.round(cy), r: 14 * C, act: r() < 0.25 && foes.length ? 'strike' : 'go', tx: x, ty: y }]; }
+    if (f === 'slow') { let cx = 0, cy = 0; for (const s of mine) { cx += s.x; cy += s.y; } cx /= mine.length; cy /= mine.length; if (me.will) return []; return [{ type: 'will', x: Math.round(cx), y: Math.round(cy), r: Math.round(late ? Math.min(30 * C, Math.sqrt(Math.max(...mine.map((q) => d2(q, { x: cx, y: cy })))) + 2 * C) : 14 * C), act: r() < 0.25 && foes.length ? 'strike' : 'go', tx: x, ty: y }]; }
     if (f === 'man' && idle.length > 3 && r() < 0.5) return [{ type: 'move', squads: idle.map((q) => q.id), x, y }]; // the button All is on the screen
     const s = idle[Math.floor(r() * idle.length)];
     if (f === 'fall') { // two or three of them to the same place, roughly together

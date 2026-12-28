@@ -43,8 +43,8 @@ export class Overlay {
   }
   /** Where the plates lie. Nothing of the field is written under them. Measured four times a second. */
   plates(now) {
-    if (this.maskAt !== undefined && now - this.maskAt < 250 && now >= this.maskAt) return; this.maskAt = now; const A = this.app, root = A.hud && A.hud.root, busy = !!(A.input.aim && A.input.aim.pt), L = '.res,.sum,.cm-num,.radio,.teach,.note,.mini,.goals div,.toast,.ruler,.acts button,.cm-q' + (busy ? '' : ',.rv,.pausebtn,.right button,.left button'); this.masks = [];
-    if (root) for (const e of root.querySelectorAll(L)) if (e.offsetWidth && !e.closest('.off,.away')) this.masks.push(A.rectOf(e)); if (root) this.thin(A.session.view, A.session);
+    if (this.maskAt !== undefined && now - this.maskAt < 250 && now >= this.maskAt) return; this.maskAt = now; const A = this.app, root = A.hud && A.hud.root, busy = !!(A.input.aim && A.input.aim.pt), L = '.res,.sum,.cm-num,.radio,.teach,.note,.mini,.goals div,.cm-big,.tm,.toast,.ruler,.acts button,.cm-q' + (busy ? '' : ',.rv,.pausebtn,.right button,.left button'); this.masks = [];
+    if (root) for (const e of root.querySelectorAll(L)) if (e.offsetWidth && !e.closest('.off,.away')) { const r = A.rectOf(e), m = A.hud.L && e.matches('.mini,.rv') ? 14 : 0; this.masks.push(m ? { x: r.x - m, y: r.y - m, w: r.w + 2 * m, h: r.h + 2 * m } : r); } /* on the deck they have a frame around them */ if (root) this.thin(A.session.view, A.session);
   }
   /** Fading of plates that lie on a fight or on a rival's core. */
   thin(v, s) { const P = [...v.squads.filter(q => q.state === 'fight' && s.own(q)), ...v.cores.filter(c => !c.out && c.owner !== s.me)].map(o => this.p(o.x, o.y)); for (const e of this.app.hud.root.querySelectorAll('.sum,.riv,.goals,.buy,.strip')) { const r = e.offsetWidth ? this.app.rectOf(e) : null; e.classList.toggle('thin', !!r && P.some(p => p.x > r.x - 12 && p.x < r.x + r.w + 12 && p.y > r.y - 12 && p.y < r.y + r.h + 24)); } }

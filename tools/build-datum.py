@@ -133,7 +133,7 @@ for c in HAN:
     L = outline(gs, have[ord(c)]); outer = [Polygon(q).buffer(0) for q in L if area(q) < 0]; holes = [Polygon(q).buffer(0) for q in L if area(q) > 0]; S = []
     for o in outer:
         for h in holes:
-            if o.contains(h.representative_point()): o = o.difference(h)
+            if o.buffer(1).contains(h): o = o.difference(h) # a window belongs to the outline all around it, not to a stroke that runs across it
         for g in getattr(o, 'geoms', [o]): S += [straighten(q) for q in middle(g)]
     SK[c] = [([(x * WIDE, y) for x, y in q], s) for q, s in S if len(q) > 1]
 cm = font('Heavy', 112, 610000, SK); font('Text', 80, 500000, SK); json.dump(''.join(map(chr, sorted(cm))), open(out + '/datum.json', 'w'), ensure_ascii=False)

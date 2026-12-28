@@ -11,6 +11,7 @@ import { icon, h } from './dom.js';
 import * as Camp from './campaign.js';
 import { isEnding } from './ending.js';
 import { FCOL } from './theme.js';
+import { C } from './geom.js';
 import { deckOn } from './skin.js';
 import { setupWorker } from './offline.js';
 import { reliableTaps } from './taps.js';
@@ -110,7 +111,7 @@ export class App {
       const s = new Session({ mods: this.m, cfg: this.cfg }); if (K) { this.screens.show('joining'); if (!(await replay(s, K, k => this.screens.joined(k)))) { console.warn('[so] the kept match came out different, tick', s.view.tick, 'of', K.tick); this.starting = false; return this.lostMatch(); } }
       this.session = s; this.colors = s.colours; this.stage.style.setProperty('--mine', FCOL[s.faction]);
       if (this.r.setGame) this.r.setGame((this.m.maps.getMap && typeof this.cfg.map === 'string' && this.m.maps.getMap(this.cfg.map)) || s.game.map || null, { me: s.me, players: s.players, factions: s.players.map(p => p.faction), seed: this.cfg.seed, mission: this.cfg.mission || null }); this.perf.grace(4000);
-      this.screens.show(null); this.radioQ = []; this.radioUp = 0; this.doneAt = 0; this.fired = false; this.lookBack = null; this.input = new Input(this); this.hud = new Hud(this, $('hud')); this.overlay = new Overlay(this, $('ov')); this.teach = new Teach(this, progress.known); if (K && K.teach) { this.teach.steps = K.teach[0]; this.teach.done = new Set(K.teach[1]); } if (K && K.waits) this.input.waits = new Map(K.waits); this.resize(); s.onTick = v => this.onTick(v);
+      this.screens.show(null); this.radioQ = []; this.radioUp = 0; this.doneAt = 0; this.fired = this.dropTold = false; this.scraps = []; this.scrapAt = 0; this.lookBack = null; this.input = new Input(this); this.hud = new Hud(this, $('hud')); this.overlay = new Overlay(this, $('ov')); this.teach = new Teach(this, progress.known); if (K && K.teach) { this.teach.steps = K.teach[0]; this.teach.done = new Set(K.teach[1]); } if (K && K.waits) this.input.waits = new Map(K.waits); this.resize(); s.onTick = v => this.onTick(v);
       this.homeView(s); if (K && K.cam) { const c = this.r.camera; c.zoom = K.cam[2]; c.jumpTo(K.cam[0], K.cam[1], true); } if (!K) { progress.matches++; saveProgress(); } if (this.liteNote) { this.liteNote = false; this.toast(t('app.lite')); } this.mood(0); this.wake(); this.keptAt = performance.now(); if (K || document.hidden) this.togglePause(true); this.light();
     } catch (e) { console.error('[so] start', e); this.end(); this.screens.show('title'); $('fatal').hidden = false; $('fatal').textContent = t('app.fail'); $('fatal').onclick = () => location.reload(); }
     this.starting = false;
@@ -138,6 +139,7 @@ export class App {
 
   onTick(v) {
     const s = this.session, me = s.me, O = this.overlay; if (this.input && s.live) this.input.tick(); const col = FCOL[s.faction], fs = p => t('faction.' + s.players[p].faction + '.short'), heard = e => mine(e) && !(e.type === 'cutOff' && e.left) /* left behind on purpose: no loss */, mine = e => !OWN_ONLY.has(e.type) || e.owner === undefined || e.owner === me /* a foreign core that slips, a foreign thought that comes home: no alarm for me */; try { this.audio && this.audio.onEvents((v.events || []).filter(heard), v, this.r.camera); } catch (e) { if (!this.audioErr) console.warn('[so] audio', e); this.audioErr = true; }
+    { const L = this.scraps.filter(q => q.at <= v.tick); if (L.length && v.tick >= this.scrapAt) { this.scrapAt = v.tick + 20; this.scraps = this.scraps.filter(q => q.at > v.tick); this.hud.gain(L.reduce((a, q) => a + q.n, 0)); } } /* at most once a second, all in one figure */
     if (v.tick % 20 === 0) this.mood(Math.min(1, s.mine().filter(q => q.state === 'fight').length * 0.45));
     for (const e of (v.events || []).filter(mine)) switch (e.type) {
       case 'standing': if (s.mine().some(q => q.id === e.squad)) O.word(e.x, e.y, t('then.' + e.then), col); break;
@@ -148,9 +150,10 @@ export class App {
       case 'hookOn': if (e.owner === me) this.toast(t('hud.hookOn')); break;
       case 'gripLow': case 'cutOff': case 'tookBack': this.toast(t('hud.' + (e.left ? 'leftBehind' : e.type))); break;
       case 'recalled': if (s.mine().some(q => q.id === e.squad)) { O.word(e.x, e.y, t(e.late ? 'hud.tooLate' : 'hud.recalled'), e.late ? '#ffb27a' : col); if (e.late) this.toast(t('hud.tooLateLong')); } break;
+      case 'oneTooMany': if (has('story.tooMany.' + s.faction)) this.radioQ.push({ who: this.who({ man: 'ruta', slow: 'largo', fall: 'plumb' }[s.faction]), text: t('story.tooMany.' + s.faction) }); break;
       case 'stand': if (e.owner === me && e.kept > 0 && has('story.standKept')) this.radioQ.unshift({ who: '', text: t('story.standKept') }); this.toast(e.owner === me ? t('hud.stood') : t('hud.stoodFoe', { f: fs(e.owner) })); break;
       case 'starTorn': if (e.owner === me) this.toast(t('hud.torn', { m: e.mass })); break;
-      case 'reward': if (e.amount) O.word(e.x, e.y, '+' + Math.round(e.amount), '#ffd9b0'); break;
+      case 'reward': if (e.why === 'drop') { if (!this.dropTold && has('story.drop.' + s.faction)) { this.dropTold = true; this.radioQ.push({ who: this.who({ man: 'feng', slow: 'largo', fall: 'plumb' }[s.faction]), text: t('story.drop.' + s.faction) }); } const c = s.core(); if (c && e.amount) this.scraps.push({ n: e.amount, at: v.tick + 20 * Math.max(1.6, Math.min(6, Math.hypot(e.x - c.x, e.y - c.y) / C / 7)) }); break; } /* scraps for the third drift home (js/render/battle.js, `haul`): told at the stores when they are there */ if (e.amount) O.word(e.x, e.y, '+' + Math.round(e.amount), '#ffd9b0'); break;
       case 'coreOut': if (s.over() && !this.input.ptrs.size) this.jump({ x: e.x, y: e.y }); /* the last core falls: look at it */ if (e.owner === me) this.toast(t('hud.outYou')); else this.hud.fell(t(e.how === 'left' ? 'hud.outLeft' : 'hud.outFoe', { f: fs(e.owner) }), { x: e.x, y: e.y }, s.colours[e.owner]); break;
       case 'rejected': if ((e.p === undefined || e.p === me) && e.reason) this.toast(t('reason.' + e.reason)); break;
       case 'missionEvent': this.line(e); break; case 'goalDone': this.sound('confirm'); break;
