@@ -24,7 +24,7 @@ A match uses the same solution, dropped from 90 light days, at 0.6 days a second
 
 The three circle one another. If one side pulls in more, its orbit gives it away, so the others pull too, and all three end up about the same weight. A lamp stays put only in the middle, so they are all about as far from it. Every few decades all three swing out to their farthest and slowest on the same day, and that is when letting go is cheapest. They bring their stars because the stars are where they live.
 
-That it comes to one light year is a gift from the story. The circling is not in the dates, and it holds only because the tugs keep it steady.
+That it comes to one light year is a gift from the story. The tugs keep the circling steady, and it is not in the dates. Those are worked out with all three spread evenly into one ball; as three separate clumps they would take twenty years to fall.
 
 ## Made up
 
