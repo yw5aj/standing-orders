@@ -4,6 +4,7 @@ const L=[];const T=(k,v={})=>String(typeof k==='string'?(text(k)??k):JSON.string
 const nm=w=>w?(text('story.names.'+w)||text('story.who.'+w)||w):'';let F={};
 const card=c=>{if(c.if&&!F[c.if])return;if(c.ifNot&&F[c.ifNot])return;const opt=c.ask&&c.ask.options.filter(o=>!(o.ifNot&&F[o.ifNot]));if(opt)F[opt[0].id]=1;
  if(c.kind==='report')L.push(`【卡片】第 ${c.day} 天。单程 ${c.oneWay}。一切正常。——丁未`);
+ else if(c.kind==='row')L.push('【账页，手写】整页只剩一格：'+T(c.text)+'　〔铅笔圈着〕');
  else if(c.kind==='ledger')L.push('【账页，手写】'+zh.story.ledger.head.map((h,i)=>h+' '+zh.story.ledger[c.page][i]).join('　')+'　页脚：'+zh.story.ledger.foot[c.page]+(c.edge?'　夹着一张小条：'+zh.story.ledger.edge.replace(/\n/g,' / '):'')+(c.sign?'　〔屏幕要你长按签字：已阅〕':'　〔你签过的那道铅笔线还在〕'));
  else L.push(`【${c.kind==='letter'?'来信':c.kind==='table'?'表':'卡片'}】`+T(c.text,c.vars||{}).replace(/\n/g,' / ')+(opt?'　'+opt.map(o=>'【'+T(o.key)+'】').join('')+'　〔选了第一个〕':''))};
 missions.forEach((m,i)=>{L.push(`\n======== ${T('story.'+m.id+'.title')} ========`);(m.open||[]).forEach(card);const r=play(m,PLANS[m.id](),{flags:F});L.push(`〔战斗开始。屏幕右上角的两个数：单程 / 还来得及问答〕`);

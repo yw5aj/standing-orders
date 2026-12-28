@@ -42,7 +42,7 @@ export class Input {
   grab(P) {
     const s = this.s, p = P.p, star = this.starAt(p), core = s.core(), R = this.ring, inRing = R && dist(this.app.r.screenToWorld(p.x, p.y), this.ringAt()) < R.r * 1.05;
     const sq = this.squadAt(p, q => s.own(q)), c = core && !core.out && this.near([core], p, () => true, 38); if (inRing) { P.ring = true; P.kind = 'thing'; return; }
-    if (sq) P.squad = sq.o.id; if (star && !(sq && sq.d + 6 < star.d)) P.star = star.o.id; else if (star && star.d < 22) P.over = star.o.id; /* a squad passing over a star: dragged it is the squad, held it is the star */
+    if (sq) { P.squad = sq.o.id; P.group = this.app.overlay.together(P.squad); } if (star && !(sq && sq.d + 6 < star.d)) P.star = star.o.id; else if (star && star.d < 22) P.over = star.o.id; /* a squad passing over a star: dragged it is the squad, held it is the star */
     const own = core && !core.out && this.near(s.view.stars, p, o => o.state === 'core' && o.by === s.me, 24), k = own && (!c || own.d < c.d) ? own : c;
     if (k && !(sq && sq.d < k.d) && !(star && star.d < k.d)) { P.core = core.id; P.pick = own ? own.o.id : null; P.squad = P.star = undefined; }
     if (P.squad !== undefined || P.star !== undefined || P.core !== undefined) P.kind = 'thing';
@@ -64,7 +64,7 @@ export class Input {
     if (P.ring) return set({ kind: 'will' });
     if (P.squad === undefined) { P.kind = 'map'; return; } // a star or a core: only a hold means something, a drag moves the view
     const q = s.squad(P.squad), lent = !!q && q.owner !== s.me; if (lent && s.hand(q) !== 'fall') { this.select([P.squad]); return set({ kind: 'order', lead: P.squad, p0: P.p0, lent: true }); }
-    if (F === 'man' && !lent) { if (!this.sel.includes(P.squad)) this.select([P.squad]); return set({ kind: 'order', lead: P.squad, p0: P.p0 }); }
+    if (F === 'man' && !lent) { if (!this.sel.includes(P.squad)) this.select(P.group || [P.squad]); return set({ kind: 'order', lead: P.squad, p0: P.p0 }); }
     if (F === 'slow' && !lent) { this.ring = null; return set({ kind: 'circle', squad: P.squad }); }
     this.select([P.squad]); { const c = this.app.r.camera; set({ kind: 'throw', squad: P.squad, p0: P.p0, from: { x: c.x, y: c.y } }); }
   }
@@ -97,7 +97,7 @@ export class Input {
   tapSquad(id, now, card) {
     const s = this.s, q = s.squad(id); if (!q) return; const dbl = this.lastTap && this.lastTap.id === id && now - this.lastTap.at < 380; this.lastTap = { id, at: now }; this.app.sound('select');
     if (dbl && !(card && this.app.hud.groupOf(id).length > 1)) { if (card) return this.app.jump(q); return this.select(s.mine().filter(o => o.unit === q.unit).map(o => o.id)); }
-    const G = card ? this.app.hud.groupOf(id) : [id], at = this.sel.length === 1 ? G.indexOf(this.sel[0]) : -1; if (card && s.faction !== 'man') { const n = G[(at + 1) % G.length]; this.select([n]); return this.app.jump(s.squad(n) || q); } if (G.length > 1) { const all = this.sel.length === G.length && G.every(x => this.sel.includes(x)); return this.select(all ? [G[0]] : at >= 0 && at < G.length - 1 ? [G[at + 1]] : at >= 0 ? [] : G); } /* all of a kind, then one after the other, then nobody */ this.select(this.sel.length === 1 && this.sel[0] === id ? [] : [id]);
+    const G = card ? this.app.hud.groupOf(id) : this.app.overlay.together(id), at = this.sel.length === 1 ? G.indexOf(this.sel[0]) : -1; if (card && s.faction !== 'man') { const n = G[(at + 1) % G.length]; this.select([n]); return this.app.jump(s.squad(n) || q); } if (G.length > 1) { const all = this.sel.length === G.length && G.every(x => this.sel.includes(x)); return this.select(all ? [G[0]] : at >= 0 && at < G.length - 1 ? [G[at + 1]] : at >= 0 ? [] : G); } /* all of a kind, then one after the other, then nobody */ this.select(this.sel.length === 1 && this.sel[0] === id ? [] : [id]);
   }
   tapAll() { if (this.s.faction === 'slow') return this.ringAll(); const ids = this.free().map(q => q.id); this.select(this.sel.length === ids.length ? [] : ids); this.whole = this.sel.length > 1; }
   tapMap(P, now) {

@@ -146,7 +146,7 @@ export class App {
       case 'hookOn': if (e.owner === me) this.toast(t('hud.hookOn')); break;
       case 'gripLow': case 'cutOff': case 'tookBack': this.toast(t('hud.' + (e.left ? 'leftBehind' : e.type))); break;
       case 'recalled': if (s.mine().some(q => q.id === e.squad)) { O.word(e.x, e.y, t(e.late ? 'hud.tooLate' : 'hud.recalled'), e.late ? '#ffb27a' : col); if (e.late) this.toast(t('hud.tooLateLong')); } break;
-      case 'stand': this.toast(e.owner === me ? t('hud.stood') : t('hud.stoodFoe', { f: fs(e.owner) })); break;
+      case 'stand': if (e.owner === me && e.kept > 0 && has('story.standKept')) this.radioQ.unshift({ who: '', text: t('story.standKept') }); this.toast(e.owner === me ? t('hud.stood') : t('hud.stoodFoe', { f: fs(e.owner) })); break;
       case 'starTorn': if (e.owner === me) this.toast(t('hud.torn', { m: e.mass })); break;
       case 'reward': if (e.amount) O.word(e.x, e.y, '+' + Math.round(e.amount), '#ffd9b0'); break;
       case 'coreOut': if (s.over() && !this.input.ptrs.size) this.jump({ x: e.x, y: e.y }); /* the last core falls: look at it */ if (e.owner === me) this.toast(t('hud.outYou')); else this.hud.fell(t(e.how === 'left' ? 'hud.outLeft' : 'hud.outFoe', { f: fs(e.owner) }), { x: e.x, y: e.y }, s.colours[e.owner]); break;
