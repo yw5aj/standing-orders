@@ -5,7 +5,7 @@ const OWN = 7, CREW = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7']; // every star 
 const down = (n) => (q) => (q.flags.under ? [] : flag('sum', q.flags.sum - n)); // once it is down it stays at the number Ruta says, and the card after it
 const raid = (p, unit, x, y, n) => at(p, unit, x, y, { ...(n ? { n } : {}), ai: { mode: 'core', p: 0 } });
 
-talk('start', { at: sec(1) }, [[0, 'ruta', 'plan'], [0.4, 'ding', 'six'], [0.4, 'feng', 'house'], [0.3, 'marit', 'say'], [0.3, '', 'tFling', { vars: { point: 'pulled' } }]]);
+talk('start', { at: sec(1) }, [[0, 'ruta', 'plan'], [0.4, 'ding', 'six'], [0.3, 'marit', 'say'], [0.3, '', 'tFling', { vars: { point: 'pulled' } }]]);
 nag('nagFling', all(done('start.'), not(done('mine'))), 14, '', 'tFling', { vars: { point: 'pulled' } });
 // ours: one star, three hundred million a piece of the sum, one squad gone
 const TORN = { event: { type: 'starOut', owner: 0, torn: 1 } }; // torn off by hooks: there is no rope here to bring it back, so it counts as thrown, but takes nobody along
@@ -56,5 +56,5 @@ export default {
   triggers, lose: any(dead('flag'), { out: 0 }, { at: sec(720) }), bigWin: true,
   open: [{ kind: 'report', day: 2526, oneWay: 189 }, story('letter', { kind: 'letter', by: key('letterBy'), day: 2180, ifNot: 'ship' }), story('letter12', { kind: 'letter', by: key('letterBy'), day: 2180, if: 'ship' }), { kind: 'ledger', page: 'm8' }],
   close: [story('close1', { scene: 'black' }), story('close2', { scene: 'black' }), story('close3', { scene: 'black' }), story('row', { kind: 'row', scene: 'black' }),
-    story('pencil', { who: 'ruta', scene: 'ship' }), story('last', { who: 'ding', scene: 'ship', ask: { id: 'telegram', options: [{ id: 'tg_lamp', key: key('tLamp'), ifNot: 'ship' }, { id: 'tg_sum', key: key('tSum') }, { id: 'tg_leave', key: key('tLeave') }] } })],
+    story('pencil', { who: 'ruta', scene: 'ship' }), story('last', { who: 'ding', scene: 'ship', ask: { id: 'telegram', options: [{ id: 'tg_lamp', key: key('tLamp') }, { id: 'tg_sum', key: key('tSum') }, { id: 'tg_leave', key: key('tLeave') }] } })],
 };

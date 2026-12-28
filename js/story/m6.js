@@ -11,7 +11,6 @@ T('there', LAMP, [{ goal: 'lamp' }]);
 // they eat on time, whoever is standing there
 talk('meal', all(done('there'), done('start.')), [[1, dinner(30), say('plumb', 'meal')], [0.3, '', 'tAside', { vars: { point: 'squad:flag' } }]]);
 triggers.push({ id: 'meal2', if: { since: ['meal~', sec(105)] }, do: dinner(16) }, { id: 'meal2b', if: { since: ['meal~', sec(121.5)] }, do: say('plumb', 'meal2') });
-talk('short', { at: sec(44) }, [[0, 'largo', 'short'], [0.5, 'feng', 'quick']]);
 talk('thousand', { since: ['meal~', sec(38)] }, [[0, 'ruta', 'thousand'], [0.5, 'feng', 'somebody']]);
 // the Seventh Boats
 talk('seven', { since: ['thousand~', sec(16)] }, [[0, 'ding', 'far', { ...P(38, -22), look: true }], [0.4, flag('hang'), say('', 'tHang', { vars: { point: 'squad:seven', then: true }, ...P(38, -22) })]]);

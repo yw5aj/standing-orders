@@ -14,7 +14,7 @@ rain.forEach(([s, x, y, unit, leave], i) => triggers.push({ id: 'f' + i, if: { a
 talk('start', { at: sec(1) }, [[0, 'plumb', 'sorry'], [0.4, 'plumb', 'count'], [0.4, 'ruta', 'polite'], [1.5, 'luo', 'letter', { kind: 'letter', ms: 9000 }], [0.5, 'feng', 'steady', { vars: { point: 'squad:winch2' } }]]);
 talk('dodge', { at: sec(FIRST - 13) }, [[0, '', 'tMove', { ...P(...BERTH) }]]); // when the first circle is on the glass, not before
 rain.forEach(([s], i) => triggers.push({ id: 'n' + i, if: { at: sec(s) }, do: flag('stones', i + 1) }));
-talk('berth', { at: sec(FIRST + 1) }, [[0, 'ding', 'ourBerth', { ...P(...BERTH), look: true }], [0.5, 'ruta', 'exact'], [0.5, 'ruta', 'leak'], [0.3, 'marit', 'welcome'], [1.5, 'plumb', 'two'], [2, 'plumb', 'never'], [1, 'feng', 'luck']]);
+talk('berth', { at: sec(FIRST + 1) }, [[0, 'ding', 'ourBerth', { ...P(...BERTH), look: true }], [0.5, 'ruta', 'exact'], [0.3, 'marit', 'welcome'], [1.5, 'plumb', 'two'], [2, 'plumb', 'never'], [1, 'feng', 'luck']]);
 talk('more', { at: sec(96) }, [[0, 'marit', 'again'], [3, 'ding', 'boiled']]);
 T('half', { at: sec(T5(30)) }, [say('ruta', 'half')]);
 talk('ship', { at: sec(197) }, [[0, 'ding', 'form'], [0.6, 'feng', 'ship'], [0.4, 'ruta', 'days'], [0.4, 'feng', 'kick'], [0.6, choose('call', key('ask'), [{ id: 'ship', key: key('call') }, { id: 'noship', key: key('leave') }])]]);

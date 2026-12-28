@@ -39,8 +39,8 @@ talk('start', { at: sec(1) }, [[0, 'ding', 'level'], [0.4, 'feng', 'ours'], [0.3
 nag('nagDrag', all(done('start.'), not(done('sent')), not(near('marit', 17, -6, 4))), 12, '', 'tDrag', { vars: { point: 'squad:marit', to: 'star:' + star(0) }, ...P(17, -6) });
 T('sent', { event: { type: 'orderHere', tag: 'marit' } }, []);
 talk('yes', done('sent'), [[0.2, 'marit', 'yes'], [0.6, 'marit', 'late']]);
-talk('gave', all({ flag: 'gave' }, done('yes.')), [[0.2, 'marit', 'horn'], [0.4, 'feng', 'yield'], [0.4, '', 'tStay']]);
-talk('sink', all(done('start.'), { at: sec(38) }), [[0, 'ruta', 'sink'], [0.5, 'feng', 'lighter']]);
+talk('gave', all({ flag: 'gave' }, done('yes.')), [[0.2, 'marit', 'horn'], [0.4, '', 'tStay']]);
+talk('sink', all(done('start.'), { at: sec(38) }), [[0, 'ruta', 'sink'], [0.5, 'feng', 'lighter'], [0.5, 'feng', 'crowd'], [0.5, 'ding', 'across']]);
 // the escorts have guns
 const E1 = ['esc1', 'esc2'];
 talk('guards', { at: sec(62) }, [[0, { spawn: [at(2, 'picket', 44, 1, { tag: 'esc1', n: 3 }), at(2, 'frigate', 44, 6, { tag: 'esc2', n: 1 })] }, { ai: E1.map((tag) => ({ tag, mode: 'path', path: [P(24, 3), P(13, 6), P(-10, 0)] })) }, say('ruta', 'guards', { ...P(40, 0), look: true })]]);
@@ -52,7 +52,6 @@ T('raid', { at: sec(122) }, [{ spawn: [at(2, 'picket', 43, -20, { tag: 'esc3', n
 T('fired', all(done('told'), { event: { type: 'standing', tag: 'seven' } }), [say('ruta', 'fired')]);
 talk('mine', all({ at: sec(150) }, done('guards.')), [[0, 'feng', 'mine'], [0.6, 'ding', 'ask']]);
 T('last', { at: sec(185) }, [{ spawn: [at(2, 'picket', 44, 12, { tag: 'esc4', n: 4 }), at(2, 'lancer', 45, 9, { tag: 'esc5', n: 2 })] }, hunt('esc4', 'esc5')]);
-T('mark', { at: T0 + sec(RING * 0.62) }, [say('ding', 'mark')]);
 T('lost1', { flag: 'lost', is: 1 }, [say('ruta', 'lost1')], { delay: sec(3) });
 T('lost2', { flag: 'lost', is: 2 }, [say('ruta', 'lost2')], { delay: sec(3) });
 T('lost3', { flag: 'lost', is: 3 }, [say('ruta', 'lost3')], { delay: sec(3) });

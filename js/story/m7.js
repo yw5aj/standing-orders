@@ -1,6 +1,6 @@
 // m7 Cease-fire. Nobody may shoot. Twenty-two stones are still in the air, and all three armies have to be moved out from under them.
 // The cease-fire goes out as a ring and follows the order the player gave in m6. Nobody mentions it until it is over.
-import { book, P, U, at, sec, flag, done, all, any, not, near, dead, mend, truce, timer } from './kit.js';
+import { book, P, U, len, at, sec, flag, done, all, any, not, near, dead, mend, truce, timer } from './kit.js';
 const { triggers, say, T, talk, nag, story, key } = book('m7');
 const A = ['la', 'lb', 'lc'], F = ['fa', 'fb'], M = ['marit', 'first', 'second', 'third'], WAR = ['wa', 'wb', 'wc', 'wd'];
 // Told in days, 0.6 a second. The cease-fire leaves on day 2165, before the player can give any order, and is there on 2265; nothing he sends can overtake it.
@@ -21,15 +21,17 @@ STONES.forEach(([s]) => triggers.push({ id: 'walk' + s, if: { at: sec(s + 3) }, 
 T('drift', { at: sec(97) }, [say('ding', 'drift', { ...P(12, -10) })]);
 
 triggers.push({ id: 'peace', do: [truce(0), truce(1), truce(2), { lend: [...A, ...F].map((tag) => ({ tag, to: 0 })) }, { reveal: { p: 0, x: 0, y: 0, r: U(70) } }] }); // for once all three look at the same map
-talk('start', { at: sec(1) }, [[0, { ring: { id: 'truce', ticks: sec(ROAD), x: 0, y: 0, max: U(Math.hypot(...POST)) } }, say('ding', 'sent')], [1, 'largo', 'me', { ...P(14, 0), look: true }], [0.6, 'feng', 'years'], [0.8, 'largo', 'scatter'], [0.6, 'ruta', 'sum'], [0.6, 'feng', 'two', { ...P(...POST), look: true }]]);
+talk('start', { at: sec(1) }, [[0, { ring: { id: 'truce', ticks: sec(ROAD), x: 0, y: 0, max: U(len(...POST)) } }, say('ding', 'sent')], [1, 'largo', 'me', { ...P(14, 0), look: true }], [0.6, 'feng', 'years'], [0.8, 'largo', 'scatter'], [0.6, 'ruta', 'sum'], [0.6, 'feng', 'two', { ...P(...POST), look: true }]]);
 T('salt', { at: sec(165) }, [say('luo', 'letter', { kind: 'letter', ms: 8000 })]);
 // it is there; and the light of it sets out for us
-T('there', { ring: 'truce' }, [{ ring: { id: 'answer', ticks: sec(FAR - ROAD), ...P(...POST), max: U(Math.hypot(...POST)) } }]);
+// told to hold the star, they hold it: nobody fires, and nobody hangs a line there
+triggers.push({ id: 'holds', if: { at: 2 }, do: (q) => (hung(q) === 'hold' ? [{ wild: { tag: 'seven', on: false } }] : []) });
+T('there', { ring: 'truce' }, [{ ring: { id: 'answer', ticks: sec(FAR - ROAD), ...P(...POST), max: U(len(...POST)) } }]);
 T('change', { event: { type: 'orderSent', tag: 'seven' } }, [say('ding', 'change')]);
 // a change is another standing order or another place; the same order once more is said to be that
 triggers.push({ id: 'sent7', if: { event: { type: 'orderSent', tag: 'seven' } }, repeat: 1, do: (q) => {
   const e = q.events.filter((o) => o.type === 'orderSent' && o.eta >= sec(FAR) - 20).pop(); if (!e) return [];
-  const other = e.kind !== 'move' || (e.then && e.then !== hung(q)) || Math.hypot(e.tx - U(POST[0]), e.ty - U(POST[1])) > U(5), k = other ? 'newDay' : 'sameDay';
+  const other = e.kind !== 'move' || (e.then && e.then !== hung(q)) || len(e.tx - U(POST[0]), e.ty - U(POST[1])) > U(5), k = other ? 'newDay' : 'sameDay';
   return q.flags[k] ? [] : flag(k, Math.round(day(q.tick / 20) + 100));
 } });
 talk('list', { at: sec(36) }, [[0, 'plumb', 'list'], [0.3, 'ding', 'read', { ...P(12, -10), look: true }], [0.3, 'plumb', 'help'], [0.3, '', 'tHelp', { vars: { point: 'squad:la' } }]]);
@@ -48,9 +50,10 @@ T('wreck', { since: ['shot', sec(2.5)] }, [{ kill: 'lwinch' }]); // a winch that
 T('fled', all({ event: { type: 'standing', tag: 'seven' } }, () => true, (q) => hung(q) === 'back'), [(q) => (q.flags.shotDay ? [] : flag('shotDay', there(q)))]);
 // nobody by the star: the rope comes off, as every rope in this game does
 T('slip', all(near('lwinch', 32, 27, 3), any(done('fled'), dead('seven'))), [flag('slipped'), { kill: 'lwinch' }], { delay: sec(1.5) });
+T('barred', all(near('lwinch', 32, 27, 4), { alive: 'seven' }, (q) => hung(q) === 'hold'), [(q) => flag('shotDay', there(q)), flag('barredOff'), { kill: 'lwinch' }], { delay: sec(3) });
 T('truceSeen', { at: sec(FAR) }, [{ wild: { tag: 'seven', on: false } }]);
 talk('news', dead('lwinch'), [[5.5, (q) => say('ding', q.flags.shotDay ? { fight: 'seven', hold: 'sevenHold', surround: 'sevenRound', back: 'sevenBack' }[hung(q)] : 'sevenNone', { vars: { d: q.flags.shotDay }, ...P(...POST), look: true })],
-  [6, (q) => (q.flags.newDay ? say('ding', 'tooLate', { vars: { d: q.flags.newDay } }) : q.flags.sameDay ? say('ding', 'twice', { vars: { d: q.flags.sameDay } }) : [])], [3.4, (q) => (q.flags.shotDay ? say('ding', 'asTold') : [])], [4, (q) => say('feng', q.flags.slipped ? 'buildBack' : 'build')], [11, 'largo', 'obedient', { ...P(14, 0), look: true }], [1.2, 'plumb', 'cannot'],
+  [6, (q) => (q.flags.newDay ? say('ding', 'tooLate', { vars: { d: q.flags.newDay } }) : q.flags.sameDay ? say('ding', 'twice', { vars: { d: q.flags.sameDay } }) : [])], [3.4, (q) => (q.flags.shotDay ? say('ding', 'asTold') : [])], [4, (q) => say('feng', q.flags.slipped ? 'buildBack' : q.flags.barredOff ? 'buildHold' : 'build')], [11, 'largo', 'obedient', { ...P(14, 0), look: true }], [1.2, 'plumb', 'cannot'],
   [1, truce(0, false), truce(1, false), truce(2, false), { lend: [...A, ...F].map((tag) => ({ tag, off: true })) }, { ring: [0, 1, 2].map((i) => ({ id: 'war' + i, ticks: sec(5 + i), x: 0, y: 0 })) }, flag('war'), (q) => timer('war', q.flags.ship ? 90 : 50, key('gAfter')), { ai: A.map((tag) => ({ tag, mode: 'hunt' })) }]]);
 triggers.push({ id: 'warWave', if: done('news.'), delay: sec(10), do: { spawn: [at(2, 'mote', 34, 6, { tag: 'wa', ai: { mode: 'core', p: 0 } }), at(2, 'bulk', 34, 9, { tag: 'wb', ai: { mode: 'core', p: 0 } }), at(1, 'shard', -2, 14, { tag: 'wc' })] } });
 triggers.push({ id: 'warMore', if: all({ flag: 'ship' }, { since: ['warWave', sec(38)] }), do: { spawn: [at(2, 'spine', 34, 4, { ai: { mode: 'core', p: 0 } }), at(2, 'mote', 33, 8, { ai: { mode: 'core', p: 0 } }), at(1, 'needle', 2, 16, {})] } });

@@ -2,6 +2,7 @@
 import zh from './text.zh.js';
 import en from './text.en.js';
 export const U = (cells) => Math.round(cells * 256);
+export const len = (x, y) => Math.sqrt(x * x + y * y); // not Math.hypot: its last digit differs between browsers, and a replay or a second player would drift apart
 export const P = (x, y) => ({ x: U(x), y: U(y) });
 export const sec = (s) => Math.round(s * 20);
 // Seconds a radio line stays up, in the slower of the two languages. Scenes are paced by it, so nobody is talked over.

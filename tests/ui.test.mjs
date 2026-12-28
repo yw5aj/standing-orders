@@ -59,3 +59,7 @@ test('played again from a point after a loss: an order still on its way there is
   for (let i = 0; i < 340; i++) { if (i === 100) a.issue({ type: 'move', squads: [id], x: 0, y: 0 }); if (i === T - 3) a.issue({ type: 'move', squads: [id], x: 3000, y: 3000 }); if (i === T - 30) a.issue({ type: 'buy', unit: 'picket' }); /* early enough for the order to have reached the core */ a.tick(); }
   const b = new Session({ mods, cfg }); assert.ok(await replay(b, { tick: T, log: a.log.filter(q => q[0] + (q[2] || 0) < T) })); assert.equal(b.view.orders.length, 0); assert.equal(b.view.me.queue.length, 1);
 });
+test('a match kept by another release is still offered: the sum decides, not the name of the release', async () => {
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'), M = new Map(); Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: k => M.get(k) ?? null, setItem: (k, v) => M.set(k, v), removeItem: k => M.delete(k) } });
+  try { const { kept } = await import('../js/ui/keep.js'); M.set('an.match', JSON.stringify({ v: 'older', cfg: { me: 'man' }, log: [], tick: 90 })); assert.equal(kept().tick, 90); M.set('an.match', '{"v":"older"}'); assert.equal(kept(), null); } finally { was ? Object.defineProperty(globalThis, 'localStorage', was) : delete globalThis.localStorage; }
+});

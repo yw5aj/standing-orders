@@ -123,6 +123,10 @@ def update(b, base):
             g.wait_for_timeout(500)
         return r
     try:
+        old = '/home/claude/standing-orders' # the game that stood here before: opened, closed, opened again
+        if os.path.isdir(old):
+            at['d'] = old; c = b.browser_type.launch_persistent_context(prof, executable_path='/usr/bin/google-chrome', headless=True); g = c.new_page(); g.goto(url); g.wait_for_function("navigator.serviceWorker.controller", timeout=90000); g.close(); c.pages[0].wait_for_timeout(2000); at['d'] = f'{D}/v1'
+            g = c.new_page(); g.goto(url); g.wait_for_timeout(8000); was = g.title(); g.close(); c.pages[0].wait_for_timeout(60000); g = c.new_page(); g.goto(url); g.wait_for_timeout(3000); now = g.title(); c.close(); ok('Orders' in was and 'Nominal' in now or '一切正常' in now, f'from the old game to this one without a tap: {was} -> {now}')
         r = visit(lambda g: until(g, lambda r: r['caches'] == ['so-' + ver['v1']] and g.evaluate('!!navigator.serviceWorker.controller'))); ok(r['v'] == ver['v1'], f'first release installed {r}')
         def play(g):
             g.wait_for_function(f"{A}.session&&{A}.session.view.tick>60", timeout=120000); at['d'] = f'{D}/v2'; g.evaluate("navigator.serviceWorker.getRegistration().then(r=>r.update())"); return until(g, lambda r: r['ready'], 90)
@@ -202,7 +206,8 @@ def life(b, base):
         if P.js(f"{A}.screens.cur")=='title': break
         P.tap(30,100); P.wait(800)
     ok(P.js(f"{A}.screens.cur==='title'&&!!window.__so.progress.flags.lampOut&&!{A}.endingOwed()"),'seen to the end'); P.wait(1500); ok(P.js("window.SEEN.length>20&&window.SEEN.every(v=>v==='hidden')"), 'from the last choice to the dark title the battle and its lamp are never seen again'); P.shot('title_dark')
-    P.js(f"{A}.startMission({A}.missions()[0])"); P.wait(300); ok(P.js(f"!window.__so.progress.flags.rest_free&&{A}.unlocked(8)&&!{A}.endingOwed()&&Object.keys(window.__so.progress.done).length===0"),'a new campaign is clean, nothing locked'); ok(P.js(f"{A}.back(),{A}.screens.cur")=='campaign','back from cards'); print(P.errors[:4]); P.close()
+    P.js(f"{A}.startMission({A}.missions()[0])"); P.wait(300); ok(P.js("Object.keys(window.__so.progress.done).length>0&&!!window.__so.progress.flags.lampOut"),'the first mission opened again after the ending: nothing is put away yet'); ok(P.js(f"{A}.back(),{A}.screens.cur")=='campaign','back from cards');
+    P.go('?mission=m1&nocards&unlock&fake=render,audio', UP); P.js(f"()=>{{const s={A}.session;s.view={{...s.view,result:{{winner:0,reason:'mission',why:'',record:{{}}}}}}}}"); P.js(HIDE, True); P.wait(300); r = P.js("()=>{const p=JSON.parse(localStorage.getItem('an.progress'));return [Object.keys(p.done).join(),!!p.flags.lampOut,!!p.flags.rest_free,!!window.__so.app.session,localStorage.getItem('an.match')]}"); ok(r == ['m1', False, False, False, None], f'won, and gone out of sight before the summary: it is written down at once, and the new campaign is clean {r}'); ok(P.js(f"{A}.unlocked(8)&&!{A}.endingOwed()"), 'nothing locked'); P.js(HIDE, False); print(P.errors[:4]); P.close()
 
 def plates(b, base):
     A = 'window.__so.app'

@@ -1,6 +1,6 @@
 // m9 All Nominal. One clock, 602 seconds, day 2886 to the end. The door closes at 3221.605. Nothing in here may show it, and nothing does:
 // the timed order leaves at 22:31 because of the hook at the rim (say 'nine'), and that is all anybody says about it.
-import { book, P, U, at, sec, flag, done, all, any, not, dead, mend, choose, bridge } from './kit.js';
+import { book, P, U, len, at, sec, flag, done, all, any, not, dead, mend, choose, bridge } from './kit.js';
 const { triggers, say, T, talk, story, key } = book('m9');
 const DAY0 = 28865, tickOf = (day) => Math.round((day * 10 - DAY0) / 0.3); // 0.03 days a tick
 export const SEND = tickOf(3221.605), RIM = tickOf(3239.626), END = tickOf(3247.95), BACK = END - sec(3), CURT = END - sec(1.6); // by the formula the answer is there on 3246.34 and the end comes on 3247.30: held back 0.65 days, still day 3247, so that the answer can be read for three seconds
@@ -12,7 +12,8 @@ letter(2922, 'let1', 'letter', 'letter12'); T_(2928, 'calm', say('ding', 'calm')
 T_(2981, 'soon', say('largo', 'soon')); T_(3031, 'plumb', say('feng', 'plumb')); T_(3079, 'full', say('marit', 'full')); T_(3127, 'ammo', say('ruta', 'ammo'));
 T_(3151, 'stones', [say('plumb', 'stones'), { rain: [[-6, -5, 'stone'], [6, -4, 'shard'], [0, 7, 'needle']].map(([x, y, unit]) => ({ x: U(x), y: U(y), x0: U(30), y0: U(-20), ticks: sec(20), shown: sec(20), unit, p: 1, dmg: 260, leave: true })) }]);
 T_(3174, 'hooked', say('feng', 'hooked')); T_(3178.5, 'heft', say('feng', 'heft')); T_(3184, 'nine', say('feng', 'nine'));
-T_(3189, 'slot', [flag('slot'), choose('order', key('slot'), [{ id: 'o_fling', key: key('oFling') }, { id: 'o_leave', key: key('oLeave') }, { id: 'o_letgo', key: key('oLetGo') }])]);
+T_(3189, 'slot', [flag('slot'), say('ding', 'three'), choose('order', key('slot'), [{ id: 'o_fling', key: key('oFling'), how: key('hFling') }, { id: 'o_leave', key: key('oLeave'), how: key('hLeave') }, { id: 'o_letgo', key: key('oLetGo'), how: key('hLetGo') }])]);
+T_(3196, 'way', say('ruta', 'way'));
 T_(3208, 'jar', say('ding', 'jar'));
 triggers.push({ id: 'report', if: { at: tickOf(3221) }, do: say('ding', 'report') });
 // the order. Given in time it leaves by itself at 22:31; later it leaves when it is given, arrives, is carried out, and the answer is too late
@@ -41,7 +42,7 @@ triggers.push({ id: 'war', if: { at: sec(12) }, repeat: sec(GAP), times: 46, do:
   const n = Math.min(room, 2 + Math.floor(grow * 1.2)), a = DIR[(k * 5) % 6], b = DIR[(k * 5 + 3) % 6];
   for (let i = 0; i < n; i++) {
     const [dx, dy] = kind === 'pair' && i % 2 ? b : a, fall = (k + i) % 4 === 3 && kind !== 'guns', c = (fall ? 0.5 : 0.85) * shrink, x = dx * c + (i >> 1) * 2.4, y = dy * c - (i >> 1) * 1.8;
-    if (kind === 'guns') { const R = Math.hypot(dx, dy); out.push(at(2, i % 3 === 2 ? 'bulk' : 'spine', x, y, { ai: { mode: 'path', path: [P(dx / R * 10 + i * 1.6, dy / R * 10 - i)] } })); }
+    if (kind === 'guns') { const R = len(dx, dy); out.push(at(2, i % 3 === 2 ? 'bulk' : 'spine', x, y, { ai: { mode: 'path', path: [P(dx / R * 10 + i * 1.6, dy / R * 10 - i)] } })); }
     else if (kind === 'rope') { const w = q.star(hot[k % hot.length]); out.push(at(2, ['mote', 'bulk'][i % 2], x, y, { ai: { mode: 'path', path: [{ x: w.x, y: w.y }] } })); }
     else out.push(at(fall ? 1 : 2, fall ? ['shard', 'needle', 'stone'][(k + i) % 3] : ['mote', 'bulk', 'spine'][(k + i) % 3], x, y, { ai: fall ? hunting : core }));
   }

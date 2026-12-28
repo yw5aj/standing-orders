@@ -2,7 +2,7 @@
 // If the server is half way through a deploy, a checksum fails, the install is dropped and the old release keeps running whole.
 // The list is written by: node tools/build-sw.mjs   (run it as the last step before every deploy)
 /*BEGIN*/
-const VERSION = 'f40dd96566', FILES = {
+const VERSION = 'ecafb0db22', FILES = {
  "index.html": "76c51c896f6949fc",
  "manifest.webmanifest": "bc6c4ef718cee45b",
  "assets/sfx/ack.fall.back-0.ogg": "ddebe0e95b440777",
@@ -205,22 +205,22 @@ const VERSION = 'f40dd96566', FILES = {
  "css/deck-layout.css": "31af39216f215cc9",
  "css/deck-menu.css": "d9cdd7cab306c431",
  "css/deck.css": "e330e92f68b62400",
- "css/fonts/chars.json": "349f35576ce04e65",
- "css/fonts/cn-200.woff2": "577b0f8af5b29aee",
- "css/fonts/cn-300.woff2": "0582753877cb4a29",
- "css/fonts/cn-400.woff2": "3bc37458c1eb5ce6",
- "css/fonts/cn-500.woff2": "ed1efa23c9575b1c",
- "css/fonts/datum-heavy.woff2": "e7134dcb9b1afda4",
- "css/fonts/datum-text.woff2": "6165269efd741e5b",
- "css/fonts/datum.json": "649d1d127c96052a",
- "css/fonts/la-300.woff2": "de05c30067561686",
- "css/fonts/la-400.woff2": "05e4477588369288",
- "css/fonts/la-500.woff2": "539a8dad8de7d0f7",
+ "css/fonts/chars.json": "b59d6b6070bf2007",
+ "css/fonts/cn-200.woff2": "97cfef580ce9a9d6",
+ "css/fonts/cn-300.woff2": "a8b2193ba4e30db7",
+ "css/fonts/cn-400.woff2": "29cd87661b3e8d59",
+ "css/fonts/cn-500.woff2": "482db7dbb9e0cc40",
+ "css/fonts/datum-heavy.woff2": "c6b75478877d3221",
+ "css/fonts/datum-text.woff2": "87ab0723079ff3bf",
+ "css/fonts/datum.json": "c2a238c9989e4e76",
+ "css/fonts/la-300.woff2": "9355b14c9e98810c",
+ "css/fonts/la-400.woff2": "27b4fee4042f2b0f",
+ "css/fonts/la-500.woff2": "f6b6598e092412f8",
  "css/fonts/loushu-cut.woff2": "25f6524daa9e1830",
  "css/fonts/loushu-text.woff2": "f53dd8b7f344aed9",
  "css/fonts/mark.svg": "584e2ce3e3b4a63d",
- "css/fonts/nu-500.woff2": "68b76dcce2ce5e07",
- "css/fonts/pp-400.woff2": "03a32b97f1afb314",
+ "css/fonts/nu-500.woff2": "cc415206e3c5935e",
+ "css/fonts/pp-400.woff2": "b5429f1e824ae0ff",
  "css/fonts.css": "2b9e8fc8fede547a",
  "css/img/card_lamp.webp": "05a496077891581f",
  "css/skin/deck/fall-parts-0.webp": "7cc2796ab817d769",
@@ -279,8 +279,8 @@ const VERSION = 'f40dd96566', FILES = {
  "js/bot/man.js": "869b4003d645bf56",
  "js/bot/mind.js": "6e0119705d6fa1a5",
  "js/bot/slow.js": "49fb563dcbbad6d8",
- "js/i18n/en.js": "012b02a1f0941d6a",
- "js/i18n/zh.js": "b4a57dbba153ba85",
+ "js/i18n/en.js": "178c42e56699ac8a",
+ "js/i18n/zh.js": "a40474a3e24c9d92",
  "js/render/badges.js": "d9fc6e51c3124d3b",
  "js/render/battle.js": "e608f05502bd3334",
  "js/render/blasts.js": "5a2d6acc19d38c3d",
@@ -299,7 +299,7 @@ const VERSION = 'f40dd96566', FILES = {
  "js/render/ships.js": "2ddf161da9d235ec",
  "js/render/stage.js": "0267726bcf29c09e",
  "js/sim/arrive.js": "6fea9b2ddd672203",
- "js/sim/commands.js": "42b49fce885c853f",
+ "js/sim/commands.js": "2b96e94546f0fe4a",
  "js/sim/core.js": "c8003ed002917108",
  "js/sim/data.js": "bfb7f9392877e51a",
  "js/sim/fall.js": "159ba289c2bc2b1f",
@@ -310,25 +310,25 @@ const VERSION = 'f40dd96566', FILES = {
  "js/sim/mission.js": "746a664a9125da1e",
  "js/sim/relay.js": "c7dd2cb700994917",
  "js/sim/slow.js": "0c4b7271eb6cc169",
- "js/sim/squads.js": "74b0a32af9b1135a",
+ "js/sim/squads.js": "d8c50793ddfd44a3",
  "js/sim/stars.js": "60e4a2639a4c0948",
  "js/sim/throw.js": "4875e300f57a6295",
  "js/sim/view.js": "2c1692aa02809a1c",
  "js/story/index.js": "28e00ef85d9016bf",
- "js/story/kit.js": "49e22a9d26580625",
- "js/story/m1.js": "df17a05017e1cee2",
+ "js/story/kit.js": "2e75d33fb2089d7e",
+ "js/story/m1.js": "4282358421d60a20",
  "js/story/m2.js": "4a0155abf7b31645",
  "js/story/m3.js": "57d640a5130c2148",
  "js/story/m4.js": "03d5c9e158a4f49d",
- "js/story/m5.js": "8ae25ce151fd5458",
- "js/story/m6.js": "7ca3c47036503d9c",
- "js/story/m7.js": "ffbd420f3bc2bedc",
- "js/story/m8.js": "15337f41ec2cafd6",
- "js/story/m9.js": "1480ceb13cf60701",
+ "js/story/m5.js": "c8ac397b913f79fa",
+ "js/story/m6.js": "4c27ad30b6b448f3",
+ "js/story/m7.js": "c0115c04bea97811",
+ "js/story/m8.js": "e5654c53b9887836",
+ "js/story/m9.js": "a6d330024f908f73",
  "js/story/missions.js": "a32786aca70dea97",
- "js/story/outside.js": "fa0c2c9df7b4dc0b",
- "js/story/text.en.js": "e55046abd919c441",
- "js/story/text.zh.js": "0ce64a715113c6c8",
+ "js/story/outside.js": "720fef8b02cdff2c",
+ "js/story/text.en.js": "289c3bf90635e915",
+ "js/story/text.zh.js": "e48bec10efa2751e",
  "js/ui/awake.js": "b8b364635da84b8f",
  "js/ui/back.js": "4bd254e7347cec56",
  "js/ui/backdrop.js": "f1163ce3c6855e5d",
@@ -346,10 +346,10 @@ const VERSION = 'f40dd96566', FILES = {
  "js/ui/hud.js": "ad729ef1c7c6c060",
  "js/ui/i18n.js": "c16b9d1162d6fad0",
  "js/ui/icons.js": "bb45d19aeb207895",
- "js/ui/input.js": "492021cac609f52a",
- "js/ui/keep.js": "ce83b1fc418d4e71",
+ "js/ui/input.js": "a7c827f1c730facd",
+ "js/ui/keep.js": "bf564fec0b6ef61e",
  "js/ui/layout.js": "b975dd72386d3403",
- "js/ui/main.js": "a478cb46b05fbf1b",
+ "js/ui/main.js": "943d3c977975e0fc",
  "js/ui/modules.js": "5ee30b140b8367f1",
  "js/ui/offline.js": "f60db38043a42ab3",
  "js/ui/overlay.js": "cdac2918bea7154c",
@@ -362,7 +362,7 @@ const VERSION = 'f40dd96566', FILES = {
  "js/ui/teach.js": "b3448c6415bc60b7",
  "js/ui/theme.js": "e0ca8dd250a97c9f",
  "js/ui/tips.js": "c2b7fbc3bddaa7e7",
- "js/ui/version.js": "3d38e3d83bee1465",
+ "js/ui/version.js": "88d641afd367131f",
  "js/ui/when.js": "662e44b1bbcc15c5",
  "vendor/three.core.js": "f84ae785ebe5b5de",
  "vendor/three.module.js": "a8894a2da424bbce"
@@ -385,13 +385,8 @@ async function fill() {
   };
   try { await Promise.all([one(), one(), one(), one()]); } catch (e) { await caches.delete(NAME); throw e; }
 }
-// The game that stood at this address before asks for a tap to change over. It is spared that: as soon as nobody looks at it, this one takes its place. (Closed and opened again it does so anyway.)
-const before = async () => { for (const k of await caches.keys()) if (k.startsWith('so-') && k !== NAME && await (await caches.open(k)).match(ROOT + 'js/demos.js')) return true; return false; };
-const windows = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true }); let instead = false;
-async function relieve() {
-  if (!(await before())) return; for (let i = 0; i < 60; i++) { const L = await windows(); if (!L.length) return; if (L.every(c => c.visibilityState === 'hidden')) { instead = true; return self.skipWaiting(); } await new Promise(r => setTimeout(r, 1000)); }
-}
-self.addEventListener('install', e => e.waitUntil(fill().then(() => relieve().catch(() => {}))));
+const windows = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+self.addEventListener('install', e => e.waitUntil(fill()));
 // An unfinished match belongs to the release it began in (its orders are played again, tick by tick). The page leaves its version in the cache `an-hold` under `hold` while there is one (js/ui/keep.js).
 // If this worker takes charge while it lies there, it goes on serving that old release, whole: the pin {v, tries}. The pin ends when the page says `go` (match over, or the player wants it),
 // at a start with no match kept any more, or when the old release cannot start: a script did not load (`dead`), a file is gone, or four starts running without a sign of life (`up`).
@@ -403,7 +398,7 @@ const unpin = async () => { const p = await pin(); await setPin(null); await not
 self.addEventListener('activate', e => e.waitUntil((async () => {
   const v = await note('hold').catch(() => null), old = v && v !== VERSION && await caches.has('so-' + v) ? v : null; await setPin(old ? { v: old, tries: 0 } : null).catch(() => {});
   for (const k of await caches.keys()) if (k.startsWith('so-') && k !== NAME && k !== 'so-' + old) await caches.delete(k);
-  await self.clients.claim(); if (instead) for (const c of await windows()) await c.navigate(c.url).catch(() => {});
+  await self.clients.claim();
   for (const c of await self.clients.matchAll()) c.postMessage({ type: 'version', version: VERSION, pin: old });
 })()));
 self.addEventListener('message', e => {
@@ -420,7 +415,7 @@ async function opened() {
 async function serve(e, f) {
   if (f === 'index.html' && e.request.mode === 'navigate') await opened().catch(() => {});
   const p = await pin(), r = p || f in FILES ? await (await caches.open(p ? 'so-' + p.v : NAME)).match(ROOT + f) : null;
-  return r || (f in FILES ? Response.error() : fetch(e.request)); // never a file from another release
+  return r || (p && f in FILES ? Response.error() : fetch(e.request)); // never a file from another release; and if the browser has thrown this release's own files away, the server's are better than none
 }
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || !u.href.startsWith(ROOT)) return;

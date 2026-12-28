@@ -1,7 +1,8 @@
+// Another release may play it, too: the sum says whether it is the same match, and if not he is told (App.lostMatch).
 // A match outlives the page: seed, set-up and every order with its tick. Played again it is the same match to the last bit (the sum over the whole state proves it).
 import { VERSION } from './version.js';
 const KEY = 'an.match', SOON = 6 * 3600e3;
-const read = () => { try { const K = JSON.parse(localStorage.getItem(KEY)); return K && K.v === VERSION && K.cfg && Array.isArray(K.log) && K.tick > 0 ? K : null; } catch { return null; } };
+const read = () => { try { const K = JSON.parse(localStorage.getItem(KEY)); return K && K.cfg && Array.isArray(K.log) && K.tick > 0 ? K : null; } catch { return null; } };
 export const kept = () => read();
 /** Left only a moment ago (a call, the camera, a page the phone threw away): then he is put back without asking. */
 export const fresh = K => !!K && Date.now() - K.at < SOON && !(K.tries > 1);
