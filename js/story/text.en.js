@@ -162,7 +162,7 @@ export default { story: {
     obedient: 'They. Are very obedient.', cannot: 'Now. This one I threw today. ...So you can\'t call yours back either.',
     left12: 'Order received. The ship has left with five. They kicked Little out behind them. 0.99. Twelve, all present.', twelve: 'Twelve.',
     gList: 'Twenty-two stones: nobody under them', gAfter: 'Hold our star', won: 'Twenty-two stones. Nobody was under any of them.', wonOwn: 'Twenty-two stones. The ones they hit were ours.', wonLargo: 'Twenty-two stones. Largo is a piece short.', wonPlumb: 'Twenty-two stones. The ones they hit were Plumb\'s own.', wonSome: 'Twenty-two stones. More than one side was hit.', wonGraze: 'Twenty-two stones. Somebody was hit. Everybody is still here.', lost: 'It was on the list.',
-    close1: 'The ceasefire lasted 195 days. It was broken on day 96. The rest was us not having heard.',
+    close1: 'The ceasefire lasted 195 days. For half of them we just hadn\'t heard.',
     whois: 'Over there. That one. Who is it.',
     asks: 'Largo\'s asking who I am.',
     what: 'What did you say?',

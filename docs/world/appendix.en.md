@@ -22,7 +22,7 @@ A match uses the same solution, dropped from 90 light days, at 0.6 days a second
 
 ## Made up
 
-One thing: **the winch**, a machine that moves momentum between two dead stars across empty space. The three civilisations are, of course, a story.
+One thing: **the winch**, a machine that moves momentum between two dead stars across empty space. The three civilisations are, of course, a story. One star on the screen is the one in front of a few hundred million. The winch shares its pull among the whole crowd; drag only the first, and the rest would not follow.
 
 ## Left out
 

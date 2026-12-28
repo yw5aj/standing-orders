@@ -7,8 +7,8 @@ import { s, pencilPath, pencilWidth, linePath, graphite, rnd, live, desk, pen, m
 import { seen, after } from './awake.js';
 import { mmss } from './geom.js';
 register({
-  zh: { cm: { day: '第 {d} 天', way: '单程 {n} 天', sent: '第 {d} 天写', road: '路上 {n} 天', got: '第 {d} 天到', outpost: '外岗', table: '时刻表', lamp: '四十瓦' } },
-  en: { cm: { day: 'Day {d}', way: 'One way: {n} days', sent: 'Written day {d}', road: '{n} days on the road', got: 'In on day {d}', outpost: 'Outpost', table: 'Timetable', lamp: 'Forty Watts' } },
+  zh: { cm: { day: '第 {d} 天', way: '到边上单程 {n} 天', sent: '第 {d} 天写', road: '路上 {n} 天', got: '第 {d} 天到', outpost: '外岗', table: '时刻表', lamp: '四十瓦' } },
+  en: { cm: { day: 'Day {d}', way: 'One way to the rim: {n} days', sent: 'Written day {d}', road: '{n} days on the road', got: 'In on day {d}', outpost: 'Outpost', table: 'Timetable', lamp: 'Forty Watts' } },
 });
 let pt = e => ({ x: e.clientX, y: e.clientY }); // a finger in stage coordinates, also when the stage is turned
 const zh = () => getLang() === 'zh', reduce = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -35,15 +35,15 @@ export function report({ day, oneWay, by, big, place }, { quiet } = {}) {
 /** "...text. 1.00. Seventeen, all present." -> what she says, what the meter says, how many there are. */
 export function readLetter(x) {
   const m = /^([\s\S]*?)(\d\.\d\d)([^。.]{0,12})[。.]\s*([\s\S]*)$/.exec(x); if (!m) return { body: x }; const w = { 十七: 17, 十二: 12, Seventeen: 17, Twelve: 12 }, n = Object.keys(w).find(k => m[4].includes(k)), q = /^([\s\S]*?[。.？?！!])?\s*([^。.？?！!]*)$/.exec(m[1].trim()) || [0, m[1], ''];
-  return { body: (q[1] || '').trim(), light: +m[2], shown: m[2], said: q[2].replace(/[:：]\s*$/, '').trim(), heads: m[4].trim(), n: w[n] || 0 };
+  return { body: (q[1] || '').trim(), light: +m[2], shown: m[2], said: q[2].replace(/[:：,，]\s*$/, '').trim(), heads: m[4].trim(), n: w[n] || 0 };
 }
 const instruments = L => [L.light === undefined ? null : h('div.cm-in', null, meter(L.light), h('b', { text: L.shown }), L.said ? h('span.sd', { text: L.said }) : null), L.n ? h('div.cm-in.hd', null, tally(L.n, zh()), h('span', { text: L.heads })) : null];
 export function letter({ text, day, by, at }) {
   const L = readLetter(t(text)), R = day === undefined ? null : road(day, at), way = R ? h('div.cm-road', null, day < 0 ? null : h('span', { text: t('cm.sent', { d: day }) }), h('u'), h('b', { text: t('cm.road', { n: R.days }) }), h('u.b'), h('span', { text: t('cm.got', { d: R.at }) })) : null;
-  return h('div.cm-let', null, way, h('div.cm-lb', null, h('div.cm-lt', null, h('p', { text: L.body }), h('i.cm-by', { text: by ? t(by) : '' })), h('div.cm-ins', null, instruments(L))));
+  return h('div.cm-let', null, way, h('div.cm-lb', null, h('div.cm-lt', null, L.body ? h('p', { text: L.body }) : null, h('i.cm-by', { text: by ? t(by) : '' })), h('div.cm-ins', null, instruments(L))));
 }
 /** The same letter while a mission runs: one strip on the glass. */
-export function letterStrip(x) { const L = readLetter(x); return h('div.cm-strip', null, h('i', { text: t('cm.outpost') }), h('span', { text: L.body }), h('div', null, L.light === undefined ? null : h('b', { text: L.shown }), L.n ? tally(L.n, zh(), 13) : null)); }
+export function letterStrip(x) { const L = readLetter(x); return h('div.cm-strip', null, h('i', { text: t('cm.outpost') }), L.body ? h('span', { text: L.body }) : null, h('div', null, L.light === undefined ? null : h('b', { text: (L.said ? L.said + '　' : '') + L.shown }), L.n ? tally(L.n, zh(), 13) : null)); }
 
 // ---------------------------------------------------------------- the table everybody sent to everybody
 export function table({ text }) {
@@ -88,7 +88,7 @@ function signing(S, L, done) {
 }
 
 /** One figure of the ledger by itself, large, and a ring drawn round it by hand: a little more than once round, not quite closing. */
-function lone(v) { const w = pencilWidth(v, 58), r = rnd(5), P = Array.from({ length: 62 }, (_, i) => { const a = -2.2 + i * 0.112, k = 1 + i * 0.0014 + (r() - 0.5) * 0.012; return `${i ? 'L' : 'M'}${(150 + Math.cos(a) * (w / 2 + 34) * k).toFixed(1)} ${(82 + Math.sin(a) * 54 * k - i * 0.05).toFixed(1)}`; }).join(''); return h('div.cm-row.one', null, s('svg', { viewBox: '0 0 300 164' }, graphite(), s('path', { class: 'gr', d: 'M0 .5H300M0 163.5H300M.5 0V164M299.5 0V164' }), s('g', { filter: 'url(#cm-gr)' }, s('path', { class: 'pn now', d: pencilPath(v, 150 - w / 2, 53, 58, 71) }), s('path', { class: 'pn now', d: P })))); }
+function lone(v, head) { const w = pencilWidth(v, 58), r = rnd(5), P = Array.from({ length: 62 }, (_, i) => { const a = -2.2 + i * 0.112, k = 1 + i * 0.0014 + (r() - 0.5) * 0.012; return `${i ? 'L' : 'M'}${(150 + Math.cos(a) * (w / 2 + 34) * k).toFixed(1)} ${(82 + Math.sin(a) * 54 * k - i * 0.05).toFixed(1)}`; }).join(''); return h('div.cm-row.one', null, s('svg', { viewBox: '0 -28 300 192' }, graphite(), s('path', { class: 'gr', d: 'M0 -27.5H300M0 .5H300M0 163.5H300M.5 -28V164M299.5 -28V164' }), s('text', { x: 150, y: -8, class: 'th', 'text-anchor': 'middle' }, head), /* the head of the last column of the ledger, printed: what the figure is */ s('g', { filter: 'url(#cm-gr)' }, s('path', { class: 'pn now', d: pencilPath(v, 150 - w / 2, 53, 58, 71) }), s('path', { class: 'pn now', d: P })))); }
 // ---------------------------------------------------------------- the row of cards
 const open = c => (!c.if || progress.flags[c.if]) && (!c.ifNot || !progress.flags[c.ifNot]);
 /** One thought per screen; tap or swipe to go on, swipe back to read again. arg: {cards, m, then} */
@@ -102,7 +102,7 @@ export function cards(S, { cards: list, m, then }) {
     if (c.kind === 'letter') { call(S, 'letter', { day: c.day }); return letter({ ...c, at: day }); }
     if (c.kind === 'table') return table(c);
     if (c.kind === 'ledger') { const L = ledger(c.page, { edge: c.edge }); if (must(c)) { lock = true; root.classList.add('held'); signing(S, L, () => { lock = false; floor = i; root.classList.remove('held'); setTimeout(() => { if (C[i] === c) next(); }, 1300); }); } return L.el; }
-    if (c.kind === 'row') { const v = t(c.text).split(/[\s　]+/).filter(Boolean); if (v.length === 1) return lone(v[0]); return h('div.cm-row', null, s('svg', { viewBox: '0 0 560 56' }, graphite(), s('path', { class: 'gr', d: 'M0 .5H560M0 55.5H560M140 0V56M280 0V56M420 0V56' }), s('path', { class: 'pn now', filter: 'url(#cm-gr)', d: v.map((q, k) => pencilPath(q, 70 + 140 * k - pencilWidth(q, 24) / 2, 16, 24, 71 + k)).join('') }))); }
+    if (c.kind === 'row') { const v = t(c.text).split(/[\s　]+/).filter(Boolean); if (v.length === 1) return lone(v[0], arr('story.ledger.head').pop()); return h('div.cm-row', null, s('svg', { viewBox: '0 0 560 56' }, graphite(), s('path', { class: 'gr', d: 'M0 .5H560M0 55.5H560M140 0V56M280 0V56M420 0V56' }), s('path', { class: 'pn now', filter: 'url(#cm-gr)', d: v.map((q, k) => pencilPath(q, 70 + 140 * k - pencilWidth(q, 24) / 2, 16, 24, 71 + k)).join('') }))); }
     const who = c.who ? h('b.cm-who', { text: a.who(c.who) }) : null, fine = c.text && /[，,.]\s*(?:底下一行小字：|In small print underneath: )([^。.]*)[。.]/.exec(t(c.text)), p = c.text ? h('p', { text: fine ? t(c.text).replace(fine[0], zh() ? '。' : '.') : t(c.text) }) : null; if (!c.ask && fine) return timetable(p, fine[1]); if (!c.ask) { if (typeof c.text === 'string') call(S, 'cue', c.text); return h('div.cm-say', null, who, p); }
     lock = !asked.has(c); root.classList.toggle('held', lock); const O = c.ask.options.map(o => (typeof o === 'string' ? { id: o, key: o } : o)).filter(open), B = O.map(o => h('button.cm-slipb', { type: 'button', on: { click: () => { if (asked.has(c)) return; asked.add(c); for (const q of O) delete progress.flags[q.id]; progress.flags[c.ask.id] = o.id; progress.flags[o.id] = 1; saveProgress(); a.sound('confirm'); B.forEach((b, k) => b.classList.add(O[k] === o ? 'yes' : 'no')); setTimeout(() => { lock = false; floor = i + 1; root.classList.remove('held'); at = -1e9; next(); }, 750); } } }, h('span', { text: t(o.key || o.text || o.id) }))); return h('div.cm-say.ask', null, who, p, h('div.cm-opts', null, B));
   };
@@ -158,7 +158,7 @@ export function ending(S, { then }) {
       } else if (x.choice) {
         await wait(1.5); if (!on) return; const f = h('canvas.cm-film'), D = { born: seen(), gap: 0 }, w = h('div.cm-last'); box.replaceChildren(f, w); films = dwarfs(f, D); await wait(2.4, false); const o = await new Promise(r => { w.append(h('p', { text: t(x.key) }), h('div.cm-opts', null, x.options.map(q => h('button.cm-slipb', { type: 'button', on: { click: e => { e.stopPropagation(); r(q); } } }, h('span', { text: t(q.key) }))))); }); if (!on) return;
         for (const q of x.options) delete F[q.id]; F[x.choice] = o.id; F[o.id] = 1; saveProgress(); w.classList.add('off'); a.sound('confirm'); D.how = o.film; D.at = seen(); if (o.film === 'lamp') { await wait(2.6, false); call(S, 'cue', 'lamp'); await wait(6, false); if (!on) return; box.append(h('p.cm-cap', { text: t(o.then) })); await wait(22.5); } else { call(S, 'cue', 'dark'); await wait(9, false); if (!on) return; a.sound('close'); const [d, place, ok] = t(o.then).split(/[。.]\s*/); box.replaceChildren(report({ day: num(d), place, big: ok, by: t('story.who.luo') }, { quiet: true })); await wait(12); }
-      } else if (x.end) { await wait(1.6); if (!on) return; call(S, 'cue', 'dark'); const Q = readLetter(t(x.end)), lid = h('div.cm-case', null, h('p', { text: Q.body }), h('div.cm-ins', null, instruments(Q)), h('u')); box.replaceChildren(lid); await wait(8); if (!on) return; lid.classList.add('shut'); await wait(1); /* the lid is down: out, no empty plate */ }
+      } else if (x.end) { await wait(1.6); if (!on) return; call(S, 'cue', 'dark'); const Q = readLetter(t(x.end)), lid = h('div.cm-case', null, Q.body ? h('p', { text: Q.body }) : null, h('div.cm-ins', null, instruments(Q)), h('u')); box.replaceChildren(lid); await wait(8); if (!on) return; lid.classList.add('shut'); await wait(1); /* the lid is down: out, no empty plate */ }
     }
     if (!on) return; root.classList.add('fade'); await wait(1.6, false); if (!on) return; F.lampOut = 1; saveProgress(); /* only here: seen to the end */ then();
   })(); return root;

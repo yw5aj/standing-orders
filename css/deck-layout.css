@@ -47,3 +47,5 @@ html[lang=en] #hud.deck:not([data-f=man]) .cell.wide .lb{font-size:calc(11.5px*v
 #hud.deck .queue{display:block}#hud.deck .queue .qi{position:absolute;bottom:0;padding:0 0 4px}
 #hud .qi.rs{opacity:.6}
 #hud .qi.sent{opacity:.7}#hud .qi.back{opacity:.35}
+/* what an order leads to, above its key: read before it is pressed */
+#hud.deck .cm-q .op button small{position:absolute;left:0;bottom:calc(100% + 3px);width:100%;max-width:none;box-sizing:border-box;padding:3px 4px;font-size:calc(12px*var(--k));line-height:1.2;text-align:center;color:#dfe6ee;background:rgba(3,5,9,.86);box-shadow:inset 0 1px 0 rgba(255,196,138,.35)}html[lang=en] #hud.deck .cm-q .op button small{font-size:calc(11.5px*var(--k));letter-spacing:-.03em}#hud.deck:has(.cm-q .op small) .cm-stub{visibility:hidden}
