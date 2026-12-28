@@ -17,5 +17,5 @@
 #hud.deck .cell.no :is(.lb,.ct){color:#98a1ad}
 #hud.deck .hp{background:rgba(0,0,0,.75)}#hud.deck .hp u{background:var(--fire)}#hud.deck .hp u.low{background:#ff5a34}
 #hud.deck .holo{color:var(--holo)}
-#hud.deck .sum b{font-size:calc(18px*var(--k))}#hud.deck:not(.small) .rw b{font-size:calc(17px*var(--k))}#hud.deck .cell.wide .ct{font-size:calc(16px*var(--k))}
+#hud.deck .sum b{font-size:calc(18px*var(--k))}#hud.deck:not(.small) .rw b{font-size:calc(15px*var(--k))}#hud.deck .cell.wide .ct{font-size:calc(16px*var(--k))}
 #hud.deck .holo b{font-family:var(--cut-face);font-size:calc(14px*var(--k));text-shadow:0 0 7px rgba(70,140,255,.9)}#hud.deck .holo i{text-shadow:0 0 6px rgba(70,140,255,.8)}

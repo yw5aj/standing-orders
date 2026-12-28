@@ -11,9 +11,9 @@ export function numbers() {
 /** A question asked while the battle goes on, and in the last mission the order that waits for its hour. answer(id) comes from the session. */
 export function question(answer) {
   const el = h('div.cm-q', { hidden: true }), D = { key: null }; let kept = null;
-  const lay = (A, id) => { const slot = A.id === 'order', o = A.options.find(q => q.id === id), key = A.key; el.className = 'cm-q' + (slot ? ' slot' : '') + (o ? ' set' : ''); el.replaceChildren(...[h('span', { text: has(key) ? t(key) : '' }), slot ? h('div.hole', null, o ? h('b', { text: t(o.key) }) : null) : null, ...(o ? [] : [h('div.op', null, A.options.map(q => h('button', { type: 'button', on: { click: () => answer(q.id) } }, t(q.key))))])].filter(Boolean)); };
+  const lay = (A, id) => { const slot = A.id === 'order', o = A.options.find(q => q.id === id), key = A.key; el.className = 'cm-q' + (slot ? ' slot' : '') + (o ? ' set' : ''); el.replaceChildren(...[h('div.ln', null, h('span', { text: has(key) ? t(key) : '' }), slot ? h('div.hole', null, o ? h('b', { text: t(o.key) }) : null) : null), ...(o ? [] : [h('div.op', null, A.options.map(q => h('button', { type: 'button', 'data-o': q.id, on: { click: () => answer(q.id) } }, h('span', { text: t(q.key) }))))])].filter(Boolean)); };
   return { el, update(v) {
-    const M = v.mission || {}, A = M.ask, F = M.flags || {}; if (A) kept = A; const id = kept && F[kept.id], slot = kept && kept.id === 'order', show = A ? 'a' : slot && id && !F.sent ? 'set' + id : slot && id && F.sent ? 'sent' + id : '', k = show + (kept ? kept.id : ''); if (k === D.key) return; D.key = k;
+    const M = v.mission || {}, A = M.ask, F = M.flags || {}; if (A) kept = A; const id = kept && F[kept.id], slot = kept && kept.id === 'order', show = A ? 'a' : slot && id && !F.sent ? 'set' + id : slot && id && F.sent ? 'sent' + id : '', k = show + (kept ? kept.id : ''); if (k === D.key) return; D.key = k; el.dataset.k = k;
     if (!show) { el.hidden = true; if (!slot) kept = null; return; } el.hidden = false; lay(kept, A ? null : id); if (show.startsWith('sent')) { el.classList.add('gone'); setTimeout(() => { el.hidden = true; }, 900); }
   } };
 }

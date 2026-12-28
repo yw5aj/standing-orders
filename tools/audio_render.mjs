@@ -2,7 +2,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs'; import { execFileSync } from 'node:child_process';
 import { renderPiece, renderEffect, drain, clearCache } from '../js/audio/kit.js';
 import { recipe, allKeys } from '../js/audio/recipes.js';
-const decode = f => { const b = execFileSync('ffmpeg', ['-v', 'error', '-i', new URL(`../assets/sfx/${f}.ogg`, import.meta.url).pathname, '-ac', '1', '-ar', '24000', '-f', 'f32le', '-'], { maxBuffer: 1 << 26 }); return { rate: 24000, data: [new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))] }; };
+const decode = f => { const b = execFileSync('ffmpeg', ['-v', 'error', '-i', new URL(`../assets/sfx/${f}.ogg`, import.meta.url).pathname, '-ac', '1', '-ar', '32000', '-f', 'f32le', '-'], { maxBuffer: 1 << 26 }); return { rate: 32000, data: [new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))] }; };
 const [out = '/tmp/audio_out', sub = ''] = process.argv.slice(2); mkdirSync(out, { recursive: true }); const T = {};
 for (const k of allKeys()) {
   if (!k.includes(sub)) continue; const d = recipe(k), t = performance.now(), r = d.file ? decode(d.file) : drain(k[0] === 's' ? renderEffect(d) : renderPiece(d)), ms = performance.now() - t; T[k] = ms;
