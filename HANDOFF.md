@@ -1,3 +1,30 @@
+# 先看这里：主人定下来的（28 Dec 2026，他的原话整理）
+**一定要有**
+1. 光速导致的信息差
+2. 部队本地是"没有 LLM 的最聪明"
+3. 手机上可以玩
+4. 硬科幻，很硬（规则要有物理意义，不靠巧合）
+5. 必须得有胜负。竞技和战役不同：比赛怕输不怕死；关卡里情节才重要
+6. 平衡用 LLM 教练带机器人，加数据分析师来调，大概四六开以内就行；不能太早分出胜负
+7. 地图得大一点，同时多处战争，像星际 1
+8. 美学有未来感，参考星际 1、2
+
+**可选**
+- 情节设定进展不小，但有必要可以推倒重来
+- 平衡性参考现有电竞游戏
+
+**他更早说过、一直没变的**（不在上面这张单子里，开工前跟他对一下）：正好三族，差别要非常大；中英双语；玩家要觉得输赢是自己的，不是兵的 AI 的；声音和爆炸要有劲；离线战役；以后能联机。
+
+## 从哪开始（建议，未经他确认）
+1. 先做丑的：灰方块，一族打自己，大地图，三处争夺。不画画，不写剧情，不调平衡。
+2. 只回答一个问题：同时顾几处，手机上好玩吗，打完想不想再来一局？他亲手玩十分钟。不好玩就改形状，改到好玩为止。
+3. 再把三族放进去，看是不是三种玩法。
+4. 再请教练和数据分析师调平衡。
+5. 最后才是画面、声音、剧情（大多可以从这里搬）。
+这一次的顺序正好反了，所以白花了很多。每一步都要有一个人只问：这个游戏对不对，不许只问零件对不对。
+
+---
+
 # 一切正常 / All Nominal: state on 28 Dec 2026, paused by the owner
 **Why paused.** Many tokens, little progress on what matters. The owner found every big problem himself (dead endings, story logic inside an e-sport, uncoached bots, battles too small). The reviewers were only ever asked whether parts were right, never whether the game was. Whoever goes on: ask that first.
 
