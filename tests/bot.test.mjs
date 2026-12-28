@@ -6,7 +6,7 @@ import { createGame, step, view } from '../js/sim/index.js';
 import { createBot, PERSONAS, NASTY, OPENINGS } from '../js/bot/index.js';
 
 const run = (p, seed, until, each) => { // p = [{f, level, persona, opening}]
-  const g = createGame({ seed, map: 'pair', players: p.map((q, i) => ({ faction: q.f, team: i })) }), bots = p.map((q, i) => createBot({ faction: q.f, level: q.level || 3, persona: q.persona, opening: q.opening, seed: seed * 3 + i })), log = [];
+  const g = createGame({ seed, map: 'pair', players: p.map((q, i) => ({ faction: q.f, team: i })) }), bots = p.map((q, i) => createBot({ faction: q.f, level: q.level || 4, persona: q.persona, opening: q.opening, seed: seed * 3 + i })), log = [];
   while (!g.result && g.tick < until) { const out = []; bots.forEach((b, i) => { for (const c of b.think(view(g, i))) out.push({ ...c, p: i }); }); log.push(...out.map((c) => g.tick + JSON.stringify(c))); if (each) each(g, out); step(g, out); }
   return { g, log, bots };
 };

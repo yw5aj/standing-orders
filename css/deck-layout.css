@@ -39,3 +39,8 @@ html[lang=en] #hud.deck .ab .lb,html[lang=en] #hud.deck .act span,html[lang=en] 
 #hud.deck .cm-q .ln{padding:0 8px;box-sizing:border-box}#hud.deck .cm-q.given .ln{padding:0 4px}html[lang=en] #hud.deck .cm-q.given .ln{letter-spacing:-.03em}html[lang=en] #hud.deck .cm-q .op button span{font-size:calc(14px*var(--k));letter-spacing:-.03em}
 #hud.deck .radio.wide{line-height:1.4}
 #hud.deck.drawn .res.mid .rw i{font-size:11px;letter-spacing:-.02em}
+#hud.deck .radio.wide{padding:3px 12px 4px;line-height:1.3}
+/* the whole room goes dark when the match stands still */
+#stage:has(#screen .over) :is(#dk,.dks,#hud){filter:brightness(.38)}
+.card .pl{margin-top:9px;padding-top:8px;border-top:1px solid rgba(214,230,255,.16)}.card .roads{display:flex;gap:8px;margin-top:8px}.card .road{flex:1;min-width:128px;min-height:56px;margin:0;padding:7px 10px;display:flex;flex-direction:column;gap:3px;align-items:flex-start;text-align:left;height:auto;white-space:normal;letter-spacing:0}.card .road b{font-size:15px;font-weight:500;line-height:1.2}.card .road small{font-size:12px;line-height:1.35;opacity:.85}.card .road.armed{box-shadow:inset 0 0 0 2px var(--mine)}.card:has(.roads){max-width:350px;font-size:13px;line-height:1.35}
+html[lang=en] #hud.deck:not([data-f=man]) .cell.wide .lb{font-size:calc(11.5px*var(--k));letter-spacing:-.06em}

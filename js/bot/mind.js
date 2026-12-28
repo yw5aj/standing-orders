@@ -52,7 +52,7 @@ export const NASTY = {
 // Two really different first minutes for everybody, chosen by the seed. Level 1 has none: it does the plain thing.
 export const OPENINGS = {
   man: ['heavies', 'raid'],     // the heavy stars beside the lamp | small stars at home, and two fast squads that let nobody else pull
-  slow: ['centre', 'home'],     // the whole body to the lamp, a heavy star in each hand | near stars first, then forward with a heavy third squad
+  slow: ['centre', 'blow'],     // the whole body to the lamp, a heavy star in each hand | the same body past the lamp, no rope at all until whoever pulls there is gone
   fall: ['heavies', 'ambush'],  // the first two throws are for the heavy stars | wait until somebody is tied to one, then all of us on his head
 };
 const t0 = (m) => m.t > sec(75);
@@ -68,7 +68,7 @@ export class Mind {
     this.P = PERSONAS[this.persona] || NASTY[this.persona] || PERSONAS.careful;
     this.L = LEVELS[level] || LEVELS[2]; this.level = level === 'person' ? 2 : level; this.faction = faction; this.no = new Set(off); this.rate = (apm || this.L.apm) / 1200;
     const O = OPENINGS[faction] || ['']; this.opening = opening || (level > 1 && PERSONAS[this.persona] ? O[Math.floor(this.rnd() * O.length)] : level > 1 ? O[0] : '');
-    this.first = DATA.ARRIVE && DATA.ARRIVE.open ? DATA.ARRIVE.open.land : -1; this.runs = !!(DATA.ARRIVE && DATA.ARRIVE.open) && this.L.lead > 0 && !this.P.rush && this.P.quota !== 0 && (this.persona === 'thief' || ['raid', 'centre', 'ambush'].includes(this.opening) || this.rnd() < 0.4); // who goes for the opening star, and who takes what lies at home meanwhile
+    this.first = DATA.ARRIVE && DATA.ARRIVE.open ? DATA.ARRIVE.open.land : -1; this.runs = !!(DATA.ARRIVE && DATA.ARRIVE.open) && this.L.lead > 0 && !this.P.rush && this.P.quota !== 0 && !(faction === 'fall' && this.opening === 'heavies') && (this.persona === 'thief' || ['raid', 'centre', 'blow', 'ambush'].includes(this.opening) || this.rnd() < 0.4); // who goes for the opening star, and who takes what lies at home meanwhile
     this.tokens = this.L.burst; this.last = -99; this.pipe = []; this.foes = new Map(); this.jobs = new Map(); this.bad = new Map(); this.hooked = new Map(); this.graves = []; this.wish = [];
     this.kills = 0; this.lastPull = -999; this.lastFling = -9999; this.bought = 0; this.asked = new Map();
   }
@@ -135,7 +135,8 @@ export class Mind {
   }
   starValue(s, from) { // mass now, the way there, who else is there
     const P = this.P, c = Math.sqrt(s.x * s.x + s.y * s.y) / C; if (P.centre && s.mass < 8) return -INF;
-    if ((this.opening === 'raid' && U(from.unit).cls !== 'fast' || this.opening === 'home') && this.t < sec(40) && s.mass >= 8 && !s.land) return -INF; // that is the other opening
+    if (this.faction === 'fall' && this.opening === 'heavies' && this.t < sec(14) && s.mass < 8 && this.L.lead >= 0.6 && this.stars.some((q) => q.mass >= 8 && !q.land && q.state === 'free' && !q.sent)) return -INF; // the small ones at home do not run away
+    if ((this.opening === 'raid' && U(from.unit).cls !== 'fast' && this.t < sec(40) || this.opening === 'blow' && this.t < sec(24)) && s.mass >= 8 && !s.land) return -INF; // that is the other opening
     return s.mass * 3.2 + (s.land ? 8 + s.mass : 0) - dist(s, from) * 0.75 - dist(s, this.home) * 0.25 - this.foeAt(s, 8) * 0.12 - this.grave(s, 8) * 0.12 + (s.prog && s.by !== this.p ? 6 : 0) + (P.centre ? 20 - c * 0.2 : 0) + (s.mass >= 8 && this.t < sec(45) && this.L.lead && (this.faction !== 'man' || !this.stars.some((q) => q.mass >= 8 && q !== s && (q.sent || q.by === this.p))) ? 16 : 0); // the race for the roped ones in the middle
   }
   // the best star for one of these squads. reach: how far a squad may go for it

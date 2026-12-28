@@ -162,3 +162,38 @@ I won all five. My thinking time was free and I aimed the sling in slow motion, 
 | 10 | The last stand grows with mass (10 squads at 50): superb at 10 to 20, at 50 it wipes out a siege that was won cleanly, without warning. Say what is coming, or cap it at 6 | rules |
 
 **The one change that would make me press "again" in 1 v 1**: let the third one in. Give 1 v 1 what the three-way has: more heavy stars falling in the middle, and a door near enough that the seventh star is a question.
+
+---
+# Second round, 27 Dec evening: frozen copy of 702e457 (new deck, relay throws, pledge)
+Mac not reachable, so headless Chrome here, real renderer on low, 915x412, real touch events, English. The machine was loaded (4 pictures a second), so from match 7 on the clock is stepped by hand: rules and timing of the game are right, my thinking time is free, and I judge no smoothness. Knowledge of the rules: my first round; I looked into the code only where the screen did not explain something, and say so.
+
+## Lesson five (Falling), twice, missed on purpose
+- **Missing the first pair (two throws, one place)**: threw them to two different places. The lesson says nothing for 10 s, then the same sentence "Throw far, then at once another." It never says what was wrong. The silence between two sentences is 7 to 9 s.
+- **Missing the triple landing: I could not do it.** Once the tap is given, every squad answers "Busy", also at the point in between. Two runs, both ended with "Three squads, one second. That is a landing." The sentence for a miss ("{s} seconds apart") exists; the hand has no way to earn it. A lesson that cannot be failed teaches that one tap wins.
+- "Tap their home": the enemy home lies under the small map or the rivals plate at that moment; the second sentence ("On the small map: their big one.") saves it.
+- The lesson ends without saying so. After Plumb's line the match simply goes on, no button, no "next".
+- The best teaching: hold the star, "Within six cells of it they can pull."
+
+## 6. fall (me) v man, level 1, seed 21: **won at 5:24**. 30 : 0 (his 20 flung). Door 4:11 away.
+- 0:00 to 0:25 good: two throws to the lamp, two stars at home. At 0:38 both heavy stars on my ropes. Nobody came: level 1 is polite.
+- 0:58 first relay with three. A frigate shot the shard down at the point in between, two arrived at 1:23 against three squads at home, both came home hurt. **Fair**: I had seen the frigate stand there and did not think.
+- 1:37 four more, one lost on the way, three landed, died. 2:37 four more, the same.
+- 4:05 he comes to my home with five squads; they walk into my new army. 4:18 his home is empty: two squads there in 14 s, then seven. **7 land together**, hooks, over. Proud.
+**The wait of a relay throw (I had 17 to 26 s): tense the first time, dull from the third.** Tense, because the points in between lie among his ships and I count. Dull, because there is nothing to do with it: no calling off, no changing the second arc, "Busy". It wants one decision on the way (at the point in between: go on, stay, or another place).
+**Bored**: 1:23 to 1:37 and 1:55 to 2:15 (waiting for a landing I could not change); 4:51 to 5:24 (watching the core slip). Money 2539 at the end.
+**Cheap?** The other way round: one tap for seven squads that land in the same second is too easy for what it does. The hand-made pair of round one was worth more to me.
+
+## 7. man (me) v slow, level 2, seed 22: **no record**. Door 9:05, flung out 37 s after it. The best 1 v 1 I have played.
+- 0:55 lost the middle: five squads of theirs sit on it, a rock that hits first. Right.
+- 1:05 to 1:20 took the upper heavy star back with frigates in front and pickets round the side. Proud.
+- 2:24 three dark pickets to their home; the whole body stood there. Regret.
+- 2:55 their body came out to the star at the top, my dark pickets went in behind: three hooks begun, half of the body had to turn round, the other half lost its star. **Proud: the second road made a plan that would not exist without it.**
+- 4:20 eleven squads broke theirs, 4:50 seven hooks, "slipping". **4:58 last stand: eight of my squads dead at once, ten fresh ones for them, 48 to 6.** I had broken the army and the home and had less than they had 5 s later. The stars flew off to the far side, so I could take none.
+- 5:35 to 8:40 I had 53 mass against 12 to 24, 2000 money, and could not finish: five in the queue, three built at a time, 8 s each. Four more attacks. Two dark pickets round the south at 7:35 brought them down to 78 % and "slipping" with a minute left. Best minute of the evening.
+- 9:05 door. 9:42 flung out.
+**Unfair**: the last stand at 48 mass. It is the largest swing of the match, belongs to the side that lost the fight, and nothing told me how large it would be. **Fair and great**: that the door then took the win from me.
+**Bored**: never. 0:18 to 0:33 nothing to buy.
+**Could not do: pledge.** Nothing on the screen offers it (in this copy no key sends it; it is being built). I sent it from the console to try "Lights out".
+**Could not understand**: why at zoomed-out view a squad stands 80 px from its emblem, tied by a hair line: with 12 squads I grabbed by guess. Which star goes when I fling: it said 4, I wanted the 12.
+**Good**: "Door about 0:02 later" on the fling; refit at home; counted cards; the grey -5s over my own far pickets.
+**Another match?** Yes, at once, and angry. That is the right feeling.

@@ -12,7 +12,7 @@ import * as Camp from './campaign.js';
 import { isEnding } from './ending.js';
 import { FCOL } from './theme.js';
 import { C } from './geom.js';
-import { deckOn } from './skin.js';
+import { deckOn, deckReady } from './skin.js';
 import { setupWorker } from './offline.js';
 import { reliableTaps } from './taps.js';
 import { Tips } from './tips.js';
@@ -84,7 +84,7 @@ export class App {
   noDoor() { const s = this.session, M = s.cfg.mission; return (s.cfg.options || {}).door === false || !!(M && ((M.hide || []).includes('sum') || (M.options || {}).door === false)); }
 
   /** One renderer for the title and every match. */
-  ensureRenderer() { return (this.rp ||= makeRenderer($('gl'), { quality: this.perf.tier }).then(R => { this.r = R.r; this.plain = status.render === 'plain'; this.perf.grace(4000); if (R.lite) this.liteNote = true; this.r.resize(this.W, this.H); return this.r; })); }
+  ensureRenderer() { return (this.rp ||= makeRenderer($('gl'), { quality: this.perf.tier }).then(R => { this.r = R.r; this.plain = status.render === 'plain'; this.perf.apply(); this.perf.grace(4000); if (R.lite) this.liteNote = true; this.r.resize(this.W, this.H); return this.r; })); }
   /** The renderer's title shot runs under the menu once it is ready. onUp fires after its first picture. Returns a stop function. */
   titleShot(onUp) {
     let on = true, last = 0, up = false; const loop = n => { if (!on || this.session) return; requestAnimationFrame(loop); if (document.hidden) { last = 0; return; } try { this.perf.frame(n); this.r.title(last ? Math.min(0.1, (n - last) / 1000) : 0.016, { skip: !!this.titleSeen }); last = n; if (!up && this.lit()) { up = true; this.veil(false); onUp(); } } catch (e) { on = false; console.warn('[so] title', e); } };
@@ -96,7 +96,7 @@ export class App {
   // ---------------------------------------------------------------- starting and ending
   mapFor(n) { const M = this.m.maps, L = (M.SKIRMISH_MAPS || []).map(m => (typeof m === 'string' ? { id: m, ...(M.getMap ? M.getMap(m) : {}) } : m)); return (L.find(m => m.seats === n) || {}).id || (n > 2 ? 'three' : 'pair'); }
   startSkirmish() { const S = progress.setup; return this.start({ me: S.me, foes: S.foes.slice(), level: S.level }); }
-  startLesson(i) { const L = LESSONS[i]; return this.start({ me: L.me, foes: L.foes, level: L.level, options: L.options, dull: L.dull, lesson: i }); }
+  startLesson(i) { i = Math.max(0, Math.min(LESSONS.length - 1, i | 0)); const L = LESSONS[i]; return this.start({ me: L.me, foes: L.foes, level: L.level, options: L.options, dull: L.dull, lesson: i }); }
   startMission(m) { if (m === this.missions()[0] && Camp.lampOut()) Camp.newCampaign(this.missions()); const go = () => this.start({ mission: m, level: m.level || 1, carry: { ...(progress.carry || {}), flags: this.carried(m) } }), c = Q.has('nocards') ? [] : this.cardsOf(m, 'open'); this.unlock(); this.fullscreen(); if (!c.length) return go(); this.end(); this.ensureRenderer().catch(() => {}); this.screens.show('cards', { cards: c, m, then: go }); }
   restart() { return this.start({ ...this.cfg, seed: undefined }); }
   /** Put him back into the match he was called away from: it is played again to that moment, then it waits, paused. */
@@ -107,7 +107,7 @@ export class App {
   async start(cfg, K) {
     if (this.starting) return; this.starting = true; if (!K || (navigator.userActivation && navigator.userActivation.isActive)) { this.fullscreen(); this.unlock(); } this.end(); if (!K) forget();
     try {
-      this.cfg = { ...cfg, seed: cfg.seed ?? (Q.has('seed') ? Number(Q.get('seed')) : (Date.now() ^ (Math.random() * 1e9)) >>> 0) }; if (!cfg.mission) this.cfg.map = cfg.map || this.mapFor(1 + cfg.foes.length); await this.ensureRenderer();
+      this.cfg = { ...cfg, seed: cfg.seed ?? (Q.has('seed') ? Number(Q.get('seed')) : (Date.now() ^ (Math.random() * 1e9)) >>> 0) }; if (!cfg.mission) this.cfg.map = cfg.map || this.mapFor(1 + cfg.foes.length); await Promise.all([this.ensureRenderer(), deckReady([cfg.mission ? 'man' : cfg.me])]); /* the steel is there before the match, not after it */
       const s = new Session({ mods: this.m, cfg: this.cfg }); if (K) { this.screens.show('joining'); if (!(await replay(s, K, k => this.screens.joined(k)))) { console.warn('[so] the kept match came out different, tick', s.view.tick, 'of', K.tick); this.starting = false; return this.lostMatch(); } }
       this.session = s; this.colors = s.colours; this.stage.style.setProperty('--mine', FCOL[s.faction]);
       if (this.r.setGame) this.r.setGame((this.m.maps.getMap && typeof this.cfg.map === 'string' && this.m.maps.getMap(this.cfg.map)) || s.game.map || null, { me: s.me, players: s.players, factions: s.players.map(p => p.faction), seed: this.cfg.seed, mission: this.cfg.mission || null }); this.perf.grace(4000);
@@ -151,6 +151,7 @@ export class App {
       case 'gripLow': case 'cutOff': case 'tookBack': this.toast(t('hud.' + (e.left ? 'leftBehind' : e.type))); break;
       case 'recalled': if (s.mine().some(q => q.id === e.squad)) { O.word(e.x, e.y, t(e.late ? 'hud.tooLate' : 'hud.recalled'), e.late ? '#ffb27a' : col); if (e.late) this.toast(t('hud.tooLateLong')); } break;
       case 'relayIn': if (e.n > 1 && e.spread <= 20) O.word(e.x, e.y, t('hud.together', { n: e.n }), '#fff'); if (this.teach) this.teach.relayIn(e); break;
+      case 'pledge': if (e.owner !== me) this.toast(t('pledge.foe', { f: fs(e.owner) })); break; case 'road': this.toast(t('pledge.took')); break;
       case 'oneTooMany': if (has('story.tooMany.' + s.faction)) this.radioQ.push({ who: this.who({ man: 'ruta', slow: 'largo', fall: 'plumb' }[s.faction]), text: t('story.tooMany.' + s.faction) }); break;
       case 'stand': if (e.owner === me && e.kept > 0 && has('story.standKept')) this.radioQ.unshift({ who: '', text: t('story.standKept') }); this.toast(e.owner === me ? t('hud.stood') : t('hud.stoodFoe', { f: fs(e.owner) })); break;
       case 'starTorn': if (e.owner === me) this.toast(t('hud.torn', { m: e.mass })); break;

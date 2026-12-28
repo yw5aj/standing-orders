@@ -28,9 +28,9 @@ export const ARRIVE = { open: { land: S(30), seen: S(25), mass: 6 }, first: S(70
 export const FLING = { time: S(12), cost: 10, speed: V(6), r: D(1.3), dmg: 55, grip: 12, coreR: D(2) };
 export const ECON = { start: 100, income: 400, cap: 500, queue: 5, reward: 200, yards: [0, 14, 30] }; // yards: a second and a third squad are built at the same time from this mass on
 export const CORE = {
-  r: D(1.6), grip: 1000, perMass: 10, calm: S(8), regen: 6, hookR: D(5), hookTime: S(10), hookRate: 10, hooks: 3, hookCut: S(3), hookWait: S(3), sight: D(12), at: D(38),
+  r: D(1.6), grip: 1300, perMass: 10, calm: S(8), regen: 6, hookR: D(5), hookTime: S(10), hookRate: 10, hooks: 3, hookCut: S(3), hookWait: S(3), sight: D(12), at: D(38),
   thin: [S(360), S(600), S(840)], thinTo: [100, 50, 25], // percent of the grip at those times
-  home: D(10), homeDmg: 105, homeMass: 4, tear: [75, 50, 25], tearAt: D(7), // at home: 105 % damage, 1 % more for every 4 of mass. tear: at these percents of grip one star is torn off
+  home: D(10), homeDmg: 100, homeMass: 9, tear: [75, 50, 25], tearAt: D(7), // at home: 1 % more damage for every 9 of mass. tear: at these percents of grip one star is torn off
  
 };
 // Nobody is pulled to pieces slowly: where the besiegers at a core are `odds` times what defends it for `after`, hooks pull `times` as hard and cannot be scratched off.
@@ -40,7 +40,7 @@ export const STAND = { grip: 70, mass: 4, most: 6, blow: 8, blowMax: 200, blowR:
 // The pledge, once a match: from `from` pulled mass on, one star of `mass` or more. It keeps its room and its grip, pays nothing any more and can never be thrown out; it is torn off last, and with it the road is lost.
 // double: an order to go carries a second standing order. twin: two thoughts at once, circles of `circle` at most. again: thrown again right after a landing, once in `again` for a squad
 // dark: pickets that have not fired for `quiet` are seen within `near` only, or in the light of a lamp. long: threads `long` percent as long. shell: an empty hull is thrown that looks like the squad until it comes down
-export const PLEDGE = { from: 12, mass: 4, roads: { man: ['double', 'dark'], slow: ['twin', 'long'], fall: ['again', 'shell'] }, circle: D(6), again: S(20), quiet: S(5), near: D(5), long: 150, shell: { cost: 15, wait: S(8) } };
+export const PLEDGE = { from: 12, mass: 4, roads: { man: ['double', 'dark'], slow: ['twin', 'long'], fall: ['again', 'shell'] }, circle: D(6), again: S(20), quiet: S(4), near: D(4), long: 150, shell: { cost: 15, wait: S(8) } };
 // Only with three seats, and not in missions. One too many: as long as nobody has fallen every grip thins by this table instead of CORE.thin (percent at those ticks); a core goes back to CORE.thin
 // when it sees the first one fall. What two waste, the third picks up: when one player destroys a squad of another, the third is paid `drop` percent of its price, the Falling `dropFall`
 export const THREE = { thin: [S(180), S(300), S(420)], thinTo: [100, 50, 20], drop: 60, dropFall: 120 };

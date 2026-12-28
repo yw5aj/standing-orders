@@ -1,4 +1,4 @@
-// Offline play. sw.js holds one complete, checksum-verified release; a new release waits until the player asks for it on the title screen.
+// Offline play. sw.js holds one complete, checksum-verified release; a new release takes over by itself on the title screen, before play starts: never in a match, never under a finger.
 import { VERSION } from './version.js';
 export function setupWorker(app) {
   const local = /^(localhost|127\.|\[::1\])/.test(location.hostname); const q = new URLSearchParams(location.search);
@@ -14,6 +14,10 @@ export function setupWorker(app) {
     const wait = w => { if (!w) return; const chk = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { app.updateReady = true; title(); } else if (w.state === 'activated') w.postMessage({ type: 'version?' }); }; chk(); w.addEventListener('statechange', chk); };
     wait(reg.waiting); wait(reg.installing); if (reg.active) reg.active.postMessage({ type: 'version?' });
     reg.addEventListener('updatefound', () => wait(reg.installing)); app.applyUpdate = () => { if (app.session || app.starting) return; asked = true; const w = reg.waiting; if (w) w.postMessage({ type: 'go' }); else location.reload(); };
+    // The new one is complete (sw.js has checked every file) and nobody is playing: change over, once. Should the page then still be the old one, the line with the key on the title remains.
+    const KEY = 'an.update'; let busy = 0; for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => { busy = performance.now(); }, true);
+    setInterval(() => { if (!app.updateReady || !reg.waiting || asked || app.session || app.starting || document.hidden || app.screens.cur !== 'title' || performance.now() - busy < 1500) return; try { if (sessionStorage.getItem(KEY) === VERSION) return; sessionStorage.setItem(KEY, VERSION); } catch { return; } app.applyUpdate(); }, 400);
+    setInterval(() => { if (!document.hidden && !app.session && navigator.onLine) reg.update().catch(() => {}); }, 18e5);
     document.addEventListener('visibilitychange', () => { if (!document.hidden && !app.session && app.screens.cur === 'title') reg.update().catch(() => {}); });
   }).catch(e => console.warn('[so] service worker', e));
 }

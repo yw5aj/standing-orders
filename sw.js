@@ -373,10 +373,16 @@ async function fill() {
   };
   try { await Promise.all([one(), one(), one(), one()]); } catch (e) { await caches.delete(NAME); throw e; }
 }
-self.addEventListener('install', e => e.waitUntil(fill()));
+// The game that stood at this address before asks for a tap to change over. It is spared that: as soon as nobody looks at it, this one takes its place. (Closed and opened again it does so anyway.)
+const before = async () => { for (const k of await caches.keys()) if (k.startsWith('so-') && k !== NAME && await (await caches.open(k)).match(ROOT + 'js/demos.js')) return true; return false; };
+const windows = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true }); let instead = false;
+async function relieve() {
+  if (!(await before())) return; for (let i = 0; i < 60; i++) { const L = await windows(); if (!L.length) return; if (L.every(c => c.visibilityState === 'hidden')) { instead = true; return self.skipWaiting(); } await new Promise(r => setTimeout(r, 1000)); }
+}
+self.addEventListener('install', e => e.waitUntil(fill().then(() => relieve().catch(() => {}))));
 self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith('so-') && k !== NAME) await caches.delete(k);
-  await self.clients.claim();
+  await self.clients.claim(); if (instead) for (const c of await windows()) await c.navigate(c.url).catch(() => {});
   for (const c of await self.clients.matchAll()) c.postMessage({ type: 'version', version: VERSION });
 })()));
 self.addEventListener('message', e => {

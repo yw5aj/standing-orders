@@ -123,3 +123,4 @@ input[type=range]{-webkit-appearance:none;appearance:none;width:200px;height:44p
 .top{transition:opacity .12s}.wheel .top{opacity:.12}
 .veiled :is(#gl,#ov,#dk,.dks){visibility:hidden}
 .fac b{float:left;margin-right:10px;line-height:22px}.short .fac b{line-height:19px}
+.fac p,.fac small{text-wrap:pretty}
