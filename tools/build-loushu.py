@@ -13,7 +13,7 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from shapely.affinity import scale
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SRC, OUTDIR = sys.argv[1], root + '/css/fonts'
-HAN = sorted({c for f in sorted(glob.glob(root + '/js/i18n/*.js') + glob.glob(root + '/js/story/*.js') + glob.glob(root + '/js/ui/**/*.js', recursive=True)) + [root + '/index.html'] for c in open(f, encoding='utf8').read() if '\u3400' <= c <= '\u9fff'}); CHARS = '·×−‑' # Cut has the Chinese letters too, for 22 px and up; below that build-datum.py's letters stand
+HAN = sorted({c for f in sorted(glob.glob(root + '/js/i18n/*.js') + glob.glob(root + '/js/story/*.js') + glob.glob(root + '/js/ui/**/*.js', recursive=True)) + [root + '/index.html', root + '/tools/extra-chars.txt'] for c in open(f, encoding='utf8').read() if '\u3400' <= c <= '\u9fff'}); CHARS = '·×−‑' # Cut has the Chinese letters too, for 22 px and up; below that build-datum.py's letters stand
 D=-180
 def arc(cx,cy,rx,ry,a,b,n=36,e=5.0): # 超椭圆：硬而宽
     o=[]

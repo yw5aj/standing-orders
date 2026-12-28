@@ -7,7 +7,7 @@ from fontTools.ttLib import TTFont
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.pens.transformPen import TransformPen
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); nm = sys.argv[1]; out = root + '/css/fonts'; os.makedirs(out, exist_ok=True)
-txt = ''.join(open(f, encoding='utf8').read() for f in sorted(glob.glob(root + '/js/i18n/*.js') + glob.glob(root + '/js/story/*.js') + glob.glob(root + '/js/ui/**/*.js', recursive=True)) + [root + '/index.html'])
+txt = ''.join(open(f, encoding='utf8').read() for f in sorted(glob.glob(root + '/js/i18n/*.js') + glob.glob(root + '/js/story/*.js') + glob.glob(root + '/js/ui/**/*.js', recursive=True)) + [root + '/index.html', root + '/tools/extra-chars.txt'])
 cjk = sorted({c for c in txt if ord(c) > 0x7e} | set('，。、：；？！“”‘’（）《》…—·'))
 def cut(src, dst, chars, keep):
     o = subset.Options(); o.flavor = 'woff2'; o.layout_features = keep; o.hinting = False; o.notdef_outline = True; o.name_IDs = [0, 1, 2, 13, 14]

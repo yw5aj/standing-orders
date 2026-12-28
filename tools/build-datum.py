@@ -15,7 +15,7 @@ from shapely.ops import unary_union
 from PIL import Image, ImageDraw
 from skimage.morphology import skeletonize
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); out = root + '/css/fonts'
-txt = ''.join(open(f, encoding='utf8').read() for f in sorted(glob.glob(root + '/js/i18n/*.js') + glob.glob(root + '/js/story/*.js') + glob.glob(root + '/js/ui/**/*.js', recursive=True)) + [root + '/index.html'])
+txt = ''.join(open(f, encoding='utf8').read() for f in sorted(glob.glob(root + '/js/i18n/*.js') + glob.glob(root + '/js/story/*.js') + glob.glob(root + '/js/ui/**/*.js', recursive=True)) + [root + '/index.html', root + '/tools/extra-chars.txt'])
 HAN = sorted({c for c in txt if '\u3400' <= c <= '\u9fff'}); WIDE = 1.10; PX = 2.5 # font units in a pixel of the picture the middle lines are taken from
 dist = math.dist
 def mid(a, b, t): return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
@@ -105,7 +105,7 @@ def punct(c, w):
       '“': (lambda: two(lambda d: ln((210 + d, 800), (150 + d, 640)), 170), 500), '”': (lambda: two(lambda d: ln((170 + d, 800), (110 + d, 640)), 170), 500), '‘': (lambda: ln((210, 800), (150, 640)), 320), '’': (lambda: ln((170, 800), (110, 640)), 320),
       '（': (lambda: ln((400, 840), (270, 650), (270, 90), (400, -100)), 500), '）': (lambda: ln((100, 840), (230, 650), (230, 90), (100, -100)), 500), '《': (lambda: two(lambda d: ln((280 + d, 690), (110 + d, 370), (280 + d, 50)), 190), 580), '》': (lambda: two(lambda d: ln((110 + d, 690), (280 + d, 370), (110 + d, 50)), 190), 580)}[c]
 MARKS = '，。、：；·—…！？“”‘’（）《》'
-FINER = dict.fromkeys('惯密牵阅嘴爆露赢影熟配哼温漏慢最', .88) | {'零': .66, '燃': .76, '管': .86} # strokes that lie closer than the count of them tells
+FINER = dict.fromkeys('惯密牵阅嘴爆露赢影熟配哼温漏慢最', .88) | {'零': .66, '燃': .76, '管': .86, '藏': .93} # strokes that lie closer than the count of them tells
 def font(name, w0, room, SK, cut=34):
     order = ['.notdef']; gl = {'.notdef': TTGlyphPen(None).glyph()}; mt = {'.notdef': (500, 0)}; cm = {}; used = {}
     for c in HAN + list(MARKS):
