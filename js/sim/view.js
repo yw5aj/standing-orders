@@ -6,7 +6,7 @@ import { doorFrom } from './arrive.js';
 import { rate, standOf, lineCount, linesKnown } from './stars.js';
 import { relaysView } from './relay.js';
 import { linksOf } from './slow.js';
-import { usedBy } from './commands.js';
+import { queued, usedBy } from './commands.js';
 import { missionView, ringsView } from './mission.js';
 
 export const capOf = (g, p) => ECON.cap + g.players[p].capPlus + WINCH.cap * ownMass(g, p);
@@ -64,17 +64,17 @@ export function view(g, p) {
     stars.push({ ...base, x: pos.x, y: pos.y, ...L, state: high ? 'falling' : won ? 'winched' : 'free', by: won ? m.by : -1, prog: m.prog, age: live ? t - m.t : 0, stale: t - m.t > STALE, visible: live, seen: m.t, sent: !!k.sent[w.id] });
   }
   for (const c of g.cores) { if (k.out[c.p]) continue; const a = now(g, c.id, seenAt(g, c.id, eye), eye) || { t, x: c.x, y: c.y, grip: c.grip, max: c.max, hooks: c.hooks, leaveAt: 0 }; cores.push({ id: c.id, owner: c.p, x: a.x, y: a.y, grip: Math.max(1, idiv(a.grip, 20)), gripMax: idiv(a.max, 20), r: CORE.r, hooks: a.hooks.map((h) => ({ squad: h.squad, owner: h.owner, prog: h.prog, progMax: CORE.hookTime, on: h.on })), age: t - a.t, slip: !!a.slip, out: false, leaveAt: a.leaveAt || 0 }); }
-  const lit = (z, t0) => near(z, eye, (t - t0) * LIGHT + 1), into = (z) => sight.some((e) => near(e, z, e.r)), zones = [];
+  const lit = (z, t0) => t >= t0 && near(z, eye, (t - t0) * LIGHT + 1), into = (z) => sight.some((e) => near(e, z, e.r)), zones = [];
   for (const z of g.zones) if (z.owner === p || (lit(z, z.t0) && (z.kind === 'lamp' || into(z)))) zones.push({ id: z.id, kind: z.kind, x: z.x, y: z.y, r: z.r, t0: z.t0, t1: z.t1, owner: z.owner });
-  for (const q of g.players) for (const w of [q.will, q.will2]) if (w && (q.i === p || (lit(w, w.t0) && into(w)))) zones.push(thought(w, q.i));
+  for (const q of g.players) for (const w of [q.will, q.will2]) if (w && (q.i === p || (lit(w, w.lit) && into(w)))) zones.push(thought(q.i === p ? w : { ...w, t0: w.lit }, q.i));
   for (const z of g.thoughts) if (z.p !== p && lit(z, z.t0) && !lit(z, z.end) && into(z)) zones.push(thought(z, z.p)); // it is over, but nobody has seen that here
   const G = pl.guess, one = g.fall ? g.oneWay : Math.ceil(radiusAt(t + g.clock) / LIGHT);
   const me = {
-    id: p, faction: pl.faction, money: idiv(pl.money, 100), income: incomeOf(g, p) / 100, power, used: usedBy(g, p), cap: capOf(g, p), reserve: pl.reserve.map((q) => ({ unit: q.unit, cost: UNITS[q.unit].cost })), reserveMax: ECON.reserve, queue: pl.queue.map((q) => ({ unit: q.unit, ticksLeft: q.at ? Math.max(0, q.at - t) : UNITS[q.unit].time, on: !!q.at })),
+    id: p, faction: pl.faction, money: idiv(pl.money, 100), income: incomeOf(g, p) / 100, power, used: usedBy(g, p), cap: capOf(g, p), reserve: queued(pl, true).map((q) => ({ unit: q.unit, cost: UNITS[q.unit].cost, ...wayOf(pl, q, t) })), sent: sentView(pl), leave: pl.leaveSaid.at ? { on: pl.leaveSaid.on, at: pl.leaveSaid.at, out: pl.leaveSaid.on ? outAt(pl, home) : 0 } : null, reserveMax: ECON.reserve, queue: queued(pl).map((q) => { const w = wayOf(pl, q, t); return { unit: q.unit, ticksLeft: w.sent ? UNITS[q.unit].time + w.sent : q.at ? Math.max(0, q.at - t) : UNITS[q.unit].time, on: !w.sent && !!q.at, ...w }; }),
     pulled: k.stars[p].map((id) => { const w = starOf(g, id); return { id, kind: w.kind, mass: w.mass, fling: pl.flings[id] ? Math.max(1, pl.flings[id] - t) : 0, pledged: k.pledge[id] === p }; }), lines: { used: lineCount(g, p), max: linesKnown(g, p) }, sooner: pl.sooner,
     flag: pl.faction === 'man' ? { squad: pl.flag.sq || null, x: eye.x, y: eye.y, movingUntil: pl.flag.at, to: pl.flag.at ? (pl.flag.to > 0 ? pl.flag.to : null) : undefined, silentUntil: pl.flag.silent > t ? pl.flag.silent : 0 } : null,
     ear: pl.faction === 'fall' ? { squad: pl.flag.sq || null, x: eye.x, y: eye.y, movingUntil: pl.flag.at, to: pl.flag.at && pl.flag.to > 0 ? pl.flag.to : null, silentUntil: pl.flag.silent > t ? pl.flag.silent : 0 } : null,
-    relays: relaysView(pl), will: willView(pl.will), will2: willView(pl.will2), pledge: { star: Object.keys(k.pledge).map(Number).find((id) => k.pledge[id] === p) || 0, road: k.road, next: pl.pledgeNext ? pl.pledgeNext.star : 0, roads: g.opt.pledge === false ? [] : PLEDGE.roads[pl.faction], used: !!k.sworn, from: PLEDGE.from, mass: PLEDGE.mass, shellAt: pl.shellAt }, lampAt: pl.lampAt, leaveAt: pl.leaveAt, rally: (pl.rallyNext ? pl.rallyNext.at : pl.rally) && { ...(pl.rallyNext ? pl.rallyNext.at : pl.rally) }, escort: pl.escort, care: pl.care, stood: pl.stood, standN: standOf(ownMass(g, p) - pledgedMass(g, p)), stand: pl.standAt ? { n: standOf(ownMass(g, p) - pledgedMass(g, p)), at: pl.standAt } : null, canStand: !pl.stood && !pl.standAt && !k.out[p] && g.opt.stand !== false && home.grip * 100 <= home.max * STAND.grip, out: !!k.out[p], ceasefire: pl.ceasefire,
+    relays: relaysView(pl), will: willView(pl.will), will2: willView(pl.will2), pledge: { star: Object.keys(k.pledge).map(Number).find((id) => k.pledge[id] === p) || 0, road: k.road, next: pl.pledgeNext ? pl.pledgeNext.star : 0, roads: g.opt.pledge === false ? [] : PLEDGE.roads[pl.faction], used: !!k.sworn, from: PLEDGE.from, mass: PLEDGE.mass, shellAt: pl.shellAt }, lampAt: pl.lampAt, leaveAt: pl.leaveSaid.on ? outAt(pl, home) : 0, rally: (pl.rallyNext ? pl.rallyNext.at : pl.rally) && { ...(pl.rallyNext ? pl.rallyNext.at : pl.rally) }, escort: pl.escort, care: pl.care, stood: pl.stood, standN: standOf(ownMass(g, p) - pledgedMass(g, p)), stand: pl.standAt ? { n: standOf(ownMass(g, p) - pledgedMass(g, p)), at: pl.standAt } : null, canStand: !pl.stood && !pl.standAt && !k.out[p] && g.opt.stand !== false && home.grip * 100 <= home.max * STAND.grip, out: !!k.out[p], ceasefire: pl.ceasefire,
     core: { id: p + 1, x: home.x, y: home.y, grip: Math.max(0, idiv(home.grip, 20)), gripMax: idiv(home.max, 20) },
   };
   return {
@@ -89,6 +89,10 @@ export function view(g, p) {
   };
 }
 const willView = (w) => (w ? { x: w.x, y: w.y, r: w.r, act: w.act, tx: w.tx, ty: w.ty, t0: w.t0, t1: w.t1, n: w.ids.length } : null);
+// orders to the core that are still on their way, and when they get there
+const sentView = (pl) => [...pl.mail.map((m) => ({ type: m.type, at: m.at, ...(m.unit && { unit: m.unit }), ...(m.star && { star: m.star }), ...(m.on !== undefined && { on: m.on }), ...(m.x !== undefined && { x: m.x, y: m.y }) })), ...(pl.pledgeNext ? [{ type: 'pledge', at: pl.pledgeNext.t, star: pl.pledgeNext.star }] : []), ...(pl.rallyNext ? [{ type: 'rally', at: pl.rallyNext.t }] : []), ...(pl.standAt ? [{ type: 'stand', at: pl.standAt }] : [])].sort((a, b) => a.at - b.at);
+const wayOf = (pl, q, t) => { const m = pl.mail.find((z) => z.type === 'cancel' && z.k === q.k); return { sent: q.type ? Math.max(1, q.at - t) : 0, back: m ? Math.max(1, m.at - t) : 0 }; };
+const outAt = (pl, home) => Math.max(pl.leaveSaid.at + LEAVE.time, home.leaveAt || 0); // his own reckoning; hooks may hold it up, that he sees with the light
 const thought = (z, p) => ({ id: 900000 + z.n * 4 + p, kind: 'thought', x: z.x, y: z.y, r: z.r, t0: z.t0, t1: z.t1, owner: p });
 function ringPlace(i, t) { // the stars one has, going round one's core: eight to a ring
   const n = i % 8, a = (n / 8 + (i >> 3) / 16) * 2 * Math.PI + t / 1600, r = 590 + (i >> 3) * 230; return { x: Math.round(Math.cos(a) * r), y: Math.round(Math.sin(a) * r) };

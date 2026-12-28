@@ -104,3 +104,5 @@ html[lang=en] .short #screen.deck .opt .seg button{--bw:9px 5px}
 /* a lone key needs no window around it */
 #screen.deck .seg:has(>.copy){border-image:none;background:none!important}#screen.deck .seg:has(>.copy):before{display:none}
 #screen.deck .seg button.copy{border-image:url(skin/menu/key.webp) 38 fill/var(--e12,12px)}
+/* the key that starts it has one place, whatever is chosen: in the head, on the right */
+#screen.deck .set .rgt .go,.short #screen.deck .set .rgt .go,#screen.deck .set:has(.fo~.fo) .rgt .go{position:absolute;right:0;top:-62px;min-height:44px;height:44px;min-width:160px;margin:0;font-size:22px}

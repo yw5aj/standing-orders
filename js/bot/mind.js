@@ -203,7 +203,8 @@ export class Mind {
     if (this.v.canLeave && !me.leaveAt && this.level > 1 && !P.home && !this.no.has('leave') && r) {
       const w = this.power / Math.max(1, this.foePower(r.owner)), g = (this.home.grip / this.home.gripMax) / Math.max(0.05, r.grip / r.gripMax), worse = w * Math.sqrt(g) < (P.nerve || 0.5);
       const pressed = this.home.grip < this.home.gripMax * 0.8 || this.foeAt(this.home, 12, 300) > 100 || (this.hooked.get(r.owner) || 0) > 1; // nobody makes a present of it to somebody who never came
-      if (worse && pressed && this.left < (P.go || 50) && this.left > 8 && !(r.grip < r.gripMax * 0.25)) this.want(92, { type: 'leave', on: true });
+      const way = dist(v0(this), this.home) / 9.6; // the word has to reach the core first
+      if (worse && pressed && this.left < (P.go || 50) + way && this.left > 8 + way && !(r.grip < r.gripMax * 0.25)) this.want(92, { type: 'leave', on: true });
     }
   }
   // how much we want to end it now: 0 not yet, 1 everything goes

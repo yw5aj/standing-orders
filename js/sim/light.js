@@ -6,7 +6,7 @@ import { idiv } from './fx.js';
 export const EVERY = 4, KEEP = 72; // one picture every 4 ticks, 14 s of them
 export const gap = (a, b) => { const x = a.x - b.x, y = a.y - b.y; return Math.sqrt(x * x + y * y); };
 export const delay = (a, b) => Math.ceil(gap(a, b) / LIGHT);
-const reached = (g, a, b, t0) => { const x = a.x - b.x, y = a.y - b.y, run = (g.tick - t0) * LIGHT; return !g.opt.light || x * x + y * y <= run * run; };
+const reached = (g, a, b, t0) => { const x = a.x - b.x, y = a.y - b.y, run = (g.tick - t0) * LIGHT; return run >= 0 && (!g.opt.light || x * x + y * y <= run * run); };
 
 export function eyeOf(g, p) { // where he stands
   const pl = g.players[p], c = g.cores[p];
@@ -64,7 +64,7 @@ export function glide(g) { // every tick: what a player has in sight moves on to
 export function record(g, t = g.tick) {
   for (const s of g.squads) {
     if (s.dead) { if (!s.gone) { s.gone = true; put(g, s.id, { t, x: s.x, y: s.y, dead: true, p: s.p, m: maskAt(g, s.x, s.y, s.p) }); } continue; }
-    const hid = dark(g, s), fury = g.players[s.p] && g.players[s.p].fury > g.tick; const fx = (fury ? 128 : 0) | (s.screen > g.tick ? 1 : 0) | (s.close > g.tick ? 2 : 0) | (s.slow > g.tick || s.held > g.tick ? 4 : 0) | (s.pin > g.tick ? 8 : 0) | (s.think ? 16 : 0) | (lit(g, s) ? 32 : 0) | (s.sync > g.tick ? 64 : 0) | (s.fit > g.tick ? 256 : 0) | (hid ? 512 : 0);
+    const hid = dark(g, s), fury = g.players[s.p] && g.players[s.p].fury > g.tick; const fx = (fury ? 128 : 0) | (s.screen > g.tick ? 1 : 0) | (s.close > g.tick ? 2 : 0) | (s.slow > g.tick || s.held > g.tick ? 4 : 0) | (s.pin > g.tick ? 8 : 0) | (s.think && t >= s.think && !(s.thinkOff && t >= s.thinkOff) ? 16 : 0) | (lit(g, s) ? 32 : 0) | (s.sync > g.tick ? 64 : 0) | (s.fit > g.tick ? 256 : 0) | (hid ? 512 : 0);
     const c = s.fly || s.x * s.x + s.y * s.y < LAMP.near * LAMP.near ? 7 : 0; // whoever falls glows, and under the lamp everybody sees you
     put(g, s.id, { t, p: s.p, unit: s.unit, n: s.n, hp: s.hp, x: s.x, y: s.y, face: s.face, st: s.fly ? 'fly' : s.st, fx, fly: s.fly ? { vx: s.fly.vx, vy: s.fly.vy, t0: s.fly.t0, t1: s.fly.t1 } : null, m: (hid ? close(g, s) : maskAt(g, s.x, s.y, s.p)) | (s.from !== undefined && s.p === 3 ? 0 : 0) | (s.lent !== undefined ? 1 << s.lent : 0) | c,
       ord: s.ord ? { type: s.ord.type, x: s.ord.x, y: s.ord.y, star: s.ord.star || 0 } : null, then: s.then, star: s.star, abAt: s.abAt, chargeAt: s.chargeAt, landAt: s.landAt, care: s.care, cutT: s.cutT, then2: s.then2, againAt: s.againAt });
@@ -104,7 +104,8 @@ export function deliverEvents(g) {
 function learn(g, p, e) { // what a player now knows for good, and what is paid when the news comes
   const pl = g.players[p], k = pl.know, off = (id) => { for (const L of k.stars) { const i = L.indexOf(id); if (i >= 0) L.splice(i, 1); } delete k.fling[id]; delete pl.flings[id]; };
   if (e.type === 'starIn') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); k.stars[e.owner].push(e.star); k.in[e.star] = 1; pl.fresh = true; if (e.owner === p) { pl.money += e.pay || 0; soon(g, pl, e.dm); } }
-  if (e.type === 'flingStart') k.fling[e.star] = 1; if (e.type === 'flingStop') delete k.fling[e.star];
+  if (e.type === 'flingStart') k.fling[e.star] = 1; if (e.type === 'flingStop') { delete k.fling[e.star]; if (e.owner === p) delete pl.flings[e.star]; }
+  if (e.type === 'starBurnt') off(e.star); if (e.type === 'rejected' && e.cmd === 'ignite') pl.lampAt = 0; if (e.type === 'rejected' && e.cmd === 'fling' && e.star) delete pl.flings[e.star];
   if (e.type === 'starFell') { k.log.push({ t: e.tick, dm: e.dm }); k.fell[e.star] = 1; pl.fresh = true; }
   if (e.type === 'starOut') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); k.in[e.star] = 1; pl.fresh = true; if (e.owner === p) soon(g, pl, e.dm); }
   if (e.type === 'starTorn') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); delete k.in[e.star]; k.seen[e.star] = { t: e.tick, x: e.x, y: e.y, st: 'free', by: -1, on: false, prog: 0 }; pl.fresh = true; if (e.owner === p) soon(g, pl, e.dm); }
@@ -129,7 +130,7 @@ export function etaTo(g, p, s, eye = null) { // to where he believes the squad t
   return e;
 }
 export function sendOrder(g, s, cmd, p = s.p) {
-  const pl = g.players[p], o = eyeOf(g, p), eta = etaTo(g, p, s), t0 = Math.max(g.tick, pl.flag.silent), id = ++pl.seq * 4 + p;
+  const pl = g.players[p], o = eyeOf(g, p), eta = etaTo(g, p, s), t0 = Math.max(g.tick, pl.flag.silent), id = ++pl.sends * 4 + p; // a count of its own: the number of a squad must not tell how many orders there were
   g.flights.push({ id, p, sq: s.id, x: o.x, y: o.y, t0, cmd });
   if (eta > 1) { pl.rings.push({ id, squad: s.id, x: o.x, y: o.y, t0, kind: cmd.type, then: cmd.then }); emit(g, 'orderSent', { id, squad: s.id, kind: cmd.type, then: cmd.then, tx: cmd.x, ty: cmd.y, x: o.x, y: o.y, eta }, p); }
 }

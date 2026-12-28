@@ -1,7 +1,7 @@
 // Balance runs for All Nominal (owner: bots). node tools/balance.mjs [--mode mix|personas|nasty|level|three|vs|off|newcomer|person] [--n 10] [--workers 1] [--level 3]
 //   [--maps ..] [--pairs man:slow,..] [--pa persona --pb persona] [--nasty a,b] [--what x,y] [--old /path/js/bot/index.js] [--seed 1] [--part 100] [--json file]
 // Same seeds for every variant. Bots see only view(). A crash is reported, never hidden.
-import { Worker, isMainThread, parentPort } from 'node:worker_threads';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import fs from 'node:fs';
 import * as SIM from '../js/sim/index.js';
 import { createBot, PERSONAS, NASTY } from '../js/bot/index.js';
@@ -26,10 +26,10 @@ export function playGame(job, onTick) {
   const lever = Math.max(0, ...(rec.pulls || []).filter((q) => q.p >= 0 && q.kind !== 'gone' && q.tick < g.tick - 60).map((q) => q.tick)); let open = 0; if (R.winner >= 0) for (const q of rec.power || []) { const o = Math.max(...job.p.map((_, i) => (i === R.winner ? 0 : q[1 + i] || 0))); if (o > q[1 + R.winner] * 0.4) open = q[0]; }
   return { job, winner: R.winner, reason: R.reason, apparent: R.apparent, tick: g.tick, door: rec.doorTick || null, first: rec.firstShot || shot, flings: rec.flings || 0, hooks: rec.hooks || 0, pulls: job.p.map((_, i) => (rec.pulls || []).filter((q) => q.p === i && q.kind === 'in').reduce((a, q) => a + q.mass, 0)), behind, ahead, lever, open, course, gaps: gaps.map((G) => G.slice(0, Math.floor(g.tick / 1200))), personas: bots.map((b) => b.persona || 'newcomer'), roads: job.p.map((_, i) => roads[i] || ''), opens: bots.map((b, i) => job.p[i].f + ' ' + (b.opening || '-')), cmds, early, idle, used, rej, ms: Date.now() - t0 };
 }
-if (!isMainThread) parentPort.on('message', async (j) => { if (!j) { process.exit(0); return; } let r; try { for (const q of j.p) await load(q.src); r = playGame(j); } catch (e) { r = { crash: String(e.stack).slice(0, 700), job: j }; } parentPort.postMessage(r); });
+if (!isMainThread && workerData === 'balance') parentPort.on('message', async (j) => { if (!j) { process.exit(0); return; } let r; try { for (const q of j.p) await load(q.src); r = playGame(j); } catch (e) { r = { crash: String(e.stack).slice(0, 700), job: j }; } parentPort.postMessage(r); });
 export async function run(jobs, workers = 1, onDone = null, skip = null) {
   const res = new Array(jobs.length); let k = 0, left = jobs.length;
-  if (jobs.length) await new Promise((ok, fail) => { for (let i = 0; i < Math.min(workers, jobs.length); i++) { const w = new Worker(new URL(import.meta.url)); let cur = -1; const next = () => { while (skip && k < jobs.length && skip(jobs[k])) { k++; left--; } if (k >= jobs.length) { w.postMessage(null); if (left === 0) ok(); return; } cur = k++; w.postMessage(jobs[cur]); }; w.on('message', (r) => { res[cur] = r; if (onDone) onDone(r); if (--left === 0) ok(); next(); }); w.on('error', fail); next(); } });
+  if (jobs.length) await new Promise((ok, fail) => { for (let i = 0; i < Math.min(workers, jobs.length); i++) { const w = new Worker(new URL(import.meta.url), { workerData: 'balance' }); let cur = -1; const next = () => { while (skip && k < jobs.length && skip(jobs[k])) { k++; left--; } if (k >= jobs.length) { w.postMessage(null); if (left === 0) ok(); return; } cur = k++; w.postMessage(jobs[cur]); }; w.on('message', (r) => { res[cur] = r; if (onDone) onDone(r); if (--left === 0) ok(); next(); }); w.on('error', fail); next(); } });
   return res;
 }
 const pct = (a, b) => (b ? (100 * a / b).toFixed(0) : '-').padStart(3), med = (l) => { l = l.slice().sort((a, b) => a - b); return l.length ? l[l.length >> 1] : 0; }, q = (l, x) => { l = l.slice().sort((a, b) => a - b); return l[Math.floor((l.length - 1) * x)] || 0; };

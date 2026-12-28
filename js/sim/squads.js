@@ -3,6 +3,7 @@ import { PLEDGE, ECON, AUTO, SCREEN, STAND, UNITS, C, ORDER, CORE, WINCH, REPAIR
 import { dark, costOf, squadOf, starOf, near, hostile, emit, hurt, hpMaxOf, massOf, dist, d2, idiv, face32, fac } from './core.js';
 import { eyeOf } from './light.js';
 import { giveBack } from './stars.js';
+import { roomAtHome } from './commands.js';
 import { aim, launch, skyOf } from './throw.js';
 
 const enemy = (g, s, q) => !q.dead && !q.fly && !(!near(s, q, PLEDGE.near) && dark(g, q)) && (hostile(g, s.p, q.p) || (s.wild && q.wild && s.p !== q.p)) && !(s.p < 3 && q.p === STRAY && fac(g, s.p) === 'slow') && !(s.p === STRAY && fac(g, q.p) === 'slow');
@@ -165,7 +166,8 @@ export function toRally(g, s) { // where new and mended squads gather
   s.ord = { type: 'go', x: r.x + ox, y: r.y + oy }; s.home = { x: s.x, y: s.y }; s.trig = 0;
 }
 export function escort(g) { // the flagship stays behind the army, for whoever wants that
-  for (const pl of g.players) { if (!pl.escort || pl.gone || !pl.flag.sq) continue; const f = squadOf(g, pl.flag.sq); if (!f || f.dead) continue; let n = 0, x = 0, y = 0; for (const s of g.squads) if (s.p === pl.i && !s.dead && s !== f && !s.star && !s.sick && s.unit !== 'tug') { x += s.x; y += s.y; n++; } if (!n) continue; x = idiv(x, n); y = idiv(y, n);
+  for (const pl of g.players) { if (!pl.escort || pl.gone || !pl.flag.sq) continue; const f = squadOf(g, pl.flag.sq); if (!f || f.dead) continue; let n = 0, x = 0, y = 0; for (const id in pl.know.squads) { const s = pl.know.squads[id]; if (s.p === pl.i && +id !== f.id && !s.star && s.unit !== 'tug' && s.unit !== 'flagship' && s.st !== 'back') { x += s.x; y += s.y; n++; } } // where he sees them: he stands there himself
+    if (!n) continue; x = idiv(x, n); y = idiv(y, n);
     const c = g.cores[pl.i], d = Math.max(1, dist(c.x, c.y, x, y)), k = Math.max(0, d - AUTO.escort) / d, tx = Math.round(c.x + (x - c.x) * k), ty = Math.round(c.y + (y - c.y) * k); if (dist(f.x, f.y, tx, ty) > D(4)) { f.ord = { type: 'go', x: tx, y: ty }; f.then = 'ignore'; } }
 }
 export function repair(g) { // once a second
@@ -176,7 +178,7 @@ export function repair(g) { // once a second
     if (!ok) continue; let add = idiv(M * pct, 1000); const pl = g.players[s.p], U = UNITS[s.unit];
     if (g.opt.buy && pl && !pl.gone && near(c, s, REPAIR.core)) { // new ships for money, as long as there is room for them
       const k = idiv(REPAIR.refit * (c.siege ? REPAIR.siege : 100), 100), more = Math.min(idiv(M * k, 1000), M - s.hp - add), n = idiv(s.hp + add + more + U.hp - 1, U.hp) - s.n, bill = more > 0 ? Math.ceil(U.cost * REPAIR.price * more / M) : 0;
-      if (more > 0 && pl.money >= bill && (n <= 0 || s.unit === 'flagship' || costOf(g, s.p) + idiv(U.cost * n, U.n) <= ECON.cap + pl.capPlus + WINCH.cap * massOf(pl))) { pl.money -= bill; add += more; s.fit = g.tick + 25; }
+      if (more > 0 && pl.money >= bill && (n <= 0 || s.unit === 'flagship' || idiv(U.cost * n, U.n) <= Math.min(roomAtHome(g, s.p), ECON.cap + pl.capPlus + WINCH.cap * massOf(pl) - costOf(g, s.p)))) { pl.money -= bill; add += more; s.fit = g.tick + 25; }
     }
     s.hp = Math.min(M, s.hp + add); s.n = Math.min(UNITS[s.unit].n, idiv(s.hp + UNITS[s.unit].hp - 1, UNITS[s.unit].hp));
   }

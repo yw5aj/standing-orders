@@ -31,7 +31,7 @@ export function driftAll(g) {
   for (const c of g.cores) at(c);
   for (const z of g.zones) at(z);
   for (const z of g.thoughts) at(z);
-  for (const pl of g.players) { at(pl.rally); at(pl.mid); for (const r of pl.relays) { at(r); r.sq.forEach(at); } if (pl.rallyNext) at(pl.rallyNext.at); for (const w of [pl.will, pl.will2]) if (w) { at(w); w.tx = f(w.tx); w.ty = f(w.ty); } for (const q of pl.pulled) if (q.at) { q.tx = f(q.tx); q.ty = f(q.ty); } }
+  for (const pl of g.players) { for (const m of pl.mail) if (m.x !== undefined) at(m); for (const w of pl.tails) { at(w); w.tx = f(w.tx); w.ty = f(w.ty); } at(pl.rally); at(pl.mid); for (const r of pl.relays) { at(r); r.sq.forEach(at); } if (pl.rallyNext) at(pl.rallyNext.at); for (const w of [pl.will, pl.will2]) if (w) { at(w); w.tx = f(w.tx); w.ty = f(w.ty); } for (const q of pl.pulled) if (q.at) { q.tx = f(q.tx); q.ty = f(q.ty); } }
   for (const q of g.flights) if (q.cmd.x !== undefined && q.cmd.type === 'move') at(q.cmd);
 }
 // ---- events. how: a player number = told at once; 'at' = by light to whoever looks there; 'all' = bright, by light to everybody
@@ -39,7 +39,7 @@ export function emit(g, type, data, how = 'at') {
   const e = { tick: g.tick, type, ...data };
   if (typeof how === 'number') { if (how >= 0 && how < g.players.length) g.inbox[how].push(e); return; }
   let mask = 0; if (typeof how === 'object') { g.pend.push({ e, mask: 1 << how.p, x: e.x, y: e.y }); return; } // {p}: to him alone, but by light
-  for (const pl of g.players) if (how === 'all' || (how === 'at' && (data.owner === pl.i || data.to === pl.i || looks(g, pl.i, e.x, e.y)))) mask |= 1 << pl.i;
+  for (const pl of g.players) if (how === 'all' || (how === 'others' && data.owner !== pl.i && looks(g, pl.i, e.x, e.y)) || (how === 'at' && (data.owner === pl.i || data.to === pl.i || looks(g, pl.i, e.x, e.y)))) mask |= 1 << pl.i;
   if (mask) g.pend.push({ e, mask, x: e.x, y: e.y });
 }
 export function looks(g, p, x, y) {

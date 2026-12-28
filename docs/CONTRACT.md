@@ -25,7 +25,7 @@ Tools: `node tools/match.mjs man man normal greed 7` prints a match, `node tools
 
 ## 3. Commands ({p, type, ...}); illegal ones come back as event `rejected {cmd, reason}`
 Everybody
-- `buy {unit}` (energy taken at once, up to 5 in the queue), `cancel {i}` (money back). **Reserve**: while the army is full `buy` is still taken and paid (canDo answers `reserve:true`), up to three squads wait (`ECON.reserve`; `me.reserve` = [{unit, cost}], `me.reserveMax`). They weigh nothing on the cap and nobody else sees anything of them. The first of them that finds room goes into the queue and is built in the ordinary time from then on; room through a loss is there when the light of the loss has come. `cancel {i, reserve:true}` gives the whole price back. `cap` is refused only when the reserve is full too; the flagship never waits.
+- `buy {unit}` (energy taken at once, up to 5 in the queue), `cancel {i}` (money back). **Reserve**: while the army is full `buy` is still taken and paid (canDo answers `reserve:true`), up to three squads wait (`ECON.reserve`; `me.reserve` = [{unit, cost}], `me.reserveMax`). They weigh nothing on the cap and nobody else sees anything of them. The first of them that finds room goes into the queue and is built in the ordinary time from then on; room through a loss is there when the light of the loss has come to the mind and its word to the core. `cancel {i, reserve:true}` gives the whole price back. `cap` is refused only when the reserve is full too; the flagship never waits.
 - `winch {star, squad?}` pull a star in. The squad (else the nearest free one that can) goes there and must **stay within 4 cells** until it is in; it holds its ground meanwhile. Costs 10 x mass when the order leaves (comes back as `reward`, why 'back', if it comes to nothing), gives 20 x mass on arrival, then income and cap for good. Heavy stars carry old ropes (`roped`): half the way is done and they cost nothing. Two at a time, three from 12 pulled mass on, four from 28 (me.lines.max). While it pulls a squad takes 25 % less damage. The Slow can send a squad within 20 cells of the star (WINCH.reach), the Falling pull where they have landed.
 - `fling {star, x, y}` throw out a star already pulled in (me.pulled), 12 s, along the line from your core through x,y; it hits what it meets and is gone; one at a time per side. `unfling {star}` stops it, half the price is lost.
 - `pledge {star, road}` once a match (`PLEDGE` in data.js; option `pledge`, off in missions): from 12 pulled mass on, one own star of mass 4 or more. It keeps its room and grip, pays no energy any more, can never be thrown out (`fling` answers `pledged`), stays in a last stand (event stand {kept: star}), and is torn off last: then the road is lost for good. The order travels from the eye to the core. Roads, two per people, one of them once a match: `double` (man) a move may carry `then2`, a second standing order that takes over when the first is done: back when it has got away, ignore on arrival, fight, hold and surround when half of what the squad had is gone. `twin` (Slow) two thoughts at once, circles of 6 cells at most (`me.will2`, `unwill {i:1}` drops the second), nobody in both. `again` (Falling) one more throw right after a landing, every 20 s for each squad. `dark` (man) pickets that have not fired for 5 s are seen within 5 cells only, or under a lamp; further away they are absent from the others' view and nobody shoots at them (fx bit dark 512). `long` (Slow) threads half as long again; the others see only those of ordinary length. `shell` (Falling) `launch {.., shell:true}` throws an empty hull, 15 energy, one every 8 s (`me.pledge.shellAt`), the squad stays where it is; to everybody else it is a squad field by field until it lands, only its owner has `shell:true` in view.squads; it sees nothing, does nothing, takes no room. Event `shell {squad, unit, owner}` when it comes down. view: `me.pledge` {star, road ('' = none or lost), next (star the order is on its way for), roads, used, from, mass}, `me.pulled[].pledged`, `stars[].pledged` (everybody's, by light). Events `pledge {star, owner, mass}` bright, `road {star, road}` to the owner alone: the others see that somebody has pledged, not what for.
@@ -49,6 +49,34 @@ Everybody, once a match: `stand {}` the last stand, open when your core shows 70
 - `launch {squad, vx, vy, ticks}` throw a landed squad (vx, vy in units per tick x 16). Nothing can change it. It lands after `ticks`, hits everything within 2.5 cells, then fights whatever is near by itself. A throw lasts 2.5 to 12 s, reaches at most 52 cells (`THROW.reach`; aim gives null beyond it) and a squad rests 5 s after landing. Slow starts are allowed for hops up to 3 s, never on the spot (`tooFar` with `near:true` = too near). Whatever aim() returns may be thrown. Squads creep 1 cell/s by themselves, to a star within 6 cells, to a hook place, to what they fight; nobody can order them to walk. An order to throw also has to travel to a far squad at light speed (`eta`).
 
 `rejected` may also come late, by light, from a squad that found its star taken. Everything is decided from what you know, not from the truth.
+
+### The way of every order
+No order does anything anywhere before light from the mind (`view.eye`) can have been there. The list is `COMMANDS` in js/sim/commands.js; a test goes through all of it and compares with a match without the order. canDo tells the way as `eta`. `me.sent` = [{type, at, unit?, star?, on?, x?, y?}] are the orders to one's own core that are still on their way. Orders of a mission act at once.
+
+| order | goes to |
+|---|---|
+| `buy` | the core. Money and room answer at once; `me.queue` / `me.reserve` show it with `sent` (ticks until it arrives), building starts there |
+| `cancel` | the core. The entry shows `back`; the whole price comes home with the light once it has been stopped, `rejected` if it was built before |
+| `leave` | the core. The 20 s begin there. `me.leave` = {on, at (arrival), out}, `me.leaveAt` = out; the same whether the door has closed or not |
+| `fling` | the core for a star that circles it (`me.pulled[].fling` counts from now to the throw), else the squad beside the star |
+| `unfling` | the core; too late if the star has gone |
+| `stand` | the core; `me.stand` |
+| `pledge` | the core; `me.pledge.next` |
+| `rally` | the core |
+| `ignite` | the core, and from there the two stars fly to the place: 3 s, or as long as light needs. Event `lampOn` when it burns, `starBurnt {star, owner}` when they leave: they are gone from the ring and pay no more, their mass stays in the sum |
+| `winch` | the squad |
+| `move` | the squad |
+| `retreat` | the squad |
+| `recall` | the squad; what is left of a throw with a stop has not been sent and goes at once |
+| `ability` | the squad |
+| `launch` | the squad; a shell is thrown from beside it |
+| `care` | the squads; the core for those still to be built |
+| `flag` | the mind itself goes: 3 s and the way of the light |
+| `escort` | acts where the mind is, in the squad that carries the flag, on what is seen from there |
+| `will` | the circle: light from the mind to its far side, or across it |
+| `unwill` | the mind is free at once; whoever the word does not reach before the moment acts all the same (event `unwilled {late}` to the owner) |
+| `ceasefire` | missions only, never by hand |
+| `answer` | missions only |
 
 Reasons: money, cap, queue, notYours, noTarget, noSquad, thinking, tooFar, cooldown, busy, lines, early, off, dead, faction, light (lamp needs two small stars).
 
