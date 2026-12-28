@@ -112,3 +112,31 @@ Still open there:
 3. m1: the top petal of the wheel (迎战, the one that is wanted) lies under "有颗星正被拖走" when the squad is near the upper edge.
 4. m4: when the camera goes to 余, its core comes to lie under the buy buttons.
 5. The first line of m1's hint, "那颗星", shows no star until the hand appears 14 s later.
+
+# m7 and m9 played fairly (27 Dec, 15:40 to 17:00, commits aac2f23c and 50a4526)
+How: on this machine, plain map, 740 x 360, zh, real touch events. The MacBook stopped answering. The machine was at load 19, so the game clock ran at half pace to keep the frames smooth; the clock stood still while the tester looked, and each look then cost 0.6 to 1 s of game before the hand moved. No fast forward, no protected squads. Looks were 3 to 12 s apart, so a person sees a stone earlier than the tester did.
+
+| | m7 | m9 |
+|---|---|---|
+| Result | lost 3:28 (three hit), then won 7:39 with nobody hit | held to 6:40; then sent everybody away on purpose, lost 7:35; from 6:40 again, held to the end |
+| Tense? | Yes. One order every 10 s | Yes, from 0:20. Worst at 2:15 to 2:45 (hooks on the core, the flagship lost) and 4:00. From 5:30 a player who kept buying is comfortable |
+| Lines while fighting | Readable | Readable: one or two lines, 3 to 8 s, one at a time |
+
+**m7, is the shot understood and fair?** Yes. Taken back at 0:17: "发给七号艇队了。一百天走到。再九十七天，咱们才看得见。" Two small arcs then crawl behind the ring of the cease-fire for five minutes. "2261 号开的火。" "您改的那道，2271 号到的。" "照您挂的令。" The player has watched himself being late.
+
+Open, m7 and m6:
+1. m6: 全队 takes the Seventh Boats along. They stand beside the lamp when 丁未 says "他们远，回话要一百天".
+2. m7: Plumb's squads fly away from the finger (sling), Largo's follow it. The hint says "拖开" for both.
+3. m7: an order dropped on the small map opens no wheel, so the old standing order went out again, and it counted as "您改的那道".
+4. m7: an own badge dragged onto the strip cancels the order without a word. It cost Marit.
+5. m7: the card of the Seventh Boats still says 328s when they stand next to the flagship.
+
+Open, m9:
+1. **The last picture is wrong.** The ending fades out over the last frame of the battle: for about a second and a half the lamp burns again, with core and ships, before the title without a lamp (`campaign.js` ending, `.cm-out.fade`; the canvas is never cleared). Seen on the plain map by finishing m9 at 0:04; not looked at in 3D.
+2. When the power is full, the plate with energy and power and all buy buttons vanish in the middle of the fight. It looks like a fault. The number that explains it goes with them.
+3. The flagship was lost at about 2:42 and nobody said a word.
+4. 从 6:40 再打 replays every order up to 6:40, also one given a fraction of a second before: the blunder that lost the match was still on its way.
+
+**从 6:40 再打**: comes back paused, 10 squads, 1146 energy, core whole, view as before. Nothing is said twice except the line of 6:41, which belongs there. Fair: the tester won from it.
+
+The five points: later start works; no beginner's hint in m7, m8 (first 38 s) or m9; the footnote is gone from the signed page at the end; the lid closes in about 1 s and reads as a lid; the throw plate says 甩出 3, and the sum falls by 3. "走了。两家都走了。" stands 2.99 s. The hard sentence of the log now stands 8.6 s, the others 4.5 s.
