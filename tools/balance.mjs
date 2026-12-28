@@ -2,12 +2,15 @@
 //   [--maps ..] [--pairs man:slow,..] [--pa persona --pb persona] [--nasty a,b] [--what x,y] [--old /path/js/bot/index.js] [--seed 1] [--part 100] [--json file]
 // Same seeds for every variant. Bots see only view(). A crash is reported, never hidden.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import fs from 'node:fs';
+import fs from 'node:fs'; import { registerHooks } from 'node:module'; import { pathToFileURL } from 'node:url';
 import * as SIM from '../js/sim/index.js';
 import { createBot, PERSONAS, NASTY } from '../js/bot/index.js';
 import { newcomer } from './newcomer.mjs';
 const { createGame, step, view, getMap, SKIRMISH_MAPS } = SIM, F3 = ['man', 'slow', 'fall'], LIMIT = 20 * 60 * 16;
-const OTHER = {}; const load = async (src) => { if (src && !OTHER[src]) OTHER[src] = (await import(src)).createBot; };
+const OTHER = {}; // A bot file from anywhere (a coach's folder) plays on THIS tree: whatever it asks for in js/sim or js/bot of any copy is given to it from here, or it would reckon with other numbers than the match
+const HERE = new URL('../', import.meta.url).href; let hooked = false;
+const hook = () => { if (hooked) return; hooked = true; registerHooks({ resolve(spec, ctx, next) { const m = /^(?:\.|\/|file:).*?\/(js\/(?:sim|bot)\/[^?]+)$/.exec(spec); return m && !(ctx.parentURL || '').startsWith(HERE) ? next(new URL(m[1], HERE).href, ctx) : next(spec, ctx); } }); };
+export const load = async (src) => { if (src && !OTHER[src]) { hook(); const m = await import(/^file:/.test(src) ? src : pathToFileURL(src).href); if (typeof m.createBot !== 'function') throw new Error('no createBot in ' + src); OTHER[src] = m.createBot; } }, door = load;
 
 export function playGame(job, onTick) {
   const g = createGame({ seed: job.seed, map: job.map, players: job.p.map((q, i) => ({ faction: q.f, controller: 'bot', team: i })), options: job.options || {} });

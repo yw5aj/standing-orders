@@ -34,7 +34,10 @@ export const CORE = {
  
 };
 // Nobody is pulled to pieces slowly: where the besiegers at a core are `odds` times what defends it for `after`, hooks pull `times` as hard and cannot be scratched off.
-export const SLIP = { r: D(10), odds: 3, after: S(6), times: 3 };
+// from: in a skirmish the 6 s are not counted before this tick, 0 = always (a switch: S(90) = no core slips before 1:36). Missions know nothing of it
+export const SLIP = { r: D(10), odds: 3, after: S(6), times: 3, from: 0 };
+// What pays for one's own pulls when the last star is reckoned. ring 0 = every star thrown out, also one that lies on the field; 1 (a switch) = only stars out of one's own ring, by a throw or in the last stand
+export const LAST = { ring: 0 };
 // The last stand, once a match, open below `grip` percent: all one's stars are let go at once. For every `mass` of them a squad stands up, everybody strikes harder for `time`, all hooks are torn off, and the stars going out hit every besieger within `blowR` with `blow` for each mass.
 export const STAND = { grip: 70, mass: 4, most: 6, blow: 8, blowMax: 200, blowR: D(7), dmg: 140, time: S(25), free: S(8) };
 // The pledge, once a match: from `from` pulled mass on, one star of `mass` or more. It keeps its room and its grip, pays nothing any more and can never be thrown out; it is torn off last, and with it the road is lost.

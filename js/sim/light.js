@@ -104,7 +104,7 @@ export function deliverEvents(g) {
 function learn(g, p, e) { // what a player now knows for good, and what is paid when the news comes
   const pl = g.players[p], k = pl.know, off = (id) => { for (const L of k.stars) { const i = L.indexOf(id); if (i >= 0) L.splice(i, 1); } delete k.fling[id]; delete pl.flings[id]; };
   if (e.type === 'starIn') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); k.stars[e.owner].push(e.star); k.in[e.star] = 1; pl.fresh = true; if (e.owner === p) { pl.money += e.pay || 0; soon(g, pl, e.dm); } }
-  if (g.opt.tips !== false && (e.type === 'starIn' || (e.type === 'starOut' && !e.torn))) k.tips.push({ t: e.tick, p: e.owner, id: e.star, in: e.type === 'starIn' ? 1 : 0, m: e.mass });
+  if (g.opt.tips !== false && (e.type === 'starIn' || (e.type === 'starOut' && !e.torn && !e.field))) k.tips.push({ t: e.tick, p: e.owner, id: e.star, in: e.type === 'starIn' ? 1 : 0, m: e.mass });
   if (e.type === 'flingStart') k.fling[e.star] = 1; if (e.type === 'flingStop') { delete k.fling[e.star]; if (e.owner === p) delete pl.flings[e.star]; }
   if (e.type === 'starBurnt') off(e.star); if (e.type === 'rejected' && e.cmd === 'ignite') pl.lampAt = 0; if (e.type === 'rejected' && e.cmd === 'fling' && e.star) delete pl.flings[e.star];
   if (e.type === 'starFell') { k.log.push({ t: e.tick, dm: e.dm }); k.fell[e.star] = 1; pl.fresh = true; }

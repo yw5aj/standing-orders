@@ -1,5 +1,5 @@
 // Dead stars, the winch, the sum, the door, the cores and their hooks.
-import { THREE, LIGHT, SLIP, STAND, UNITS, ARRIVE, START, WINCH, FLING, DOOR, CORE, ECON, STRAY, S, D } from './data.js';
+import { LAST, THREE, LIGHT, SLIP, STAND, UNITS, ARRIVE, START, WINCH, FLING, DOOR, CORE, ECON, STRAY, S, D } from './data.js';
 import { ownMass } from './light.js';
 import { drop } from './slow.js';
 import { twoOf, loosen, hpMaxOf, squadOf, starOf, near, hostile, emit, hurt, kill, massOf, linesOf, thin, radiusAt, idiv, isqrt, dist, fac } from './core.js';
@@ -94,10 +94,10 @@ function throwOut(g, pl, q) {
 }
 // thrown out from where it lies, without ever having been pulled in
 function heave(g, w, s) {
-  tip(g, w, w.by, 0); const o = w.out, d = Math.max(1, dist(w.x, w.y, o.x, o.y)), before = sumOf(g); s.ord = null; s.star = 0; s.home = { x: s.x, y: s.y };
+  const free = LAST.ring && g.opt.tips !== false; if (!free) tip(g, w, w.by, 0); const o = w.out, d = Math.max(1, dist(w.x, w.y, o.x, o.y)), before = sumOf(g); s.ord = null; s.star = 0; s.home = { x: s.x, y: s.y };
   const dm = -w.half; g.base -= w.half; w.half = 0; w.sq = 0; w.st = 'fling'; w.out = null; w.vx = idiv((o.x - w.x) * FLING.speed, d); w.vy = idiv((o.y - w.y) * FLING.speed, d); w.hitList = []; w.tx = o.x; w.ty = o.y; g.rec.flings++;
   g.rec.pulls.push({ tick: g.tick, p: w.by, star: w.id, mass: w.mass, kind: 'out', sooner: ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before + dm) });
-  emit(g, 'starOut', { star: w.id, owner: w.by, mass: w.mass, dm, x: w.x, y: w.y }, 'all'); g.dirtySum = true;
+  emit(g, 'starOut', { star: w.id, owner: w.by, mass: w.mass, dm, ...(free && { field: 1 }), x: w.x, y: w.y }, 'all'); /* field: it pays for nothing */ g.dirtySum = true;
 }
 function fly(g, w) {
   w.x += w.vx; w.y += w.vy;
@@ -131,7 +131,7 @@ export function updateCores(g) {
     if (two) { const was = loosen(two, t - 1 + g.clock); if (was !== pct) { const m = Math.round((c.grip * 1000 + c.fine) * pct / was); c.grip = idiv(m, 1000); c.fine = m - c.grip * 1000; } } // fine: thousandths, or the rounding of every tick would add up
     if (loose) c.grip = Math.min(c.max, Math.round(c.grip * c.max / Math.max(1, old))); // the limit leaps up, the share that is held stays: nothing is torn off by it
     for (const s of g.squads) if (!s.dead && !s.fly && s.p !== STRAY && hostile(g, c.p, s.p) && near(c, s, CORE.hookR) && c.hooks.length < CORE.hooks && !c.hooks.some((h) => h.squad === s.id) && !(s.ord && s.ord.type === 'back') && s.unit !== 'flagship' && !(s.hookWait > t)) c.hooks.push({ squad: s.id, owner: s.p, prog: 0, cut: 0, on: false });
-    if (t % 10 === 0) { let own = 0, foe = 0; for (const s of g.squads) if (!s.dead && !s.fly && near(c, s, SLIP.r)) { const v = UNITS[s.unit].cost * s.hp / hpMaxOf(s); if (s.p === c.p) own += v; else if (s.p !== STRAY && hostile(g, c.p, s.p)) foe += v; } c.siege = foe > 0; c.slipT = c.hooks.length && foe >= own * SLIP.odds ? c.slipT + 10 : 0; }
+    if (t % 10 === 0) { let own = 0, foe = 0; for (const s of g.squads) if (!s.dead && !s.fly && near(c, s, SLIP.r)) { const v = UNITS[s.unit].cost * s.hp / hpMaxOf(s); if (s.p === c.p) own += v; else if (s.p !== STRAY && hostile(g, c.p, s.p)) foe += v; } c.siege = foe > 0; c.slipT = c.hooks.length && foe >= own * SLIP.odds && (!SLIP.from || g._mission || t + g.clock >= SLIP.from) ? c.slipT + 10 : 0; }
     const slip = c.slipT >= SLIP.after;
     c.hooks = c.hooks.filter((h) => {
       const s = squadOf(g, h.squad), off = !s || s.dead || s.fly || !near(c, s, CORE.hookR + D(0.5));

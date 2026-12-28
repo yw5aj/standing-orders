@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { createGame, step, view, hash, canDo, aim, trace, STAR, D, S, LIGHT, SKIRMISH_MAPS, getMap, UNITS, pullInfo, sidesOf, THROW, MIND, relay, CORE } from '../js/sim/index.js';
-import { LEAVE, TWO, SCREEN } from '../js/sim/data.js'; import { COMMANDS } from '../js/sim/commands.js'; import { readFileSync } from 'node:fs';
+import { LEAVE, TWO, SCREEN, SLIP, LAST } from '../js/sim/data.js'; import { COMMANDS } from '../js/sim/commands.js'; import { readFileSync } from 'node:fs';
 import { sumOf, starIn, pullsLeft } from '../js/sim/stars.js'; import { kill, hurt } from '../js/sim/core.js'; import { player } from '../tools/players.mjs';
 const man2 = [{ faction: 'man' }, { faction: 'man' }], bots = (f, st, seed) => f.map((_, i) => player({ style: st[i % st.length], seed: seed * 10 + i }));
 function run({ f = ['man', 'man'], st = ['normal'], seed = 1, look = true, each, prep, max = 20000 }) {
@@ -436,4 +436,16 @@ test('two seats, switched on by data: all grips loosen evenly, by the same perce
 test('a raised screen lets SCREEN.land of a landing through and SCREEN.pct of a shot, each by its own number', () => {
   const was = SCREEN.land, blow = (up) => { const g = createGame({ seed: 1, players: [{ faction: 'man' }, { faction: 'fall' }], options: { arrivals: false } }), s = g.squads.find((q) => q.p === 0 && q.unit === 'frigate'), a = g.squads.find((q) => q.p === 1 && q.unit === 'stone'); g.squads.forEach((q, i) => { q.asleep = true; q.x = D(q.p ? 30 : -30); q.y = D(-34 + i * 9); }); s.hp = 1e5; s.x = 0; s.y = D(20); s.screen = up ? 1e6 : 0; a.x = D(2); a.y = D(20); a.fly = { X: a.x * 16, Y: a.y * 16, vx: 0, vy: 0, t0: -100, t1: 0 }; step(g, []); const land = 1e5 - s.hp; s.hp = 1e5; hurt(g, s, 1000, 1, null); return [land, 1e5 - s.hp]; };
   const [whole, shot] = blow(false); assert.ok(whole > 50 && shot === 1000); try { for (const pct of [was, 0, 70, 100]) { SCREEN.land = pct; const [l, q] = blow(true); assert.ok(Math.abs(l - Math.max(1, whole * pct / 100)) <= 1, `${l} of ${whole} at ${pct}`); assert.equal(q, 10 * SCREEN.pct); } } finally { SCREEN.land = was; }
+});
+test('switch SLIP.from: in a skirmish no core slips before it, afterwards as ever; off and in a mission nothing changes', () => {
+  const siege = (from, o = {}) => { const old = SLIP.from; SLIP.from = from; try { const g = createGame({ seed: 1, ...(o.mission ? { mission: M_({ players: [{ faction: 'man' }, { faction: 'man' }], start: { squads: [0, 1, 2].map((i) => ({ p: 0, unit: 'picket', x: D(30), y: D(i), tag: 'a' + i })) } }) } : { players: man2, options: { arrivals: false } }) }), c = g.cores[1]; for (const q of g.squads) { q.keep = true; q.asleep = true; if (q.p === 1) { q.x = 0; q.y = D(-30); } else { q.x = c.x - D(2); q.y = c.y; } q.home = { x: q.x, y: q.y }; } let at = 0; const marks = []; while (g.tick < 700 && !c.out) { step(g, []); if (!at && c.slipT >= SLIP.after) at = g.tick; if (g.tick % 50 === 0) marks.push(hash(g)); } return { at, marks, grip: c.grip }; } finally { SLIP.from = old; } };
+  assert.equal(SLIP.from, 0, 'off as delivered'); const off = siege(0), on = siege(500); assert.ok(off.at > 0 && off.at < 350, 'without the switch it slips at ' + off.at); assert.ok(on.at >= 500 + SLIP.after - 10 && on.at <= 500 + SLIP.after + 10, 'with it at ' + on.at); assert.ok(on.grip > off.grip);
+  const a = siege(0, { mission: 1 }), b = siege(500, { mission: 1 }); assert.ok(a.at > 0 && a.at < 500, 'mission ' + a.at); assert.deepEqual(a, b);
+});
+test('switch LAST.ring: a star thrown out from the field pays for no pull of one\'s own, one out of the ring does; off, both do; all are told the same', () => {
+  const play = (ring) => { const old = LAST.ring; LAST.ring = ring; try {
+    const g = calmTwo(); haul(g, 0, 0); run4(g, 300); haul(g, 1, 7); run4(g, 200); g.players[1].money = 1e5; const s = g.squads.find((q) => q.p === 1 && q.unit === 'frigate'), w = g.stars.find((q) => q.st === 'free' && q.mass >= g.stars[7].mass); assert.ok(w); s.asleep = false; s.x = w.x; s.y = w.y + D(1); s.home = { x: s.x, y: s.y }; run4(g, 120);
+    const c = { p: 1, type: 'fling', star: w.id, squad: s.id, x: D(60), y: 0 }; assert.ok(canDo(g, 1, c).ok, canDo(g, 1, c).reason); step(g, [c]); const E = [[], []]; run4(g, 1800, () => { for (const p of [0, 1]) E[p].push(...g.inbox[p].filter((e) => e.type === 'starOut')); }); assert.deepEqual(E.map((L) => L.map((e) => [e.star, e.field || 0])), [[[w.id, ring]], [[w.id, ring]]]);
+    const mid = [0, 1].map((p) => view(g, p).lastStar.owner); step(g, [{ p: 1, type: 'fling', star: g.stars[7].id, x: D(60), y: 0 }]); run4(g, 600); const end = [0, 1].map((p) => view(g, p).lastStar.owner); return [mid, end, toEnd(close(g)).tipper]; } finally { LAST.ring = old; } };
+  assert.equal(LAST.ring, 0, 'off as delivered'); assert.deepEqual(play(0), [[0, 0], [0, 0], 0]); assert.deepEqual(play(1), [[1, 1], [0, 0], 0]);
 });
