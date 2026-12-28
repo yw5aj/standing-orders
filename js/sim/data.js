@@ -84,9 +84,13 @@ export const FLAG = { board: S(3), silent: S(3) };
 // act 'hold' = stay behind: the squads in the circle become a part of their own, on purpose. It guards the place against everybody but the Slow, obeys nobody, still takes room in the army,
 // and cannot be taken back before `stay` is over
 // share: percent of a landing's blow that a squad takes which is tied to two others of its own
-export const MIND = { share: 30, stay: S(60), link: D(8), root: D(14), cut: S(12), weak: S(4), back: S(5), backR: D(6), sync: 3, syncDmg: 130, strike: 27, strikeReach: D(3), strikeR: D(2.5), strikeCd: S(12), close: S(6), closeArmour: 60, slowR: D(4), slowPct: 65 }; // strike: tenths of a volley
+// body: a thought to go keeps the shape of the body, drawn together to 3/5, but nobody ends up further than this from the place that was meant (hooks reach 5 cells)
+export const MIND = { body: D(4), share: 30, stay: S(60), link: D(8), root: D(14), cut: S(12), weak: S(4), back: S(5), backR: D(6), sync: 3, syncDmg: 130, strike: 27, strikeReach: D(3), strikeR: D(2.5), strikeCd: S(12), close: S(6), closeArmour: 60, slowR: D(4), slowPct: 65 }; // strike: tenths of a volley
 // reach: no throw goes further. From core to core it takes a stop on the way, in sight, at the start of a match
 // feed: the Falling live on what drops: landing beside a dead star (or at home) gives back this many percent of full health, twice that at a heavy one; less after a short fall
 export const THROW = { min: V(4), max: V(8), reach: D(52), minTicks: S(2.5), maxTicks: S(12), rest: S(5), r: D(3), full: S(5), wind: S(1), more: [100, 150, 200], feed: 10, feedR: D(4), holdT: S(8), holdR: D(4), g: 170000, soft: D(2) * D(2) };
+// A throw beyond the reach goes by a stop: `spare` = kept back from the reach, `star`, `fall` = so far from a star that lies or is coming down, `foe`, `core`, `apart` = shy of known foes, foreign cores, each other's stops;
+// `wait` = how much longer than reckoned the first wait for the last of a group, `most` = never longer than that after the order
+export const RELAY = { spare: D(1.5), star: D(3), fall: D(4), foe: D(12), core: D(16), apart: D(6.5), wait: S(3), most: S(45) };
 export const UNIT_FX = { screen: 1, armour: 2, slowed: 4, pincer: 8, thinking: 16, lit: 32, sync: 64, stand: 128, refit: 256, dark: 512 };
 export const STALE = S(15);

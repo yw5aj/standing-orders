@@ -34,7 +34,7 @@ function act(g, p, w) {
     n++; if (s.ord && s.ord.paid) { giveBack(g, s, s.ord.paid, s.p); s.ord.paid = 0; } s.star = 0;
     if (w.act === 'hold') { cutOff(g, s, true); continue; }
     if (w.act === 'close') { s.close = t + MIND.close; s.ord = { type: 'close', x: w.tx + idiv(s.x - w.x, 4), y: w.ty + idiv(s.y - w.y, 4) }; s.home = { x: s.ord.x, y: s.ord.y }; }
-    if (w.act === 'go') { s.ord = { type: 'go', x: w.tx + idiv((s.x - w.x) * 3, 5), y: w.ty + idiv((s.y - w.y) * 3, 5) }; s.home = { x: s.x, y: s.y }; s.then = 'fight'; depart(g, s); if (sync) s.sync = t + S(12); }
+    if (w.act === 'go') { const ox = (s.x - w.x) * 3 / 5, oy = (s.y - w.y) * 3 / 5, k = Math.min(1, MIND.body / Math.max(1, Math.sqrt(ox * ox + oy * oy))); s.ord = { type: 'go', x: w.tx + Math.trunc(ox * k), y: w.ty + Math.trunc(oy * k) }; s.home = { x: s.x, y: s.y }; s.then = 'fight'; depart(g, s); if (sync) s.sync = t + S(12); }
   }
   emit(g, 'willDone', { act: w.act, n, sync, x: w.x, y: w.y, r: w.r, owner: p }, 'at');
 }

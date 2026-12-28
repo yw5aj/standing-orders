@@ -1,6 +1,6 @@
 // Light. What was seen (history), what is told (events), what is ordered (rings). All of it at LIGHT units per tick.
 import { PLEDGE, SLIP, LIGHT, UNITS, CORE, FLAG, LAMP, D } from './data.js';
-import { dark, squadOf, starOf, emit, looks, near } from './core.js';
+import { dropRelay, dark, squadOf, starOf, emit, looks, near } from './core.js';
 import { idiv } from './fx.js';
 
 export const EVERY = 4, KEEP = 72; // one picture every 4 ticks, 14 s of them
@@ -113,6 +113,7 @@ function learn(g, p, e) { // what a player now knows for good, and what is paid 
   if (e.type === 'coreOut') { k.log.push({ t: e.tick, dm: -e.mass }); k.out[e.owner] = 1; k.stars[e.owner] = []; if (e.owner === p) pl.flings = {}; pl.fresh = true; }
   if (e.type === 'pledge') k.pledge[e.star] = e.owner; if (e.type === 'road') { k.road = e.road; k.sworn = 1; }
   if ((e.type === 'starTorn' || e.type === 'starOut') && k.pledge[e.star] !== undefined) { delete k.pledge[e.star]; if (e.owner === p) k.road = ''; }
+  if (e.type === 'standing' && e.then === 'care') dropRelay(pl, [e.squad]); // it has turned for home
   if (e.type === 'truce') k.truce[e.owner] = e.on ? 1 : 0;
   if (e.type === 'reward' && e.to === p) pl.money += e.pay;
 }

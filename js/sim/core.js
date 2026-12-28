@@ -31,7 +31,7 @@ export function driftAll(g) {
   for (const c of g.cores) at(c);
   for (const z of g.zones) at(z);
   for (const z of g.thoughts) at(z);
-  for (const pl of g.players) { at(pl.rally); at(pl.mid); if (pl.rallyNext) at(pl.rallyNext.at); for (const w of [pl.will, pl.will2]) if (w) { at(w); w.tx = f(w.tx); w.ty = f(w.ty); } for (const q of pl.pulled) if (q.at) { q.tx = f(q.tx); q.ty = f(q.ty); } }
+  for (const pl of g.players) { at(pl.rally); at(pl.mid); for (const r of pl.relays) { at(r); r.sq.forEach(at); } if (pl.rallyNext) at(pl.rallyNext.at); for (const w of [pl.will, pl.will2]) if (w) { at(w); w.tx = f(w.tx); w.ty = f(w.ty); } for (const q of pl.pulled) if (q.at) { q.tx = f(q.tx); q.ty = f(q.ty); } }
   for (const q of g.flights) if (q.cmd.x !== undefined && q.cmd.type === 'move') at(q.cmd);
 }
 // ---- events. how: a player number = told at once; 'at' = by light to whoever looks there; 'all' = bright, by light to everybody
@@ -72,6 +72,7 @@ export function hurt(g, t, dmg, by, unit) { // by = player, unit = who shot (for
   if (t.hp <= 0) kill(g, t, by);
   return dmg;
 }
+export function dropRelay(pl, ids) { for (const r of pl.relays) r.sq = r.sq.filter((q) => !ids.includes(q.id)); pl.relays = pl.relays.filter((r) => r.sq.length); }
 export const threeOf = (g) => g.N === 3 && g.opt.three !== false;
 export function kill(g, s, by = -1, quiet = false) {
   if (s.dead) return;

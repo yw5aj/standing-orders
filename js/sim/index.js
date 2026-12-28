@@ -10,6 +10,7 @@ import { updateSlow, willDelay } from './slow.js';
 import { updateThrows, trace, aim } from './throw.js';
 import { apply, canDo, deliver, lost } from './commands.js';
 import { tightSteps, view, updateGuess, incomeOf, shipsOf, pullInfo } from './view.js';
+import { relay, updateRelays } from './relay.js';
 import { updateArrivals } from './arrive.js';
 import { setupMission, updateMission, updateRain } from './mission.js';
 
@@ -30,7 +31,7 @@ export function createGame({ seed = 1, map, players, options = {}, mission = nul
   for (let i = 0; i < 5; i++) rnd(g, 9); g.base = g.m0 - g.off + rnd(g, 2 * g.off + 1); // nobody is told
   players.forEach((q, i) => {
     g.inbox.push([]); g.eyes.push([]);
-    g.players.push({ i, faction: q.faction, controller: q.controller || 'bot', team: q.team === undefined ? i : q.team, money: ECON.start * 100, capPlus: 0, incomePlus: 0, queue: [], pulled: [], sooner: 0, lampAt: 0, leaveAt: 0, gone: '', ceasefire: false, reveal: [], will: null, rings: [], born: [], seq: 25, fresh: false, leaveWait: 0, stood: 0, fury: 0, thought: 0, will2: null, pledged: 0, road: '', shellAt: 0, pledgeNext: null, mid: null, flings: {}, rally: null, rallyNext: null, escort: false, care: true,
+    g.players.push({ i, faction: q.faction, controller: q.controller || 'bot', team: q.team === undefined ? i : q.team, money: ECON.start * 100, capPlus: 0, incomePlus: 0, queue: [], pulled: [], sooner: 0, lampAt: 0, leaveAt: 0, gone: '', ceasefire: false, reveal: [], will: null, rings: [], born: [], seq: 25, fresh: false, leaveWait: 0, stood: 0, fury: 0, relays: [], auto: [], thought: 0, will2: null, pledged: 0, road: '', shellAt: 0, pledgeNext: null, mid: null, flings: {}, rally: null, rallyNext: null, escort: false, care: true,
       flag: { sq: 0, to: 0, at: 0, silent: 0 }, dealt: 0, killed: 0, lost: 0, orders: 0, guess: null, know: { at: 0, sum: g.m0, lo: 0, hi: 0, log: [], in: {}, out: {}, apart: {}, road: '', sworn: 0, pledge: {}, truce: {}, fling: {}, fell: {}, stood: {}, sent: {}, stars: Array.from({ length: N }, () => []), seen: {}, squads: {} } });
     const c = m.cores[i]; g.cores.push({ id: i + 1, p: i, x: c.x, y: c.y, grip: CORE.grip * 20, max: CORE.grip * 20, calm: -1000, last: -1, torn: 0, slipT: 0, siege: false, tight: threeOf(g), fell: null, hooks: [], hurtBy: [], out: false });
   });
@@ -96,6 +97,7 @@ export function step(g, commands) {
   const t = ++g.tick; if (t === 1) g.base0 = g.base;
   driftAll(g);
   if (commands) for (const c of commands) if (c && g.players[c.p]) apply(g, c.p, c);
+  for (const pl of g.players) if (pl.auto.length) { const L = pl.auto; pl.auto = []; for (const c of L) if (pl.relays.some((r) => r.sq.some((q) => q.id === c.squad))) apply(g, pl.i, c, false, true); }
   updateFlights(g, deliver, lost); updateFlag(g); updateSlow(g);
   if (t % EVERY === 0) updateEyes(g);
   updateSquads(g); updateThrows(g); updateRain(g); updateArrivals(g); updateStars(g); updateCores(g); produce(g);
@@ -116,7 +118,7 @@ export function step(g, commands) {
   }
   trail(g); wander(g); if (t % EVERY === 0) { record(g); look(g); for (const q of g.players) if (q.born.length) q.born = q.born.filter((b) => !q.know.squads[b.id] && g._sq.has(b.id)); } glide(g);
   deliverEvents(g); if (g.over) settle(g);
-  updateGuess(g, t % 10 === 0);
+  updateGuess(g, t % 10 === 0); updateRelays(g);
   if (g.anyDead) sweep(g);
   return g;
 }
@@ -125,5 +127,5 @@ function sweep(g) { // forget the dead once their last picture has gone everywhe
   g.anyDead = g.squads.some((s) => s.dead);
 }
 export function hash(g) { const { map, opt, now, inbox, ...rest } = g; return hashState(rest); }
-export { view, canDo, getMap, MAPS, SKIRMISH_MAPS, trace, aim, willDelay, sidesOf, shipsOf, pullInfo, FIELD };
+export { view, canDo, getMap, MAPS, SKIRMISH_MAPS, trace, aim, relay, willDelay, sidesOf, shipsOf, pullInfo, FIELD };
 export * from './data.js';

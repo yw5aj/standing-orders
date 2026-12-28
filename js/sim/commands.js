@@ -1,9 +1,10 @@
 // Orders of the players: what is legal, what it costs, and what it does when its light arrives.
 import { AUTO, PLEDGE, STAND, UNITS, ROSTER, THEN, ACTS, WINCH, FLING, ECON, LEAVE, LAMP, FLAG, SCREEN, THROW, STRAY, D, S } from './data.js';
-import { hpMaxOf, liveCost, squadOf, starOf, emit, idiv, dist } from './core.js';
+import { radiusAt, dropRelay, hpMaxOf, liveCost, squadOf, starOf, emit, idiv, dist } from './core.js';
 import { etaTo, sendOrder, eyeOf, seenAt, delay, gap } from './light.js';
 import { stand, roped, lineCount, linesKnown, letGo, giveBack } from './stars.js';
 import { think, drop, willDelay, inCircle } from './slow.js';
+import { rested, setRelay } from './relay.js';
 import { shell, launch, hangs, trace, skyOf, SPOT } from './throw.js';
 import { depart, screenUp, sidesOf } from './squads.js';
 import { capOf } from './view.js';
@@ -29,11 +30,13 @@ export function usedBy(g, p) { // room taken in the army, as far as he knows; wh
 }
 const mine = (pl, id) => pl.know.stars[pl.i].includes(id); // as far as he knows
 function flingOwn(g, pl, c) { if (!num(c.x, c.y)) return no('noTarget'); if (pl.know.pledge[c.star] !== undefined) return no('pledged'); if (Object.keys(pl.flings).length) return no('busy'); const cost = FLING.cost * starOf(g, c.star).mass; return pl.money < cost * 100 ? no('money', { cost }) : { ok: true, cost }; }
+const throwable = (g, p, c) => (c.squads || [c.squad]).filter((id, i, A) => { const k = known(g, p, id), s = squadOf(g, id); return k && A.indexOf(id) === i && UNITS[k.unit].faction === 'fall' && !s.ai && !s.asleep && !s.shell; });
+const waits = (pl, c) => pl.relays.some((r) => r.sq.some((q) => (c.squads || [c.squad]).includes(q.id)));
 export function canDo(g, p, c) {
   const pl = g.players[p]; if (!pl || !c || pl.know.out[p]) return no('off');
   const M = g.mission, t = g.tick; if (M && M.deny[c.type]) return no('off');
   const real = c.squad ? squadOf(g, c.squad) : null, s = c.squad ? known(g, p, c.squad) : null, lent = real && real.lent === p;
-  if (ONLY[c.type] && pl.faction !== ONLY[c.type] && !(c.type === 'flag' && pl.faction === 'fall') && !lent && !(M && M.may[c.type])) return no('faction');
+  if (ONLY[c.type] && pl.faction !== ONLY[c.type] && !(c.type === 'flag' && pl.faction === 'fall') && !(c.type === 'recall' && waits(pl, c)) && !lent && !(M && M.may[c.type])) return no('faction');
   if (c.squad && !s) return no(pl.know.squads[c.squad] ? 'notYours' : 'noSquad'); if (s && (real.ai || real.asleep)) return no('off');
   switch (c.type) {
     case 'buy': {
@@ -74,6 +77,13 @@ export function canDo(g, p, c) {
     case 'will': if (!num(c.x, c.y, c.r) || !ACTS.includes(c.act) || c.r <= 0) return no('noTarget'); if (pl.will && (pl.will2 || pl.know.road !== 'twin')) return no('thinking'); { const w = pl.will || pl.will2; if (w && Math.max(w.r, c.r) > PLEDGE.circle) return no('thinking'); } return inCircle(g, p, c).length ? { ok: true, eta: willDelay(c.r, gap(eyeOf(g, p), c)) } : no('noSquad');
     case 'unwill': return pl.will || pl.will2 ? { ok: true } : no('off');
     case 'launch': {
+      if (c.vx === undefined && !c.shell) { // a place instead of a throw: the way there is found by itself, with a stop if need be (relay.js)
+        if (!num(c.x, c.y) || dist(c.x, c.y, 0, 0) > radiusAt(t + g.clock)) return no('noTarget'); const L = throwable(g, p, c); if (!L.length) return no('noSquad');
+        if (L.every((id) => dist(pl.know.squads[id].x, pl.know.squads[id].y, c.x, c.y) < SPOT)) return no('tooFar', { near: true });
+        const can = (id) => { const q = pl.know.squads[id]; return pl.relays.some((r) => r.sq.some((z) => z.id === id)) || (q.st !== 'fly' && !pl.rings.some((r) => r.squad === id) && rested(pl, q, squadOf(g, id), t)); };
+        if (!L.some(can)) return no(L.some((id) => pl.know.squads[id].st !== 'fly' && !pl.rings.some((r) => r.squad === id)) ? 'cooldown' : 'busy');
+        return { ok: true, eta: etaTo(g, p, squadOf(g, L[0])), squads: L, relay: L.some((id) => dist(pl.know.squads[id].x, pl.know.squads[id].y, c.x, c.y) > THROW.reach) };
+      }
       if (!s) return no('noSquad'); if (!num(c.vx, c.vy, c.ticks)) return no('noTarget'); if (c.shell) { if (pl.know.road !== 'shell') return no('off'); if (pl.shellAt > t) return no('cooldown'); if (pl.money < PLEDGE.shell.cost * 100) return no('money', { cost: PLEDGE.shell.cost }); } if (s.st === 'fly' || pl.rings.some((r) => r.squad === c.squad)) return no('busy'); if (!c.shell && (s.landAt || -999) + THROW.rest > t && !(pl.know.road === 'again' && (s.againAt || 0) <= t)) return no('cooldown');
       const v = Math.sqrt(c.vx * c.vx + c.vy * c.vy) / 16; if (v > THROW.max * 1.4 || hangs(c.vx, c.vy, c.ticks) || c.ticks < THROW.minTicks || c.ticks > THROW.maxTicks || v * c.ticks > THROW.reach * 1.1) return no('tooFar'); if (v < THROW.min * 0.7) { const T = trace(skyOf(g, pl, c.squad, s), c); if (!T || dist(T.x, T.y, s.x, s.y) < SPOT / 2) return no('tooFar', { near: true }); } // near: it would come down where it stands
       return { ok: true, eta: etaTo(g, p, real) };
@@ -81,11 +91,14 @@ export function canDo(g, p, c) {
     default: return no('off');
   }
 }
-export function apply(g, p, c, free = false) { // free = by a mission: at once, no light, no cost
+const OTHER = { launch: 1, winch: 1, fling: 1, move: 1, retreat: 1, recall: 1 }; // orders that end what was still to come of a throw with a stop
+export function apply(g, p, c, free = false, auto = false) { // free = by a mission: at once, no light, no cost. auto = the next leg of such a throw
   const pl = g.players[p], r = free ? { ok: true } : canDo(g, p, c);
   if (!r.ok) { emit(g, 'rejected', { cmd: c.type, reason: r.reason, squad: c.squad || 0 }, p); return false; }
   if (pl.gone) return false; // his core has fallen, he will hear of it when its light comes
-  const t = g.tick; if (!free) pl.orders++;
+  const t = g.tick; if (!free && !auto) pl.orders++;
+  if (!free && !auto && c.type === 'launch' && r.squads) { setRelay(g, pl, r.squads, c); return true; }
+  if (!auto && OTHER[c.type]) { const ids = c.squads || [c.squad || r.squad], was = !free && c.type === 'recall' && pl.faction === 'fall' ? ids.filter((id) => waits(pl, { squad: id })) : null; if (!c.shell) dropRelay(pl, ids); if (was) { for (const id of was) emit(g, 'recalled', { squad: id, late: false, x: pl.know.squads[id].x, y: pl.know.squads[id].y }, p); return true; } } // what has not been sent needs no light to be taken back
   switch (c.type) {
     case 'buy': pl.money -= UNITS[c.unit].cost * 100; pl.queue.push({ unit: c.unit, at: 0, paid: UNITS[c.unit].cost * 100 }); break;
     case 'cancel': { const [q] = pl.queue.splice(c.i || 0, 1); if (q) pl.money += q.paid; break; }
