@@ -30,7 +30,7 @@ export const ECON = { start: 100, income: 400, cap: 500, queue: 5, reward: 200, 
 export const CORE = {
   r: D(1.6), grip: 1000, perMass: 10, calm: S(8), regen: 6, hookR: D(5), hookTime: S(10), hookRate: 10, hooks: 3, hookCut: S(3), hookWait: S(3), sight: D(12), at: D(38),
   thin: [S(360), S(600), S(840)], thinTo: [100, 50, 25], // percent of the grip at those times
-  home: D(10), homeDmg: 105, homeMass: 4, tear: [75, 50, 25], tearAt: D(7), // at home: 105 % damage, 1 % more for every 4 of mass. tear: at these percents of grip one star is torn off
+  home: D(10), homeDmg: 100, homeMass: 9, tear: [75, 50, 25], tearAt: D(7), // at home: 105 % damage, 1 % more for every 4 of mass. tear: at these percents of grip one star is torn off
  
 };
 // Nobody is pulled to pieces slowly: where the besiegers at a core are `odds` times what defends it for `after`, hooks pull `times` as hard and cannot be scratched off.

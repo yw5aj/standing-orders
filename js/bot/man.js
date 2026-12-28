@@ -35,7 +35,7 @@ export function man(m) {
   team = team.filter((s) => !taken.has(s.id));
   // --- ropes. Tugs first, then whoever is near
   const end = m.ready() && m.urge() === 1;
-  if (!P.rush) { const tugs = team.filter((s) => s.unit === 'tug'), b = (tugs.length && m.pickStar(tugs)) || (!end || m.left < 60 ? m.pickStar(team.filter((s) => s.unit !== 'flagship' || t < sec(60)), end ? 8 : 40) : null); if (b) { m.pull(82, b); team = team.filter((s) => s !== b.s); } }
+  if (!P.rush) { const tugs = team.filter((s) => s.unit === 'tug'), b = (tugs.length && m.pickStar(tugs, 99, (q) => !q.land || q.mass < 6)) || (!end || m.left < 60 ? m.pickStar(team.filter((s) => s.unit !== 'flagship' || t < sec(60)), end ? 8 : 40) : null); if (b) { m.pull(82, b); team = team.filter((s) => s !== b.s); } }
   if (!end || m.left < 60) { const b = m.heave(team, 14); if (b) team = team.filter((s) => s !== b.s); }
   // --- eyes: one fast squad, where the news is oldest
   if (fast.length && !raid && !end && !P.home && team.includes(fast[0]) && L.lead) {
@@ -57,7 +57,7 @@ export function man(m) {
   if (team.length && !P.home) {
     const c = mid(team), my = team.reduce((a, s) => a + worth(s), 0), u = m.urge(), big = m.foeAt(c, 13, 170); let b = null, bv = 0;
     // a body bigger than ours is coming: not one squad after the other. Home, where the new ones stand, and then all at once
-    if (L.lead && !m.no.has('fallback') && big > my * 1.2 && big > 200 && dist(c, home) > 8 && !(m.rival && dist(c, m.rival) < 10)) { go(79, team, toward(home, c, 4), 'back', 'gather' + (t / 200 | 0)); m.chores(toward(home, c, 5)); m.buy({ frigate: 3, lancer: 3, picket: 2 }); return; }
+    if (L.lead && !m.no.has('fallback') && big > my * (u === 1 || t < (m.calmTill || 0) ? 1.6 : 1.2) && big > 200 && dist(c, home) > 8 && !(m.rival && dist(c, m.rival) < 10)) { go(79, team, toward(home, c, 4), 'back', 'gather' + (t / 200 | 0)); if (!(t < (m.calmTill || 0) + 200)) m.calmTill = t + 300; m.chores(toward(home, c, 5)); m.buy({ frigate: 3, lancer: 3, picket: 2 }); return; }
     if (m.begun(30)) ({ b, bv } = m.prey(c, my));
     if (u !== 1 && L.lead) { const q = m.race(c, 2.6); if (q) { const k = 34 + q.mass * 2 - dist(q, c) * 0.4; if (k > bv) { bv = k; b = q; } } }
     if (m.rival && m.ready()) { const r = m.rival, g = m.foeAt(r, 12), k = (u === 1 ? 200 : 32) + 40 * (1 - r.grip / r.gripMax) - dist(r, c) * 0.3 - Math.max(0, g - my) * (u === 1 ? 0 : 0.4); if (k > bv) { bv = k; b = r; } }
