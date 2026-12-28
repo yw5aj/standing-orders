@@ -17,7 +17,7 @@ export const beats = (a, b) => { const x = U(a).cls, y = U(b).cls; if (DATA.BEAT
 
 // every: ticks between thoughts. delay: thought to touch. idle: chance to be looking elsewhere. slip: chance to miss a good moment.
 export const LEVELS = {
-  1: { every: 90, delay: 40, apm: 5, burst: 2, idle: 0.5, slip: 0.8, from: 290, bold: 1.8, lead: 0, slots: 3, lines: 1 },
+  1: { every: 90, delay: 40, apm: 5, burst: 2, idle: 0.5, slip: 0.8, from: 230, bold: 1.8, lead: 0, slots: 3, lines: 1 },
   2: { every: 30, delay: 16, apm: 20, burst: 4, idle: 0.1, slip: 0.35, from: 80, bold: 1.2, lead: 0.6, slots: 7, lines: 2 },
   person: { every: 24, delay: 18, apm: 16, burst: 3, idle: 0.1, slip: 0.25, from: 60, bold: 1.1, lead: 0.8, slots: 9, lines: 3 }, // not for sale: stands for somebody who knows the genre and has one thumb (tables only)
   3: { every: 18, delay: 12, apm: 24, burst: 4, idle: 0.05, slip: 0.15, from: 30, bold: 1.05, lead: 0.9, slots: 14, lines: 3 }, // the hardest a player can choose
@@ -129,7 +129,7 @@ export class Mind {
     const { P, me } = this, lines = me.lines || { used: 0, max: 2 }; if (this.no.has('winch') || lines.used >= Math.min(lines.max, this.L.lines) || me.money < (mass >= 8 || landed ? 0 : mass * 10)) return false; // old ropes hang on the heavy ones: they cost nothing
     if (this.runs && !landed && this.t < sec(38) && this.v.stars.some((q) => q.land === this.first && (q.state === 'falling' || q.state === 'free') || this.t < sec(6)) && lines.used >= lines.max - 1) return false; // a hand stays free for the first star that comes down
     if (P.spite >= 1 && this.behind()) return true; const quota = P.quota === 99 ? 999 : P.quota === 0 ? 0 : (P.copies ? this.theirs : Math.max(6, this.theirs)) + P.quota;
-    if (landed && this.level === 1 && this.mass >= 6) return false; // a beginner's rival leaves most of what comes down to him
+    if (landed && this.level === 1 && this.mass >= (this.rival && this.v.players[this.rival.owner].faction === 'man' ? 22 : 12)) return false; // a beginner's rival leaves most of what comes down to him
     if (landed) return P.quota > 0 && this.left > Math.min(P.floor, 70) * 0.6 + mass * 2 && this.mass + mass * 0.5 <= quota + 14;
     return this.left > P.floor + mass * 4 && this.mass + mass <= quota;
   }

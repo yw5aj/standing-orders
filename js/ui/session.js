@@ -44,6 +44,8 @@ export class Session {
   aim(a) { return this.sim('aim', this.view, a); }
   pullInfo(star) { return this.sim('pullInfo', this.view, star); }
   /** The light has to reach the circle and cross it. */
+  /** The way of a throw beyond the reach, before it is ordered: a stop, two arcs, two times. */
+  relay(c) { return this.sim('relay', this.view, c); }
   willDelay(r, at) { const e = this.view.eye, far = at && e ? Math.round(Math.hypot(at.x - e.x, at.y - e.y)) : 0; return this.sim('willDelay', r, far) ?? Math.round(2 * r / (this.view.field.light || 123)); }
   /** Advance by real milliseconds. Returns the interpolation factor. */
   advance(ms) {
