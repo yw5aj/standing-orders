@@ -106,3 +106,9 @@ html[lang=en] .short #screen.deck .opt .seg button{--bw:9px 5px}
 #screen.deck .seg button.copy{border-image:url(skin/menu/key.webp) 38 fill/var(--e12,12px)}
 /* the key that starts it has one place, whatever is chosen: in the head, on the right */
 #screen.deck .set .rgt .go,.short #screen.deck .set .rgt .go,#screen.deck .set:has(.fo~.fo) .rgt .go{position:absolute;right:0;top:-62px;min-height:44px;height:44px;min-width:160px;margin:0;font-size:22px}
+/* whose side: the chosen one says more, so its key is as tall as its words; the other two give way */
+#screen.deck .fac button{flex:1 1 auto;border-width:7px 10px}#screen.deck .fac button>div{min-width:0}#screen.deck .fac button:not(.on) .mark{height:min(58px,calc(var(--vh,100vh)*.14));width:72px}#screen.deck .fac .on .mark{width:84px}#screen.deck .fac .want{margin-top:2px}
+.short #screen.deck .fac button{border-width:5px 9px}.short #screen.deck .fac .mark{width:70px}.short #screen.deck .fac button:not(.on) .mark{height:42px;width:70px}
+html[lang=en] #screen.deck .fac button:not(.on) small{display:none}
+html[lang=en] .short #screen.deck .fac button:not(.on) :is(b,p){display:inline;float:none;line-height:17px}html[lang=en] .short #screen.deck .fac button:not(.on) b{margin-right:7px;font-size:16px}html[lang=en] .short #screen.deck .fac .on b{font-size:17px;line-height:1.15}
+html[lang=en] .short #screen.deck .fac button:not(.on)>div{font-size:13px;line-height:16px}html[lang=en] .short #screen.deck .fac button:not(.on) :is(b,p){line-height:16px}html[lang=en] .short #screen.deck .fac button:not(.on) b{font-size:15px}

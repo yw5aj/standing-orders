@@ -29,6 +29,12 @@ Home: grip dial + light ring at half (while letting go: grip dial + countdown). 
 ## Several squads in one place
 Squads of Mankind and of the Falling that lie on top of each other are drawn beside each other (at most 6 cells off, clear of homes and stars; those at work on a star stay). Only the picture: the rules and `view()` keep their places. `squadAt(id)` gives where a squad is drawn, in the units of view(), or null; `squadBox(id)` follows the ships. Use one of them to pick a squad by finger.
 
+## The tide (`js/render/tide.js`)
+Only while `view.tide.on`. Read: `cores[]` (grip, gripMax, age, owner, place), `tide.on, from, settle`, `stars[].boundAt`. Never the sum, never the closing. Stress = 1 - grip/gripMax, the same scale for both homes and all peoples: long along the line to the middle (1.1 to 2 times), narrow across, thin in the waist, open at both ends; streams, cracks (black gaps, dull ember deep inside from about half; the green seams of the Slow go out) and the beat (2.4 s to 0.55 s) grow with it. A rival's home is as old as its light.
+A loose star hangs up to 1.6 times as far out on a slack rope and swings; bound, the rope winds tight and it comes to rest within a second. `starAt(id)` gives where a home's star is drawn (units of view(), or null): use it for marks and for the finger. `beat(owner)` counts the beats of a home that the tide is pulling (undefined before); a beat falls on every whole number.
+`coreOut {how: 'torn'}`, ms: 0-450 breath held, the waist closes; 450 it parts, one flash without needles; 450-4200 a string of lumps and a stream run out each way along the fall, the gap between them stays black. One faint line of light runs outward, seen only from 10 cells on. The ships of that home go dark and drift, they do not explode. 'flung' and 'left' look as before. After the result the rules may stand still; the picture runs on with `dt`.
+`tools/match.html?tide=1` plays it.
+
 ## The dial round a star
 Line = work done, dots = still to do; it never looks closed before it is. Own colour, a bright head and a tail: somebody is pulling now. Grey, no head, no tail: that much is done and nobody is pulling (a star let go, or a heavy one that comes half pulled). No dial: untouched. A rival's star whose crew this eye cannot see stays drawn as pulled.
 The Slow in a crowd: less glow so bodies can be counted, one dashed ring for foes standing together, hurt squads shine and think more dimly.

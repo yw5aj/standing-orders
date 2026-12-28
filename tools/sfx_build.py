@@ -163,6 +163,22 @@ for kind, n in (('go', ('D5', 'A5')), ('back', ('A5', 'D5')), ('here', ('A5', 'D
     V[f'ack.slow.{kind}'] = (3, lambda i, n=n, kind=kind: bus([clink(i, {'go': -7, 'back': -11, 'here': -5}[kind], 0), clink(i + 1, {'go': -10, 'back': -14, 'here': -8}[kind], -1, 3), struck(b2, n[1], .7, -5, 0), struck(b1, n[0], .7, -8, 4), layer(pick(GLA, i), None, .25, -6, -9, 0, hp=600)], .9, **soft))
     V[f'ack.fall.{kind}'] = (3, lambda i, kind=kind: bus([layer(pick([ROCK[4], ROCK[2], ROCK[0]], i), None, .22, {'go': -7, 'back': -2, 'here': -4}[kind], 0), layer(pick(BANG, i), None, .15, {'go': 2, 'back': 6, 'here': 5}[kind], -5, 0, dec=60), layer(pick([ROCK[2], ROCK[0], ROCK[4]], i), None, .4, {'go': -2, 'back': -8, 'here': 0}[kind], 1, 150 + 10 * i), layer(pick(BANG, i + 2), None, .2, {'go': 6, 'back': 0, 'here': 8}[kind], -4, 150 + 10 * i, dec=50)], .6, mid=.3, mud=0, front=.4))
 
+# --- the tide: a home pulled apart. Strain, not blows: slowed steel, stone and rope, and a breath of plain noise for what runs out of it. 'tide.torn' is no explosion
+def wind(seed, sec, f0, f1, db, at=0, up=.3, peak=1): # shaped noise, its colour moving from f0 to f1 Hz; up = share of the time it takes to come
+    n = int(sec * SR); u = np.linspace(0, 1, n); y = np.random.default_rng(700 + seed).standard_normal(n); lo, hi = (signal.sosfilt(sos('band', [f * .6, min(20000, f * 1.9)], 1), y) for f in (f0, f1)); y = lo / lo.std() * (1 - u) + hi / hi.std() * u
+    r = np.random.default_rng(800 + seed).uniform(.45, 1, 12 + int(sec * 9)); y *= np.interp(u, np.linspace(0, 1, len(r)), r) * np.minimum(1, u / up) ** 1.5 * np.cos(np.clip((u - up) / (1 - up), 0, 1) * np.pi / 2) ** 1.6; return at, y / np.abs(y).max() * 10 ** (db / 20)
+STEEL = [D3 + n + '.ogg' for n in ('metal_falling_02', 'metal_falling_01', 'misc_02', 'falling_04')]
+def groan(i, sec, st, db, at=0, a=250): return layer(pick(STEEL, i), None, sec, st, db, at, hp=110, lp=3200, a=a, dec=-6, fade=.5) # steel under load, many times slower than it was
+grains = lambda seed, n, t0, t1, db, st=(-6, 3): [(o, y * .8, k) for o, y, k in pieces(seed, [D3 + q + '.ogg' for q in ('rock_falling_06', 'rock_falling_08', 'hit_09', 'metal_hit_01')], n, t0, t1, db, st, 900)]
+calm = dict(mid=.15, mud=0, front=0, drive=1.1)
+V['tide.start'] = (1, lambda i: bus([groan(0, 2.6, -17, -5, 0, 1100), groan(1, 2.8, -20, 0, 900, 1300), wind(1, 4, 900, 3200, -13, 300, .6), wind(2, 3.6, 1500, 5200, -18, 700, .6), *grains(1, 16, 1100, 4100, -17)], 4.6, **calm))
+V['tide.beat'] = (3, lambda i: bus([layer(D3 + pick(['hit_02', 'hit_07', 'hit_06'], i) + '.ogg', None, .42, -3, 0, 0, lp=2200, a=5, dec=10), layer(pick(MET, i + 1), None, .3, -8, -5, 6, hp=350, lp=1800, a=8, dec=26), layer(pick(BANG, i), None, .4, -14, -2, 4, lp=420, a=14, dec=8), wind(10 + i, .4, 700, 400, -20, 0, .15)], .5, **{**calm, 'mid': .6}))
+V['tide.strain'] = (3, lambda i: bus([groan(i, 1.5, pick([-13, -16, -12, -15], i), 0, 0, 380), layer(pick(MET, i + 1), None, .4, -9, -12, 520 + 90 * i, hp=300, a=20, dec=14), *grains(20 + i, 5, 500, 1500, -15)], 1.8, **calm))
+V['tide.bound'] = (3, lambda i: bus([*[layer(LATCH if k % 2 else D3 + 'metal_hit_01.ogg', None, .12, -5 + k * 1.1 + i * .7, -11 + k * 1.2, t, hp=350, a=.5, dec=30) for k, t in enumerate((0, 140, 255, 345, 415, 470))], layer(pick([MET[1], MET[3], MET[5]], i), None, .4, -5, 0, 535, a=1, dec=14), groan(i, .42, -8, -9, 90, 120), layer(pick(MET, i + 1), None, .25, -9, -11, 760, a=6, dec=20)], 1.05, **{**calm, 'front': .2, 'beats': (535,)}))
+V['tide.low'] = (2, lambda i: bus([groan(i + 2, 1.7, -10, -4, 0, 120), *[layer(pick(GLA + [ROCK[1]], i + k), None, .3, -9 + k, -3 - k * 1.5, t, hp=500, a=.6, dec=22) for k, t in enumerate((0, 210 + 40 * i, 330, 640, 720 + 60 * i))], *grains(40 + i, 7, 250, 1500, -12)], 1.9, **calm))
+V['tide.torn'] = (2, lambda i: bus([*[(o, y) for o, y, *_ in tear(340 + i, 0, 420, 0, -8, SHEET + BRK[:6], 15)], layer(pick(GLA, i), None, .6, -9, -3, 0, hp=250, a=1), layer(pick(MET, i + 8), None, .8, -13, -4, 5, a=6, dec=8), floor(i, 1.1, -5), groan(i, 2.2, -21, -6, 160, 200), wind(30 + i, 3.6, 3800, 700, -10, 30, .1), *grains(50 + i, 26, 250, 3500, -9, (-10, 1))], 4.4, 450, mid=.3, mud=0, front=.5, drive=1.3))
+V['tide.run'] = (2, lambda i: bus([wind(40 + i, 3.7, 5200, 800, 0, 20, .16), wind(50 + i, 3.2, 2200, 420, -4, 60, .22), *grains(60 + i, 34, 60, 3300, -3, (-9, 2))], 4.3, 450, mid=0, mud=0, front=0, drive=1.1))
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); L = {}
     if not ONLY: [os.remove(f) for f in glob.glob(OUT + '/*.ogg')]

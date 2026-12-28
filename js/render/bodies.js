@@ -33,6 +33,22 @@ void main(){ hit(); float seed = fB.x, heat = fB.z, vis = fB.w; vec3 q = Q; q = 
   c += (uLampC*0.02 + vec3(0.026,0.029,0.036))*pow(1.0 - mu, 2.6)*(0.25 + 0.75*smoothstep(-0.9, 0.3, geom))*(0.5 + ef*0.5);   // the thin line by which one knows there is something there
   if(fC.w != 0.0){ float k = abs(fC.w); float seam = exp(-F.w*26.0)*step(0.45, fract(id2*7.1 + M.r*3.0)) + 0.7*exp(-A.w*34.0); float tw = 0.75 + 0.25*sin(uTime*1.3 + id2*40.0); c += fC.rgb*seam*k*0.95*tw*(0.25 + 0.75*mu)*(1.0 - 0.7*term); }
   o = vec4(outc(c)*cov, cov); }`;
+// A home under the tide: the same crystal, drawn out along the fall. fD = (axis x, z, length, width); fB.z = how far it has cracked; fC = the light inside, a = 1 if somebody lives in the seams anyway.
+const HVERT = HEAD + /* glsl */`
+in vec3 position; in vec4 iA, iB, iC, iD; uniform mat4 viewMatrix, projectionMatrix; out vec3 vW; flat out vec4 fA; flat out vec4 fB; flat out vec4 fC; flat out vec4 fD; flat out mat3 fR; flat out float fPx;
+void main(){ vec3 c = iA.xyz, f = uCam - c; float D = length(f), r = iA.w; f /= D; vec3 R = normalize(cross(vec3(0.0,1.0,0.02), f)), U = cross(f, R); fPx = uPx*D; float s = r*max(iD.z, 1.0)*1.02 + fPx*1.5; vW = c + (R*position.x + U*position.y)*s; gl_Position = projectionMatrix*viewMatrix*vec4(vW, 1.0); fA = iA; fB = iB; fC = iC; fD = iD; float a = iB.y, ca = cos(a), sa = sin(a); fR = mat3(ca,0,sa, 0,1,0, -sa,0,ca); }`;
+const HOME = FHEAD + /* glsl */`
+in vec3 vW; flat in vec4 fA; flat in vec4 fB; flat in vec4 fC; flat in vec4 fD; flat in mat3 fR; flat in float fPx; out vec4 o; uniform samplerCube uCr, uCf, uNo;
+void main(){ mat3 T = mat3(fD.x, 0.0, -fD.y, 0.0, 1.0, 0.0, fD.y, 0.0, fD.x); vec3 k = 1.0/(fA.w*vec3(fD.z, fD.w, fD.w)), rw = normalize(vW - uCam), rd = (T*rw)*k, oc = (T*(uCam - fA.xyz))*k;
+  float A2 = dot(rd,rd), b = dot(oc,rd)/A2, m = dot(oc,oc) - b*b*A2, pr = sqrt(max(m, 0.0)), cov = clamp((1.0 - pr)*fA.w*fD.w/fPx + 0.5, 0.0, 1.0); if(cov <= 0.0) discard; float t = -b - sqrt(max(1.0 - m, 0.0)/A2); vec3 S = normalize(oc + rd*t), P = uCam + rw*t, N = normalize((S*k)*T), V = -rw; float mu = clamp(dot(N, V), 0.0, 1.0); vec3 q = fR*S;
+  vec4 A = texture(uCr, q), F = texture(uCf, q), M = texture(uNo, q); float id = fract(dot(A.xyz, vec3(17.3,31.7,47.1))), id2 = fract(dot(F.xyz, vec3(27.3,11.7,37.1))); vec3 fa = normalize(A.xyz*2.0 - 1.0), n = normalize(N + ((fa - q)*0.18)*fR*T);
+  vec3 L = normalize(uLamp.xyz - P); float I = lampAt(P)*fB.w, g = dot(N, L), d = max(dot(n, L), 0.0)*smoothstep(-0.05, 0.22, g), fr = pow(1.0 - mu, 4.0); vec3 alb = mix(vec3(0.074,0.080,0.092), vec3(0.098,0.100,0.106), id)*(0.75 + 0.5*id2)*(0.6 + 0.8*M.r)*0.8, K = coldLight()*I;
+  vec3 c = K*alb*d*2.0 + uLampC*I*(pow(1.0 - mu, 2.2)*smoothstep(-0.12, 0.35, g)*0.42 + alb*d*0.25) + flashOn(P, n)*(alb*1.6 + 0.02) + uAmb*alb*3.0 + vec3(0.026,0.029,0.036)*pow(1.0 - mu, 2.6);
+  // cracks: first where it is stretched most, in the waist, then everywhere; wider and whiter the nearer it is to breaking
+  float s = fB.z, belt = exp(-S.x*S.x*4.0), at = 1.18 - 0.80*belt + (M.g - 0.5)*0.35, op = smoothstep(at - 0.22, at, s*1.30)*step(0.30, fract(id*5.3 + 0.2) + 0.5*belt), px = max(fwidth(A.w), 1e-4), w = 0.014 + 0.120*s; float line = 1.0 - smoothstep(w, w + px*1.5 + 0.012, A.w), halo = exp(-A.w/(w*2.2)), deep = 1.0 - smoothstep(0.0, w*0.60 + px, A.w);
+  // black gaps; deep in them, once it is half gone, the dull red of what rubs there. White only in the moment it parts (s above 1.05)
+  float e = smoothstep(0.42, 0.80, s), snap = smoothstep(1.05, 1.45, s); vec3 hot = mix(vec3(1.0,0.42,0.16), vec3(1.0,1.02,1.08), snap); c *= 1.0 - op*max(line*0.96, halo*0.85); c += hot*(deep*(0.3 + 1.6*s) + halo*0.25*s)*op*e*(0.45 + 0.55*mu); c += fC.rgb*fC.a*exp(-A.w*34.0)*0.6*(0.3 + 0.7*mu)*max(1.0 - s, 0.0); c += hot*snap*2.4*belt;
+  o = vec4(outc(c)*cov, cov); }`;
 // A brown dwarf: never lit, never quite dark. Bands under a skin of soot.
 const BROWN = TOP + /* glsl */`
 void main(){ hit(); float seed = fB.x, heat = fB.z, vis = fB.w; vec4 M = texture(uNo, Q*vec3(1.0,0.45,1.0) + 0.001), M2 = texture(uNo, normalize(Q*vec3(1.0,2.6,1.0)).zxy); float lat = Q.y + (M.r - 0.5)*0.16 + (M2.g - 0.5)*0.07;
@@ -63,7 +79,7 @@ const SHF = FHEAD + `in vec2 vP; flat in vec3 fS; out vec4 o; void main(){ float
 export class Bodies {
   constructor(sh) {
     this.sh = sh; const cap = 160, mk = (f, n, o) => new Inst(quad(), raw(sh, VERT, f, { ...OVER, depthWrite: true }), n, 3, o);
-    this.white = mk(WHITE, cap, 4); this.brown = mk(BROWN, 40, 4); this.lamp = mk(LAMP, 4, 4); this.neutron = mk(NEUTRON, 24, 5); this.shade = new Inst(quad(), raw(sh, SHV, SHF, { ...MUL, depthTest: false }), 200, 1, -6); this.lampB = mk(LAMP, 4, 4); this.whiteB = mk(WHITE, 40, 4); this.brownB = mk(BROWN, 16, 4); this.main = [this.white, this.brown, this.lamp, this.neutron]; this.back = [this.shade, this.lampB, this.whiteB, this.brownB];
+    this.white = mk(WHITE, cap, 4); this.home = new Inst(quad(), raw(sh, HVERT, HOME, { ...OVER, depthWrite: true }), 12, 4, 4); this.brown = mk(BROWN, 40, 4); this.lamp = mk(LAMP, 4, 4); this.neutron = mk(NEUTRON, 24, 5); this.shade = new Inst(quad(), raw(sh, SHV, SHF, { ...MUL, depthTest: false }), 200, 1, -6); this.lampB = mk(LAMP, 4, 4); this.whiteB = mk(WHITE, 40, 4); this.brownB = mk(BROWN, 16, 4); this.main = [this.white, this.home, this.brown, this.lamp, this.neutron]; this.back = [this.shade, this.lampB, this.whiteB, this.brownB];
   }
   begin() { for (const b of [...this.main, ...this.back]) b.n = 0; this.occ = []; }
   /** heat 0..1.3; vis = how much lamp light arrives; hold = [r,g,b,k] lights of whoever lives there. */

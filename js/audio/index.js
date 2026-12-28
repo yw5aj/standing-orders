@@ -43,6 +43,7 @@ const RULE = {
   squadLost: { pr: 8, gap: 0.25, max: 2, boom: 6, dip: -7, hold: 0.8 }, 'sling.land': { pr: 7, gap: 0.1, max: 3, boom: 5, dip: -6, hold: 0.4 }, 'star.hit': { pr: 7, gap: 0.3, boom: 5, dip: -6, hold: 0.6 }, 'sling.two': { pr: 8, gap: 0.2, boom: 6, dip: -7, hold: 0.8 }, 'slow.cut': { pr: 9, gap: 0.4, boom: 7, dip: -7, hold: 1 },
   'sling.many': { pr: 10, gap: 0.3, boom: 8, dip: -9, hold: 1.2 }, 'star.torn': { pr: 10, gap: 0.5, boom: 8, dip: -8, hold: 1.4 }, 'core.stand': { pr: 11, gap: 0.5, boom: 9, dip: -9, hold: 1.4 }, 'core.out': { pr: 12, gap: 1, boom: 10, dip: -9, hold: 3.2, rel: 1.4 },
   shot: { pr: 1, gap: 0.075, max: 4 },  ui: { pr: 5, gap: 0.03, max: 3 }, ack: { pr: 5, gap: 0.3, max: 2 }, 'ack.man.here': { pr: 4, gap: 2.5, max: 2 }, 'ack.slow.here': { pr: 4, gap: 2.5, max: 2 }, 'ack.fall.here': { pr: 4, gap: 2.5, max: 2 },
+  'tide.start': { pr: 9, gap: 5 }, 'tide.beat': { pr: 6, gap: 0.3 }, 'tide.strain': { pr: 6, gap: 0.8 }, 'tide.bound': { pr: 6, gap: 0.3 }, 'tide.low': { pr: 9, gap: 5, dip: -3, hold: 1 }, 'tide.torn': { pr: 12, gap: 0.5, boom: 10, dip: -9, hold: 3.2, rel: 1.4, whole: 1 }, 'tide.run': { pr: 12, gap: 0, boom: 10, whole: 1 },
   light: { pr: 6, gap: 0.14, max: 3 }, 'light.run': { pr: 2, gap: 0.4, max: 2 }, standing: { pr: 6, gap: 0.8 }, seen: { pr: 4, gap: 2 },
   'winch.start': { pr: 5, gap: 0.5, dip: -2, hold: 1.5 }, 'star.in': { pr: 6, gap: 0.4, dip: -3, hold: 1.2 }, 'star.fling': { pr: 7, gap: 0.5, dip: -4, hold: 1.6 }, 'star.out': { pr: 5, gap: 0.5 },
   'lamp.on': { pr: 8, gap: 1, dip: -6, hold: 2.2 }, 'sling.release': { pr: 5, gap: 0.12, max: 3 }, 'slow.think': { pr: 6, gap: 0.3 }, 'slow.act': { pr: 7, gap: 0.3, dip: -4, hold: 1 }, 'slow.weak': { pr: 6, gap: 1.5 }, 'slow.back': { pr: 6, gap: 1 },
@@ -53,7 +54,7 @@ const RULE = {
 const SIZE = { heavy: 3 / 4, far: 1, special: 1, fast: 4 / 3 };
 const UI = { retreat: 'back', cancel: 'close', cast: 'tap', strike: 'tap', tide: 'confirm', buy: 'confirm' };
 // What the hand feels: [wait, on, off, on ...] in ms, on the beats of the sound. Own losses, and the blows nobody could miss.
-const BUZZ = { death: [0, 28], 'death.heavy': [60, 55, 95, 45], squadLost: [60, 90, 40, 80], 'sling.land': [0, 45], 'star.hit': [0, 70], 'sling.two': [60, 50, 40, 90], 'sling.many': [80, 45, 25, 50, 30, 260], 'slow.cut': [0, 25, 45, 25, 35, 25, 85, 120], 'star.torn': [70, 110, 80, 220], 'core.stand': [80, 300], 'core.out': [80, 260, 80, 340, 140, 500], 'grip.low': [0, 60, 80, 60] };
+const BUZZ = { death: [0, 28], 'death.heavy': [60, 55, 95, 45], squadLost: [60, 90, 40, 80], 'sling.land': [0, 45], 'star.hit': [0, 70], 'sling.two': [60, 50, 40, 90], 'sling.many': [80, 45, 25, 50, 30, 260], 'slow.cut': [0, 25, 45, 25, 35, 25, 85, 120], 'star.torn': [70, 110, 80, 220], 'core.stand': [80, 300], 'core.out': [80, 260, 80, 340, 140, 500], 'grip.low': [0, 60, 80, 60], 'tide.torn': [450, 40, 70, 220] };
 const RARE = ['core.out', 'core.stand', 'star.torn', 'star.fell', 'slow.cut', 'sling.many', 'star.fling', 'star.in', 'lamp.on', 'flag.lost', 'grip.low', 'winch.start']; // two to five of each exist, one at a time is in memory: the next is made when one has been used
 const HEAVY = new Set(['frigate', 'bulk', 'stone', 'flagship']);
 /** the effect behind a name the interface uses; null if there is none */
@@ -62,9 +63,9 @@ const rule = n => RULE[n] || RULE[n.split('.')[0]] || { pr: 5, gap: 0.25 };
 const MAX_VOICES = 22;
 // What a scene needs. Interface first; a faction's own sounds only when that faction is on the field; story sounds only in their mission.
 const OWN = { man: ['shot.man', 'ack.man', 'flag', 'standing', 'screen', 'lamp'], slow: ['shot.slow', 'ack.slow', 'slow.'], fall: ['shot.fall', 'ack.fall', 'sling'] };
-const TONE = 'm/tone/tone', ENDS = ['win', 'lose'], LATE = ['core.out', 'grip', 'leave', 'star.fling', 'star.out', 'lamp'], STORY_FX = ['air'], owned = Object.values(OWN).flat();
+const TONE = 'm/tone/tone', ENDS = ['win', 'lose'], LATE = ['core.out', 'grip', 'leave', 'star.fling', 'star.out', 'lamp'], STORY_FX = ['air', 'tide.'], owned = Object.values(OWN).flat();
 const starts = (n, list) => list.some(p => n.startsWith(p));
-const effectsOf = f => Object.keys(EFFECTS).filter(n => (starts(n, RARE) && !n.endsWith('~0') ? false : f === 'ui' ? n.startsWith('ui.') : f === 'base' ? !n.startsWith('ui.') && !starts(n, owned) && !starts(n, STORY_FX) : starts(n, OWN[f] || [])));
+const effectsOf = f => Object.keys(EFFECTS).filter(n => (starts(n, RARE) && !n.endsWith('~0') ? false : f === 'ui' ? n.startsWith('ui.') : f === 'tide' ? n.startsWith('tide.') : f === 'base' ? !n.startsWith('ui.') && !starts(n, owned) && !starts(n, STORY_FX) : starts(n, OWN[f] || [])));
 
 const MISSIONS = 9, openingOf = id => (PIECES[id] ? id : null), stepOf = id => { const n = +/^m(\d)/.exec(id ?? '')?.[1]; return n >= 1 && n <= MISSIONS ? n - 1 : null; };
 const LONE = { title: 1 }; // sets that are one piece going round
@@ -163,16 +164,17 @@ export function createAudio(opts = {}) {
   // ------------------------------------------------------------ effects
   const voices = [], lastAt = new Map(), heat = new Map(); let turn = 0;
   const quiet = tau => { const t = now(); for (const v of voices) { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, tau); try { v.s.stop(t + tau * 7); } catch (e) { /* ended */ } } voices.length = 0; }; // no bang rings on into the silence that follows the campaign
+  let breath = 0; const hold = () => { quiet(0.03); breath = now() + 0.44; };
   function stopVoice(v) { const t = now(); v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, 0.008); try { v.s.stop(t + 0.05); } catch (e) { /* ended */ } v.end = 0; }
   // Three blasts at once: the older ones give up their tails (after their last beat, never before), the biggest keeps its own. Otherwise the ends run together into fog.
-  function thin(t) { const B = voices.filter(v => v.boom > 2 && v.end > t); if (B.length < 3) return; const top = B.reduce((a, b) => b.boom >= a.boom ? b : a); for (const v of B) { if (v === top || v === B[B.length - 1] || v.cut) continue; const at = Math.max(t + 0.03, v.t0 + v.tail); if (at > v.end - 0.15) continue; v.cut = at; v.g.gain.setTargetAtTime(0, at, 0.11); try { v.s.stop(at + 0.8); } catch (e) { /* ended */ } v.end = Math.min(v.end, at + 0.8); } }
+  function thin(t) { const B = voices.filter(v => v.boom > 2 && v.end > t); if (B.length < 3) return; const top = B.reduce((a, b) => b.boom >= a.boom ? b : a); for (const v of B) { if (v === top || v === B[B.length - 1] || v.cut || v.whole) continue; const at = Math.max(t + 0.03, v.t0 + v.tail); if (at > v.end - 0.15) continue; v.cut = at; v.g.gain.setTargetAtTime(0, at, 0.11); try { v.s.stop(at + 0.8); } catch (e) { /* ended */ } v.end = Math.min(v.end, at + 0.8); } }
   function play(name, { x, y, gain = 1, rate = 1, floor = 0, pan = 0, theirs = false } = {}) {
     if (!G || suspended || (!opts.context && ctx.state !== 'running')) return false;
     const list = VARIANTS[name]; if (!list) return false;
     const t = now(), r = rule(name), fam = name.split('.')[0];
     for (let i = voices.length - 1; i >= 0; i--) if (voices[i].end <= t) voices.splice(i, 1);
     if (t - (lastAt.get(name) ?? -9) < r.gap) return false;
-    let g = gain, cut = 0;
+    if (t < breath && !r.whole) return false; let g = t < breath + 3.6 && !r.whole && breath ? gain * 0.3 : gain, cut = 0; // a home has torn: nothing for half a second, and little beside it while it runs out
     if (x !== undefined && cam) {
       const w = cam.halfW || 20 * C / (cam.zoom || 1), dx = (x - cam.x) / w, dy = (y - cam.y) / w, d = Math.hypot(dx, dy), over = Math.max(0, d - 0.75);
       pan = Math.max(-0.85, Math.min(0.85, dx * 0.7)); // never fully one-sided: phones are often held with a thumb over one speaker
@@ -197,7 +199,7 @@ export function createAudio(opts = {}) {
     let n = s; if (cut) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; n = n.connect(f); }
     n = n.connect(gn); if (pan) { const p = ctx.createStereoPanner(); p.pan.value = pan; n = n.connect(p); }
     n.connect(r.boom || fam === 'ui' ? G.sfx : G.small); s.onended = () => { n.disconnect(); }; s.start(t);
-    lastAt.set(name, t); voices.push({ s, g: gn, fam, pr: r.pr, gain: g, boom: r.boom || 0, level, t0: t, end: t + b.duration / rate, tail: (BEATS[name]?.at(-1) ?? 0) / 1000 / rate + 0.25 }); if (r.boom > 2) thin(t);
+    lastAt.set(name, t); voices.push({ s, g: gn, fam, pr: r.pr, gain: g, boom: r.boom || 0, whole: r.whole, level, t0: t, end: t + b.duration / rate, tail: (BEATS[name]?.at(-1) ?? 0) / 1000 / rate + 0.25 }); if (r.boom > 2) thin(t);
     if (r.dip) dip(r.dip * Math.min(1, g + 0.2), r.hold, r.rel, 0.02, g > 0.5 && r.boom > 4 ? (BEATS[name]?.[0] ?? 0) / 1000 : 0);
     log?.push([+t.toFixed(3), name, +g.toFixed(3), +pan.toFixed(2)]);
     return true;
@@ -298,7 +300,7 @@ export function createAudio(opts = {}) {
       setStem(n, want, Math.max(t, cur.due[n].at - (0.02)), leaving ? bar * (n === 'tension' || n === 'battle' || n === 'fury' ? 0.3 : 0.6) : n === 'battle' || n === 'fury' ? 0.03 : 0.12); delete cur.due[n];
     }
   }
-  function playPiece(n) { stopMusic(0.8); stopPieces(0.5); wake(0.05); want_ = n; want('p/' + n, 0).then(b => { if (b && G && want_ === n) playOnce(n, { at: Math.max(now() + 0.4, (lastAt.get('core.out') ?? -9) + 3), loop: PIECES[n].loop !== false }); }); }
+  function playPiece(n) { stopMusic(0.8); stopPieces(0.5); wake(0.05); want_ = n; want('p/' + n, 0).then(b => { if (b && G && want_ === n) playOnce(n, { at: Math.max(now() + 0.4, (lastAt.get('core.out') ?? -9) + 3, (lastAt.get('tide.torn') ?? -9) + 4), loop: PIECES[n].loop !== false }); }); }
   function scene(n, o = {}) {
     view_++; if (n === 'match') { newMatch(); if (o.faction) mood.faction = o.faction; mission = o.mission ?? null; want_ = 'match'; ended = false; if (mood.faction) { if (cur) stopMusic(0.6); startSet(mood.faction); } }
     else if (n === 'title') { want_ = 'title'; ended = false; mission = null; mood.faction = null; startSet('title'); }
@@ -306,9 +308,20 @@ export function createAudio(opts = {}) {
     else if (n === 'win' || n === 'lose') { if (ended && (want_ === n || want_ === 'after' || want_ === 'outside')) return; ended = true; if (mission === 'm9') outside(); else playPiece(n === 'win' && mission ? 'after' : n); }
     else { want_ = 'silence'; if (G) { quiet(0.15); stopMusic(1.5); stopPieces(0.8); toneStep = -1; toneTo({ rate: 1, level: null, tau: 1.5 }); } }
   }
-  function newMatch() { Object.assign(mood, { given: 0, heat: 0, tick: 0, state: 'calm', since: -99, fronts: [], told: 0 }); lastTick = -1; toneStep = -1; orders.clear(); runs.length = 0; foes = ''; }
+  function newMatch() { Object.assign(mood, { given: 0, heat: 0, tick: 0, state: 'calm', since: -99, fronts: [], told: 0 }); lastTick = -1; toneStep = -1; orders.clear(); runs.length = 0; foes = ''; breath = 0; fallen.clear(); Object.assign(pull, { n: 0, last: 0, low: false, asked: false }); }
 
   // ------------------------------------------------------------ game events
+  // The tide. Only his own home is heard, by its grip as light has brought it: it beats faster and groans louder. Nothing of the sum or the closing comes in here.
+  const fallen = new Set(), pull = { n: 0, last: 0, low: false, asked: false };
+  /** camera.beat (optional): the running count of beats of the home as it is drawn; without it the same formula is counted here. */
+  function strain(view, me, dt) {
+    const T = view.tide; if (!T) return; if (!pull.asked) { pull.asked = true; load(effectsOf('tide'), 8); }
+    const c = view.cores?.find(q => q.owner === me && !q.out); if (!T.on || !c || ended || fallen.has(me)) return;
+    const s = Math.max(0, Math.min(1, 1 - (c.gripMax ? c.grip / c.gripMax : 1))), p = { x: c.x, y: c.y }; pull.n = cam?.beat ?? pull.n + dt / TPS / (2.4 - 1.85 * s); mood.heat = Math.max(mood.heat, 0.25 + 0.3 * s);
+    const n = Math.floor(pull.n); if (n !== pull.last) { pull.last = n; play('tide.beat', { ...p, floor: 0.8, gain: db(-10 + 10 * s) }); if (s > 0.12 && n % (s > 0.65 ? 2 : 3) === 0) play('tide.strain', { ...p, floor: 0.7, gain: db(-13 + 13 * s), rate: 0.85 + 0.3 * s }); }
+    if (T.mine > 600) pull.low = false; else if (T.mine > 0 && T.mine < 400 && !pull.low && now0() - (lastAt.get('grip.low') ?? -9) > 2) { pull.low = true; play('tide.low', { ...p, floor: 0.9 }); }
+  }
+  const now0 = () => (ctx ? now() : 0);
   let cam = null, lastTick = -1; const orders = new Map(), runs = []; let foes = '';
   function ack(unit, kind = 'go', o = {}) { const f = FACTION[unit]; return f ? play(`ack.${f}.${kind}`, { floor: 0.7, ...o, rate: SIZE[UNIT[unit]] }) : false; }
   const isMine = (view, me) => new Set((view.squads || []).filter(s => s.owner === me).map(s => s.id));
@@ -336,8 +349,10 @@ export function createAudio(opts = {}) {
     const offer = (name, p) => { const d = cam && p.x !== undefined ? Math.hypot(p.x - cam.x, p.y - cam.y) : 0, o = near.get(name); if (!o || d < o.d) near.set(name, { d, p }); };
     const gone = new Set((events || []).filter(e => e.type === 'squadLost').map(e => e.squad)), home = e => view.cores?.find(c => c.id === e.core)?.owner === me;
     const boom = (name, e, p, o = {}) => { const ok = play(name, { ...p, ...o }); if (ok && (o.own || (rule(name).boom ?? 0) > 7)) buzz(name); return ok; };
+    for (const e of events || []) if (e.type === 'coreOut' && e.how === 'torn') fallen.add(e.owner);
     for (const e of events || []) {
       const who = e.owner ?? e.p ?? squad(e)?.owner, mine = who === me || (who === undefined && e.squad === undefined), p = at(e), my = { ...p, floor: 0.6 }, dim = { ...p, gain: 0.7 };
+      if ((e.type === 'death' || e.type === 'squadLost') && fallen.has(who)) continue; // the ships of a home that tore go dark and drift; they do not burst
       switch (e.type) {
         case 'shot': { const u = unitOf(e); if (FACTION[u]) offer(`shot.${FACTION[u]}.${UNIT[u]}`, p); if (e.x1 !== undefined) offer(own.has(e.target) ? 'hull' : 'hit', { x: e.x1, y: e.y1 }); burn(p, 0.012); break; }
         case 'death': { burn(p, 0.06); if (gone.has(e.squad)) break; const n = HEAVY.has(e.unit) ? 'death.heavy' : 'death'; if (mine) boom(n, e, p, { floor: 0.7, own: true }); else offer(n, { ...p, theirs: true }); break; }
@@ -363,7 +378,9 @@ export function createAudio(opts = {}) {
         case 'hookOn': if (home(e)) { play('hook.on', { ...p, floor: 0.9 }); mood.heat = Math.max(mood.heat, 0.65); } else play('hook.on', dim); break;
         case 'hookOff': play('hook.off', { ...p, floor: 0.5 }); break;
         case 'gripLow': if (mine) { play('grip.low', { ...p, floor: 0.95 }); buzz('grip.low'); mood.heat = 1; } else play('grip.low', { ...p, floor: 0.4, theirs: true }); break;
-        case 'coreOut': boom('core.out', e, p, { floor: mine ? 1 : 0.9 }); mood.heat = 1; break;
+        case 'coreOut': if (e.how === 'torn') { if (G) hold(); if (boom('tide.torn', e, p, { floor: mine ? 1 : 0.85, own: mine })) for (const side of [-0.7, 0.7]) play('tide.run', { pan: side, gain: mine ? 1 : 0.8 }); mood.heat = Math.min(mood.heat, 0.2); break; } /* half a second of nothing, it parts, and two streams run out to both sides */ boom('core.out', e, p, { floor: mine ? 1 : 0.9 }); mood.heat = 1; break;
+        case 'tide': play('tide.start', { ...p, floor: 0.9 }); break;
+        case 'starBound': play('tide.bound', mine ? my : { ...p, gain: 0.6 }); break;
         case 'leaveStart': play('leave.start', mine ? {} : { gain: 0.6 }); break;
         case 'lampOn': play('lamp.on', { ...p, floor: 0.6 }); break;
         case 'lampOff': play('lamp.off', { ...p, floor: 0.4 }); break;
@@ -375,7 +392,7 @@ export function createAudio(opts = {}) {
         case 'seen': if (!mine) play('seen', { ...p, floor: 0.5 }); break;
         case 'flagMoving': if (mine) play('flag.lift'); break;
         case 'flagSet': if (mine && tick > 40) play('flag.set'); break;
-        case 'flagLost': if (mine) { play('flag.lost'); muffle(650, 6, 0.8); } break;
+        case 'flagLost': if (mine && !fallen.has(me)) { play('flag.lost'); muffle(650, 6, 0.8); } break;
         case 'goalDone': play('goal'); break;
         case 'missionEvent': if (PIECES[e.key]) api.cue(e.key); else if (e.who && e.who !== 'you') play('radio'); break; // a key goes down
         case 'rejected': if (e.p === undefined || e.p === me) play('ui.deny', { gain: 0.8 }); break;
@@ -384,6 +401,7 @@ export function createAudio(opts = {}) {
     }
     mood.heat = Math.min(1, mood.heat); // a long fight must not take a long time to be over
     for (const [name, o] of near) play(name, o.p);
+    strain(view, me, dt);
     answers(view, me);
     update();
   }

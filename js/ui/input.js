@@ -44,7 +44,7 @@ export class Input {
     const sq = this.squadAt(p, q => s.own(q)), c = core && !core.out && this.near([core], p, () => true, 38); if (inRing) { P.ring = true; P.kind = 'thing'; return; }
     if (sq) { P.squad = sq.o.id; P.group = this.app.overlay.together(P.squad); } if (star && !(sq && sq.d + 6 < star.d)) P.star = star.o.id; else if (star && star.d < 22) P.over = star.o.id; /* a squad passing over a star: dragged it is the squad, held it is the star */
     if (P.squad === undefined) { const T = this.app.overlay.turn(p); if (T) { P.turn = T; P.star = P.core = P.over = undefined; P.kind = 'thing'; return; } }
-    const own = core && !core.out && this.near(s.view.stars, p, o => o.state === 'core' && o.by === s.me, 24), k = own && (!c || own.d < c.d) ? own : c;
+    const own = core && !core.out && this.near(this.app.r.starAt ? s.view.stars.map(o => (o.state === 'core' ? { ...o, ...this.app.r.starAt(o.id) } : o)) : s.view.stars, p, o => o.state === 'core' && o.by === s.me, 24), k = own && (!c || own.d < c.d) ? own : c;
     if (k && !(sq && sq.d < k.d) && !(star && star.d < k.d)) { P.core = core.id; P.pick = own ? own.o.id : null; P.squad = P.star = undefined; }
     if (P.squad !== undefined || P.star !== undefined || P.core !== undefined) P.kind = 'thing';
   }

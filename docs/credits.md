@@ -1,6 +1,6 @@
 # Credits: recorded sounds
 
-Explosions, impacts, weapons, metal, ice, stone, signals and the squads' answers in `assets/sfx/` are cut, layered and re-pitched by `tools/sfx_build.py` from the recordings below. Music and interface sounds are synthesised by `js/audio`. A few milliseconds of plain computed noise stand in front of the blows.
+Explosions, impacts, weapons, metal, ice, stone, signals and the squads' answers in `assets/sfx/` are cut, layered and re-pitched by `tools/sfx_build.py` from the recordings below. Music and interface sounds are synthesised by `js/audio`. Plain computed noise makes the streams of the tide, and a few milliseconds of it stand in front of the blows.
 Every source below says who recorded or made it, and gives it away under CC0 or as public domain. No credit is required; it is given with thanks. Read on 27 December 2026.
 
 ## The Free Firearm Sound Library

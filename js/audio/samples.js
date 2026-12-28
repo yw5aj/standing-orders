@@ -57,5 +57,12 @@ export const SAMPLES = {
   "ack.fall.back": [3, 0.6],
   "ack.man.here": [3, 0.6],
   "ack.slow.here": [3, 0.9],
-  "ack.fall.here": [3, 0.6]
+  "ack.fall.here": [3, 0.6],
+  "tide.start": [1, 4.6],
+  "tide.beat": [3, 0.5],
+  "tide.strain": [3, 1.8],
+  "tide.bound": [3, 1.05],
+  "tide.low": [2, 1.9],
+  "tide.torn": [2, 4.4],
+  "tide.run": [2, 4.3]
 };

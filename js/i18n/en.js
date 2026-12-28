@@ -5,8 +5,8 @@ export default {
   setup: { title: 'Skirmish', back: 'Back', me: 'You', size: 'Sides', n1: 'One on one', n2: 'Three-way', foe: 'Against', level: 'Level', l1: 'Novice', l2: 'Veteran', l3: 'Expert', l1d: 'slow, misses things', l2d: 'picks its moment', l3d: 'quick, counts well', start: 'Let go' },
   faction: {
     man: { short: 'Mankind', line: 'Orders arrive late. Agree beforehand what to do if you meet them.', hand: 'Drag a squad, pause, pick a standing order.' },
-    slow: { short: 'The Slow', line: 'One thought moves all of it at once. The smaller the body, the faster it thinks.', hand: 'Pull a circle out of a squad, then point.' },
-    fall: { short: 'The Falling', line: 'No orders, only trajectories. Once let go, nobody can change them.', hand: 'Pull back, let go, land together. With three sides, you salvage the most.' },
+    slow: { short: 'The Slow', line: 'One thought moves all of it at once. The smaller the body, the faster it thinks.', want: 'The lamp\'s heat is all in one place. There it can shrink, and remember a sentence to its end.', hand: 'Pull a circle out of a squad, then point.' },
+    fall: { short: 'The Falling', line: 'No orders, only trajectories. Once let go, nobody can change them.', want: 'They live by dropping things on their home, and one day it will give way. The lamp burns by itself.', hand: 'Pull back, let go, land together. With three sides, you salvage the most.' },
     stray: { short: 'Stray' },
   },
   unit: { flagship: 'Flagship', picket: 'Picket', frigate: 'Frigate', lancer: 'Lancer', tug: 'Tug', mote: 'Mote', bulk: 'Bulk', spine: 'Spine', root: 'Root', shard: 'Shard', stone: 'Stone', needle: 'Needle', anchor: 'Anchor' },
@@ -16,6 +16,17 @@ export default {
   then: { if: 'If you meet them', set: 'meet: {x}', fight: 'Fight', back: 'Back', hold: 'Hold', surround: 'Pincer', ignore: 'Ignore', care: 'Going to mend' },
   thend: { fight: 'Go after them, up to 8 cells', back: 'Fall back to the flagship, no fire', hold: 'Stand here, 20% less damage', surround: 'Split and hit from two sides', ignore: 'Keep going' },
   act: { go: 'March', strike: 'Volley', close: 'Close', hold: 'Stay' },
+  tide: { // the tide (view.tide). Words of the story lead, league/TIDE_WORDS.md; the last three lines are drafts of the UI
+    rule: 'The closer we fall, the looser both cores get. Whose core breaks first, loses.', rule3: 'The closer we fall, the looser every core gets. Break and you are out. The last one standing wins.', starts: 'The cores are being pulled loose. Grip no longer comes back by itself.',
+    longer: 'You last about {s} s longer', sooner: 'You break about {s} s sooner', fLonger: 'They last about {s} s longer', fSooner: 'They break about {s} s sooner', noBind: 'No time to bind. You only break sooner',
+    loose: 'Loose {s}', looseHow: 'A new star is loose. Energy and army room come at once, grip only when it is bound. Until then your core breaks faster.', bound: 'Bound',
+    meFirst: 'You break first, by {s} s', foeFirst: 'They break first, by {s} s', even: 'Too close to call', old: 'Their side is {s} s old',
+    winTorn: 'Their core broke first, by {s} s.', winFlung: 'You threw them out.', winLeft: 'They gave up.', loseTorn: 'Your core broke first, by {s} s.', loseFlung: 'You were thrown out.', loseLeft: 'You gave up.', draw: 'Both cores broke at the same moment.',
+    quit: 'Keep holding: give up', quitWarn: 'Giving up counts as a loss.', fromCampaign: 'A match is not decided like the campaign. There is no day to hold out for: whose core breaks first, loses.',
+    standMine: 'If hooks pull your grip to 70%, you can make a last stand: every star out, {n} squads in.', standFoe: 'If hooks pull their grip to 70%, they make a last stand: every star out, {n} squads in.',
+    until: 'Loosens in', tornYou: 'Your core broke. Light from their side has not arrived yet.', foeTorn: '{f}: core broke', foeLeft: '{f}: gave up', pull: '{f} pulled {m}', pullYou: 'You pulled {m}',
+    quitSent: 'Giving up: arrives in {s} s', quitOut: 'Gave up. Leaving in {s} s', stay: 'Keep holding: play on after all', staySent: 'Playing on: arrives in {s} s', coreHold: 'Hold: fling a star, or give up',
+  },
   sum: { lastRule: 'No winner when the door closes? Whoever pulled the last star in loses. Throw out as much mass to cancel it.', lastLeft: 'Throw out {n} more to cancel it.', lastNone: 'The last star counts against nobody now.', lastYou: 'The last star counts against you now.', lastFoe: 'The last star counts against {f} now.', name: 'Total', left: 'About', any: 'any time', day: 'Day {d}', rule: 'Enough total, and the door closes', why: 'From the centre outwards, at the speed of light. Nobody inside feels it, and nothing will tell you.', sooner: 'Because of you: {t} sooner' },
   lever: { handPart: '{n} short of cancelling the last star', handBack: 'This cancels the last star', now: '+{n} now', per: '+{n}/s', crew: '+{n} squads at once', sooner: 'Door about {t} sooner', later: 'Door about {t} later', any: 'Door any time', less: 'Income −{n}/s', pull: 'Pull in {m}', take: 'Drive them off, pull {m}', release: 'Let go to pull', cost: 'Costs {n}, takes {s} s, the squad must stay', do: 'Pull it in', fling: 'Fling out {m}', flingHow: 'Drag outwards to fling {m}', none: 'No stars pulled in yet', leave: 'Keep holding: let go and leave', stay: 'Keep holding: stay after all' },
   hud: {

@@ -30,7 +30,7 @@ const fx = {
 // --- destruction, weapons, hits, shields, the winch, the slings, the squads' answers and the order signals: REAL RECORDINGS, cut by tools/sfx_build.py into assets/sfx (js/audio/samples.js).
 // A swept oscillator is heard as electronics, however loud; nothing that breaks may be made here again.
 // BEATS in ms, shared with the picture. A first beat after 0 is a moment of nothing at all, and the music goes with it.
-export const BEATS = { hit: [0], death: [0], 'death.heavy': [60, 210], squadLost: [60, 190], 'sling.land': [0], 'star.hit': [0], 'sling.two': [60, 150], 'sling.many': [80, 150, 230], 'slow.cut': [0, 70, 130, 180, 240], 'star.torn': [70, 260], 'star.fell': [0], 'core.out': [80, 420, 900], 'core.stand': [80] };
+export const BEATS = { hit: [0], death: [0], 'death.heavy': [60, 210], squadLost: [60, 190], 'sling.land': [0], 'star.hit': [0], 'sling.two': [60, 150], 'sling.many': [80, 150, 230], 'slow.cut': [0, 70, 130, 180, 240], 'star.torn': [70, 260], 'star.fell': [0], 'core.out': [80, 420, 900], 'core.stand': [80], 'tide.torn': [450] };
 
 Object.assign(fx, {
   // --- light. The two halves of the report.

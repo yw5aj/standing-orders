@@ -90,7 +90,7 @@ export class Overlay {
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `500 13px ${FONT}`; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,13,.8)'; const at = [[p.x, p.y + k + 9], [p.x, p.y - k - 9], [p.x + k + 11, p.y], [p.x - k - 11, p.y], [p.x + k + 11, p.y + k + 9], [p.x - k - 11, p.y - k - 9]].find(([x, y]) => !this.covered(x, y) && !this.nums.some(q => Math.abs(q.x - x) < 21 && Math.abs(q.y - y) < 15)); if (at) { const [nx, ny] = at; this.nums.push({ x: nx, y: ny }); g.strokeText(this.app.mass(o.mass), nx, ny); g.fillStyle = o.stale ? COL.dim : '#ffd6b0'; g.fillText(this.app.mass(o.mass), nx, ny); }
       if (o.prog > 0 && this.app.plain) this.dial(p, o.prog / (o.progMax || 1), k, o.by >= 0 ? this.col(o.by) : COL.dim);
     }
-    const c = s.core(); if (c) for (const m of v.me.pulled) if (m.fling) { const p = this.p(c.x, c.y); g.lineWidth = 2.5; g.strokeStyle = COL.rope; g.beginPath(); g.arc(p.x, p.y, 44, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(1 - m.fling / 240, 0, 1)); g.stroke(); }
+    if (this.app.tide()) this.loose(v, s); const c = s.core(); if (c) for (const m of v.me.pulled) if (m.fling) { const p = this.p(c.x, c.y); g.lineWidth = 2.5; g.strokeStyle = COL.rope; g.beginPath(); g.arc(p.x, p.y, 44, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(1 - m.fling / 240, 0, 1)); g.stroke(); }
   }
   /** A star on its way in: where it will lie, and in how many seconds. */
   falling(o, v) {
@@ -98,11 +98,21 @@ export class Overlay {
     const d = dist(p, q); if (d > k + 20) { g.globalAlpha = 0.4; g.lineWidth = 1; g.beginPath(); const u = (d - Math.min(d - k, 170)) / d; g.moveTo(p.x + (q.x - p.x) * k / d, p.y + (q.y - p.y) * k / d); g.lineTo(q.x + (p.x - q.x) * u, q.y + (p.y - q.y) * u); g.stroke(); g.globalAlpha = 1; }
     if (this.under(p.x, p.y)) return; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = 'rgba(4,7,13,.85)'; const s = String(Math.max(0, Math.ceil((o.land - v.tick) / 20))); g.lineWidth = 3; g.font = `500 13px ${FONT}`; g.strokeText(s, p.x, p.y); g.fillStyle = COL.paper; g.fillText(s, p.x, p.y); g.strokeText(this.app.mass(o.mass), p.x, p.y + k + 9); g.fillStyle = '#ffd6b0'; g.fillText(this.app.mass(o.mass), p.x, p.y + k + 9);
   }
+  /** Stars that are not bound yet, on every home: a ring that closes, and the seconds. The newest of his own says what it is. */
+  loose(v, s) {
+    const g = this.g, all = v.tide.settle || 1, L = v.stars.filter(o => o.state === 'core' && o.boundAt > v.tick), last = L.filter(o => o.by === s.me).sort((a, b) => b.boundAt - a.boundAt)[0];
+    for (const o of L) {
+      const c = s.core(o.by), at = (this.app.r.starAt && this.app.r.starAt(o.id)) || o; if (!c) continue; const p = this.p(at.x, at.y), q = this.p(c.x, c.y); if (p.x < -20 || p.y < -20 || p.x > this.W + 20 || p.y > this.H + 20) continue; const d = dist(p, q) || 1, r = clamp(d * 0.42, 6, 15), left = o.boundAt - v.tick, col = this.col(o.by), k = clamp(1 - left / all, 0, 1), x = p.x + (p.x - q.x) / d * (r + 13), y = p.y + (p.y - q.y) / d * (r + 11);
+      g.lineWidth = 1.2; g.setLineDash([2, 4]); g.strokeStyle = rgba(col, 0.7); g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.stroke(); g.setLineDash([]); g.lineWidth = 2.4; g.strokeStyle = '#fff'; g.beginPath(); g.arc(p.x, p.y, r, -Math.PI / 2, -Math.PI / 2 + TAU * k); g.stroke();
+      if (d < 24) continue; const n = Math.ceil(left / 20); if (o === last && all - left < 200) this.label(clamp(x, 40, this.W - 40), y, t('tide.loose', { s: n }), 13, col); else this.label(x, y, String(n), 12, col);
+    }
+  }
   cores(v, s) {
     { const c = s.core(); if (c && !c.out) this.sent(c, v); }
     const g = this.g; for (const c of v.cores) {
-      if (c.out) continue; const p = this.p(c.x, c.y); if (p.x < -60 || p.y < -60 || p.x > this.W + 60 || p.y > this.H + 60) continue; const y = p.y - 40, w = 60; if (c.grip >= c.gripMax && !(c.hooks || []).length && c.owner === s.me && !v.me.stand) continue;
+      if (c.out) continue; const p = this.p(c.x, c.y); if (p.x < -60 || p.y < -60 || p.x > this.W + 60 || p.y > this.H + 60) continue; const y = p.y - 40, w = 60; if (c.grip >= c.gripMax && !(c.hooks || []).length && c.owner === s.me && !v.me.stand && !(this.app.tide() || {}).on) continue;
       g.fillStyle = 'rgba(4,7,13,.7)'; g.fillRect(p.x - w / 2 - 1, y - 1, w + 2, 6); g.fillStyle = this.col(c.owner); g.fillRect(p.x - w / 2, y, w * clamp(c.grip / Math.max(1000, c.gripMax), 0, 1), 4); if (c.slip) { g.font = `400 12px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,13,.8)'; g.strokeText(t('hud.slip'), p.x, y + 15); g.fillStyle = this.col(c.owner); g.fillText(t('hud.slip'), p.x, y + 15); }
+      { const T = this.app.tide(); if (T && T.on && c.tearAt) { const n = Math.max(0, c.tearAt - v.tick); this.label(p.x + w / 2 + 20, y + 2, mmss(Math.ceil(n / 20)), 13, n < 600 ? '#ffb27a' : '#c6d1e3'); } } /* how long this home still holds */
       this.standMark(c, p, v, s);
       (c.hooks || []).forEach((h, i) => { const x = p.x - 20 + i * 20, yy = y - 14; this.glyph('hook', x, yy, 14, h.on ? this.col(h.owner) : 'rgba(238,243,251,.5)', 2); if (!h.on) { g.lineWidth = 2; g.strokeStyle = this.col(h.owner); g.beginPath(); g.arc(x, yy, 9.5, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(h.prog / (h.progMax || 1), 0, 1)); g.stroke(); } });
     }
@@ -111,13 +121,13 @@ export class Overlay {
   sent(c, v) {
     const me = v.me, p = this.p(c.x, c.y), M = this.mine, sec = n => Math.max(0, Math.ceil((n - v.tick) / 20)), L = (me.sent || []).filter(o => o.type !== 'buy' && o.type !== 'cancel' && o.type !== 'leave' && o.at > v.tick); if (p.x < -40 || p.y < -40 || p.x > this.W + 40 || p.y > this.H + 40) return;
     if (L.length) { const at = Math.min(...L.map(o => o.at)), g = this.g, u = (this.now / 900) % 1; g.lineWidth = 2; g.strokeStyle = rgba('#ffeccb', 1 - u); g.beginPath(); g.arc(p.x, p.y, 74 - 26 * u, 0, TAU); g.stroke(); this.label(p.x + 66, p.y - 6, `${sec(at)}`, 14, '#ffeccb'); }
-    const W = me.leave; if (W && W.on) this.label(p.x, p.y + 100, W.at > v.tick ? t('hud.leaveSent', { s: sec(W.at) }) : t('hud.leaveOut', { s: sec(W.out) }), 15, '#ffb27a'); else if (W && W.at > v.tick) this.label(p.x, p.y + 100, t('hud.staySent', { s: sec(W.at) }), 15, '#ffeccb');
+    const W = me.leave; if (W && W.on) this.label(p.x, p.y + 100, W.at > v.tick ? t(this.app.tide() ? 'tide.quitSent' : 'hud.leaveSent', { s: sec(W.at) }) : t(this.app.tide() ? 'tide.quitOut' : 'hud.leaveOut', { s: sec(W.out) }), 15, '#ffb27a'); else if (W && W.at > v.tick) this.label(p.x, p.y + 100, t(this.app.tide() ? 'tide.staySent' : 'hud.staySent', { s: sec(W.at) }), 15, '#ffeccb');
   }
   /** From the first hook on, for both sides: how many squads will stand up at this core, and in how long its grip will be low enough. Reckoned from what is seen. */
   standMark(c, p, v, s) {
     const D = s.data.STAND, H = (this.grips ||= new Map()), k = c.owner, G = H.get(k) || [], W = k === s.me && v.me.stand; if (!D || s.cfg.mission || k > 2 || this.stoodUp.has(k) || (!W && ((k === s.me && v.me.stood) || !(c.hooks || []).length))) { H.delete(k); return; }
-    if (!G.length || v.tick - G[G.length - 1][0] >= 10) { G.push([v.tick, c.grip]); if (G.length > 9) G.shift(); H.set(k, G); }
-    const g = this.g, kept = v.stars.reduce((a, o) => a + (o.pledged && o.by === k ? o.mass : 0), 0), n = W ? W.n : k === s.me ? v.me.standN || 1 : Math.max(1, Math.min(D.most, Math.floor((((v.players[k] || {}).mass || 0) - kept) / D.mass))), low = c.gripMax * D.grip / 100, a = G[0], z = G[G.length - 1], rate = (a[1] - z[1]) / Math.max(1, z[0] - a[0]), left = W ? Math.max(0, Math.ceil((W.at - v.tick) / 20)) /* ordered: on its way */ : c.grip <= low ? 0 : rate > 0.01 ? Math.ceil((c.grip - low) / rate / 20) : null, hot = left !== null && left < 6, col = this.col(k), Y = p.y + 58, w = 92, x0 = p.x - w / 2;
+    if (!G.length || v.tick - G[G.length - 1][0] >= 10) { G.push([v.tick, c.grip + (this.app.tide() ? c.tided || 0 : 0)]); if (G.length > 9) G.shift(); H.set(k, G); }
+    const g = this.g, kept = v.stars.reduce((a, o) => a + (o.pledged && o.by === k ? o.mass : 0), 0), n = W ? W.n : k === s.me ? v.me.standN || 1 : Math.max(1, Math.min(D.most, Math.floor((((v.players[k] || {}).mass || 0) - kept) / D.mass))), held = c.grip + (this.app.tide() ? c.tided || 0 : 0) /* only what hooks have taken opens it */, low = c.gripMax * D.grip / 100, a = G[0], z = G[G.length - 1], rate = (a[1] - z[1]) / Math.max(1, z[0] - a[0]), left = W ? Math.max(0, Math.ceil((W.at - v.tick) / 20)) /* ordered: on its way */ : held <= low ? 0 : rate > 0.01 ? Math.ceil((held - low) / rate / 20) : null, hot = left !== null && left < 6, col = this.col(k), Y = p.y + 58, w = 92, x0 = p.x - w / 2;
     g.fillStyle = 'rgba(4,7,13,.86)'; g.fillRect(x0, Y, w, 28); g.fillStyle = col; g.globalAlpha = hot ? 0.55 + 0.45 * Math.sin(this.now / 130) : 1; g.fillRect(x0, Y, 3, 28); g.globalAlpha = 1; this.glyph('hold', x0 + 18, Y + 14, 19, col, 2); this.label(x0 + 45, Y + 14, '×' + n, 17, '#fff'); this.label(x0 + 75, Y + 14, left === null ? '–' : left ? String(left) : '!', 16, hot ? '#ffb27a' : '#c6d1e3'); this.app.standSeen(k, n);
   }
   /** Orders in flight: light walking out from where you stand. (The 3D view draws its own; this is for the plain map.) */
@@ -181,7 +191,11 @@ export class Overlay {
   }
   arrow(a, b, col, w = 2, dash) { const g = this.g, d = dist(a, b); if (d < 8) return; const an = Math.atan2(b.y - a.y, b.x - a.x); g.strokeStyle = col; g.lineWidth = w; if (dash) g.setLineDash(dash); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); g.setLineDash([]); g.beginPath(); g.moveTo(b.x - Math.cos(an - 0.52) * 9, b.y - Math.sin(an - 0.52) * 9); g.lineTo(b.x, b.y); g.lineTo(b.x - Math.cos(an + 0.52) * 9, b.y - Math.sin(an + 0.52) * 9); g.stroke(); }
   /** What pulling a star brings and what it takes: two lines, same size, same colour. */
-  two(i) { return i ? [{ s: `${i.crew ? t('lever.crew', { n: i.crew }) : t('lever.now', { n: i.now })}　${t('lever.per', { n: +(+i.perSec).toFixed(1) })}`, size: 18 }, this.sooner(i) && { s: this.sooner(i), size: 18 }] : []; }
+  two(i) { return i ? [{ s: `${i.crew ? t('lever.crew', { n: i.crew }) : t('lever.now', { n: i.now })}　${t('lever.per', { n: +(+i.perSec).toFixed(1) })}`, size: 18 }, ...this.both(i).map(x => ({ s: x, size: this.app.tide() ? 16 : 18 }))] : []; }
+  /** What else a pull does: to the day of the door, or, with the tide, to both homes, each with its own sign. */
+  both(i) {
+    if (!this.app.tide() || i.mine === undefined) return [this.sooner(i)].filter(Boolean); const n = x => Math.max(1, Math.round(Math.abs(x) / 20)), L = [!i.binds ? t('tide.noBind') : Math.abs(i.mine) < 10 ? '' : t(i.mine > 0 ? 'tide.longer' : 'tide.sooner', { s: n(i.mine) })]; if (i.sooner >= 10) L.push(t('tide.fSooner', { s: n(i.sooner) })); return L.filter(Boolean);
+  }
   /** Once it could be any moment, that is all there is to say; no number may run out here. */
   sooner(i) { const S = this.app.session.view.sum; return !S || this.app.noDoor() ? '' : S.etaLo <= 0 ? t('lever.any') : t('lever.sooner', { t: mmss(i.sooner / 20) }); }
 
@@ -236,6 +250,6 @@ export class Overlay {
     if (a.dir) { for (let i = 0; i < 9; i++) { g.globalAlpha = 1 - i / 10; g.strokeStyle = COL.rope; g.lineWidth = 3 - i * 0.2; g.beginPath(); g.moveTo(p.x + a.dir.x * (54 + i * 34), p.y + a.dir.y * (54 + i * 34)); g.lineTo(p.x + a.dir.x * (74 + i * 34), p.y + a.dir.y * (74 + i * 34)); g.stroke(); } g.globalAlpha = 1; }
     const lines = !m ? [{ s: t('lever.none'), col: COL.dim }] : [{ s: t(a.dir ? 'lever.fling' : 'lever.flingHow', { m: this.app.mass(m.mass) }), size: 13, col: COL.rope }, s.hides('res') ? null : { s: t('lever.less', { n: +(m.mass / 4).toFixed(1) }), size: 18 }, v.sum && !this.app.noDoor() ? { s: laterBy(v.sum, m.mass) === null ? t('lever.any') : t('lever.later', { t: mmss(laterBy(v.sum, m.mass)) }), size: 18 } : null];
     if (m && this.app.lastStar() && v.lastStar && v.lastStar.owner === s.me) lines.push({ s: m.mass >= (v.lastStar.left ?? 0) ? t('lever.handBack') : t('lever.handPart', { n: this.app.mass(v.lastStar.left - m.mass) }), size: 14 }); /* it counts until as much mass has been thrown out since */ /* the lever's second use; the same words at every hour */
-    if (v.canLeave && !a.dir) lines.push({ s: t(v.me.leaveAt ? 'lever.stay' : 'lever.leave'), size: 14 }); this.say(p.x, p.y > 200 ? p.y - 56 : p.y + 176, lines);
+    if (v.canLeave && !a.dir) lines.push({ s: t(this.app.tide() ? (v.me.leaveAt ? 'tide.stay' : 'tide.quit') : v.me.leaveAt ? 'lever.stay' : 'lever.leave'), size: 14 }); if (v.canLeave && !a.dir && a.leave > 0 && !v.me.leaveAt && this.app.tide()) lines.push({ s: t('tide.quitWarn'), size: 15, col: '#ffb27a' }); this.say(p.x, p.y > 200 ? p.y - 56 : p.y + 176, lines);
   }
 }

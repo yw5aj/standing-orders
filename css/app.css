@@ -124,3 +124,10 @@ input[type=range]{-webkit-appearance:none;appearance:none;width:200px;height:44p
 .veiled :is(#gl,#ov,#dk,.dks){visibility:hidden}
 .fac b{float:left;margin-right:10px;line-height:22px}.short .fac b{line-height:19px}
 .fac p,.fac small{text-wrap:pretty}
+/* the tide: two homes on one scale, the shorter one breaks first */
+.sum .tv,.sum .tr{display:none}.sum.tide{display:flex!important;flex-direction:column;justify-content:flex-start!important;gap:0;padding:calc(2px*var(--k,1)) calc(9px*var(--k,1)) 0!important}.sum.tide :is(.sl,.sr,.band,.nw){display:none}.sum.tide .tv{display:block;font-size:calc(14px*var(--k,1));line-height:calc(15.5px*var(--k,1));height:calc(15.5px*var(--k,1));white-space:nowrap;color:#dfe6ee}.sum.tide .tv.me{color:#ffa07a}.sum.tide .tv.foe{color:#fff}
+.sum.tide .tr{display:grid;grid-template-columns:calc(16px*var(--k,1)) 1fr calc(36px*var(--k,1)) calc(27px*var(--k,1));gap:0 6px;align-items:center;height:calc(12.5px*var(--k,1));line-height:1}.sum .tr .fa{font-size:calc(12px*var(--k,1));color:var(--fc)}.sum .tr .fa svg{display:block;width:calc(13px*var(--k,1));height:calc(13px*var(--k,1));color:var(--fc)}
+.sum .tr s{display:block;height:calc(6px*var(--k,1));background:rgba(176,204,255,.16);text-decoration:none}.sum .tr u{display:block;height:100%;background:var(--fc)}.sum .tr.first u{background:#ff6a3c;box-shadow:0 0 7px #ff6a3c}.sum .tr.soon u{animation:tdsoon .7s ease-in-out infinite}@keyframes tdsoon{50%{opacity:.35}}
+#hud#hud .sum .tr b{font-size:calc(13px*var(--k,1));line-height:1;font-weight:500;text-align:right;color:#fff;background:none;filter:none;text-shadow:none!important;font-family:var(--txt-face,inherit);letter-spacing:0}#hud#hud .sum .tr.first b{color:#ffb27a}.sum .tr em{font-style:normal;font-size:calc(11px*var(--k,1));color:#94a1b6}
+.fac .want{color:var(--fc)!important}.short .fac .want~small{display:none!important}
+#hud#hud .card p.big{display:block;position:static;transform:none}#hud#hud .card p.big.two{font-size:15px;line-height:1.4}#hud#hud.tided>.radio.wide{top:calc(62px*var(--k,1))}/* a line of speech goes under the two homes, never over them */

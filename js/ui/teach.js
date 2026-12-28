@@ -48,7 +48,7 @@ export class Teach {
   far(q) { return q.unit !== 'flagship' && (q.eta || 0) >= 30; }
   /** Is there anything on the field yet to do this step with? */
   can(k) {
-    const s = this.app.session, v = s.view, L = s.mine().filter(q => q.unit !== 'flagship'); if (k === 'fling') return v.me.pulled.some(p => !p.fling); if (k === 'trio') return v.cores.some(c => c.owner !== s.me && !c.out) && this.ready().length > 2; if (k === 'home' || k === 'arcs') return true; if (k === 'far') return L.some(q => this.far(q)); if (k === 'hook') return L.length > 3; if (k === 'together') return L.length > 1; if (k === 'army') return true; if (k === 'wait') return v.stars.some(o => o.state === 'falling' && o.land - v.tick > 160);
+    const s = this.app.session, v = s.view, L = s.mine().filter(q => q.unit !== 'flagship'); if (k === 'in' && this.app.tide()) return void this.done.add('in'); /* the bright band is not there with the tide */ if (k === 'fling') return v.me.pulled.some(p => !p.fling); if (k === 'trio') return v.cores.some(c => c.owner !== s.me && !c.out) && this.ready().length > 2; if (k === 'home' || k === 'arcs') return true; if (k === 'far') return L.some(q => this.far(q)); if (k === 'hook') return L.length > 3; if (k === 'together') return L.length > 1; if (k === 'army') return true; if (k === 'wait') return v.stars.some(o => o.state === 'falling' && o.land - v.tick > 160);
     if (k === 'buy') return this.app.hud.cells.some(c => s.can({ type: 'buy', unit: c.u }).ok); if (k === 'winch' && s.faction === 'fall') return L.length > 0 && v.stars.some(o => o.state === 'free'); if (k === 'winch') return v.stars.some(o => o.state === 'free' && s.can({ type: 'winch', star: o.id }).ok); return L.length > 0;
   }
   /** Steps that are seen, not touched. */
