@@ -8,3 +8,5 @@ From the rules lead, 27 Dec.
 ## The first fight decides too much (27 December, 22:15)
 
 Leader at a quarter of a bot match wins 69 % at every snowball slope tried (0.4 to 0.7); target 55 to 62. It is the opening fight, not the snowball; none of the present knobs moves it. Wait for matches between people. If it holds: a cheaper or quicker first replacement after an early loss.
+
+- Tide picture, stranger test (28 Dec 04:25, picture alone without gauges): 60 against 45 % read right (80 % sure), 35 against 20 % read wrong (55 % sure): when both homes are far gone the peoples' different buildings hide the difference, streams could be engines. The gauges carry it; if the picture must carry it alone, give all peoples one common sign near the end.

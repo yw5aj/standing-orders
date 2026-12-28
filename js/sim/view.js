@@ -1,6 +1,6 @@
 // What one player may legally know. Bots, HUD and renderer see the match only through this.
-import { TIDE, THREE, SLIP, STAND, PLEDGE, ARRIVE, UNITS, STAR, ECON, WINCH, LEAVE, CORE, DOOR, STALE, LIGHT, FIELD, SCREEN, MIND, THROW, D } from './data.js';
-import { tearIn, twoOf, threeOf, squadOf, starOf, near, radiusAt, carry, idiv, dist } from './core.js';
+import { TIDE, FLING, THREE, SLIP, STAND, PLEDGE, ARRIVE, UNITS, STAR, ECON, WINCH, LEAVE, CORE, DOOR, STALE, LIGHT, FIELD, SCREEN, MIND, THROW, D } from './data.js';
+import { tideFrom, tearIn, twoOf, threeOf, squadOf, starOf, near, radiusAt, carry, idiv, dist } from './core.js';
 import { pledgedMass, eyeOf, newest, trailAt, seenAt, delay, etaTo, ownMass, massOfIds } from './light.js';
 import { doorFrom } from './arrive.js';
 import { pullsLeft, rate, standOf, lineCount, linesKnown } from './stars.js';
@@ -31,7 +31,7 @@ export function updateGuess(g, all) {
     for (const r of g.players) if (!k.out[r.i]) {
       const L = k.stars[r.i], M = (id) => starOf(g, id).mass; for (const id of L) if (k.fling[id]) less += M(id);
       const c = seenAt(g, g.cores[r.i].id, eye); if (!c) continue; const lag = t - c.t;
-      if (c.hooks.length || c.leaveAt || (c.held === undefined ? c.grip : c.held) * 100 <= c.max * STAND.grip) { if (L.length) less += M(L[L.length - 1]) + (c.hooks.length > 1 && L.length > 1 ? M(L[L.length - 2]) : 0); if (c.grip <= lag * (CORE.hookRate * CORE.hooks * SLIP.times + (g.opt.tide && t + g.clock >= TIDE.from ? TIDE.per[TIDE.per.length - 1] : 0)) || (!k.stood[r.i] && g.opt.stand !== false && ((c.held === undefined ? c.grip : c.held) - lag * CORE.hookRate * CORE.hooks * SLIP.times) * 100 <= c.max * STAND.grip) || (c.leaveAt && c.leaveAt <= t)) less = Math.max(less, L.reduce((a, id) => a + M(id), 0) + DOOR.core); }
+      if (c.hooks.length || c.leaveAt || (c.held === undefined ? c.grip : c.held) * 100 <= c.max * STAND.grip) { if (L.length) less += M(L[L.length - 1]) + (c.hooks.length > 1 && L.length > 1 ? M(L[L.length - 2]) : 0); if (c.grip <= lag * (CORE.hookRate * CORE.hooks * SLIP.times + (g.opt.tide && t + g.clock >= tideFrom(g) ? TIDE.per[TIDE.per.length - 1] : 0)) || (!k.stood[r.i] && g.opt.stand !== false && ((c.held === undefined ? c.grip : c.held) - lag * CORE.hookRate * CORE.hooks * SLIP.times) * 100 <= c.max * STAND.grip) || (c.leaveAt && c.leaveAt <= t)) less = Math.max(less, L.reduce((a, id) => a + M(id), 0) + DOOR.core); }
     }
     for (const w of g.stars) if (!k.in[w.id] && k.seen[w.id] && t - k.seen[w.id].t > STALE) stale++;
     const win = Math.min(t, DOOR.lag), lo = now - off - less, hi = now + off + more, pLo = k.lo + win * rate(g, 2 * (a - off - less)), pHi = k.hi + win * rate(g, 2 * (b + off + more)), mid = now + idiv(more, 4);
@@ -93,9 +93,9 @@ export function view(g, p) {
 // the tick at which a star in a ring is bound, 0 = it is
 const boundOf = (k, id, t) => (k.bound && k.bound[id] > t ? k.bound[id] : 0);
 // when a home tears by the tide alone, from the picture of it that light has brought
-const tearOf = (g, a) => (a ? a.t + tearIn(a.grip, a.tideU || 0, a.t + g.clock - TIDE.from, a.sumIn, g.N, a.tideF || 0, a.loose) : 0);
+const tearOf = (g, a) => (a ? a.t + tearIn(a.grip, a.tideU || 0, a.t + g.clock - tideFrom(g), a.sumIn, g.N, a.tideF || 0, a.loose) : 0);
 // what his own home feels, as its light shows it
-const tideView = (g, p, h, cores) => { const from = TIDE.from - g.clock, on = g.tick >= from; const est = cores.map((c) => ({ c, left: c.tearAt - g.tick })), own = est.find((q) => q.c.owner === p), his = est.filter((q) => q.c.owner !== p && g.players[q.c.owner].team !== g.players[p].team).sort((a, b) => a.left - b.left)[0]; return { on, from, perSec: on && !h.out ? (h.tideV || 0) / 20 : 0, mine: own ? Math.max(0, own.left) : 0, his: his ? Math.max(0, his.left) : 0, who: his ? his.c.owner : -1, old: his ? his.c.age : 0, clock: h.tideU || 0, sum: h.sumIn, loose: h.loose || [], settle: TIDE.settle }; };
+const tideView = (g, p, h, cores) => { const from = tideFrom(g) - g.clock, on = g.tick >= from; const est = cores.map((c) => ({ c, left: c.tearAt - g.tick })), own = est.find((q) => q.c.owner === p), his = est.filter((q) => q.c.owner !== p && g.players[q.c.owner].team !== g.players[p].team).sort((a, b) => a.left - b.left)[0]; return { on, from, perSec: on && !h.out ? (h.tideV || 0) / 20 : 0, mine: own ? Math.max(0, own.left) : 0, his: his ? Math.max(0, his.left) : 0, who: his ? his.c.owner : -1, old: his ? his.c.age : 0, clock: h.tideU || 0, sum: h.sumIn, loose: h.loose || [], settle: TIDE.settle }; };
 const willView = (w) => (w ? { x: w.x, y: w.y, r: w.r, act: w.act, tx: w.tx, ty: w.ty, t0: w.t0, t1: w.t1, n: w.ids.length } : null);
 // orders to the core that are still on their way, and when they get there
 const sentView = (pl) => [...pl.mail.map((m) => ({ type: m.type, at: m.at, ...(m.unit && { unit: m.unit }), ...(m.star && { star: m.star }), ...(m.on !== undefined && { on: m.on }), ...(m.x !== undefined && { x: m.x, y: m.y }) })), ...(pl.pledgeNext ? [{ type: 'pledge', at: pl.pledgeNext.t, star: pl.pledgeNext.star }] : []), ...(pl.rallyNext ? [{ type: 'rally', at: pl.rallyNext.t }] : []), ...(pl.standAt ? [{ type: 'stand', at: pl.standAt }] : [])].sort((a, b) => a.at - b.at);
@@ -130,6 +130,13 @@ export function shipsOf(s) {
   const out = [], n = s.n, a = s.face * Math.PI / 16, wide = (s.fx & 8) ? 1.9 : 1, cols = n > 5 ? 3 : 2;
   for (let i = 0; i < n; i++) { const row = Math.floor(i / cols), k = i % cols - (Math.min(cols, n - row * cols) - 1) / 2, u = -row * 120 + (n > cols ? 60 : 0), v = k * 130 * wide; out.push({ i, x: s.x + Math.round(u * Math.cos(a) - v * Math.sin(a)), y: s.y + Math.round(u * Math.sin(a) + v * Math.cos(a)) }); }
   return out;
+}
+// what it does to the homes to throw out one of one's own stars: mine = ticks my home holds longer (below 0: tears sooner), sooner = ticks the rival's (view.tide.who) tears sooner (below 0: later). From the view alone; null = nothing to say
+export function flingInfo(v, id) {
+  const w = v.me.pulled.find((q) => q.id === id), T = v.tide, H = T && v.cores.find((c) => c.owner === v.me.id), R = T && v.cores.find((c) => c.owner === T.who); if (!w || w.pledged || !H || !R) return null;
+  const at = w.fling || FLING.time + Math.ceil(dist(v.eye.x, v.eye.y, H.x, H.y) / LIGHT) + 1, bound = w.boundAt ? w.boundAt - v.tick : 0, free = H.gripMax - H.grip - (H.tided || 0), n = v.players.length, tear = (c, loose, add) => tearIn(c.grip * 20, T.clock, v.tick - T.from, T.sum, n, 0, loose, add);
+  let k = 0; const mine = T.loose.map((q) => (!k && w.boundAt && q[1] === w.mass && Math.abs(q[0] - bound) <= 40 ? (k = 1, [q[0], q[1], 0, at]) : q)), his = v.stars.filter((q) => q.state === 'core' && q.by === T.who && q.boundAt > v.tick).map((q) => [q.boundAt - v.tick, q.mass]);
+  const out = { at, dm: -w.mass, drop: bound >= at ? 0 : Math.max(0, CORE.perMass * w.mass - Math.max(0, free)) * 20 }; return { mine: tear(H, mine, out) - tear(H, T.loose, null), sooner: tear(R, his, null) - tear(R, his, { at, dm: -w.mass, drop: 0 }) };
 }
 export function pullInfo(v, id) { // the two lines under the finger
   const w = v.stars.find((q) => q.id === id); if (!w) return null; const H = v.tide && v.cores.find((c) => c.owner === v.me.id), n = v.players.length, stay = H && Math.round((w.progMax - w.prog) / WINCH.rate[v.me.faction]), S0 = H && { at: stay, dm: w.land ? w.mass / 2 : w.mass }, tear = (mass) => tearIn(H.grip * 20, v.tide.clock, v.tick - v.tide.from, v.tide.sum, n, 0, v.tide.loose, mass === undefined ? null : { ...S0, mass }), a = H && tear(), b = H && tear(0), d = H && tear(w.mass), pull = H ? { sooner: a - b, longer: d - b, mine: d - a, binds: stay + TIDE.settle < d } : null; const left = v.sum ? Math.max(0, v.sum.at - v.tick) : 0, dm = w.land ? w.mass / 2 : w.mass, T = Math.round((w.progMax - w.prog) / WINCH.rate[v.me.faction]);

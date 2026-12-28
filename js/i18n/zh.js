@@ -16,7 +16,7 @@ export default {
   then: { if: '若见敌', set: '见敌{x}', fight: '迎战', back: '后撤', hold: '坚守', surround: '合围', ignore: '不理', care: '回去修' },
   thend: { fight: '追上去打，追八格', back: '往旗舰退，不开火', hold: '守住原地，挨打轻两成', surround: '分两半，从两边打', ignore: '照走不误' },
   act: { go: '行进', strike: '齐射', close: '收拢', hold: '留下' },
-  tide: { // the tide (view.tide). Words of the story lead, league/TIDE_WORDS.md; the last three lines are drafts of the UI
+  tide: { // the tide (view.tide). Words of the story lead, league/TIDE_WORDS.md
     rule: '越落越近，两家的主星都在被扯松。谁的先散，谁输。', rule3: '越落越近，各家的主星都在被扯松。先散的出局，剩下最后一家赢。', starts: '主星开始被扯松了。握力不会再自己恢复。',
     longer: '你多撑约 {s} 秒', sooner: '你早散约 {s} 秒', fLonger: '对方多撑约 {s} 秒', fSooner: '对方早散约 {s} 秒', noBind: '来不及收紧，只会早散',
     loose: '没收紧 {s}', looseHow: '刚拉来的星是松的：钱和兵力马上有，握力要等收紧。没收紧，主星散得更快。', bound: '收紧了',
@@ -24,8 +24,8 @@ export default {
     winTorn: '对方的主星先散了，差 {s} 秒。', winFlung: '你把对方甩出去了。', winLeft: '对方认输了。', loseTorn: '你的主星先散了，差 {s} 秒。', loseFlung: '你被甩出去了。', loseLeft: '你认输了。', draw: '两家的主星同时散了。',
     quit: '再按住：认输', quitWarn: '认输这局就算你败。', fromCampaign: '对战的输赢跟战役不一样：不用守到哪一天，谁的主星先散，谁输。',
     standMine: '被索扯到七成，就能死守：星全扔，换 {n} 队。', standFoe: '他被索扯到七成就会死守：星全扔，换 {n} 队。',
-    until: '开始扯松', tornYou: '你的主星散了。对方那边的光还没到。', foeTorn: '{f}的主星散了', foeLeft: '{f}认输了', pull: '{f}拉进 {m}', pullYou: '你拉进 {m}',
-    quitSent: '认输令在路上，{s} 秒后到', quitOut: '已认输，{s} 秒后离开', stay: '再按住：不认输了', staySent: '不认输了：令在路上，{s} 秒后到', coreHold: '按住：甩掉一颗，或认输',
+    until: '扯松还有', tornYou: '谁先散的？光还在路上。', foeTorn: '{f}的主星散了', foeLeft: '{f}认输了', pull: '{f}拉进 {m}', pullYou: '你拉进 {m}',
+    quitSent: '认输令在路上，{s} 秒后到', quitOut: '认输：{s} 秒后离开', stay: '再按住：不认输了', staySent: '不认输了：令在路上，{s} 秒后到', coreHold: '按住：甩掉一颗，或认输',
   },
   sum: { lastRule: '门关了还没分胜负，最后拉进星的那家输。甩出去一样重的，这颗就不算你的。', lastLeft: '再甩出去 {n}，这颗就不算了。', lastNone: '最后一颗，现在不算谁的。', lastYou: '最后一颗，现在算你的。', lastFoe: '最后一颗，现在算{f}的。', name: '总数', left: '约还有', any: '随时', day: '第 {d} 天', rule: '总数够了，门就关', why: '从正中往外关，光速。里面的人不会有感觉，也不会有提示。', sooner: '你让门早了 {t}' },
   lever: { handPart: '还差 {n}，最后一颗才不算', handBack: '这颗甩了，最后一颗就不算了', now: '＋{n} 现在', per: '＋{n}/秒', crew: '＋{n} 队 马上来', sooner: '门 约早 {t}', later: '门 约晚 {t}', any: '门 随时', less: '收入 －{n}/秒', pull: '拉进 {m}', take: '赶走他们，接着拉 {m}', release: '松手就拉', cost: '先付 {n}，要 {s} 秒，那队不能走', do: '拉进来', fling: '甩出 {m}', flingHow: '往外拖，甩出 {m}', none: '还没有拉进来的星', leave: '再按住：松手离开', stay: '再按住：不走了' },

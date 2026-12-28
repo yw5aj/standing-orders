@@ -2,14 +2,14 @@
 import { LIGHT, TIDE, THREE, FACTIONS, UNITS, STAR, CORE, DOOR, ECON, START, START_AT, FIELD, D } from './data.js';
 import { getMap, MAPS, SKIRMISH_MAPS } from './maps.js';
 import { seedRng, rnd, hashState } from './fx.js';
-import { dist, tearIn, twoOf, threeOf, spawnSquad, driftAll, emit, powerOf, massOf, idiv } from './core.js';
+import { dist, tearIn, tideFrom, twoOf, threeOf, spawnSquad, driftAll, emit, powerOf, massOf, idiv } from './core.js';
 import { trail, wander, glide, updateEyes, record, deliverEvents, updateFlights, updateFlag, eyeOf, look, ownMass, EVERY } from './light.js';
 import { sidesOf, updateSquads, repair, toRally, escort } from './squads.js';
 import { sumAt, byLastPull, stand, pledge, updateStars, updateCores, updateDoor, sumOf } from './stars.js';
 import { updateSlow, willDelay } from './slow.js';
 import { updateThrows, trace, aim } from './throw.js';
 import { updateMail, roomAtHome, noteRoom, usedBy, apply, canDo, deliver, lost } from './commands.js';
-import { capOf, tightSteps, view, updateGuess, incomeOf, shipsOf, pullInfo } from './view.js';
+import { capOf, tightSteps, view, updateGuess, incomeOf, shipsOf, pullInfo, flingInfo } from './view.js';
 import { relay, updateRelays } from './relay.js';
 import { updateArrivals } from './arrive.js';
 import { setupMission, updateMission, updateRain } from './mission.js';
@@ -28,7 +28,7 @@ export function createGame({ seed = 1, map, players, options = {}, mission = nul
     m0: DOOR.base[N], off: DOOR.off[N], base: 0, prog: 0, shutAt: 0, firstShot: 0, anyDead: false, dirtySum: true, oneWay: 0, asks: -1,
     rec: { sum: [], mass: [], power: [], pulls: [], outs: [], flings: 0, hooks: 0 }, tips: [], over: null, result: null, mission: null, _sq: new Map(), _star: new Map(), _hist: new Map(), _trail: new Map(), _mission: mission,
   };
-  g.opt.tide = !mission && !!(options.tide === undefined ? TIDE.on : options.tide);
+  g.opt.tide = !mission && !!(options.tide === undefined ? TIDE.on : options.tide); if (g.opt.tide && options.tide && options.tide.from !== undefined) g.opt.tideFrom = Math.max(1, Math.round(options.tide.from));
   for (let i = 0; i < 5; i++) rnd(g, 9); g.base = g.m0 - g.off + rnd(g, 2 * g.off + 1); // nobody is told
   players.forEach((q, i) => {
     g.inbox.push([]); g.eyes.push([]);
@@ -86,7 +86,7 @@ function finish(g, winner, reason, tipped = -1) {
 }
 const looseAt = (g, c) => g.players[c.p].pulled.filter((q) => q.bound > g.tick).map((q) => [q.bound - g.tick, q.mass]);
 // so many ticks later the home that still stands would have torn, the tide alone at work
-const apart = (g) => Math.min(...g.cores.filter((c) => !c.out).map((c) => tearIn(c.grip, c.tideU, g.tick + g.clock - TIDE.from, c.sumIn, g.N, c.tideF, looseAt(g, c))));
+const apart = (g) => Math.min(...g.cores.filter((c) => !c.out).map((c) => tearIn(c.grip, c.tideU, g.tick + g.clock - tideFrom(g), c.sumIn, g.N, c.tideF, looseAt(g, c))));
 // The horizon has closed and more than one home still stands: the last pulls decide
 function verdict(g) { const { winner, tipper } = byLastPull(g); finish(g, winner, winner < 0 ? 'draw' : 'tipped', tipper); }
 function settle(g) { // who has seen the last fall by now? When all have, the match is over for good. The end of the fall itself waits for nobody
@@ -113,7 +113,7 @@ export function step(g, commands) {
   for (const pl of g.players) if (pl.standAt && t >= pl.standAt) { pl.standAt = 0; if (!pl.gone && !pl.stood) stand(g, pl.i); }
   for (const pl of g.players) if (pl.pledgeNext && t >= pl.pledgeNext.t) pledge(g, pl);
   { const T = g.opt.thin === false ? null : twoOf(g); if (T && t + g.clock === T.start) for (const pl of g.players) emit(g, 'loosening', { from: t, steps: tightSteps(g), x: g.cores[pl.i].x, y: g.cores[pl.i].y }, pl.i); }
-  if (g.opt.tide && t + g.clock === TIDE.from) for (const pl of g.players) if (!pl.know.out[pl.i]) emit(g, 'tide', { from: t, x: g.cores[pl.i].x, y: g.cores[pl.i].y }, pl.i); // by the clock, which everybody has
+  if (g.opt.tide && t + g.clock === tideFrom(g)) for (const pl of g.players) if (!pl.know.out[pl.i]) emit(g, 'tide', { from: t, x: g.cores[pl.i].x, y: g.cores[pl.i].y }, pl.i); // by the clock, which everybody has
   if (threeOf(g) && !g.opt.tide && t + g.clock === THREE.thin[0]) for (const pl of g.players) if (!Object.keys(pl.know.out).length) emit(g, 'oneTooMany', { from: t, steps: tightSteps(g), x: g.cores[pl.i].x, y: g.cores[pl.i].y }, pl.i); // the clock tells everybody, except who knows that one has fallen
   if (t % 20 === 0) { repair(g); escort(g); }
   for (const z of g.zones) if (z.kind === 'lamp' && z.t0 === t) emit(g, 'lampOn', { owner: z.owner, x: z.x, y: z.y }, 'all'); // seen when it burns, not when it was ordered
@@ -139,5 +139,5 @@ function sweep(g) { // forget the dead once their last picture has gone everywhe
   g.anyDead = g.squads.some((s) => s.dead);
 }
 export function hash(g) { const { map, opt, now, inbox, ...rest } = g; return hashState(rest); }
-export { view, canDo, getMap, MAPS, SKIRMISH_MAPS, trace, aim, relay, willDelay, sidesOf, shipsOf, pullInfo, FIELD };
+export { view, canDo, getMap, MAPS, SKIRMISH_MAPS, trace, aim, relay, willDelay, sidesOf, shipsOf, pullInfo, flingInfo, FIELD };
 export * from './data.js';
