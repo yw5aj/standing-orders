@@ -38,7 +38,7 @@ export function createGame({ seed = 1, map, players, options = {}, mission = nul
   scatter(g, m).forEach(g.addStar);
   if (!mission || !mission.start || mission.start.standard) g.players.forEach((pl) => {
     const c = g.cores[pl.i], L = START[pl.faction], R = Math.sqrt(c.x * c.x + c.y * c.y), ux = -c.x / R, uy = -c.y / R;
-    L.forEach((u, k) => { const a = START_AT[pl.faction], b = D((k - (L.length - 1) / 2) * 6.5), s = spawnSquad(g, pl.i, u, Math.round(c.x + ux * a - uy * b), Math.round(c.y + uy * a + ux * b)); if (u === 'flagship') { pl.flag.sq = s.id; s.then = 'hold'; } });
+    L.forEach((u, k) => { const a = N === 3 && pl.faction === 'slow' ? D(5) : START_AT[pl.faction], b = D((k - (L.length - 1) / 2) * 6.5), s = spawnSquad(g, pl.i, u, Math.round(c.x + ux * a - uy * b), Math.round(c.y + uy * a + ux * b)); if (u === 'flagship') { pl.flag.sq = s.id; s.then = 'hold'; } });
   });
   g.raise = (pl, unit, k) => raise(g, pl, unit);
   g.finish = (w, reason) => finish(g, w, reason);
