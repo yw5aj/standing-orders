@@ -47,3 +47,8 @@
 
 ## To publish the small version as it is (about half a day)
 Balance numbers and the two switches on, missions 7 to 9 retuned, levels measured, fresh playtest, phone never tested, sound of the tide never heard by a person. Then `node tools/build-sw.mjs`, main.
+
+## 盲测（28 Dec 08:55）：agent 看得出大毛病，只要有人问
+四个不知情的 agent，各约十秒。两个看"规则不变、只多画小船"的前后对比图：4 分对 4.5 分；"不该是下一步，还是一坨，没有第二处战场"。两个只拿到事实清单：都说一坨对一坨是大问题（"整局只有一个决定" 55 %；"把一坨拆开"排第二，第一是找 10 到 15 个真人）。
+局限：事实清单是在主人点破以后写的，里面有"兵抱成一团"这条，等于给了线索；只有四个；没人真的玩过。
+做法：每定一个大方向之前，先花几分钟问三个不知情的 agent：玩一晚就不玩了，最可能因为什么？
