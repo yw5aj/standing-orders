@@ -6,7 +6,7 @@ export default {
   faction: {
     man: { short: 'Mankind', line: 'Orders arrive late. Agree beforehand what to do if you meet them.', hand: 'Drag a squad, pause, pick a standing order.' },
     slow: { short: 'The Slow', line: 'One thought moves all of it at once. The smaller the body, the faster it thinks.', hand: 'Pull a circle out of a squad, then point.' },
-    fall: { short: 'The Falling', line: 'No orders, only trajectories. Once let go, nobody can change them.', hand: 'Pull back, read the curve, let go. Land together.' },
+    fall: { short: 'The Falling', line: 'No orders, only trajectories. Once let go, nobody can change them.', hand: 'Pull back, read the curve, let go. Land together. With three sides, what the other two break pays you the most.' },
     stray: { short: 'Stray' },
   },
   unit: { flagship: 'Flagship', picket: 'Picket', frigate: 'Frigate', lancer: 'Lancer', tug: 'Tug', mote: 'Mote', bulk: 'Bulk', spine: 'Spine', root: 'Root', shard: 'Shard', stone: 'Stone', needle: 'Needle', anchor: 'Anchor' },

@@ -5,6 +5,9 @@ export default { story: {
   oneWay: 'One way: {n} days', asks: 'Questions left: {n}',
   then: { fight: 'If you see them: engage', back: 'If you see them: fall back', hold: 'If you see them: hold', surround: 'If you see them: surround' },
   report: 'Day {day}. One way, {n}. All nominal.', reportBy: 'Ding Wei',
+  // Three-way skirmish. tooMany: 3:00, nobody has fallen yet, every hold begins to thin (Ruta / Largo / Plumb). drop: the first time we pick up what the other two broke (Feng / Largo / Plumb)
+  tooMany: { man: 'Three stars of about the same weight cannot circle each other for long. One is thrown out, and the other two hold. Please make it one of theirs.', slow: 'Three stars. Same weight. They do not hold. Throw one out. Two. Will hold.', fall: 'Now. Three stars, about one weight. They never hold. One goes. Make it somebody else\'s. Then two hold.' },
+  drop: { man: 'They do the fighting. We get the bits.', slow: 'They. Fight. The pieces are mine.', fall: 'One second ago. What they broke fell on us. I did not even throw it.' },
   standKept: 'All of them let go. The pledged one stays pledged.', leaving: 'DEPARTING', victory: 'WON', bigWin: 'VICTORY', noRecord: 'NO RECORD', signed: 'Commander: read', sign: 'Hold to sign',
   ledger: {
     head: ['Day', 'Total (bn)', 'Threshold (light-days)', 'Rim (light-days)', 'Due'],
