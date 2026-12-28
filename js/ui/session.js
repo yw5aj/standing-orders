@@ -31,7 +31,7 @@ export class Session {
     if (this.paused) return { ok: false, reason: 'paused' }; if (this.over()) return { ok: false, reason: 'over' };
     try { return this.m.sim.canDo(this.game, this.me, { p: this.me, ...cmd }) || { ok: true }; } catch (e) { console.warn('[so] canDo', cmd.type, e); return { ok: false, reason: 'off' }; }
   }
-  issue(cmd) { const r = this.can(cmd); if (r.ok) { this.queue.push({ ...cmd, p: this.me }); this.log.push([this.view.tick, cmd]); } return r; }
+  issue(cmd) { const r = this.can(cmd); if (r.ok) { this.queue.push({ ...cmd, p: this.me }); this.log.push([this.view.tick, cmd, Math.max(r.eta || 0, ...(cmd.squads || (cmd.squad !== undefined ? [cmd.squad] : [])).map(id => (this.squad(id) || {}).eta || 0))]); } return r; }
   /** A mission question answered by the player's own hand. */
   answer(id) { this.queue.push({ type: 'answer', id, p: this.me }); this.log.push([this.view.tick, { type: 'answer', id }]); }
   /** Is something not part of this mission (its own list, or forbidden at this moment)? */

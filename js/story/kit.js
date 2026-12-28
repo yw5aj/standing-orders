@@ -56,6 +56,8 @@ export const choose = (id, k, options) => ({ ask: { id, key: k, options } });
 // waves([[second, [squad, ..]], ..]): bodies that come for something; every squad gets a tag of its own, wave k = w0, w1 ..
 export const waves = (id, from, list) => list.map(([s, squads], k) => ({ id: `${id}${k}`, if: all(from, after0(from, s)), do: { spawn: squads.map((q, i) => ({ ...q, tag: q.tag || `${id}${k}_${i}` })) } }));
 const after0 = (from, s) => (from.fired ? { since: [from.fired, sec(s)] } : { at: sec(s) });
+// The flagship is lost and the game goes on (m3, m9): everybody got off, and the orders come from the home star. The second one gets a line of its own.
+export const bridge = (T, say, until = 1e9) => [1, 2].forEach((n) => T('bridge' + n, all({ event: { type: 'flagLost' } }, ...(n > 1 ? [done('bridge1')] : []), (q) => q.tick < until), [say('ding', 'story.saved.' + (n > 1 ? 'bridge2' : 'bridge'))], { delay: sec(2) }));
 // Nobody speaks after his ship is lost. m.ships: { who: { tags: [his squads], there: [keys that only somebody on the spot can say], or: { key: [who, key] }, saved: [who, key], from: trigger that brings them in, if they are not there from the start } }
 // With all his squads dead his lines fall away, or somebody else has them (or). `saved`: five seconds later one line says he was fished out; from then on he speaks again, but not the `there` lines.
 export function aboard(m) {

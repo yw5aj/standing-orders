@@ -131,7 +131,7 @@ export function recordScreen(S, { then }) { const root = h('div.scr.cam.cm-out',
 // ---------------------------------------------------------------- the end
 /** Black and silent within the frame it is called in; two seconds; then the outpost. */
 export function cut(S, then) {
-  const a = S.app; a.hush = true; S.show(null); a.light && a.light(); const b = h('div.scr.cm-black'); S.root.append(b); try { a.audio && a.audio.suspend(); } catch { /* silent already */ } a.scene('silence'); const el = document.getElementById('hud'); if (el) el.hidden = true;
+  const a = S.app; a.hush = true; a.veil && a.veil(true); S.show(null); a.light && a.light(); const b = h('div.scr.cm-black'); S.root.append(b); try { a.audio && a.audio.suspend(); } catch { /* silent already */ } a.scene('silence'); const el = document.getElementById('hud'); if (el) el.hidden = true;
   let on = true; const off = after(2, () => { if (!on) return; a.hush = false; try { a.audio && a.audio.resume(); } catch { /* no sound */ } S.stop = null; S.show('ending', { then }); }); S.stop = () => { on = false; a.hush = false; off(); };
 }
 const INK = ['#d99a78', '#b3583a', '#8f3a22', '#7a2c1a'], WHEN = [1.4, 11, 21.5, 32.5]; // seconds at which the four reports begin to come in

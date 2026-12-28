@@ -1,6 +1,6 @@
 // m9 All Nominal. One clock, 602 seconds, day 2886 to the end. The door closes at 3221.605. Nothing in here may show it, and nothing does:
 // the timed order leaves at 22:31 because of the hook at the rim (say 'nine'), and that is all anybody says about it.
-import { book, P, U, at, sec, flag, done, all, any, not, dead, mend, choose } from './kit.js';
+import { book, P, U, at, sec, flag, done, all, any, not, dead, mend, choose, bridge } from './kit.js';
 const { triggers, say, T, talk, story, key } = book('m9');
 const DAY0 = 28865, tickOf = (day) => Math.round((day * 10 - DAY0) / 0.3); // 0.03 days a tick
 export const SEND = tickOf(3221.605), RIM = tickOf(3239.626), END = tickOf(3247.95), BACK = END - sec(3), CURT = END - sec(1.6); // by the formula the answer is there on 3246.34 and the end comes on 3247.30: held back 0.65 days, still day 3247, so that the answer can be read for three seconds
@@ -48,6 +48,8 @@ triggers.push({ id: 'war', if: { at: sec(12) }, repeat: sec(GAP), times: 46, do:
   return { spawn: out };
 } });
 triggers.push({ id: 'pay', if: { at: sec(1) }, repeat: sec(1), do: (q) => ({ money: [0, 3 + Math.floor(q.tick / 2400)] }) }, mend(1));
+
+bridge(T, say, SEND); // not over the last lines
 
 export default {
   id: 'm9', teach: true, noTips: true, hud: ['then', 'numbers', 'buy', 'res'], hide: ['sum'],

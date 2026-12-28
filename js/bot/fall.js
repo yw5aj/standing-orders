@@ -41,7 +41,9 @@ export function fall(m) {
     const ready = idle.filter((s) => s.state !== 'fight' && !(siege && near(s, m.rival, 5))), my = ready.reduce((a, s) => a + worth(s), 0); let b = null, bv = 45;
     for (const f of foes) { const calm = f.at - f.still, tied = f.state === 'winch' || f.state === 'hook', at = m.where(f, tied ? 0 : 60); let k = 0; let two = false; for (const g of foes) { if (near(m.where(g, tied ? 0 : 60), at, 2.5)) k += worth(g); if (g.owner !== f.owner && near(g, f, 6)) two = true; } const all = m.foeAt(at, 7, 200) * (two ? 0.5 : m.others.length > 1 ? 1.5 : 1); if (all > my * 1.3) continue; if (two) k *= 1.6; // two others are at each other: the best moment there is
       k *= (tied ? 1.7 : calm > 60 ? 1.1 : 0.5) * (all > my ? 0.6 : 1); if (k > bv) { bv = k; b = at; } }
-    if (b && ready.length) { const pl = plan(ready, b, 0.9).slice(0, 4), need = Math.min(3, ready.length); if (pl.length >= Math.max(1, Math.min(2, need))) { send(76, pl, 'blow'); return; } }
+    // an empty hull first: whoever raises his screen or draws together for it has nothing left six seconds later
+    const J = me.pledge || {}; if (b && m.road() === 'shell' && t >= (J.shellAt || 0) && me.money > 60 && t > (m.feint || 0) + 160 && ready.length > 1) { const q = shot(ready[0], b, 1); if (q) { m.want(77, { type: 'launch', squad: q.s.id, vx: q.a.vx, vy: q.a.vy, ticks: q.a.ticks, shell: true }, () => { m.feint = t + L.delay + q.eta + 125; }); return; } }
+    if (b && ready.length) { const pl = plan(ready, b, 0.9).slice(0, 4).filter((q) => t + L.delay + q.eta >= (m.feint || 0)), need = Math.min(3, ready.length); if (pl.length >= Math.max(1, Math.min(2, need))) { send(76, pl, 'blow'); return; } }
     // the core: three hooks, once nobody is there to cut them; hardest first, then stand
     if (m.rival && m.ready() && ready.length >= (end ? 1 : 2)) { const g = m.foeAt(m.rival, 9), there = ready.filter((s) => near(s, m.rival, 4.6)), l = ready.filter((s) => !there.includes(s)), at = toward(m.rival, l.length ? mid(l) : home, 2.5); if (l.length && (end || g < my)) { const pl = plan(l, at, 0.9, 200); if (pl.length) { send(68, pl.slice(0, 4), 'core'); return; } } }
   }

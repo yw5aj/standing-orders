@@ -14,7 +14,7 @@ export default { story: {
     foot: { m3: 'A second pair of eyes, please.', m4: 'The sum assumes nobody holds back.', m5: 'Largo in one piece or two: same sum. Checked twice.', m6: 'What lands on us counts too.', m7: 'One side leaves: a hundred days or so. The later, the less it helps.', m8: 'Ten years of pencils. Over-ordered.', m9: '' },
     edge: 'Timetable, rim in light-days\n3200   37.8\n3210   32.3\n3220   26.3\n3230   19.5\n3239   11.4',
   },
-  saved: { hot: 'Marit\'s boat is gone. We fished her out. She wants something hot.', cup: 'Marit\'s boat is gone. We fished her out, and the thermos. It still leaks.', leave: 'Lost the boat. I\'m on the flagship. This doesn\'t count as leave.', feng: 'Lost the tug. I\'m all right. Still got my weight on a string.' },
+  saved: { hot: 'Marit\'s boat is gone. We fished her out. She wants something hot.', cup: 'Marit\'s boat is gone. We fished her out, and the thermos. It still leaks.', leave: 'Lost the boat. I\'m on the flagship. This doesn\'t count as leave.', bridge: 'We\'ve lost the flagship. Everybody got off. Orders go out from our star now. The water hasn\'t settled yet.', bridge2: 'That\'s another one lost. Everybody\'s here. I never let go of the cup.', feng: 'Lost the tug. I\'m all right. Still got my weight on a string.' },
   m1: {
     title: 'Let Go', when: 'Day 0', line: 'Thirty billion, falling.',
     open1: 'The stars went out long ago. We ran two brown dwarfs together and got one to light. We call it Forty Watts. Nobody has seen a light bulb.',
