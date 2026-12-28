@@ -90,7 +90,7 @@ shot {squad, target, owner, x1, y1, unit}, death {unit, owner}, squadLost {squad
 | slow | `mote` | `bulk` (slows what is near) | `spine` | `root` (thread 14 cells instead of 8, mends) |
 | fall | `shard` | `stone` | `needle` | `anchor` (after landing it holds what is near in place) |
 
-Man also has one `flagship`. Core: grip 1000 + 10 x mass, home repair and home damage grow with mass; any squad that stands within 5 cells for 10 s hangs a hook, 10 grip per s each, 3 at most; 3 s under fire cuts it. Where the besiegers within 10 cells are three times what defends the core for 6 s, it slips (cores[].slip): hooks pull three times as hard and cannot be cut. From 6:00 to 10:00 every grip shrinks to half.
+Man also has one `flagship`. Core: grip 1300 + 10 x mass, home repair and home damage grow with mass; any squad that stands within 5 cells for 10 s hangs a hook, 10 grip per s each, 3 at most; 3 s under fire cuts it. Where the besiegers within 10 cells are three times what defends the core for 6 s, it slips (cores[].slip): hooks pull three times as hard and cannot be cut. From 6:00 to 10:00 every grip shrinks to half.
 
 ## 7. Missions (live)
 The full grammar is the comment at the top of js/sim/mission.js. Everything of docs/world/story_needs.md "Rules" is in: `ring` + `ringPast` (`view.rings:[{id,x,y,r,max,t0,t1}]`), api functions, tagged stars (`start.bare:true` + `start.stars:[{kind,x,y,tag,p}]`), tags instead of ids in `order` and `command`, free scripted pulls, `ceasefire` per player, `lend:{tag,p}` / p:-1, `throw:{p,unit,x0,y0,x,y,ticks,land,known}`, `standing`, `keep`, `start.campaign` (tenths of a day; day, oneWay and asks then come from fall.js and there is no sum and no door), `win` with `why` (`result.why`).

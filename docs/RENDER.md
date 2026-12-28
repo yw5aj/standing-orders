@@ -26,6 +26,9 @@ Look without the interface: tools/match.html?f=man,slow&live=1 and tools/look.ht
 ## Rings: at most two at one place
 Home: grip dial + light ring at half (while letting go: grip dial + countdown). Pulled-in stars: none. Squad: one ring, selection .42 in its own colour, or the flagship's; a foe: its dashed ring. Star: free .4 of the light, full only when pulled, flung or `preview.star`, then + dial. Mass 4 is drawn 1.35 x as wide as mass 2.
 
+## Several squads in one place
+Squads of Mankind and of the Falling that lie on top of each other are drawn beside each other (at most 6 cells off, clear of homes and stars; those at work on a star stay). Only the picture: the rules and `view()` keep their places. `squadAt(id)` gives where a squad is drawn, in the units of view(), or null; `squadBox(id)` follows the ships. Use one of them to pick a squad by finger.
+
 ## The dial round a star
 Line = work done, dots = still to do; it never looks closed before it is. Own colour, a bright head and a tail: somebody is pulling now. Grey, no head, no tail: that much is done and nobody is pulling (a star let go, or a heavy one that comes half pulled). No dial: untouched. A rival's star whose crew this eye cannot see stays drawn as pulled.
 The Slow in a crowd: less glow so bodies can be counted, one dashed ring for foes standing together, hurt squads shine and think more dimly.
