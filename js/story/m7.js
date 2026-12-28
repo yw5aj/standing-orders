@@ -26,7 +26,13 @@ talk('start', { at: sec(1) }, [[0, { ring: { id: 'truce', ticks: sec(ROAD), x: 0
 T('salt', { at: sec(165) }, [say('luo', 'letter', { kind: 'letter', ms: 8000 })]);
 // it is there; and the light of it sets out for us
 T('there', { ring: 'truce' }, [{ ring: { id: 'answer', ticks: sec(FAR - ROAD), ...P(...POST), max: U(Math.hypot(...POST)) } }]);
-T('change', { event: { type: 'orderSent', tag: 'seven' } }, [(q) => flag('newDay', Math.round(day(q.tick / 20) + 100)), say('ding', 'change')]);
+T('change', { event: { type: 'orderSent', tag: 'seven' } }, [say('ding', 'change')]);
+// a change is another standing order or another place; the same order once more is said to be that
+triggers.push({ id: 'sent7', if: { event: { type: 'orderSent', tag: 'seven' } }, repeat: 1, do: (q) => {
+  const e = q.events.filter((o) => o.type === 'orderSent' && o.eta >= sec(FAR) - 20).pop(); if (!e) return [];
+  const other = e.kind !== 'move' || (e.then && e.then !== hung(q)) || Math.hypot(e.tx - U(POST[0]), e.ty - U(POST[1])) > U(5), k = other ? 'newDay' : 'sameDay';
+  return q.flags[k] ? [] : flag(k, Math.round(day(q.tick / 20) + 100));
+} });
 talk('list', { at: sec(36) }, [[0, 'plumb', 'list'], [0.3, 'ding', 'read', { ...P(12, -10), look: true }], [0.3, 'plumb', 'help'], [0.3, '', 'tHelp', { vars: { point: 'squad:la' } }]]);
 talk('tow', { at: sec(130) }, [[0, 'marit', 'tow']]);
 talk('hum', all({ at: sec(248) }, not(dead('marit'))), [[0, 'marit', 'hum'], [9, 'largo', 'again', { ...P(14, 0) }]]);
@@ -45,7 +51,7 @@ T('fled', all({ event: { type: 'standing', tag: 'seven' } }, () => true, (q) => 
 T('slip', all(near('lwinch', 32, 27, 3), any(done('fled'), dead('seven'))), [flag('slipped'), { kill: 'lwinch' }], { delay: sec(1.5) });
 T('truceSeen', { at: sec(FAR) }, [{ wild: { tag: 'seven', on: false } }]);
 talk('news', dead('lwinch'), [[5.5, (q) => say('ding', q.flags.shotDay ? { fight: 'seven', hold: 'sevenHold', surround: 'sevenRound', back: 'sevenBack' }[hung(q)] : 'sevenNone', { vars: { d: q.flags.shotDay }, ...P(...POST), look: true })],
-  [6, (q) => (q.flags.newDay ? say('ding', 'tooLate', { vars: { n: q.flags.newDay - (q.flags.shotDay || 2261) } }) : [])], [3.4, (q) => (q.flags.shotDay ? say('ding', 'asTold') : [])], [4, (q) => say('feng', q.flags.slipped ? 'buildBack' : 'build')], [11, 'largo', 'obedient', { ...P(14, 0), look: true }], [1.2, 'plumb', 'cannot'],
+  [6, (q) => (q.flags.newDay ? say('ding', 'tooLate', { vars: { d: q.flags.newDay } }) : q.flags.sameDay ? say('ding', 'twice', { vars: { d: q.flags.sameDay } }) : [])], [3.4, (q) => (q.flags.shotDay ? say('ding', 'asTold') : [])], [4, (q) => say('feng', q.flags.slipped ? 'buildBack' : 'build')], [11, 'largo', 'obedient', { ...P(14, 0), look: true }], [1.2, 'plumb', 'cannot'],
   [1, truce(0, false), truce(1, false), truce(2, false), { lend: [...A, ...F].map((tag) => ({ tag, off: true })) }, { ring: [0, 1, 2].map((i) => ({ id: 'war' + i, ticks: sec(5 + i), x: 0, y: 0 })) }, flag('war'), (q) => timer('war', q.flags.ship ? 90 : 50, key('gAfter')), { ai: A.map((tag) => ({ tag, mode: 'hunt' })) }]]);
 triggers.push({ id: 'warWave', if: done('news.'), delay: sec(10), do: { spawn: [at(2, 'mote', 34, 6, { tag: 'wa', ai: { mode: 'core', p: 0 } }), at(2, 'bulk', 34, 9, { tag: 'wb', ai: { mode: 'core', p: 0 } }), at(1, 'shard', -2, 14, { tag: 'wc' })] } });
 triggers.push({ id: 'warMore', if: all({ flag: 'ship' }, { since: ['warWave', sec(38)] }), do: { spawn: [at(2, 'spine', 34, 4, { ai: { mode: 'core', p: 0 } }), at(2, 'mote', 33, 8, { ai: { mode: 'core', p: 0 } }), at(1, 'needle', 2, 16, {})] } });

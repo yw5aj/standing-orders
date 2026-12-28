@@ -129,7 +129,7 @@ export function etaTo(g, p, s, eye = null) { // to where he believes the squad t
 export function sendOrder(g, s, cmd, p = s.p) {
   const pl = g.players[p], o = eyeOf(g, p), eta = etaTo(g, p, s), t0 = Math.max(g.tick, pl.flag.silent), id = ++pl.seq * 4 + p;
   g.flights.push({ id, p, sq: s.id, x: o.x, y: o.y, t0, cmd });
-  if (eta > 1) { pl.rings.push({ id, squad: s.id, x: o.x, y: o.y, t0, kind: cmd.type, then: cmd.then }); emit(g, 'orderSent', { id, squad: s.id, kind: cmd.type, x: o.x, y: o.y, eta }, p); }
+  if (eta > 1) { pl.rings.push({ id, squad: s.id, x: o.x, y: o.y, t0, kind: cmd.type, then: cmd.then }); emit(g, 'orderSent', { id, squad: s.id, kind: cmd.type, then: cmd.then, tx: cmd.x, ty: cmd.y, x: o.x, y: o.y, eta }, p); }
 }
 export function updateFlights(g, deliver, lost) {
   if (!g.flights.length) return;

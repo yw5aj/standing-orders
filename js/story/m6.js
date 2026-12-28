@@ -20,8 +20,10 @@ const PICKS = ['fight', 'hold', 'surround', 'back']; // whichever he hangs, and 
 PICKS.forEach((k) => triggers.push({ id: 'eng_' + k, if: all({ flag: 'hang' }, { standing: ['seven', k] }), repeat: 20, do: PICKS.map((o) => flag('eng_' + o, o === k ? 1 : 0)) }));
 T('hung', all({ flag: 'hang' }, any(...PICKS.map((k) => ({ standing: ['seven', k] })))), [{ goal: 'hang' }, flag('engage'), say('ding', 'hung')]);
 // they have to be there when it is hung, and in m7: nobody loses them out there, and if somebody does, some are left
-const SEVEN = at(0, 'lancer', 38, -22, { tag: 'seven', then: 'ignore', keep: true }); // keep: they stay out there whatever comes, or "they're far" is said of boats beside the flagship
+const SEVEN = at(0, 'lancer', 38, -22, { tag: 'seven', then: 'ignore', keep: true, far: sec(5) }); // far: left out of "all". // keep: they stay out there whatever comes, or "they're far" is said of boats beside the flagship
 triggers.push({ id: 'sevenHeld', if: any(not(done('hung')), near('seven', 38, -22, 8)), repeat: 10, do: { heal: { tag: 'seven', pct: 100 } } });
+// sent somewhere with it, they go there and come back to their post
+triggers.push({ id: 'post', if: all(done('hung'), { idle: 'seven' }, not(near('seven', 38, -22, 4))), repeat: 40, do: { order: { tag: 'seven', type: 'move', ...P(38, -22) } } });
 T('sevenLeft', all(dead('seven'), not(done('hung'))), [{ spawn: SEVEN }, say('ding', 'spare', P(38, -22))], { delay: sec(3) });
 triggers.push({ id: 'sevenFoe', if: { since: ['seven~', sec(6)] }, do: { spawn: at(2, 'mote', 45, -26, { n: 3, tag: 'sf', ai: { mode: 'path', path: [P(40, -22)] } }) } });
 // all three come for the middle
