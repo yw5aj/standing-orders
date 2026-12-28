@@ -11,7 +11,7 @@ export const ACTS = ['go', 'strike', 'close', 'hold'];
 
 export const FIELD = { r0: D(48), half: S(720), min: 0.36 };
 // The door: progress += sqrt(M / M0) every tick; full after `time` at M0. The law of a free fall (fall.js).
-export const DOOR = { time: S(900), unit: 100000, base: { 2: 40, 3: 60 }, off: { 2: 3, 3: 4 }, after: S(43), core: 10, lag: S(10.5) };
+export const DOOR = { time: S(900), unit: 100000, base: { 2: 40, 3: 80 }, off: { 2: 3, 3: 4 }, after: S(43), core: 10, lag: S(10.5) };
 
 export const STAR = {
   iron: { mass: 2, r: D(0.7), time: S(16) },

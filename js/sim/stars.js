@@ -2,7 +2,7 @@
 import { SLIP, STAND, UNITS, ARRIVE, START, WINCH, FLING, DOOR, CORE, ECON, STRAY, S, D } from './data.js';
 import { ownMass } from './light.js';
 import { drop } from './slow.js';
-import { hpMaxOf, squadOf, starOf, near, hostile, emit, hurt, kill, massOf, linesOf, thin, radiusAt, idiv, isqrt, dist, fac } from './core.js';
+import { hpMaxOf, squadOf, starOf, near, hostile, emit, hurt, kill, massOf, linesOf, thin3, thin, radiusAt, idiv, isqrt, dist, fac } from './core.js';
 
 export const sumOf = (g) => { let m = g.base; for (const pl of g.players) if (!pl.gone) m += massOf(pl); return m; };
 export const FULL = DOOR.time * DOOR.unit;
@@ -103,10 +103,10 @@ function pull(g, c, by, amount) {
   for (const f of [50, 25]) if (b * 100 > c.max * f && c.grip * 100 <= c.max * f) emit(g, 'gripLow', { core: c.id, pct: f, x: c.x, y: c.y, owner: c.p }, 'at');
 }
 export function updateCores(g) {
-  const t = g.tick;
+  const t = g.tick, three = g.N === 3 && !g.cores.some((c) => c.out);
   for (const c of g.cores) {
     if (c.out) continue; const pl = g.players[c.p];
-    c.max = Math.round((CORE.grip + CORE.perMass * massOf(pl)) * 20 * (g.opt.thin === false ? 100 : thin(t + g.clock)) / 100);
+    c.max = Math.round((CORE.grip + CORE.perMass * massOf(pl)) * 20 * (g.opt.thin === false ? 100 : (three ? thin3(t + g.clock) : thin(t + g.clock))) / 100);
     for (const s of g.squads) if (!s.dead && !s.fly && s.p !== STRAY && hostile(g, c.p, s.p) && near(c, s, CORE.hookR) && c.hooks.length < CORE.hooks && !c.hooks.some((h) => h.squad === s.id) && !(s.ord && s.ord.type === 'back') && s.unit !== 'flagship' && !(s.hookWait > t)) c.hooks.push({ squad: s.id, owner: s.p, prog: 0, cut: 0, on: false });
     if (t % 10 === 0) { let own = 0, foe = 0; for (const s of g.squads) if (!s.dead && !s.fly && near(c, s, SLIP.r)) { const v = UNITS[s.unit].cost * s.hp / hpMaxOf(s); if (s.p === c.p) own += v; else if (s.p !== STRAY && hostile(g, c.p, s.p)) foe += v; } c.siege = foe > 0; c.slipT = c.hooks.length && foe >= own * SLIP.odds ? c.slipT + 10 : 0; }
     const slip = c.slipT >= SLIP.after;
