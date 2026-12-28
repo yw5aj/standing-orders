@@ -6,7 +6,7 @@ export default {
   faction: {
     man: { short: '人', line: '命令到得晚，所以先说好：若见敌，怎么办。', hand: '拖一队到目标，停一下，选一条预令。' },
     slow: { short: '迟', line: '一个念头，全身同时动手。身子越小，想得越快。', hand: '从一队往外拉出圆，再指一处。' },
-    fall: { short: '垂', line: '没有命令，只有弹道。放手以后，谁也改不了。', hand: '往后拉，看弧线，放手。让几队同时落地。三家混战时，另外两家打碎的，你捡得最多。' },
+    fall: { short: '垂', line: '没有命令，只有弹道。放手以后，谁也改不了。', hand: '往后拉，放手，几队同时落地。三家混战，碎的你捡最多。' },
     stray: { short: '散' },
   },
   unit: { flagship: '旗舰', picket: '快艇', frigate: '护舰', lancer: '长炮', tug: '拖船', mote: '微点', bulk: '重块', spine: '长刺', root: '深根', shard: '碎群', stone: '坠石', needle: '飞针', anchor: '沉锚' },

@@ -17,7 +17,7 @@
 #hud.deck .pausebtn{display:grid;place-items:center}
 #hud.deck .queue{position:absolute;display:flex;flex-wrap:nowrap;gap:2px;align-items:flex-end;justify-content:flex-end}#hud.deck.drawn .qi>.ico{display:none}#hud.deck .qi{flex:0 0 calc(40px*var(--k));min-width:0;height:44px;background:none;box-shadow:none;align-items:end;padding-bottom:4px}#hud.deck .qi i{right:3px;top:calc(44px - var(--h) + 1px);bottom:auto}#hud.deck.lefty .queue{justify-content:flex-start}
 #hud.deck .foot{left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:var(--footw);bottom:var(--foot)}
-#hud.deck .top{top:calc(62px*var(--k));width:max-content;max-width:min(560px,calc(100% - 180px))}#hud.deck .top :is(.radio,.teach){margin-top:0}
+#hud.deck .top{top:calc(62px*var(--k));width:max-content;left:var(--hint);max-width:min(560px,var(--hintw))}#hud.deck .top :is(.radio,.teach){margin-top:0}
 .wheel.deck .top{opacity:1}
 /* the drawing on a key belongs to the skin; until it draws, the line icons stay */
 #hud.deck.drawn :is(.sq,.cell,.ab,.act,.all,.pausebtn)>.ico{display:none}
@@ -34,5 +34,8 @@ html[lang=en] #hud.deck :is(.ab,.act)>:is(.lb,span),html[lang=en] #hud.deck .cel
 /* what is said */
 #hud.deck>.radio{left:var(--sayx);top:6px;transform:none;width:max-content;max-width:var(--sayw);padding:4px 12px;font-size:calc(15px*var(--k));line-height:1.45;pointer-events:none}#hud.deck>.radio.wide{left:26px;max-width:var(--saya);font-size:14px}
 #hud.deck .cm-big{position:absolute;padding:0;gap:8px;background:none;align-items:baseline;justify-content:center;line-height:calc(32px*var(--k))}#hud.deck .cm-big b{font-size:calc(24px*var(--k));line-height:inherit}#hud.deck .cm-big i{font-size:calc(13px*var(--k))}#hud.deck .tms{display:contents}#hud.deck .tms[hidden]{display:none}#hud.deck .tm{position:absolute;display:flex;justify-content:center;align-items:baseline;gap:8px;padding:0;line-height:calc(24px*var(--k))}#hud.deck .tm i{font-size:calc(13px*var(--k))}#hud.deck .tm b{font-size:calc(15px*var(--k))}#hud.deck .tm s{position:absolute;left:8px;right:8px;bottom:3px}#hud.deck .res.long .rw b+i{display:none}
-html[lang=en] #hud.deck .ab .lb,html[lang=en] #hud.deck .act span,html[lang=en] #hud.deck .all span,html[lang=en] #hud.deck .cell.wide .lb{font-size:calc(12px*var(--k));letter-spacing:-.045em}
+html[lang=en] #hud.deck .ab .lb,html[lang=en] #hud.deck .act span,html[lang=en] #hud.deck .all span,html[lang=en] #hud.deck .cell.wide .lb{font-size:calc(12px*var(--k));letter-spacing:-.055em}
 #hud .res .gain{position:absolute;left:24px;bottom:100%;padding:0 8px 2px;font-size:16px;line-height:20px;color:#ffd9b0;background:none;filter:none;pointer-events:none;animation:gain 1.6s ease-out forwards}@keyframes gain{0%{opacity:0;transform:translateY(8px)}15%,70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px)}}#hud.deck .res .gain{color:#ffd9b0;-webkit-text-fill-color:currentColor;background:none;text-shadow:0 1px 3px #000}
+#hud.deck .cm-q .ln{padding:0 8px;box-sizing:border-box}#hud.deck .cm-q.given .ln{padding:0 4px}html[lang=en] #hud.deck .cm-q.given .ln{letter-spacing:-.03em}html[lang=en] #hud.deck .cm-q .op button span{font-size:calc(14px*var(--k));letter-spacing:-.03em}
+#hud.deck .radio.wide{line-height:1.4}
+#hud.deck.drawn .res.mid .rw i{font-size:11px;letter-spacing:-.02em}
