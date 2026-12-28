@@ -82,6 +82,7 @@ export class Input {
   up(e) {
     const P = this.ptrs.get(e.pointerId); if (!P) return; this.drop(P); if (this.pinch && (P === this.pinch.a || P === this.pinch.b)) { this.pinch = null; return; } if (!this.s || this.s.paused || P.dead) { if (this.main === P || !this.main) { this.main = null; if (this.aim && !this.aim.armed) this.aim = null; } return; }
     const a = this.aim; if (a && this.main === P) { this.main = null; if (a.kind === 'pull' && !a.full && !P.moved) { this.aim = null; return this.tapMap(P, P.t0); } if (a.kind === 'retreat') { this.aim = null; return this.tapMap(P, P.t0); } if (a.kind === 'throw' || a.wheel) { const q = settled(P.trail, performance.now()); a.pt = { x: q.x, y: q.y }; } this.refresh(true); return this.commit(); }
+    if (P.kind === 'mini' && !P.moved && this.gathered()) { const w = this.app.hud.miniWorld(P.p), r = this.app.rectOf(this.app.hud.e.mini), R = this.s.view.field.r * 2.08 / r.w * 18, c = w && this.s.view.cores.filter(k => k.owner !== this.s.me && !k.out && dist(k, w) < R).sort((x, y) => dist(x, w) - dist(y, w))[0]; if (c) return this.salvo(c, true); }
     if (P.moved || (this.app.tips && this.app.tips.used.has(P.id))) return;
     if (P.kind === 'all') return this.tapAll(); if (P.kind === 'card') return this.tapSquad(P.squad, P.t0, true); if (P.kind === 'map' || P.kind === 'thing') this.tapMap(P, P.t0);
   }
@@ -97,7 +98,15 @@ export class Input {
   tapSquad(id, now, card) {
     const s = this.s, q = s.squad(id); if (!q) return; const dbl = this.lastTap && this.lastTap.id === id && now - this.lastTap.at < 380; this.lastTap = { id, at: now }; this.app.sound('select');
     if (dbl && !(card && this.app.hud.groupOf(id).length > 1)) { if (card) return this.app.jump(q); return this.select(s.mine().filter(o => o.unit === q.unit).map(o => o.id)); }
+    if (s.faction === 'fall' && q.owner === s.me && !dbl) { const G = card ? this.app.hud.groupOf(id) : this.app.overlay.together(id), on = G.every(x => this.sel.includes(x)); if (card && !on && G.length === 1) this.app.jump(q); return this.select(on ? this.sel.filter(x => !G.includes(x)) : [...this.sel, ...G.filter(x => !this.sel.includes(x))]); } /* the Falling gather: each tap adds one or puts it back; a tap on a rival's core throws them all there */
     const G = card ? this.app.hud.groupOf(id) : this.app.overlay.together(id), at = this.sel.length === 1 ? G.indexOf(this.sel[0]) : -1; if (card && s.faction !== 'man') { const n = G[(at + 1) % G.length]; this.select([n]); return this.app.jump(s.squad(n) || q); } if (G.length > 1) { const all = this.sel.length === G.length && G.every(x => this.sel.includes(x)); return this.select(all ? [G[0]] : at >= 0 && at < G.length - 1 ? [G[at + 1]] : at >= 0 ? [] : G); } /* all of a kind, then one after the other, then nobody */ this.select(this.sel.length === 1 && this.sel[0] === id ? [] : [id]);
+  }
+  /** Falling: are squads chosen that a tap on a rival's core would send? */
+  gathered() { return this.s.faction === 'fall' && this.s.live && this.sel.length > 0; }
+  /** All that are chosen to one place, together; too far for one arm they go by a stop, and the picture shows both arcs until they are down. */
+  salvo(to, mini) {
+    const ids = this.sel.slice(), c = { type: 'launch', ...(ids.length > 1 ? { squads: ids } : { squad: ids[0] }), x: Math.round(to.x), y: Math.round(to.y) }, way = this.s.relay(c); if (!this.send(c, 'cast')) return;
+    this.arcs ||= new Map(); for (const q of way || []) this.arcs.set(q.squad, q); if (this.app.teach) this.app.teach.sent(ids); if (mini && way && way[0]) { const q = this.s.squad(way[0].squad), b = way[0].stop || to; if (q) this.app.jump({ x: (q.x * 2 + b.x) / 3, y: (q.y * 2 + b.y) / 3 }); } /* ordered on the small map: back to where it begins */ this.select([]);
   }
   tapAll() { if (this.s.faction === 'slow') return this.ringAll(); const ids = this.free().map(q => q.id); this.select(this.sel.length === ids.length ? [] : ids); this.whole = this.sel.length > 1; }
   tapMap(P, now) {
@@ -106,7 +115,7 @@ export class Input {
     if (this.ring && s.live) { if (P.ring) { this.ring = null; this.app.sound('cancel'); this.app.hud.touch(); return; } this.aim = { kind: 'will', pt: p, tap: true }; this.refresh(); return this.commit(); }
     const W = s.view.me.will; if (W && dist(w, W) < Math.max(1.5 * C, W.r * 0.35)) return this.unwill();
     if (P.squad !== undefined && P.star === undefined) return this.tapSquad(P.squad, now); if (P.star !== undefined) return hud.starCard(P.star, p); if (P.core !== undefined) return hud.coreCard(s.core(), p);
-    const foe = this.squadAt(p, q => !s.own(q)); if (foe) return hud.foeCard(foe.o, p); const st = this.starAt(p); if (st) return hud.starCard(st.o.id, p); const c = this.near(s.view.cores, p, k => !k.out, 40); if (c) return hud.coreCard(c.o, p);
+    const foe = this.squadAt(p, q => !s.own(q)); if (foe) return hud.foeCard(foe.o, p); const st = this.starAt(p); if (st) return hud.starCard(st.o.id, p); const c = this.near(s.view.cores, p, k => !k.out, 40); if (c && this.gathered() && c.o.owner !== s.me) return this.salvo(c.o); if (c) return hud.coreCard(c.o, p);
     if (this.sel.length) this.select([]);
   }
 
