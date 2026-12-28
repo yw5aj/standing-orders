@@ -86,7 +86,7 @@ export class App {
   ensureRenderer() { return (this.rp ||= makeRenderer($('gl'), { quality: this.perf.tier }).then(R => { this.r = R.r; this.plain = status.render === 'plain'; this.perf.grace(4000); if (R.lite) this.liteNote = true; this.r.resize(this.W, this.H); return this.r; })); }
   /** The renderer's title shot runs under the menu once it is ready. onUp fires after its first picture. Returns a stop function. */
   titleShot(onUp) {
-    let on = true, last = 0, up = false; const loop = n => { if (!on || this.session) return; requestAnimationFrame(loop); if (document.hidden) { last = 0; return; } try { this.perf.frame(n); this.r.title(last ? Math.min(0.1, (n - last) / 1000) : 0.016, { skip: !!this.titleSeen }); last = n; if (!up && this.lit()) { up = true; onUp(); } } catch (e) { on = false; console.warn('[so] title', e); } };
+    let on = true, last = 0, up = false; const loop = n => { if (!on || this.session) return; requestAnimationFrame(loop); if (document.hidden) { last = 0; return; } try { this.perf.frame(n); this.r.title(last ? Math.min(0.1, (n - last) / 1000) : 0.016, { skip: !!this.titleSeen }); last = n; if (!up && this.lit()) { up = true; this.veil(false); onUp(); } } catch (e) { on = false; console.warn('[so] title', e); } };
     this.ensureRenderer().then(r => { if (on && r.title && r.titleReady !== false) requestAnimationFrame(loop); }).catch(e => console.warn('[so] title', e)); return () => { on = false; this.titleSeen = true; };
   }
   /** Is there a picture yet? A black title must never replace ours. */
@@ -122,6 +122,8 @@ export class App {
   }
   end() { stayAwake(false); if (this.hud) this.hud.leave(); this.glLost = 0; if (this.input) this.input.dispose(); this.input = null; this.session = null; this.teach = null; this.radioQ = []; const H = $('hud'); H.hidden = true; H.replaceChildren(); if (this.overlay) this.overlay.clear(); }
   toTitle() { if (this.session) forget(); this.end(); this.scene('title'); this.screens.show('title'); }
+  /** From the black at the end until something new has been drawn, nothing of the battle may be seen again: its canvases are out of sight, not only covered. */
+  veil(on) { this.veiled = on; this.stage.classList.toggle('veiled', on); }
   /** The phone may sleep over a menu, not over a match, a film or the ending. */
   light() { const s = this.session; stayAwake(s ? !s.paused : !!this.hush || ['cards', 'ending', 'outside'].includes(this.screens.cur)); }
   /** Back: one step out. */
@@ -162,7 +164,7 @@ export class App {
   finish() {
     const s = this.session, r = s.view.result, M = s.cfg.mission, last = isEnding(M, M && this.missionNo(M), r), team = s.players[s.me].team, won = r.winner === s.me || (r.winner >= 0 && team !== undefined && (s.players[r.winner] || {}).team === team); 
     forget(); if (M && won) { const card = this.cardFlags(M); for (const k of M.keepFlags || []) if (s.flags[k] !== undefined) progress.flags[k] = s.flags[k]; else if (!card.has(k)) delete progress.flags[k]; progress.done[M.id] = 1; if (last) delete progress.flags.lampOut; if (r.carry) (progress.carry ||= {})[M.id] = r.carry; } if (s.cfg.lesson !== undefined && (won || r.reason === 'noRecord' || s.cfg.lesson > 0)) progress.lesson = Math.max(progress.lesson, s.cfg.lesson + 1); saveProgress();
-    let redo = null; if (M && !won) { const T = redoFrom(M.again, s.view.tick, this.redone && this.redone.id === M.id ? this.redone : null); this.redone = { id: M.id, tick: T, loss: s.view.tick }; if (T) redo = { cfg: this.cfg, tick: T, log: s.log.filter(q => q[0] < T) }; }
+    let redo = null; if (M && !won) { const T = redoFrom(M.again, s.view.tick, this.redone && this.redone.id === M.id ? this.redone : null); this.redone = { id: M.id, tick: T, loss: s.view.tick }; if (T) redo = { cfg: this.cfg, tick: T, log: s.log.filter(q => q[0] + (q[2] || 0) < T) }; /* an order still on its way at that moment is not given again: he may want another */ }
     const R = { redo, result: r, me: s.me, players: s.players, colours: s.colours, ticks: s.view.tick, lesson: s.cfg.lesson, flags: { ...progress.flags, ...s.flags }, left: s.view.players[s.me] && s.view.players[s.me].left, mission: M, won, reason: r.why || r.reason }; this.lastResult = R; if (!last) this.scene(won ? 'win' : 'lose'); this.end();
     if (!M) return this.screens.show('result', R); const c = won && !Q.has('nocards') ? this.cardsOf(M, 'close') : [], after = () => this.screens.show('epilogue', R); if (last && this.openEnding()) return; if (c.length) this.screens.show('cards', { cards: c, m: M, then: after }); else after();
   }
@@ -179,7 +181,7 @@ export class App {
     try {
       if (s.paused && (this.still = (this.still || 0) + 1) % 10) return this.input.frame(dt); // a paused picture does not change
       const alpha = s.advance(dt); if (this.follow) { const f = this.follow, u = Math.min(1, (performance.now() - f.t) / 240), k = 1 - (1 - u) ** 3; this.r.camera.jumpTo(f.fx + (f.x - f.fx) * k, f.fy + (f.y - f.fy) * k, true); if (u >= 1) this.follow = null; }
-      this.input.frame(dt); this.r.frame({ view: s.view, prevView: s.prev, alpha, dt: s.paused ? 0 : dt * s.speed / 1000, real: dt / 1000, ...(settings.calm ? { calm: true } : {}), preview: this.asked(), camera: this.r.camera, colors: this.colors, selected: this.input.sel, me: s.me, badges: false }); this.overlay.frame({ alpha, now }); this.hud.update(now); if (!s.paused) { if (this.lookBack && (this.movedAt || 0) > this.lookAt) this.lookBack = null; if (this.lookBack && now > this.lookAt + 6000 && !this.radioUp) { this.jump(this.lookBack, true); this.lookBack = null; } /* shown something far away, and touched nothing: back to his own */ this.radio(now); this.teach.frame(now); }
+      this.input.frame(dt); this.r.frame({ view: s.view, prevView: s.prev, alpha, dt: s.paused ? 0 : dt * s.speed / 1000, real: dt / 1000, ...(settings.calm ? { calm: true } : {}), preview: this.asked(), camera: this.r.camera, colors: this.colors, selected: this.input.sel, me: s.me, badges: false }); this.overlay.frame({ alpha, now }); this.hud.update(now); if (this.veiled) this.veil(false); if (!s.paused) { if (this.lookBack && (this.movedAt || 0) > this.lookAt) this.lookBack = null; if (this.lookBack && now > this.lookAt + 6000 && !this.radioUp) { this.jump(this.lookBack, true); this.lookBack = null; } /* shown something far away, and touched nothing: back to his own */ this.radio(now); this.teach.frame(now); }
       if (s.over()) { this.doneAt ||= now; if (now - this.doneAt > (isEnding(s.cfg.mission, s.cfg.mission && this.missionNo(s.cfg.mission), s.view.result) ? 0 : s.cfg.mission ? 1600 : 2600)) this.finish(); } this.errs = 0;
     } catch (e) { if (!this.errs) console.error('[so] frame', e); this.errs = (this.errs || 0) + 1; if (this.errs > 40) { this.errs = 0; this.end(); this.screens.show('title'); $('fatal').hidden = false; $('fatal').textContent = t('app.broke'); $('fatal').onclick = () => { $('fatal').hidden = true; }; } }
   }
