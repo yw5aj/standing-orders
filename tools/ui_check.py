@@ -95,13 +95,15 @@ FREEZE = """()=>{const a=window.__so.app;a.frame=()=>{};window.CLK=1e6;performan
 def door(b, base):
     for me, foe in (('man', 'slow'), ('slow', 'fall,man'), ('fall', 'man')):
         A, B = [Phone(b, base, store=store(), dpr=1) for _ in 'ab']
+        # the browser may shrink the same picture a hair differently in two pages (it keeps half sizes as it likes); drawn from a canvas copy it is always the same
+        for P in (A, B): P.p.add_init_script("{const D=CanvasRenderingContext2D.prototype.drawImage,M=new Map();CanvasRenderingContext2D.prototype.drawImage=function(i,...a){if(i instanceof HTMLImageElement&&i.complete&&i.naturalWidth){let c=M.get(i);if(!c){c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;D.call(c.getContext('2d',{willReadFrequently:true}),i,0,0);M.set(i,c)}i=c}return D.call(this,i,...a)}}")
         for P in (A, B): match(P, f'?skirmish={me},{foe},1&seed=11'); P.js('()=>{const a=window.__so.app;cancelAnimationFrame(a.raf)}')
         # both start again from the same first tick, with the same clock; in B the door never closes. Nobody may win early: the hooks are blunt in both
         for P in (A, B): P.js("async()=>{const a=window.__so.app;await a.start({...a.cfg,seed:11})}"); P.js(FREEZE); P.js("()=>{const g=window.__so.app.session.game;for(const c of g.cores){let v=c.grip;Object.defineProperty(c,'grip',{get:()=>v,set:x=>{v=Math.max(x,400)},enumerable:true,configurable:true})}}")
         # the deck: both paint it anew with everything loaded and the light held still, so that what is left to differ is only what a player could see
         if os.environ.get('SKIN') == 'deck': # every people's pictures are fetched when first needed: ask for them all, and go on when the last has come
             for P in (A, B): P.js("()=>{const d=window.__so.app.hud.dk,g=document.createElement('canvas').getContext('2d');for(const [faction,unit] of [['man','picket'],['slow','mote'],['fall','shard']])d.badge(g,0,0,{unit,faction},34);STEP(1)}"); P.p.wait_for_load_state('networkidle'); P.wait(2500); P.p.wait_for_load_state('networkidle')
-        for P in (A, B): P.js("()=>{const a=window.__so.app;if(a.hud.dk){a.hud.dk.light=()=>{};a.hud.dk.clear();a.hud.place()}}"); P.wait(1500 if os.environ.get('SKIN') == 'deck' else 0)
+        for P in (A, B): P.js("()=>{const a=window.__so.app;if(a.hud.dk){const L=a.hud.L;a.hud.dk.light({x:L.W/2,y:0});a.hud.dk.light=()=>{};a.hud.dk.clear();a.hud.place()}}"); P.wait(1500 if os.environ.get('SKIN') == 'deck' else 0)
         B.js("()=>{Object.defineProperty(window.__so.app.session.game,'shutAt',{get:()=>0,set(){},enumerable:true,configurable:true})}"); diff = []; shut = None; seen = 0
         for k in range(400):
             fine = k > 0 and A.js('window.__so.app.session.view.sum.etaLo') < 1200; step = 20 if fine else 200
