@@ -97,12 +97,13 @@ export const liveCost = (unit, n) => idiv(UNITS[unit].cost * n, UNITS[unit].n); 
 export const costOf = (g, p) => { let a = 0; for (const s of g.squads) if ((s.p === p || (s.p === STRAY && s.from === p)) && !s.dead && !s.shell && s.unit !== 'flagship') a += liveCost(s.unit, s.n); for (const q of g.players[p].queue) a += UNITS[q.unit].cost; return a; };
 // ---- the tide. u = its clock at one home, in thousandths of a tick. -> thousandths of grip per s (which is the same as thousandths of c.grip per tick)
 export const tideRate = (u) => { const A = TIDE.at, P = TIDE.per, x = idiv(u, 1000); let i = A.length - 1; if (x >= A[i]) return P[i] * 1000; i = 0; while (x >= A[i + 1]) i++; return P[i] * 1000 + idiv((P[i + 1] - P[i]) * 1000 * (x - A[i]), A[i + 1] - A[i]); };
+export const bindCost = (used, mass, left) => (TIDE.bind && TIDE.settle ? Math.ceil(TIDE.bind * mass * Math.min(left, TIDE.settle) * (100 + TIDE.rise * used) / (TIDE.settle * 100)) : 0);
 export const tideFrom = (g) => (g.opt.tideFrom === undefined ? TIDE.from : g.opt.tideFrom); // one match may begin it earlier: options.tide = {from}
 // one tick of it. since = ticks since the tide began, sum = what has reached this home, wild = its loose mass. -> [how far the clock goes on, what the tide takes, in thousandths of c.grip]
 export function tideStep(u, since, sum, seats, wild = 0) { const n = Math.max(TIDE.slow * 10, Math.min(TIDE.fast * 10, 1000 + idiv((since + Math.max(-TIDE.back, TIDE.lead * (sum - TIDE.mass[seats]))) * 1000 - u, TIDE.soft))); return [n, idiv(idiv(tideRate(u + n) * n, 1000) * (100 + TIDE.loose * wild), 100)]; }
 // in how many ticks a home with this grip (in twentieths) tears if nothing else happens to it. rest = the fraction already due, since < 0 = the tide has not begun, loose = [[ticks until it is bound, mass]], add = a star that comes in after add.at ticks, or with add.drop goes out then and takes so much grip (in twentieths) along; a loose one with a fourth number is gone after so many ticks, unbound
 export function tearIn(grip, u, since, sum, seats, rest = 0, loose = [], add = null) {
-  let left = grip * 1000 - rest, n = 0; const L = loose.map((q) => q.slice()); if (add && add.drop === undefined) L.push([add.at + TIDE.settle, add.mass, add.at]);
+  let left = grip * 1000 - rest, n = 0; const L = loose.map((q) => q.slice()); if (add && add.drop === undefined) L.push([add.at + (add.settle === undefined ? TIDE.settle : add.settle), add.mass, add.at]);
   if (!L.length && since < 0) { n = -since - 1; since = -1; }
   while (n < 30000) {
     n++; since++; let wild = 0; for (const q of L) if (q[1]) { if (q[3] && n >= q[3]) q[1] = 0; else if (n >= q[0]) { left += CORE.perMass * q[1] * 20000; q[1] = 0; } else if (!q[2] || n >= q[2]) wild += q[1]; } if (add && add.drop && n === add.at) left -= add.drop * 1000; if (since < 0) continue;

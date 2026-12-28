@@ -9,7 +9,7 @@ import { sumAt, byLastPull, stand, pledge, updateStars, updateCores, updateDoor,
 import { updateSlow, willDelay } from './slow.js';
 import { updateThrows, trace, aim } from './throw.js';
 import { updateMail, roomAtHome, noteRoom, usedBy, apply, canDo, deliver, lost } from './commands.js';
-import { capOf, tightSteps, view, updateGuess, incomeOf, shipsOf, pullInfo, flingInfo } from './view.js';
+import { capOf, tightSteps, view, updateGuess, incomeOf, shipsOf, pullInfo, flingInfo, bindInfo } from './view.js';
 import { relay, updateRelays } from './relay.js';
 import { updateArrivals } from './arrive.js';
 import { setupMission, updateMission, updateRain } from './mission.js';
@@ -139,5 +139,5 @@ function sweep(g) { // forget the dead once their last picture has gone everywhe
   g.anyDead = g.squads.some((s) => s.dead);
 }
 export function hash(g) { const { map, opt, now, inbox, ...rest } = g; return hashState(rest); }
-export { view, canDo, getMap, MAPS, SKIRMISH_MAPS, trace, aim, relay, willDelay, sidesOf, shipsOf, pullInfo, flingInfo, FIELD };
+export { view, canDo, getMap, MAPS, SKIRMISH_MAPS, trace, aim, relay, willDelay, sidesOf, shipsOf, pullInfo, flingInfo, bindInfo, FIELD };
 export * from './data.js';

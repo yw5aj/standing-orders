@@ -1,6 +1,7 @@
 // What every bot shares: a memory of what light has brought, a sense of the lever, and hands of a given speed.
 // It reads view() and nothing else. No clock, no Math.random; only + - * / and Math.sqrt, so every engine plays the same.
 import * as DATA from '../sim/data.js';
+import { bindInfo } from '../sim/index.js';
 export { DATA };
 export const C = 256, TPS = 20, INF = 1e15, sec = (s) => s * TPS;
 export const U = (u) => (DATA.UNITS && DATA.UNITS[u]) || {};
@@ -60,6 +61,12 @@ const massOf = (q) => (q.pulled || []).length ? (typeof q.pulled[0] === 'object'
 
 const v0 = (m) => m.v.eye || m.home; // the order for the stand travels from the eye: whoever is far away gives it earlier
 const L_ = (m) => m.level > 1;
+// The tide: is it worth paying to wind a loose star tight now? -> the order {type: 'bind', star} or null. For any bot: const c = bindIfWorth(v); if (c) send it.
+// worth: so many seconds must every 100 energy let the home hold longer. keep: energy that stays in the purse for squads and refits as long as the army is not full
+export function bindIfWorth(v, { worth: k = 0.7, keep = 200 } = {}) {
+  const me = v.me; if (!v.tide || !me.bind || me.bind.star || v.tick < v.tide.from - sec(40)) return null; const spare = me.money - (me.used > me.cap - 90 ? 60 : keep); let b = null, bv = 0;
+  for (const q of me.pulled) { if (!q.bindCost || q.bindCost > spare || q.fling) continue; const I = bindInfo(v, q.id); if (I && I.mine / TPS >= k * I.cost / 100 && I.mine > bv) { bv = I.mine; b = q; } } return b && { type: 'bind', star: b.id };
+}
 export class Mind {
   constructor({ faction, level = 2, persona, style, opening, seed = 1, apm, off = [] }) {
     let r = (Math.imul(seed | 0, 2654435761) ^ 0x5bd1e995) | 0 || 1;
@@ -132,7 +139,7 @@ export class Mind {
   behind() { return !!this.rival && this.home.grip < this.home.gripMax * 0.5 && this.foePower() > this.power * 1.4; }
   mayPull(mass = 2, landed = false) { // a star that fell in by itself is free, and half of it counts already
     const { P, me } = this, lines = me.lines || { used: 0, max: 2 }; if (this.no.has('winch') || lines.used >= Math.min(lines.max, this.L.lines) || me.money < (mass >= 8 || landed ? 0 : mass * 10)) return false; // old ropes hang on the heavy ones: they cost nothing
-    if (this.tide && this.tide.low) return this.L.lead < 0.6 || this.left > 8 + mass * 3 + (this.v.tide.settle || 0) / TPS; // no star that is not bound in time; a pull brings the end nearer for both, but only the one who pulls gets the grip of the star
+    if (this.tide && this.tide.low) return this.L.lead < 0.6 || this.left > 8 + mass * 3 + (me.bind && me.money > DATA.TIDE.bind * mass * (1 + DATA.TIDE.rise * me.bind.used / 100) + 60 ? DATA.TIDE.wind + sec(4) : this.v.tide.settle || 0) / TPS; // no star that is not bound in time; a pull brings the end nearer for both, but only the one who pulls gets the grip of the star
     if (this.runs && !landed && this.t < sec(38) && this.v.stars.some((q) => q.land === this.first && (q.state === 'falling' || q.state === 'free') || this.t < sec(6)) && lines.used >= lines.max - 1) return false; // a hand stays free for the first star that comes down
     if (this.others.length < 2 && this.L.lead >= 0.6 && P.spite < 1 && !this.tide && this.v.sum && this.v.sum.etaLo < sec(50)) return false; // too late to be the last one who pulled
     if (P.spite >= 1 && this.behind()) return true; const quota = P.quota === 99 ? 999 : P.quota === 0 ? 0 : (P.copies ? this.theirs : Math.max(6, this.theirs)) + P.quota;
@@ -194,7 +201,7 @@ export class Mind {
     if ((!me.rally || dist(me.rally, front) > 7) && t - (this.rallied === undefined ? -999 : this.rallied) > 300) this.want(48, { type: 'rally', ...int(front) }, () => { this.rallied = t; });
   }
   lever() {
-    const { P, me, t } = this, spite = P.spite >= 1 && this.behind(), r = this.rival;
+    const { P, me, t } = this, spite = P.spite >= 1 && this.behind(), r = this.rival; if (this.tide && this.level > 1 && !this.no.has('bind')) { const c = bindIfWorth(this.v); if (c) this.want(78, c); }
     if (!spite && !this.tide && P.save && this.left < P.save && (me.pulled || []).length && t - this.lastFling > sec(20) && r && !this.no.has('fling')) { // winning, and the day is too short: throw one out, at the rival
       const big = me.pulled.filter((q) => !q.fling).sort((a, b) => b.mass - a.mass)[0], winning = this.power > this.foePower(r.owner) * 0.8 || r.grip < r.gripMax * 0.6;
       if (winning && big && !me.pulled.some((q) => q.fling) && me.money >= big.mass * 10) this.want(74, { type: 'fling', star: big.id, ...int(r) }, () => { this.lastFling = t; });

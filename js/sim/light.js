@@ -108,6 +108,7 @@ function learn(g, p, e) { // what a player now knows for good, and what is paid 
   if (e.type === 'flingStart') k.fling[e.star] = 1; if (e.type === 'flingStop') { delete k.fling[e.star]; if (e.owner === p) delete pl.flings[e.star]; }
   if (e.type === 'starBurnt') off(e.star); if (e.type === 'rejected' && e.cmd === 'ignite') pl.lampAt = 0; if (e.type === 'rejected' && e.cmd === 'fling' && e.star) delete pl.flings[e.star];
   if (e.type === 'starIn' && e.bound) (k.bound ||= {})[e.star] = e.bound;
+  if (e.type === 'starWind') (k.bound ||= {})[e.star] = e.bound; if (e.type === 'rejected' && e.cmd === 'bind' && e.star) { pl.binds--; pl.winding = null; } // it came too late: neither paid nor counted
   if (e.type === 'starFell') { k.log.push({ t: e.tick, dm: e.dm }); k.fell[e.star] = 1; pl.fresh = true; }
   if (e.type === 'starOut') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); k.in[e.star] = 1; pl.fresh = true; if (e.owner === p) soon(g, pl, e.dm); }
   if (e.type === 'starTorn') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); delete k.in[e.star]; k.seen[e.star] = { t: e.tick, x: e.x, y: e.y, st: 'free', by: -1, on: false, prog: 0 }; pl.fresh = true; if (e.owner === p) soon(g, pl, e.dm); }

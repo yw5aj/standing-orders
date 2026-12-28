@@ -1,6 +1,6 @@
 // Orders of the players: what is legal, what it costs, and what it does when its light arrives.
-import { DOOR, AUTO, PLEDGE, STAND, UNITS, ROSTER, THEN, ACTS, WINCH, FLING, ECON, LEAVE, LAMP, FLAG, SCREEN, THROW, STRAY, D, S } from './data.js';
-import { radiusAt, dropRelay, hpMaxOf, liveCost, squadOf, starOf, emit, idiv, dist } from './core.js';
+import { TIDE, DOOR, AUTO, PLEDGE, STAND, UNITS, ROSTER, THEN, ACTS, WINCH, FLING, ECON, LEAVE, LAMP, FLAG, SCREEN, THROW, STRAY, D, S } from './data.js';
+import { bindCost, radiusAt, dropRelay, hpMaxOf, liveCost, squadOf, starOf, emit, idiv, dist } from './core.js';
 import { etaTo, sendOrder, eyeOf, seenAt, delay, gap } from './light.js';
 import { stand, roped, lineCount, linesKnown, letGo, giveBack } from './stars.js';
 import { unthink, think, drop, willDelay, inCircle } from './slow.js';
@@ -34,6 +34,7 @@ function atHome(g, p, m) { // the order is there
     case 'care': pl.careHome = m.on; break;
     case 'leave': pl.leaveAt = m.on ? t + LEAVE.time : 0; emit(g, m.on ? 'leaveStart' : 'leaveStop', { owner: p, x: h.x, y: h.y }, 'all'); break;
     case 'fling': { const q = pl.pulled.find((z) => z.id === m.star); if (!q || q.pledged || pl.pulled.some((z) => z.at)) { back(m.paid); if (q) fail('busy'); break; } q.at = t + FLING.time; q.tx = m.x; q.ty = m.y; emit(g, 'flingStart', { star: q.id, owner: p, x: h.x, y: h.y, tx: q.tx, ty: q.ty }, 'all'); break; }
+    case 'bind': { const q = pl.pulled.find((z) => z.id === m.star); if (!q || q.at || !(q.bound > t + TIDE.wind)) { back(m.paid); fail('noTarget'); break; } q.bound = t + TIDE.wind; emit(g, 'starWind', { star: q.id, owner: p, mass: q.mass, bound: q.bound, x: h.x, y: h.y }, 'all'); break; }
     case 'unfling': { const q = pl.pulled.find((z) => z.id === m.star); if (q && q.at) { q.at = 0; back(FLING.cost * q.mass * 50); emit(g, 'flingStop', { star: q.id, owner: p, x: h.x, y: h.y }, 'all'); } break; }
     case 'ignite': {
       if (!m.free) { const L = pl.pulled.filter((z) => z.kind === 'iron' && !z.at && !z.pledged).slice(0, LAMP.need); if (L.length < LAMP.need) { fail('light'); break; } // one was torn off, and he had not seen it yet
@@ -87,6 +88,7 @@ export function canDo(g, p, c) {
       const id = guardFor(g, p, c), q = id && k.squads[id]; if (!q || q.unit === 'flagship') return no('noSquad'); if (dist(q.x, q.y, m.x, m.y) > reachOf(pl.faction)) return no('tooFar');
       return q.st === 'fly' ? no('busy') : { ok: true, cost, eta: etaTo(g, p, squadOf(g, id)), squad: id };
     }
+    case 'bind': { const b = (pl.know.bound || {})[c.star] - t; if (!g.opt.tide || !TIDE.bind) return no('off'); if (!mine(pl, c.star) || !(b > homeWay(g, p) + TIDE.wind)) return no('noTarget'); if ((pl.winding && pl.winding.until > t) || pl.flings[c.star]) return no('busy'); const cost = bindCost(pl.binds || 0, starOf(g, c.star).mass, b); return pl.money < cost * 100 ? no('money', { cost }) : { ok: true, cost, eta: homeWay(g, p) }; }
     case 'unfling': return !pl.flings[c.star] ? no('noTarget') : pl.mail.some((m) => m.type === 'unfling' && m.star === c.star) ? no('busy') : { ok: true, eta: homeWay(g, p) };
     case 'pledge': {
       const k = pl.know, w = starOf(g, c.star); if (g.opt.pledge === false || !PLEDGE.roads[pl.faction].includes(c.road)) return no('off'); if (k.sworn || pl.pledgeNext) return no('cooldown'); if (!w || !mine(pl, c.star) || w.mass < PLEDGE.mass) return no('noTarget');
@@ -124,7 +126,7 @@ export function canDo(g, p, c) {
 }
 // every order there is, and by what way it goes. Nothing it does may show anywhere before light from the mind (view.eye) can have been there: tests/sim.test.mjs goes through this list
 export const COMMANDS = {
-  buy: 'home', cancel: 'home', leave: 'home', unfling: 'home', stand: 'home', pledge: 'home', rally: 'home', ignite: 'home, then the stars fly from the core to the place',
+  buy: 'home', cancel: 'home', leave: 'home', unfling: 'home', bind: 'home', stand: 'home', pledge: 'home', rally: 'home', ignite: 'home, then the stars fly from the core to the place',
   fling: 'home for a star at the core, else to the squad beside it', winch: 'squad', move: 'squad', retreat: 'squad', recall: 'squad', ability: 'squad', launch: 'squad', care: 'squad, and home for those still to be built',
   flag: 'the mind itself goes, 3 s and the way of the light', escort: 'mind: the squad that carries the flag', will: 'circle', unwill: 'circle, whoever it does not reach in time still acts', ceasefire: 'mission only', answer: 'mission only',
 };
@@ -141,6 +143,7 @@ export function apply(g, p, c, free = false, auto = false) { // free = by a miss
     case 'buy': pl.money -= UNITS[c.unit].cost * 100; post(g, p, { type: 'buy', k: ++pl.items, unit: c.unit, paid: UNITS[c.unit].cost * 100, reserve: !!r.reserve }, free); break;
     case 'cancel': { const q = queued(pl, c.reserve)[c.i || 0]; if (q) post(g, p, { type: 'cancel', k: q.k }, free); break; } // the price comes back when it has been stopped
     case 'pledge': pl.pledgeNext = { star: c.star, road: c.road, t: t + (free ? 0 : homeWay(g, p)) }; break;
+    case 'bind': { const paid = r.cost * 100; pl.money -= paid; pl.binds = (pl.binds || 0) + 1; pl.winding = { star: c.star, until: post(g, p, { type: 'bind', star: c.star, paid }) + TIDE.wind }; break; } // one at a time
     case 'unfling': post(g, p, { type: 'unfling', star: c.star }, free); break;
     case 'leave': { const on = c.on !== false; pl.leaveWait = t + LEAVE.again; pl.leaveSaid = { on, at: post(g, p, { type: 'leave', on }, free) }; break; }
     case 'rally': pl.rallyNext = { t: t + (free ? 0 : homeWay(g, p)), at: num(c.x, c.y) ? { x: Math.round(c.x), y: Math.round(c.y) } : null }; break;
