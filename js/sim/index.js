@@ -1,9 +1,9 @@
 // The simulation of All Nominal. Integers, no DOM, no clock: the same seed and commands give the same bits everywhere.
-import { TIDE, THREE, FACTIONS, UNITS, STAR, CORE, DOOR, ECON, START, START_AT, FIELD, D } from './data.js';
+import { LIGHT, TIDE, THREE, FACTIONS, UNITS, STAR, CORE, DOOR, ECON, START, START_AT, FIELD, D } from './data.js';
 import { getMap, MAPS, SKIRMISH_MAPS } from './maps.js';
 import { seedRng, rnd, hashState } from './fx.js';
-import { tearIn, twoOf, threeOf, spawnSquad, driftAll, emit, powerOf, massOf, idiv } from './core.js';
-import { trail, wander, glide, updateEyes, record, deliverEvents, updateFlights, updateFlag, look, ownMass, EVERY } from './light.js';
+import { dist, tearIn, twoOf, threeOf, spawnSquad, driftAll, emit, powerOf, massOf, idiv } from './core.js';
+import { trail, wander, glide, updateEyes, record, deliverEvents, updateFlights, updateFlag, eyeOf, look, ownMass, EVERY } from './light.js';
 import { sidesOf, updateSquads, repair, toRally, escort } from './squads.js';
 import { sumAt, byLastPull, stand, pledge, updateStars, updateCores, updateDoor, sumOf } from './stars.js';
 import { updateSlow, willDelay } from './slow.js';
@@ -94,6 +94,7 @@ function settle(g) { // who has seen the last fall by now? When all have, the ma
   for (const q of g.players) {
     if (o.told[q.i]) continue;
     if (!end && g.pend.some((z) => z.mask >> q.i & 1 && z.e.type === 'coreOut' && z.e.tick <= o.tick)) { all = false; continue; }
+    if (g.opt.tide && g.opt.light && g.cores.some((c) => c.p !== q.i && dist(c.x, c.y, eyeOf(g, q.i).x, eyeOf(g, q.i).y) > (g.tick - o.tick) * LIGHT)) { all = false; continue; } // his own home has gone, but did another one go before it? Only its light can tell
     o.told[q.i] = 1; emit(g, 'gameOver', { winner: o.result.winner, reason: o.result.reason, tipper: o.result.tipper }, q.i);
   }
   if (all) g.result = o.result;
