@@ -6,7 +6,7 @@ const wait = (r) => 2 * r / (DATA.LIGHT || 123);       // ticks light needs to c
 const ring = (list) => { const c = mid(list); let r = 0; for (const s of list) r = Math.max(r, dist(s, c) + (s.state === 'move' ? 1.6 + (s.age || 0) * 0.01 : 0)); return { ...c, r: r + 1.2 }; }; // who walks is no longer quite where the light shows it
 export function slow(m) {
   const { t, me, live, home, L, P } = m; const longer = m.road() === 'long' ? ((DATA.PLEDGE || {}).long || 100) / 100 : 1, LINK = LINK0 * longer, ROOT = ROOT0 * longer; if (!live.length) { m.buy({ bulk: 1, spine: 1 }); return; }
-  m.buy({ bulk: 2.6, spine: 3, mote: 2, root: live.some((s) => s.unit === 'root') ? 0.3 : t > sec(60) ? 1.5 : 0.4 }, P.rush ? ['mote', 'bulk'] : m.opening === 'home' ? ['bulk'] : []);
+  m.buy({ bulk: 2.6, spine: 3, mote: 2, root: live.some((s) => s.unit === 'root') ? 0.3 : t > sec(60) ? 1.5 : 0.4 }, P.rush ? ['mote', 'bulk'] : m.opening === 'home' ? ['mote'] : []);
   m.twin = 0; const say = (w, list, act, to) => {
     const c = ring(list); if (me.will && m.road() === 'twin' && !me.will2 && me.will.r <= 6 * C && c.r <= 6 && !list.some((s) => near(s, me.will, me.will.r / C + 0.5)) && !m.twin) { m.twin = 1; m.want(w, { type: 'will', x: Math.round(c.x), y: Math.round(c.y), r: Math.round(clamp(c.r, 1.5, 6) * C), act, tx: Math.round(to.x), ty: Math.round(to.y) }, () => { for (const s of list) { const j = m.job(s); j.sig = act; j.at = t; j.to = to; } }); return true; }
     if (me.will && !(w >= 92 && me.will.act === 'go')) return false; const cmd = { type: 'will', x: Math.round(c.x), y: Math.round(c.y), r: Math.round(clamp(c.r, 1.5, 48) * C), act, tx: Math.round(to.x), ty: Math.round(to.y) };

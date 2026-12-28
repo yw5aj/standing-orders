@@ -35,6 +35,8 @@ export function fall(m) {
     if (lines.used + coming < Math.min(lines.max, L.lines)) for (const q of m.stars) { if (q.state === 'winched' && q.by === m.p || q.sent || !m.mayPull(q.mass, !!q.land) || t - (m.asked.get(q.id) || -999) < 300 || live.some((s) => near(s, q, 3.6))) continue; for (const s of idle) { if (s.state === 'fight' || m.foeAt(q, 6) > worth(s) * 0.6) continue; const k = m.starValue(q, s); if (k > bv) { bv = k; b = { q, s }; } } }
     if (b) { const p = shot(b.s, b.q, 0.8); if (p) { m.asked.set(b.q.id, t - 300 + Math.min(290, p.eta)); send(80, [p], 'star'); } }
   }
+  // --- the heavies again: whoever pulls one far out does not stand there alone
+  if (m.opening === 'heavies' && t < sec(50) && L.lead >= 0.6 && idle.length) { const q = m.stars.find((x) => x.mass >= 8 && x.by === m.p && x.state === 'winched' && !(m.guard && m.guard.has(x.id)) && live.filter((s) => near(s, x, 5)).length < 2); if (q) { const pl = plan(idle.filter((s) => s.state !== 'fight' && s.unit !== 'anchor' && !near(s, q, 6)), toward(q, { x: 0, y: 0 }, 1.5), 0.9); if (pl.length) { send(79, pl.slice(0, 1), 'guard'); (m.guard = m.guard || new Set()).add(q.id); } } }
   if (!idle.length) return;
   // --- together, on somebody who cannot leave: at a rope, on a hook, or simply standing
   if (!P.home && m.begun(m.opening === 'ambush' ? 4 : 25) && !m.miss()) {

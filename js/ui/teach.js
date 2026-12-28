@@ -15,7 +15,7 @@ const AGAIN = 7000, SHOW = 12000, ROUND = 17000, WATCH = new Set(['in', 'hooked'
 
 let HAND = null;
 export class Teach {
-  constructor(app, known) { const s = app.session, L = app.cfg.lesson; this.app = app; this.known = known; this.done = new Set(); this.steps = L !== undefined ? LESSONS[L].steps.slice() : app.settings.hints && !s.cfg.mission && !s.cfg.watch ? OWN[s.faction].filter(k => !known[k]) : []; this.at = performance.now(); this.wait = 1600; this.cur = null; }
+  constructor(app, known) { const s = app.session, L = LESSONS[app.cfg.lesson] ? app.cfg.lesson : undefined; this.app = app; this.known = known; this.done = new Set(); this.steps = L !== undefined ? LESSONS[L].steps.slice() : app.settings.hints && !s.cfg.mission && !s.cfg.watch ? OWN[s.faction].filter(k => !known[k]) : []; this.at = performance.now(); this.wait = 1600; this.cur = null; }
   know(k) { this.done.add(k); if (this.cap && k === 'order') { this.cap = null; this.app.hud.teach(null); } if (this.cur && (this.cur === k || (this.cur === 'far' && k === 'order'))) { this.app.sound('confirm'); this.next(900); } }
   /** The Falling's landing on a rival's home: three chosen, one tap, two arcs, all in one second. Missed, he is told by how much and it begins again. */
   sent(ids) { const i = this.steps.indexOf('arcs'); if (i < 0 || ids.length < 3) return; this.steps = this.steps.slice(i); this.cur = null; this.at = performance.now(); this.wait = 0; this.salvo = { ids, until: this.app.session.view.tick + 1200 }; this.app.sound('confirm'); }

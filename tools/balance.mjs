@@ -57,7 +57,7 @@ if (isMainThread && process.argv[1] && process.argv[1].endsWith('balance.mjs')) 
   const seats = (id) => getMap(id).seats || 2, maps = arg('maps', SKIRMISH_MAPS.filter((id) => seats(id) === (mode === 'three' ? 3 : 2)).join(',')).split(','), pairs = arg('pairs', 'man:slow,man:fall,slow:fall').split(',').map((s) => s.split(':'));
   const add = (a, b, i) => jobs.push({ seed: seed0 + i * 37 + F3.indexOf(a.f) * 3 + F3.indexOf(b.f), map: maps[(i >> 1) % maps.length], p: i & 1 ? [b, a] : [a, b] });
   const cross = arg('pairs') ? pairs : []; if (!cross.length) for (const a of F3) for (const b of F3) if (a !== b) cross.push([a, b]); const nas = arg('nasty', Object.keys(NASTY).join(',')).split(',');
-  if (mode === 'mix') for (let i = 0; i < n; i++) for (const [a, b] of pairs) add({ f: a, level, persona: arg('pa') }, { f: b, level, persona: arg('pb') }, i);
+  if (mode === 'mix') for (let i = 0; i < n; i++) for (const [a, b] of pairs) add({ f: a, level, persona: arg('pa'), opening: arg('oa') }, { f: b, level, persona: arg('pb'), opening: arg('ob') }, i);
   if (mode === 'personas') for (let i = 0; i < n; i++) for (const x of Object.keys(PERSONAS)) for (const y of Object.keys(PERSONAS)) if (x !== y) { const [a, b] = cross[i % cross.length]; add({ f: a, level, persona: x }, { f: b, level, persona: y }, i); }
   if (mode === 'nasty') for (let i = 0; i < n; i++) for (const x of nas) for (const [a, b] of cross) add({ f: a, level, persona: x, k: x }, { f: b, level }, i);
   if (mode === 'level') for (let i = 0; i < n; i++) for (const [hi, lo] of [[4, 3], [3, 2], [2, 1]]) for (const [a, b] of cross) add({ f: a, level: hi, k: `L${hi} v L${lo}` }, { f: b, level: lo }, i);
