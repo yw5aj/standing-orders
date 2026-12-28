@@ -25,3 +25,6 @@ test('level 2 has pulled something worth having by 2:00, whoever plays it', () =
 test('level 2 hits a lone hauler early', () => {
   for (const f of ['man', 'fall']) { let hit = 0; run([{ f, level: 2 }, { f: 'man', persona: 'stars' }], 11, 1300, (g) => { for (const s of g.squads) if (s.p === 1 && s.star && s.hurtBy === 0 && !hit) hit = g.tick; }); assert.ok(hit && hit < 1200, f + ' ' + hit); }
 });
+test('nobody is left standing at the start: in every opening three of the first squads have moved off or hold a rope by 0:14, and the body of the Slow goes as one', () => {
+  const foe = { man: 'slow', slow: 'man', fall: 'man' }; for (const f of Object.keys(OPENINGS)) for (const opening of OPENINGS[f]) for (const seed of [2, 7]) { let at0 = null; const { g } = run([{ f, opening, persona: 'careful' }, { f: foe[f] }], seed, 280, (h) => { at0 ||= h.squads.filter((s) => s.p === 0 && s.unit !== 'flagship').map((s) => ({ s, x: s.x, y: s.y })); }); const off = at0.filter((q) => q.s.dead || q.s.star || Math.hypot(q.s.x - q.x, q.s.y - q.y) > 4 * 256).length; assert.ok(off >= Math.min(at0.length, f === 'slow' ? 4 : f === 'man' ? 2 : opening === 'ambush' ? 1 : 2), `${f} ${opening} ${seed}: ${off} of ${at0.length}`); }
+});

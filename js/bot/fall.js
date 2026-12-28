@@ -6,7 +6,8 @@ const TH = DATA.THROW || {}, vmin = TH.min || 51, vmax = TH.max || 102;
 export function fall(m) {
   const { v, t, me, live, home, L, P } = m;
   m.buy({ stone: 3, shard: 2.4, needle: 2.4, anchor: live.some((s) => s.unit === 'anchor') || t < sec(60) ? 0.2 : 1 }, P.rush ? ['shard', 'stone'] : []);
-  m.gone = m.gone || new Map(); const ground = live.filter((s) => s.state !== 'fly' && t > (m.gone.get(s.id) || 0) && !s.cd), idle = ground.filter((s) => !m.rope(s)); if (!ground.length) return;
+  m.gone = m.gone || new Map(); const ground = live.filter((s) => s.state !== 'fly' && t > (m.gone.get(s.id) || 0) && !s.cd), idle = ground.filter((s) => !m.rope(s)); const down = live.filter((s) => s.state !== 'fly' && s.state !== 'fight' && t > (m.gone.get(s.id) || 0) && !m.rope(s)); // whoever has just come down cannot be thrown yet, but he can take a rope
+  const taken = (s) => { const i = idle.indexOf(s); if (i >= 0) idle.splice(i, 1); }; if (!ground.length && !down.length) return;
   // flight for one squad to a place; hard: 0..1 of the strongest pull
   const far = (TH.reach || 1e9) / C, shot = (s, to, hard = 0.8) => { if (dist(s, to) > far) to = toward(s, to, far - 1.5); const a = SIM.aim && SIM.aim(v, { squad: s.id, x: Math.round(to.x + (L.lead ? 0 : (m.rnd() - 0.5) * 5 * C)), y: Math.round(to.y + (L.lead ? 0 : (m.rnd() - 0.5) * 5 * C)), speed: Math.round(vmin + (vmax - vmin) * hard) }); return a && a.vx * a.vx + a.vy * a.vy > 256 * 0.51 * vmin * vmin && a.ticks >= (TH.minTicks || 20) && { s, a, eta: (s.eta || 0) + a.ticks }; };
   const send = (w, plans, why) => { // the slowest first; the others wait, so that all come down together
@@ -26,8 +27,8 @@ export function fall(m) {
   const wait = m.opening === 'ambush' && t < sec(28) && L.lead && !P.rush; // nobody spends himself before there is somebody to hit; only what lies at the door is pulled
   // --- ropes: whoever has landed by a star pulls it. No order can walk them there
   const end = m.ready() && m.urge() === 1;
-  if (!P.rush && (!end || m.left < 60)) { const b = m.pickStar(idle.filter((s) => s.state !== 'fight'), 3.8); if (b) { m.pull(84, b); idle.splice(idle.indexOf(b.s), 1); } }
-  if (!end || m.left < 60) { const b = m.heave(idle.filter((s) => s.state !== 'fight'), 3.8); if (b) idle.splice(idle.indexOf(b.s), 1); }
+  if (!P.rush && (!end || m.left < 60)) { const b = m.pickStar(down, 3.8); if (b) { m.pull(84, b); taken(b.s); } }
+  if (!end || m.left < 60) { const b = m.heave(down.filter((s) => !m.rope(s)), 3.8); if (b) taken(b.s); }
   // --- a star is coming down: be there a second after it, two of us
   if (!P.rush && !end && L.lead && idle.length) { const l = idle.filter((s) => s.state !== 'fight'), q = l.length ? m.race(mid(l), 5, 6) : null; if (q && !(m.sent && m.sent.has(q.id)) && !live.some((s) => near(s, q, 3))) { const pl = plan(l, q, 0.8, 120).slice(0, 2); if (pl.length && t + L.delay + pl[pl.length - 1].eta >= q.land - 30) { send(83, pl, 'star'); (m.sent = m.sent || new Set()).add(q.id); } } }
   if (!P.rush && !end && !wait && idle.length) { // or is thrown to one

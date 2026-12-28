@@ -36,7 +36,7 @@ def main(b):
         P.js(f"()=>{{{SO}.updateReady=true;{SO}.screens.show('title')}}"); take(P, 'title_update'); P.js(f"()=>{{{SO}.updateReady=false;window.__so.progress.lesson=0;window.__so.progress.done={{}};{SO}.screens.show('title')}}"); take(P, 'title_first')
         P.js(f"()=>{{const g=window.__so.progress;g.lesson=9;g.done={{m1:1,m2:1,m3:1}};g.flags.lampOut=1;{SO}.screens.show('title')}}"); take(P, 'title_dark'); P.js("()=>{delete window.__so.progress.flags.lampOut}")
         for s in ('setup', 'campaign', 'options', 'appendix'):
-            P.js(f"()=>{SO}.screens.show('{s}','title')"); take(P, s)
+            P.js(f"()=>{SO}.screens.show('{s}','title')"); s == 'campaign' and P.p.wait_for_function("(()=>{const c=document.querySelector('#screen canvas.steel');return !c||c.width!==300})()", timeout=30000); take(P, s)
             if s == 'options': P.js("()=>{const l=document.querySelector('.list');l.scrollTop=9999}"); take(P, 'options2')
         P.js(f"()=>{{const S=window.__so.progress.setup;S.foes=['fall','man'];S.me='slow';{SO}.screens.show('setup')}}"); take(P, 'setup3')
         for k in ('win', 'lose', 'left', 'noRecord'): P.js(RES, k); take(P, k, 350)
