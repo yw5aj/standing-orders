@@ -17,9 +17,9 @@ export function man(m) {
   for (const s of live) if (s.unit === 'frigate' && !s.cd && !m.no.has('ability') && !m.miss() && (m.v.flying || []).some((q) => q.owner !== m.p && near({ x: q.x + q.vx / 16 * 25, y: q.y + q.vy / 16 * 25 }, s, 4))) m.want(88, { type: 'ability', squad: s.id });
   // --- the news from that star has changed since the order left: call it back
   if (L.lead) for (const s of live) { const j = m.job(s); if (j.rope && j.sig === 'rope' && s.state === 'move' && t - j.ropeAt < 200 && t - (j.back || -999) > 300) { const q = m.stars.find((x) => x.id === j.rope); if (q && m.foeAt(q, 7, 160) > worth(s) * 1.6) m.want(86, { type: 'recall', squad: s.id }, () => { j.back = t; j.rope = 0; j.sig = ''; }); } }
-  const raid = m.opening === 'raid' && t < sec(100) && L.lead; let raiders = [];
+  const early = m.opening === 'raid' && t < sec(100) && L.lead, raid = early || (m.road() === 'dark' && fast.length > 1 && m.urge() < 1 && !P.home); let raiders = [];
   if (raid) { // the fast ones together, from the first second: whoever pulls is tied
-    raiders = fast.filter((s) => !m.rope(s) && m.job(s).till < t); const c = raiders.length ? mid(raiders) : home, my = raiders.reduce((a, s) => a + worth(s), 0), hv = m.stars.filter((q) => q.mass >= 8 && !q.land), q = m.prey(c, my * 1.4).b || hv.sort((a, b) => dist(a, m.rival || home) - dist(b, m.rival || home))[0];
+    raiders = fast.filter((s) => !m.rope(s) && m.job(s).till < t); const c = raiders.length ? mid(raiders) : home, my = raiders.reduce((a, s) => a + worth(s), 0), hv = early ? m.stars.filter((q) => q.mass >= 8 && !q.land) : [], q = (raiders.length && m.race(c, 3.6, 7)) || m.prey(c, my * 1.4).b || hv.sort((a, b) => dist(a, m.rival || home) - dist(b, m.rival || home))[0];
     const own = raiders.length && t > sec(9) && L.lines > 0 && m.pickStar(raiders, 9, (x) => x.mass >= 4); // nobody there to be driven off: then it is ours
     if (own) { m.pull(86, own); raiders = raiders.filter((s) => s !== own.s); }
     if (raiders.length && q) { const g = m.foeAt(q, 7); if (g > my * 1.7 && dist(q, c) < 14) go(84, raiders, toward(q, home, 12), 'back', 'off' + q.id + (t / 160 | 0)); else go(84, raiders, q, raiders.length > 1 ? 'surround' : 'fight', 'raid' + q.id + (g > 0), 500); }
@@ -78,5 +78,5 @@ export function man(m) {
     if (big && big !== on && (!on || on.hp < on.hpMax * 0.35)) m.want(83, { type: 'flag', squad: big.id }, () => { m.lastFlag = t; });
   }
   m.chores(P.home ? toward(home, { x: 0, y: 0 }, 4) : m.urge() === 1 && m.rival ? toward(home, m.rival, 18) : toward(home, m.rival || { x: 0, y: 0 }, t < sec(150) ? 9 : 14));
-  m.buy({ frigate: 3, lancer: 3, picket: 2.4, tug: live.some((s) => s.unit === 'tug') || t < sec(50) || m.left < 200 || P.quota === 0 ? 0 : 1 }, P.rush ? ['picket', 'picket'] : raid ? ['picket', 'picket'] : []);
+  m.buy({ frigate: 3, lancer: 3, picket: m.road() === 'dark' ? 4.5 : 2.4, tug: live.some((s) => s.unit === 'tug') || t < sec(50) || m.left < 200 || P.quota === 0 ? 0 : 1 }, P.rush ? ['picket', 'picket'] : early ? ['picket', 'picket'] : []);
 }

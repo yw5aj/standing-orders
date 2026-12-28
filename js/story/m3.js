@@ -1,5 +1,5 @@
 // m3 The Table. Pulling dead stars in, while something falls exactly when it said it would. You sign before it starts.
-import { book, P, U, at, sec, flag, done, all, any, not, dead, mend, star, choose } from './kit.js';
+import { book, P, U, at, sec, flag, done, all, any, not, dead, mend, star, choose, bridge } from './kit.js';
 const { triggers, say, T, talk, nag, story, key } = book('m3');
 const STARS = [['white', -9, 8], ['white', -8, -9], ['neutron', 2, 4], ['neutron', 3, -13], ['neutron', 10, 12], ['white', 22, -2], ['white', -5, 19], ['white', -3, -21]], EAST = 5;
 STARS.forEach((_, i) => triggers.push({ id: 'in' + i, if: { star: { i, state: 'core', by: 0 } }, do: (q) => flag('in', (q.flags.in || 0) + 1) }));
@@ -35,6 +35,8 @@ talk('cook', { since: ['fell~', sec(62)] }, [[0, 'ding', 'cook'], [0.4, 'ruta', 
 T('won', all((q) => q.flags.in >= 6, done('cook.')), [{ goal: 'pull' }], { delay: sec(2) });
 triggers.push({ id: 'wonE', if: all(done('won'), { star: { i: EAST, state: 'free' } }), do: flag('east') });
 triggers.push({ id: 'win', if: done('won'), delay: sec(1.5), do: { win: 0, why: 'pulled' } }, mend(1));
+
+bridge(T, say);
 
 export default {
   id: 'm3', teach: true, hud: ['then', 'numbers', 'buy', 'res'], hide: ['sum'], keepFlags: ['signed', 'deal_yes', 'deal_broke'],

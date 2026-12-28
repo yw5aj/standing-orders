@@ -121,3 +121,4 @@ input[type=range]{-webkit-appearance:none;appearance:none;width:200px;height:44p
 /* when.js says what is there */
 #hud .away{visibility:hidden}.grp .st{display:none}.xn{position:absolute;right:7px;top:5px;font-size:13px;font-weight:500;color:var(--lit)}.sq.sel .xn{color:#05070c}.hp{display:flex;gap:2px}.hp s{flex:1;height:100%;background:rgba(255,255,255,.18);text-decoration:none}.sq .hp{background:none}.hp u.low{background:var(--bad)}.hp s.fi{box-shadow:0 -3px 0 -1px var(--bad)}.sq.sel .hp s{background:rgba(0,0,0,.25)}.sq.sel .hp s.one{box-shadow:0 0 0 1.5px #05070c}html[lang=en] .short #hud .act:not(.x){padding:0 6px;gap:4px;font-size:12px;min-width:0}
 .top{transition:opacity .12s}.wheel .top{opacity:.12}
+.veiled :is(#gl,#ov,#dk,.dks){visibility:hidden}

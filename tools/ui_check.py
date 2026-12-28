@@ -142,11 +142,11 @@ def life(b, base):
         else: P.tap(30,100)
         P.wait(400)
     print('taps',i)
-    P.shot('last'); P.js("document.querySelectorAll('.cm-last button')[1].click()"); 
+    P.shot('last'); P.js("document.querySelectorAll('.cm-last button')[1].click()"); P.js("()=>{window.SEEN=[];const f=()=>{const g=document.getElementById('gl');window.SEEN.push(getComputedStyle(g).visibility);requestAnimationFrame(f)};f()}"); 
     for i in range(60):
         if P.js(f"{A}.screens.cur")=='title': break
         P.tap(30,100); P.wait(800)
-    ok(P.js(f"{A}.screens.cur==='title'&&!!window.__so.progress.flags.lampOut&&!{A}.endingOwed()"),'seen to the end'); P.shot('title_dark')
+    ok(P.js(f"{A}.screens.cur==='title'&&!!window.__so.progress.flags.lampOut&&!{A}.endingOwed()"),'seen to the end'); P.wait(1500); ok(P.js("window.SEEN.length>20&&window.SEEN.every(v=>v==='hidden')"), 'from the last choice to the dark title the battle and its lamp are never seen again'); P.shot('title_dark')
     P.js(f"{A}.startMission({A}.missions()[0])"); P.wait(300); ok(P.js(f"!window.__so.progress.flags.rest_free&&{A}.unlocked(8)&&!{A}.endingOwed()&&Object.keys(window.__so.progress.done).length===0"),'a new campaign is clean, nothing locked'); ok(P.js(f"{A}.back(),{A}.screens.cur")=='campaign','back from cards'); print(P.errors[:4]); P.close()
 
 def plates(b, base):

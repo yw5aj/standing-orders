@@ -26,13 +26,16 @@ talk('his', all((q) => q.flags.sum <= 976, any(not({ flag: 'rest_free' }), done(
 T('stone', { at: sec(147) }, [say('plumb', 'stone')]);
 talk('ship', all({ flag: 'ship' }, { at: sec(92) }), [[0, { spawn: [at(0, 'tug', -40, 4, { tag: 'out1' }), at(0, 'lancer', -41, 1, { tag: 'out2' })] }, { order: [{ tag: 'out1', type: 'move', ...P(-24, 5), then: 'ignore' }, { tag: 'out2', type: 'move', ...P(-20, 2), then: 'fight' }] }, say('outpost', 'arrive', { ...P(-38, 3), look: true })], [0.5, 'ding', 'left']]);
 // they come and try, more boldly the emptier we get
-[[40, [raid(1, 'mote', 30, -12, 5)]], [70, [raid(2, 'shard', -8, 13)]], [104, [raid(1, 'mote', 30, -12), raid(1, 'bulk', 32, -10, 1)]], [140, [raid(2, 'needle', -10, -12), raid(1, 'mote', 30, 12)]], [180, [raid(1, 'spine', 30, 12), raid(1, 'mote', 32, 10)]], [225, [raid(1, 'bulk', 30, -12), raid(1, 'mote', 32, -10), raid(2, 'shard', -9, 12)]], [275, [raid(1, 'mote', 30, 0), raid(1, 'mote', 31, 3), raid(1, 'spine', 33, 1)]]]
+[[40, [raid(1, 'mote', 30, -12, 5)]], [70, [raid(2, 'shard', -8, 13)]], [104, [raid(1, 'mote', 30, -12, 6)]], [140, [raid(2, 'needle', -10, -12, 2), raid(1, 'mote', 30, 12, 6)]], [180, [raid(1, 'spine', 30, 12), raid(1, 'mote', 32, 10)]], [225, [raid(1, 'bulk', 30, -12), raid(1, 'mote', 32, -10), raid(2, 'shard', -9, 12)]], [275, [raid(1, 'mote', 30, 0), raid(1, 'mote', 31, 3), raid(1, 'spine', 33, 1)]]]
   .forEach(([s, spawn], i) => triggers.push({ id: 'raid' + i, if: all({ at: sec(s) }, not(done('minute'))), do: { spawn } }));
 T('kept', done('mine'), [say('ruta', 'kept')], { delay: sec(0.6) });
 T('under', (q) => q.flags.sum < 970, [flag('sum', 969), { deny: ['fling'] }, say('ruta', 'n969'), { goal: 'sum' }, flag('under'), timer('minute', 60, key('timer'))]);
 [[8, [raid(1, 'mote', 24, -14), raid(1, 'bulk', 26, -12, 1)]], [20, [raid(2, 'shard', -10, 12), raid(1, 'mote', 20, 12)]], [32, [raid(1, 'mote', 18, -10, 5)], [raid(2, 'needle', -12, -10, 2)]], [43, [raid(1, 'spine', 16, 0, 2), raid(1, 'mote', 18, 3)]]].forEach(([s, spawn, more], i) => triggers.push({ id: 'late' + i, if: { since: ['under', sec(s)] }, do: (q) => ({ spawn: more && (q.flags.ship || q.squads(0) > 4) ? [...spawn, ...more] : spawn }) }));
 T('minute', all(done('under'), { timer: 'minute' }), [{ timerOff: 'minute' }, { goal: 'minute' }, flag('bigWon'), { win: 0, why: 'under' }]);
 triggers.push({ id: 'pay', if: { at: sec(1) }, repeat: sec(1), do: { money: [0, 6] } }, mend(3));
+
+// the flagship must not die unnoticed while everybody looks at the stars
+triggers.push({ id: 'hit', if: { hp: ['flag', 90] }, repeat: sec(25), times: 4, do: say('ruta', 'story.m2.hit', P(-21, 0)) }, { id: 'hull', if: { at: 40 }, repeat: 40, do: { heal: { tag: 'flag', pct: 6 } } });
 
 export default {
   id: 'm8', teach: true, noTips: true, hud: ['then', 'numbers', 'bigsum'], hide: ['winch', 'buy', 'res'], keepFlags: ['telegram'],

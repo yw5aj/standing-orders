@@ -66,13 +66,14 @@ export class Mind {
     this.P = PERSONAS[this.persona] || NASTY[this.persona] || PERSONAS.careful;
     this.L = LEVELS[level] || LEVELS[2]; this.level = level === 'person' ? 2 : level; this.faction = faction; this.no = new Set(off); this.rate = (apm || this.L.apm) / 1200;
     const O = OPENINGS[faction] || ['']; this.opening = opening || (level > 1 && PERSONAS[this.persona] ? O[Math.floor(this.rnd() * O.length)] : level > 1 ? O[0] : '');
+    this.first = DATA.ARRIVE && DATA.ARRIVE.open ? DATA.ARRIVE.open.land : -1; this.runs = !!(DATA.ARRIVE && DATA.ARRIVE.open) && this.L.lead > 0 && !this.P.rush && this.P.quota !== 0 && (this.persona === 'thief' || ['raid', 'centre', 'ambush'].includes(this.opening) || this.rnd() < 0.4); // who goes for the opening star, and who takes what lies at home meanwhile
     this.tokens = this.L.burst; this.last = -99; this.pipe = []; this.foes = new Map(); this.jobs = new Map(); this.bad = new Map(); this.hooked = new Map(); this.graves = []; this.wish = [];
     this.kills = 0; this.lastPull = -999; this.lastFling = -9999; this.bought = 0; this.asked = new Map();
   }
   // ------------------------------------------------------------ knowing
   read(v) {
     this.v = v; this.t = v.tick; this.me = v.me; this.p = v.me.id;
-    this.mine = v.squads.filter((s) => s.owner === this.p); this.live = this.mine.filter((s) => s.hp > 0);
+    this.mine = v.squads.filter((s) => s.owner === this.p && !s.shell); this.live = this.mine.filter((s) => s.hp > 0);
     for (const s of v.squads) {
       if (s.owner === this.p || s.visible === false) continue;
       const at = this.t - (s.age || 0), o = this.foes.get(s.id), dt = o ? at - o.at : 0; if (o && dt <= 0) continue;
@@ -96,6 +97,11 @@ export class Mind {
     for (const id of this.jobs.keys()) if (!this.mine.some((s) => s.id === id)) this.jobs.delete(id);
     this.rival = this.pickRival();
   }
+  // which of the two roads: what suits the character, what suits the rival, and now and then the other one
+  pickRoad(roads) {
+    const like = { greedy: ['double', 'twin', 'again'], careful: ['double', 'long', 'shell'], thief: ['dark', 'twin', 'again'] }[this.persona] || [], foe = this.rival ? this.v.players[this.rival.owner].faction : '', suits = { man: ['long', 'shell'], slow: ['dark', 'shell'], fall: ['double', 'twin'] }[foe] || [];
+    let b = roads[0], bv = -INF; for (const q of roads) { const k = (like.includes(q) ? 1 : 0) + (suits.includes(q) ? 0.8 : 0) + this.rnd() * 1.6; if (k > bv) { bv = k; b = q; } } return b;
+  }
   road() { return (this.me.pledge && this.me.pledge.road) || ''; }
   job(s) { let j = this.jobs.get(s.id); if (!j) this.jobs.set(s.id, j = { sig: '', at: -999, till: 0 }); return j; }
   rope(s) { return !!s.star || s.state === 'winch' || (this.job(s).rope && this.t - this.job(s).ropeAt < 200); } // tied to a star
@@ -116,6 +122,7 @@ export class Mind {
   behind() { return !!this.rival && this.home.grip < this.home.gripMax * 0.5 && this.foePower() > this.power * 1.4; }
   mayPull(mass = 2, landed = false) { // a star that fell in by itself is free, and half of it counts already
     const { P, me } = this, lines = me.lines || { used: 0, max: 2 }; if (this.no.has('winch') || lines.used >= Math.min(lines.max, this.L.lines) || me.money < (mass >= 8 || landed ? 0 : mass * 10)) return false; // old ropes hang on the heavy ones: they cost nothing
+    if (this.runs && !landed && this.t < sec(38) && this.v.stars.some((q) => q.land === this.first && (q.state === 'falling' || q.state === 'free') || this.t < sec(6)) && lines.used >= lines.max - 1) return false; // a hand stays free for the first star that comes down
     if (P.spite >= 1 && this.behind()) return true; const quota = P.quota === 99 ? 999 : P.quota === 0 ? 0 : (P.copies ? this.theirs : Math.max(6, this.theirs)) + P.quota;
     if (landed) return P.quota > 0 && this.left > Math.min(P.floor, 70) * 0.6 + mass * 2 && this.mass + mass * 0.5 <= quota + 14;
     return this.left > P.floor + mass * 4 && this.mass + mass <= quota;
@@ -179,7 +186,7 @@ export class Mind {
       if (winning && big && !me.pulled.some((q) => q.fling) && me.money >= big.mass * 10) this.want(74, { type: 'fling', star: big.id, ...int(r) }, () => { this.lastFling = t; });
     }
     // a star for a road: never to be thrown out again, so whoever fears the door pledges late or not at all
-    const J = me.pledge; if (J && J.roads.length && !J.used && !J.next && t - (this.sworn || -999) > 240 && L_(this) && !this.no.has('pledge') && this.mass >= Math.max(J.from, P.pledge === undefined ? 20 : P.pledge)) { const q = (me.pulled || []).filter((x) => x.mass >= J.mass && !x.fling && !x.pledged).sort((a, b) => a.mass - b.mass)[0]; if (q) this.want(71, { type: 'pledge', star: q.id, road: J.roads[Math.floor(this.rnd() * J.roads.length)] }, () => { this.sworn = t; }); }
+    const J = me.pledge; if (J && J.roads.length && !J.used && !J.next && t - (this.sworn || -999) > 240 && L_(this) && !this.no.has('pledge') && this.mass >= Math.max(J.from, P.pledge === undefined ? 20 : P.pledge)) { const q = (me.pulled || []).filter((x) => x.mass >= J.mass && !x.fling && !x.pledged).sort((a, b) => a.mass - b.mass)[0]; if (q) this.want(71, { type: 'pledge', star: q.id, road: this.pickRoad(J.roads) }, () => { this.sworn = t; }); }
     // the last stand: while there are still stars to burn and somebody close enough to be hit by it
     if (me.canStand && !this.no.has('stand')) { const share = this.home.grip / this.home.gripMax, f = this.foeAt(this.home, 8, 120), o = this.ourAt(this.home, 9), line = this.level === 1 ? 0.25 : P.stand || 0.5; if (f > 150 && f > o * 1.2 && (share < line || this.home.slip) && this.mass >= 8) this.want(97, { type: 'stand' }); }
     if (this.v.canLeave && !me.leaveAt && this.level > 1 && !P.spite && !P.home && this.home.grip < this.home.gripMax * 0.35 && this.power < this.foePower() * 0.35 && !this.no.has('leave')) this.want(91, { type: 'leave', on: true });
@@ -210,7 +217,7 @@ export class Mind {
     this.wish.sort((a, b) => b.w - a.w); const used = new Set();
     for (const q of this.wish) {
       if (this.tokens < 1) break;
-      const c = q.cmd, key = c.squad || (c.squads && c.squads[0]) || c.type; if (used.has(key)) continue; used.add(key);
+      const c = q.cmd, key = c.shell ? 'shell' : c.squad || (c.squads && c.squads[0]) || c.type; if (used.has(key)) continue; used.add(key);
       this.tokens--; if (q.tag) q.tag(); this.pipe.push({ at: Math.max(t + L.delay, q.at || 0), cmd: c });
     }
     return out;
