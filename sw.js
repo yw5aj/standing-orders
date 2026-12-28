@@ -2,7 +2,7 @@
 // If the server is half way through a deploy, a checksum fails, the install is dropped and the old release keeps running whole.
 // The list is written by: node tools/build-sw.mjs   (run it as the last step before every deploy)
 /*BEGIN*/
-const VERSION = '0d9580a451', FILES = {
+const VERSION = '7f731c2d14', FILES = {
  "index.html": "76c51c896f6949fc",
  "manifest.webmanifest": "bc6c4ef718cee45b",
  "assets/sfx/ack.fall.back-0.ogg": "ddebe0e95b440777",
@@ -279,8 +279,8 @@ const VERSION = '0d9580a451', FILES = {
  "js/bot/man.js": "0467b7180732b307",
  "js/bot/mind.js": "b3b681203fba37d5",
  "js/bot/slow.js": "446b211a8b62a88f",
- "js/i18n/en.js": "5128a2de09e54d93",
- "js/i18n/zh.js": "d7d731c0ac14365e",
+ "js/i18n/en.js": "cdcd23e006f7f6cc",
+ "js/i18n/zh.js": "73f7b2d689a8c388",
  "js/render/badges.js": "d9fc6e51c3124d3b",
  "js/render/battle.js": "e608f05502bd3334",
  "js/render/blasts.js": "5a2d6acc19d38c3d",
@@ -343,16 +343,16 @@ const VERSION = '0d9580a451', FILES = {
  "js/ui/fake/render.js": "58b40ea7bb6c3744",
  "js/ui/fake/sim.js": "0a46d508a9279fec",
  "js/ui/geom.js": "cb1677a9a7a2634a",
- "js/ui/hud.js": "7b8f7d60837f1780",
+ "js/ui/hud.js": "76a2ffb227b6bf00",
  "js/ui/i18n.js": "c16b9d1162d6fad0",
  "js/ui/icons.js": "bb45d19aeb207895",
  "js/ui/input.js": "a7c827f1c730facd",
  "js/ui/keep.js": "bf564fec0b6ef61e",
  "js/ui/layout.js": "77a80667d04bbfbd",
- "js/ui/main.js": "9cc1bfe2b6dbf735",
+ "js/ui/main.js": "75c502f3923121c4",
  "js/ui/modules.js": "5ee30b140b8367f1",
  "js/ui/offline.js": "f60db38043a42ab3",
- "js/ui/overlay.js": "712f06e7fb7f71dd",
+ "js/ui/overlay.js": "911f532d34cdb985",
  "js/ui/perf.js": "c75af96f6ea3833a",
  "js/ui/screens.js": "385168cb5c7fe0c0",
  "js/ui/session.js": "b04988905c4cf6e1",
@@ -362,7 +362,7 @@ const VERSION = '0d9580a451', FILES = {
  "js/ui/teach.js": "b3448c6415bc60b7",
  "js/ui/theme.js": "e0ca8dd250a97c9f",
  "js/ui/tips.js": "c2b7fbc3bddaa7e7",
- "js/ui/version.js": "dea63819f9098269",
+ "js/ui/version.js": "41bb03c2364b559c",
  "js/ui/when.js": "662e44b1bbcc15c5",
  "vendor/three.core.js": "f84ae785ebe5b5de",
  "vendor/three.module.js": "a8894a2da424bbce"

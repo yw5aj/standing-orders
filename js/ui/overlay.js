@@ -235,7 +235,7 @@ export class Overlay {
     const g = this.g, c = s.core(); if (!c) return; const p = this.p(c.x, c.y), m = a.star; this.dial(p, a.dir ? 0 : a.leave || 0, 44);
     if (a.dir) { for (let i = 0; i < 9; i++) { g.globalAlpha = 1 - i / 10; g.strokeStyle = COL.rope; g.lineWidth = 3 - i * 0.2; g.beginPath(); g.moveTo(p.x + a.dir.x * (54 + i * 34), p.y + a.dir.y * (54 + i * 34)); g.lineTo(p.x + a.dir.x * (74 + i * 34), p.y + a.dir.y * (74 + i * 34)); g.stroke(); } g.globalAlpha = 1; }
     const lines = !m ? [{ s: t('lever.none'), col: COL.dim }] : [{ s: t(a.dir ? 'lever.fling' : 'lever.flingHow', { m: this.app.mass(m.mass) }), size: 13, col: COL.rope }, s.hides('res') ? null : { s: t('lever.less', { n: +(m.mass / 4).toFixed(1) }), size: 18 }, v.sum && !this.app.noDoor() ? { s: laterBy(v.sum, m.mass) === null ? t('lever.any') : t('lever.later', { t: mmss(laterBy(v.sum, m.mass)) }), size: 18 } : null];
-    if (m && !s.cfg.mission && !this.app.noDoor() && v.lastStar && v.lastStar.owner === s.me) lines.push({ s: t('lever.handBack'), size: 14 }); /* the lever's second use; the same words at every hour */
+    if (m && this.app.lastStar() && v.lastStar && v.lastStar.owner === s.me) lines.push({ s: t('lever.handBack'), size: 14 }); /* the lever's second use; the same words at every hour */
     if (v.canLeave && !a.dir) lines.push({ s: t(v.me.leaveAt ? 'lever.stay' : 'lever.leave'), size: 14 }); this.say(p.x, p.y > 200 ? p.y - 56 : p.y + 176, lines);
   }
 }

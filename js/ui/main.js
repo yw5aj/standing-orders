@@ -85,6 +85,8 @@ export class App {
   oneWayDays(v) { return v.oneWayDays ?? Math.round(v.oneWay * DAY); }
   goalList() { const s = this.session, M = s.cfg.mission, F = s.flags; return ((s.view.mission || {}).goals || []).filter(g => { const d = (M.goals || []).find(x => x.id === g.id); return g.done || !d || !d.from || F[d.from]; }).map(g => { const k = [g.key, g.text, `story.${M.id}.goal_${g.id}`, `story.${M.id}.goals.${g.id}`].find(k => k && has(k)); return { id: g.id, done: g.done, text: k ? t(k) : g.text || g.id }; }); }
   /** No door in this match, so nothing to show about one. */
+  /** Is there a role of the last star in this match? The one switch for its mark, its rule and its words: if the rules stop giving view.lastStar, all of it is gone. */
+  lastStar() { const s = this.session; return !s.cfg.mission && s.view.lastStar !== undefined && !this.noDoor(); }
   noDoor() { const s = this.session, M = s.cfg.mission; return (s.cfg.options || {}).door === false || !!(M && ((M.hide || []).includes('sum') || (M.options || {}).door === false)); }
 
   /** One renderer for the title and every match. */
@@ -144,7 +146,7 @@ export class App {
   onTick(v) {
     const s = this.session, me = s.me, O = this.overlay; if (this.input && s.live) this.input.tick(); const col = FCOL[s.faction], fs = p => t('faction.' + s.players[p].faction + '.short'), heard = e => mine(e) && !(e.type === 'cutOff' && e.left) /* left behind on purpose: no loss */, mine = e => !OWN_ONLY.has(e.type) || e.owner === undefined || e.owner === me /* a foreign core that slips, a foreign thought that comes home: no alarm for me */; try { this.audio && this.audio.onEvents((v.events || []).filter(heard), v, this.r.camera); } catch (e) { if (!this.audioErr) console.warn('[so] audio', e); this.audioErr = true; }
     { const L = this.scraps.filter(q => q.at <= v.tick); if (L.length && v.tick >= this.scrapAt) { this.scrapAt = v.tick + 20; this.scraps = this.scraps.filter(q => q.at > v.tick); this.hud.gain(L.reduce((a, q) => a + q.n, 0)); } } /* at most once a second, all in one figure */
-    if (v.lastStar && !s.cfg.mission && s.cfg.lesson === undefined && !this.noDoor()) this.sayOnce('lastStar', t('sum.lastRule'), true);
+    if (v.lastStar && s.cfg.lesson === undefined && this.lastStar()) this.sayOnce('lastStar', t('sum.lastRule'), true);
     if (v.tick % 20 === 0) this.mood(Math.min(1, s.mine().filter(q => q.state === 'fight').length * 0.45));
     for (const e of (v.events || []).filter(mine)) switch (e.type) {
       case 'standing': if (s.mine().some(q => q.id === e.squad)) O.word(e.x, e.y, t('then.' + e.then), col); break;
