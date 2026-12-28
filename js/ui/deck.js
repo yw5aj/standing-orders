@@ -25,10 +25,10 @@ export function createDeck(cv) {
   const beam = (c, li, x0, x1, h, flip) => { const r = A.m.parts.beam; if (!r) return; const s = L.k / A.m.px, a = 62, b = 40, z = a * s, v = b * s, P = A.parts[li]; c.save(); if (flip) { c.translate(x0 + x1, 0); c.scale(-1, 1); } for (const [sx, sw, dx, dw] of [[0, a, x0, z], [a, r[2] - a - 6, x0 + z, x1 - x0 - z]]) { c.drawImage(P, r[0] + sx, r[1], sw, r[3] - b, dx, 0, dw + 0.3, h - v + 0.3); c.drawImage(P, r[0] + sx, r[1] + r[3] - b, sw, b, dx, h - v, dw + 0.3, v); } c.restore(); };
   // ---- the still part
   function still(c, li) {
-    c.width = Math.round(L.W * d); c.height = Math.round(L.H * d); const x = c.getContext('2d'), P = A.strip[li], s = L.k / A.m.px, T = 12 * 1.25, n = Math.ceil(L.W * d), half = P.width / 2; x.imageSmoothingQuality = 'high';
+    c.width = Math.round(L.W * d); c.height = Math.round(L.H * d); const x = c.getContext('2d'), P = A.strip[li], s = L.k / A.m.px, T = 12 * 1.25, n = Math.ceil(L.W * d), half = P.width / 2; x.setTransform(d, 0, 0, d, 0, 0); x.imageSmoothingQuality = 'high';
     for (let i = 0; i < n; i += 2) { const X = (i + 1) / d, u = ((((X - L.W / 2) / s + half) % P.width) + P.width) % P.width, y = L.lip(X) - T * s, w = Math.min(2 / d / s, P.width - u); x.drawImage(P, u, 0, w, P.height, i / d, y, 2 / d + 0.35, P.height * s); const e = y + P.height * s; if (e < L.H) x.drawImage(P, u, P.height - 90, w, 90, i / d, e - 1, 2 / d + 0.35, L.H - e + 1); }
     const at = L.at, m = at.mini, fs = L.slots.filter(q => /^foe/.test(q.id)), pa = at.pause; if (m && A.m.corner) { const r = A.m.parts.corner, [cx, cy, R] = A.m.corner, z = m.w / 2 / R; part(x, li, 'corner', m.x + m.w / 2 - cx * z, m.y + m.h / 2 - cy * z, r[2] * z, r[3] * z); if (pa && fs.length) { const x0 = Math.min(...fs.map(q => q.x)) - 12 * L.k; if (fs[1]) beam(x, li, x0, fs[1].x + fs[1].w + 14 * L.k, fs[1].y + fs[1].h + 9 * L.k); beam(x, li, x0, pa.x + pa.w + 7 * L.k, pa.y + pa.h + 7 * L.k); } else if (pa) beam(x, li, pa.x - 12 * L.k, pa.x + pa.w + 7 * L.k, pa.y + pa.h + 7 * L.k); }
-    for (const id of ['res', 'ruler']) if (at[id]) nine(x, li, 'well', at[id]);
+    for (const id of ['res', 'ruler', 'line']) if (at[id]) nine(x, li, 'well', at[id]);
     if (at.holo) nine(x, li, 'well', at.holo); { const r = A.m.parts.fairlead, w = r[2] * s, h = r[3] * s; part(x, li, 'fairlead', L.W / 2 - w / 2, L.lip(L.W / 2) - h * 0.36, w, h); }
   }
   /** Two directions of light lie on top of each other; the upper one is as strong as the lamp has moved. Quarters are fine enough. */
@@ -40,10 +40,10 @@ export function createDeck(cv) {
   // ---- what changes
   const OUT = 1.6;
   function berth(q, s, li) {
-    if (!s.there) return nine(g, li, 'cover', q, 60); nine(g, li, s.sel ? 'berth_sel' : 'berth', q); const k = L.k, dy = s.down ? OUT * k : 0; if (s.fight) { g.fillStyle = 'rgba(255,74,38,.26)'; g.fillRect(q.x + 5 * k, q.y + 5 * k, q.w - 10 * k, q.h - 10 * k); } thing(g, s.unit, q.x + q.w / 2, q.y + q.h / 2 - 3 * k + dy, q.w - 9 * k, q.h - 17 * k);
+    if (!s.there) return; nine(g, li, s.sel ? 'berth_sel' : 'berth', q); const k = L.k, dy = s.down ? OUT * k : 0; if (s.fight) { g.fillStyle = 'rgba(255,74,38,.26)'; g.fillRect(q.x + 5 * k, q.y + 5 * k, q.w - 10 * k, q.h - 10 * k); } thing(g, s.unit, q.x + q.w / 2, q.y + q.h / 2 - 3 * k + dy, q.w - 9 * k, q.h - 17 * k);
   }
   function button(q, s, li) {
-    const k = L.k, order = q.act || q.id === 'all'; if (!s.there) return q.loose ? undefined : nine(g, li, 'cover', q, 60); const n = order ? 'och' : 'key', dy = s.down ? OUT * k : 0; nine(g, li, n + (s.down ? '_down' : s.on && q.id[0] !== 'u' ? '_on' : ''), { x: q.x + 2, y: q.y + 2, w: q.w - 4, h: q.h - 4 }, 52);
+    const k = L.k, order = q.act || q.id === 'all'; if (!s.there) return; const n = order ? 'och' : 'key', dy = s.down ? OUT * k : 0; nine(g, li, n + (s.down ? '_down' : s.on && q.id[0] !== 'u' ? '_on' : ''), { x: q.x + 2, y: q.y + 2, w: q.w - 4, h: q.h - 4 }, 52);
     if (s.unit) { const w = q.w * 0.46; g.fillStyle = 'rgba(3,5,9,.62)'; g.beginPath(); g.roundRect(q.x + 5 * k, q.y + 5 * k, w, q.h - 10 * k, 4 * k); g.fill(); thing(g, s.unit, q.x + 5 * k + w / 2, q.y + q.h / 2 + dy, w - 4 * k, q.h - 13 * k, s.no ? 0.5 : 1); } else if (q.id === 'pause') thing(g, 'pause', q.x + q.w / 2, q.y + q.h / 2 + dy, q.w, q.h); else thing(g, s.act, q.x + q.w / 2, q.y + q.h * 0.34 + dy, q.w * 0.8, q.h * 0.62, s.no ? 0.5 : 1);
     if (s.no) { g.fillStyle = 'rgba(4,7,12,.42)'; g.beginPath(); g.roundRect(q.x + 3, q.y + 3, q.w - 6, q.h - 6, 6 * k); g.fill(); }
   }
