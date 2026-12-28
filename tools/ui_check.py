@@ -99,7 +99,9 @@ def door(b, base):
         # both start again from the same first tick, with the same clock; in B the door never closes. Nobody may win early: the hooks are blunt in both
         for P in (A, B): P.js("async()=>{const a=window.__so.app;await a.start({...a.cfg,seed:11})}"); P.js(FREEZE); P.js("()=>{const g=window.__so.app.session.game;for(const c of g.cores){let v=c.grip;Object.defineProperty(c,'grip',{get:()=>v,set:x=>{v=Math.max(x,400)},enumerable:true,configurable:true})}}")
         # the deck: both paint it anew with everything loaded and the light held still, so that what is left to differ is only what a player could see
-        for P in (A, B): P.wait(2500 if os.environ.get('SKIN') == 'deck' else 0); P.js("()=>{const a=window.__so.app;if(a.hud.dk){a.hud.dk.light=()=>{};a.hud.dk.clear();a.hud.place()}}"); P.wait(1500 if os.environ.get('SKIN') == 'deck' else 0)
+        if os.environ.get('SKIN') == 'deck': # every people's pictures are fetched when first needed: ask for them all, and go on when the last has come
+            for P in (A, B): P.js("()=>{const d=window.__so.app.hud.dk,g=document.createElement('canvas').getContext('2d');for(const [faction,unit] of [['man','picket'],['slow','mote'],['fall','shard']])d.badge(g,0,0,{unit,faction},34);STEP(1)}"); P.p.wait_for_load_state('networkidle'); P.wait(2500); P.p.wait_for_load_state('networkidle')
+        for P in (A, B): P.js("()=>{const a=window.__so.app;if(a.hud.dk){a.hud.dk.light=()=>{};a.hud.dk.clear();a.hud.place()}}"); P.wait(1500 if os.environ.get('SKIN') == 'deck' else 0)
         B.js("()=>{Object.defineProperty(window.__so.app.session.game,'shutAt',{get:()=>0,set(){},enumerable:true,configurable:true})}"); diff = []; shut = None; seen = 0
         for k in range(400):
             fine = k > 0 and A.js('window.__so.app.session.view.sum.etaLo') < 1200; step = 20 if fine else 200
@@ -109,7 +111,7 @@ def door(b, base):
             x, y = A.js('SEE()'), B.js('SEE()'); seen += 1
             if x != y: diff.append((t, [i for i, (p, q) in enumerate(zip(x, y)) if p != q]))
             if shut and t < shut + 40: A.shot('door_' + me)
-        ok(shut and seen > 40 and not diff, f'{me}: {seen} pictures compared, door closed at tick {shut}, over at {t}; different: {diff[:4]}'); A.close(); B.close()
+        ok(shut and seen > 40 and not diff, f'{me}: {seen} pictures compared, door closed at tick {shut}, over at {t}; different: {len(diff)} {diff[:4]} {diff[-2:]}'); A.close(); B.close()
 
 FIT = """()=>{const out=[],R=e=>e.getBoundingClientRect(),vis=e=>{const r=R(e);return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'&&!e.closest('.off')};const st=document.getElementById('stage');
  for(const e of st.querySelectorAll('button,p,b,h1,h3,span,i,.lab,td,th,.teach,.toast')){if(!vis(e)||!e.textContent.trim()||e.closest('.dots'))continue;const own=[...e.childNodes].some(n=>n.nodeType===3&&n.data.trim());if(!own)continue;const r=R(e);if(e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline')out.push('cut: '+e.textContent.slice(0,30));const b=e.closest('button')||e.parentElement,q=R(b);if(b.tagName==='BUTTON'&&(r.left<q.left-1||r.right>q.right+1||r.bottom>q.bottom+2||r.top<q.top-2))out.push('out of button: '+e.textContent.slice(0,30)+' '+Math.round(r.right-q.right));if((r.right>innerWidth+1||r.left<-1||r.bottom>innerHeight+1)&&!e.closest('.list'))out.push('off screen: '+e.textContent.slice(0,30));}

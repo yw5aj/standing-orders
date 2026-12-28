@@ -21,6 +21,7 @@
 #hud.deck .holo b{font-family:var(--cut-face);font-size:calc(14px*var(--k));text-shadow:0 0 7px rgba(70,140,255,.9)}#hud.deck .holo i{text-shadow:0 0 6px rgba(70,140,255,.8)}
 /* in a mission: the two numbers, what is said, the order of the last night. Figures are cut, voices are light */
 #hud.deck :is(.cm-num) b,#hud.deck .cm-q .op button span{font-family:var(--cut-face);color:transparent;background:linear-gradient(180deg,var(--deep) 10%,var(--mid) 34%,var(--fire) 62%,var(--mid) 92%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 2.5px var(--halo));text-shadow:none}
+#hud.deck .cm-q .op button span{display:block;line-height:1.3;background-image:linear-gradient(180deg,var(--mid) 12%,var(--fire) 60%,var(--mid) 96%)}#hud.deck .sq.fight:before{display:none}
 #hud.deck .cm-num b{font-size:calc(19px*var(--k))}#hud.deck .cm-num i{color:var(--ember);font-size:13px}#hud.deck .cm-q .op button span{font-size:calc(18px*var(--k));letter-spacing:.04em}
 #hud.deck .cm-q .ln{color:#f3dcc0;font-size:15px}#hud.deck .cm-q .hole{border-color:rgba(255,170,96,.5)}
 #hud.deck :is(.radio,.toast,.teach){background:radial-gradient(ellipse 60% 95% at 50% 50%,rgba(2,5,11,.88) 40%,rgba(2,5,11,.55) 75%,transparent);box-shadow:none;color:#e4f0ff;text-shadow:0 0 7px rgba(70,140,255,.75)}#hud.deck :is(.teach,.toast):before,#hud.deck .teach:after{display:none}
