@@ -1,6 +1,7 @@
 # 镂书 Loushu：思源黑体可变字体（Noto Sans SC，OFL 1.1）按笔画拆开，加宽、削角，笔画相碰处留“桥”，像从钢板上凿穿的字；拉丁字母和数字是自己画的。
 # Rerun after any new text. The source is Noto Sans SC [wght] from github.com/google/fonts (ofl/notosanssc), SIL OFL 1.1; the licence is css/fonts/OFL-loushu.txt.
 # pip install fonttools brotli shapely   then   python3 tools/build-loushu.py 'NotoSansSC[wght].ttf'
+# Any other open typeface will do as the skeleton (ttf or otf, one weight or many): give its path instead. Optional: weights and widths, e.g. 620,500 1.13,1.08.
 import sys, math, os, json, glob
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
@@ -71,6 +72,11 @@ def bridge(polys, gap):
             r=out[lose].difference(polys[win].buffer(gap,cap_style=2,join_style=2)); ps=[p for p in getattr(r,'geoms',[r]) if p.area>.55*w*w]
             if ps: out[lose]=unary_union(ps)
     return out
+def slits(p,gap,w): # 笔画已经连成一片的字体：每个封闭的空心，上边开一道桥
+    for g in list(getattr(p,'geoms',[p])):
+        for r in g.interiors:
+            x0,y0,x1,y1=r.bounds; q=p.difference(box((x0+x1)/2-gap/2,y1-2,(x0+x1)/2+gap/2,y1+w*1.6)); p=q if not q.is_empty else p
+    return p
 def chamfer(p,w): # 削角
     r=w*.30; q=p.buffer(-r,join_style=2,mitre_limit=3).buffer(r,join_style=3); return q if not q.is_empty and q.area>.9*p.area else p
 def draw(shape):
@@ -84,10 +90,13 @@ def draw(shape):
             pen.moveTo((round(c[0][0]),round(c[0][1]))); [pen.lineTo((round(x),round(y))) for x,y in c[1:]]; pen.closePath()
     return pen.glyph()
 def contours(gs,name):
-    rp=DecomposingRecordingPen(gs); gs[name].draw(rp); res=[]; cur=[]
+    rp=DecomposingRecordingPen(gs); gs[name].draw(rp); res=[]; cur=[]; EM=1000/UPM
     for op,a in rp.value:
         if op=='moveTo': cur=[a[0]]
         elif op=='lineTo': cur.append(a[0])
+        elif op=='curveTo':
+            p0=cur[-1]; c1,c2,e=a
+            for t in range(1,9): t/=8; cur.append(tuple((1-t)**3*p0[i]+3*t*(1-t)**2*c1[i]+3*t*t*(1-t)*c2[i]+t**3*e[i] for i in (0,1)))
         elif op=='qCurveTo':
             pts=list(a); p0=cur[-1]
             for k in range(len(pts)-1):
@@ -95,11 +104,11 @@ def contours(gs,name):
                 for t in range(1,7): t/=6; cur.append(((1-t)**2*p0[0]+2*t*(1-t)*c[0]+t*t*e[0],(1-t)**2*p0[1]+2*t*(1-t)*c[1]+t*t*e[1]))
                 p0=e
         elif op in('closePath','endPath'):
-            if len(cur)>2: res.append(cur)
+            if len(cur)>2: res.append([(x*EM,y*EM) for x,y in cur])
     return res
 def signed(c): return sum(x1*y2-x2*y1 for (x1,y1),(x2,y2) in zip(c,c[1:]+c[:1]))/2
 def make(style, wght, gap, latsw, wide):
-    f=instantiateVariableFont(TTFont(SRC),{'wght':wght}); cmap=f.getBestCmap(); gs=f.getGlyphSet(); L=latin()
+    f=TTFont(SRC); f=instantiateVariableFont(f,{'wght':wght}) if 'fvar' in f else f; cmap=f.getBestCmap(); gs=f.getGlyphSet(); L=latin(); global UPM; UPM=f['head'].unitsPerEm; TT='glyf' in f
     glyphs={'.notdef':TTGlyphPen(None).glyph()}; adv={'.notdef':(1000,0)}; cm={}
     for ch in sorted(set(CHARS)|set(L)):
         if ord(ch)<32 or ord(ch)==127: continue
@@ -114,15 +123,15 @@ def make(style, wght, gap, latsw, wide):
             w=k
         else:
             if ord(ch) not in cmap: print('missing',ch); continue
-            cs=contours(gs,cmap[ord(ch)]); a=f['hmtx'][cmap[ord(ch)]][0]
-            outer=[Polygon(c).buffer(0) for c in cs if signed(c)<0]; holes=[Polygon(c).buffer(0) for c in cs if signed(c)>0]; polys=[]
+            cs=contours(gs,cmap[ord(ch)]); a=f['hmtx'][cmap[ord(ch)]][0]*1000/UPM; sg=1 if TT else -1
+            outer=[Polygon(c).buffer(0) for c in cs if signed(c)*sg<0]; holes=[Polygon(c).buffer(0) for c in cs if signed(c)*sg>0]; polys=[]
             for o in outer:
                 for h in holes:
                     if o.contains(h.representative_point()): o=o.difference(h)
                 polys.append(o)
             if ch in '，。、：；？！（）“”': a*= .8
             polys=[scale(p,wide,1,origin=(0,0)) for p in polys]; a*=wide; w=width(polys)
-        if gap: polys=bridge(polys,gap)
+        if gap: polys=[slits(p,gap,w) for p in bridge(polys,gap)]
         polys=[chamfer(p,w) for p in polys]
         glyphs[nm]=draw(unary_union(polys)) if polys else TTGlyphPen(None).glyph(); adv[nm]=(round(a),0); cm[ord(ch)]=nm
     fb=FontBuilder(1000,isTTF=True); fb.setupGlyphOrder(list(glyphs)); fb.setupCharacterMap(cm); fb.setupGlyf(glyphs)
@@ -131,5 +140,6 @@ def make(style, wght, gap, latsw, wide):
     fb.setupNameTable({'familyName':fam,'styleName':'Regular','psName':fam.replace(' ','')+'-Regular','copyright':'Derived from Noto Sans SC (c) 2014-2021 Adobe. Latin and figures drawn for All Nominal.','licenseDescription':'SIL Open Font License 1.1','licenseInfoURL':'https://scripts.sil.org/OFL'})
     fb.setupOS2(sTypoAscender=880,sTypoDescender=-120,usWinAscent=1000,usWinDescent=300); fb.setupPost()
     p=f'{OUTDIR}/loushu-{style.lower()}.woff2'; fb.font.flavor='woff2'; fb.save(p); print(p,len(glyphs),os.path.getsize(p)//1024,'kB'); return cm
-make('Cut',620,20,104,1.13); cm=make('Text',500,0,82,1.08)
+WG=[float(v) for v in (sys.argv[2] if len(sys.argv)>2 else '620,500').split(',')]; WD=[float(v) for v in (sys.argv[3] if len(sys.argv)>3 else '1.13,1.08').split(',')]
+make('Cut',WG[0],20,104,WD[0]); cm=make('Text',WG[1],0,82,WD[1])
 json.dump(''.join(sorted(map(chr,cm))),open(OUTDIR+'/loushu.json','w'),ensure_ascii=False)

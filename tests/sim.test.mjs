@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { createGame, step, view, hash, canDo, aim, trace, STAR, D, S, LIGHT, SKIRMISH_MAPS, getMap, UNITS, pullInfo, sidesOf, THROW } from '../js/sim/index.js';
+import { createGame, step, view, hash, canDo, aim, trace, STAR, D, S, LIGHT, SKIRMISH_MAPS, getMap, UNITS, pullInfo, sidesOf, THROW, MIND } from '../js/sim/index.js';
 import { sumOf } from '../js/sim/stars.js'; import { kill } from '../js/sim/core.js'; import { player } from '../tools/players.mjs';
 const man2 = [{ faction: 'man' }, { faction: 'man' }], bots = (f, st, seed) => f.map((_, i) => player({ style: st[i % st.length], seed: seed * 10 + i }));
 function run({ f = ['man', 'man'], st = ['normal'], seed = 1, look = true, each, prep, max = 20000 }) {
@@ -219,9 +219,9 @@ test('only living ships take room; hurt squads at home get new ones for money, s
     const m0 = pl.money; let t = 0; for (; t < 1200 && s.n < 4; t++) { step(g, []); if (o.siege) s.hurtT = -1000; } return { s, t, spent: m0 - pl.money + idiv_(t, pl), shine: view(g, 0).squads.find((q) => q.id === s.id).fx & 256 }; }, idiv_ = (t, pl) => Math.round((400 + pl.incomePlus + 25 * 0) * t / 20);
   const a = heal(), b = heal({ siege: true }); assert.ok(a.s.n === 4 && a.t < S(16), `${a.t / 20} s`); assert.ok(a.spent > 3000 && a.spent < 4600, `cost ${a.spent / 100}`); assert.ok(b.t > a.t * 1.8, `siege ${b.t}, else ${a.t}`); for (const o of [{ poor: true }, { full: true }]) { const q = heal(o); assert.ok(q.t > a.t * (o.poor ? 2.5 : 1.3), JSON.stringify(o) + ' ' + q.t); } const w = heal({ away: true }); assert.equal(w.s.n, 1);
 });
-test('threads share the blow of a landing: tied to two others a squad of the Slow takes half, alone or for man it takes it whole', () => {
+test('threads share the blow of a landing: tied to two others a squad of the Slow takes its share only, alone or for man it takes it whole', () => {
   const blow = (faction, near_) => { const g = createGame({ seed: 1, players: [{ faction }, { faction: 'fall' }], options: { arrivals: false, cut: false } }), L = g.squads.filter((q) => q.p === 0 && q.unit !== 'flagship'), s = L[0], a = g.squads.find((q) => q.p === 1 && q.unit === 'stone'); g.squads.forEach((q, i) => { q.asleep = true; q.x = D(q.p ? 30 : -30); q.y = D(-34 + i * 9); }); s.hp = 1e5; s.x = 0; s.y = D(20); if (near_) L.slice(1, 3).forEach((q, i) => { q.x = D(i ? 5 : -5); q.y = D(20); }); a.x = D(2); a.y = D(20); a.fly = { X: a.x * 16, Y: a.y * 16, vx: 0, vy: 0, t0: -100, t1: 0 }; step(g, []); return 1e5 - s.hp; };
-  const whole = blow('slow', false), half = blow('slow', true); assert.ok(whole > 50); assert.ok(Math.abs(half * 2 - whole) <= 2, `${half} of ${whole}`); assert.ok(blow('man', true) > 50);
+  const whole = blow('slow', false), half = blow('slow', true); assert.ok(whole > 50); assert.ok(Math.abs(half * 100 - whole * MIND.share) <= 200, `${half} of ${whole}`); assert.ok(blow('man', true) > 50);
 });
 const rich = (faction, foe = 'man', o = {}) => { const g = createGame({ seed: 1, players: [{ faction }, { faction: foe }], options: { arrivals: false, cut: false, ...o } }), pl = g.players[0]; run4(g, 4); for (const w of g.stars.filter((q) => q.mass >= 4).slice(0, 4)) { w.st = 'core'; w.by = 0; pl.pulled.push({ id: w.id, kind: w.kind, mass: w.mass, at: 0, tx: 0, ty: 0 }); for (const z of g.players) { z.know.stars[0].push(w.id); z.know.in[w.id] = 1; z.know.sum += w.mass; } } pl.money = 1e5; run4(g, 4); return g; };
 test('the pledge: one star, once, never thrown, pays nothing, stays in a last stand, is torn off last; the others see it with its light and are not told the road', () => {

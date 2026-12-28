@@ -65,3 +65,19 @@ Then the refit came into the rules (hurt squads mend at home for money, the cap 
 
 ## 8. Baseline with the refit (b0, 32 a pair)
 Man v Fall 77, Man v Slow 52, Slow v Fall 67; median 8:10; nr 9 %, left 43 %; comebacks 56 %; money idle at 5:00 807 (before the refit 1100 to 1300). The Falling do not profit: hurt squads do not go home by themselves yet (rules lead builds it).
+
+## 9. Pledge, second roads, opening star, bots that run for announced stars; then the numbers
+| copy | M v F | M v S | S v F | n | nr | median |
+|---|---|---|---|---|---|---|
+| with refit and pledge, before opening star | 71 | 31 | 38 | 32 | 20 | 8:13 |
+| landing together 100/200/260 | 88 (18) | 31 | 43 | 32 | 16 | 8:00 |
+| everything in, numbers unchanged (q0) | 63 | 46 | 33 | 60 | 16 | 7:44 |
+| hull of the Slow x 0.95 (q1) | 63 | 57 | 22 | 60 | 12 | 7:07 |
+| q1 and screen only 35 % against the Falling | 57 | 57 | 22 | 60 | 14 | 6:59 |
+| q1 and rope of the Falling 90 | 50 | 57 | 33 | 60 | 16 | 7:18 |
+| q1 and hull of the Falling x 1.06 | 51 | 57 | 27 | 60 | 16 | 7:43 |
+| **rope of the Falling 80 -> 90, MIND.share 50 -> 30** | 48 | 49 | 45 | 80 | 21 | 7:31 |
+| the same, hull of the Slow x 0.97 | 48 | 53 | 43 | 80 | 17 | 7:41 |
+| the same, hull x 0.95 and rope of the Slow 112 | 48 | 35 | 52 | 80 | 18 | 7:48 |
+Taken: the bold row. **Confirmed with 300 a pair: 50 / 50 / 47, maps 44 to 55, nr 19 %, median 7:42, comebacks 45 %.**
+Three-way (90): Slow 76, man 22, Falling 2, nr 46 %.

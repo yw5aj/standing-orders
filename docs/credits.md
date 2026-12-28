@@ -1,7 +1,7 @@
 # Credits: recorded sounds
 
 Explosions, impacts, weapons, metal, ice, stone, signals and the squads' answers in `assets/sfx/` are cut, layered and re-pitched by `tools/sfx_build.py` from the recordings below. Music and interface sounds are synthesised by `js/audio`. A few milliseconds of plain computed noise stand in front of the blows.
-Every recording here was made by the people who gave it away, or by the United States government. No credit is required; it is given with thanks. Read on 27 December 2026.
+The firearm library and the first two packs below are stated by their publishers to be their own recordings or work; the government recordings are public domain; the last three packs are published as CC0 by the same maker, whose pages do not say who recorded them. No credit is required; it is given with thanks. Read on 27 December 2026.
 
 ## The Free Firearm Sound Library
 Created and recorded by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney (Still North Media), 2013-14, paid for by a Kickstarter. 96 kHz, 24 bit. Their words: "Our team holds CC0 NO RIGHTS RESERVED for this library."
