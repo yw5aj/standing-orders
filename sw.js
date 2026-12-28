@@ -2,7 +2,7 @@
 // If the server is half way through a deploy, a checksum fails, the install is dropped and the old release keeps running whole.
 // The list is written by: node tools/build-sw.mjs   (run it as the last step before every deploy)
 /*BEGIN*/
-const VERSION = '1671d8604c', FILES = {
+const VERSION = 'ee803574ee', FILES = {
  "index.html": "3a04cd96673c7a82",
  "manifest.webmanifest": "bc6c4ef718cee45b",
  "assets/sfx/ack.fall.back-0.ogg": "ddebe0e95b440777",
@@ -279,8 +279,8 @@ const VERSION = '1671d8604c', FILES = {
  "js/bot/man.js": "869b4003d645bf56",
  "js/bot/mind.js": "6e0119705d6fa1a5",
  "js/bot/slow.js": "49fb563dcbbad6d8",
- "js/i18n/en.js": "b1d7451d61c12217",
- "js/i18n/zh.js": "36a0b7359e10e3d8",
+ "js/i18n/en.js": "2fb89fbafbec5888",
+ "js/i18n/zh.js": "7450f4ef1f05f897",
  "js/render/badges.js": "d9fc6e51c3124d3b",
  "js/render/battle.js": "e608f05502bd3334",
  "js/render/blasts.js": "5a2d6acc19d38c3d",
@@ -327,8 +327,8 @@ const VERSION = '1671d8604c', FILES = {
  "js/story/m9.js": "1480ceb13cf60701",
  "js/story/missions.js": "a32786aca70dea97",
  "js/story/outside.js": "fa0c2c9df7b4dc0b",
- "js/story/text.en.js": "6c3a5c29722df27a",
- "js/story/text.zh.js": "ab53591432bcb0cb",
+ "js/story/text.en.js": "e55046abd919c441",
+ "js/story/text.zh.js": "0ce64a715113c6c8",
  "js/ui/awake.js": "b8b364635da84b8f",
  "js/ui/back.js": "4bd254e7347cec56",
  "js/ui/backdrop.js": "f1163ce3c6855e5d",
@@ -362,7 +362,7 @@ const VERSION = '1671d8604c', FILES = {
  "js/ui/teach.js": "b3448c6415bc60b7",
  "js/ui/theme.js": "e0ca8dd250a97c9f",
  "js/ui/tips.js": "c2b7fbc3bddaa7e7",
- "js/ui/version.js": "5b610ad2e32970ee",
+ "js/ui/version.js": "65337dc8d4a3de23",
  "js/ui/when.js": "662e44b1bbcc15c5",
  "vendor/three.core.js": "f84ae785ebe5b5de",
  "vendor/three.module.js": "a8894a2da424bbce"
