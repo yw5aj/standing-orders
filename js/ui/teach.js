@@ -1,21 +1,22 @@
 // First matches: he learns by doing, one thing at a time. One short line, gone as soon as it is done; a ghost finger shows how when nothing happens.
 import { t, has } from './i18n.js';
 import { dist, clamp } from './geom.js';
+/** `tide`: what the lesson asks of the tide where the tide is on: early enough to be seen, or not at all. */
 export const LESSONS = [
-  { me: 'man', foes: ['man'], level: 1, dull: true, options: { door: false }, steps: ['order', 'winch', 'buy', 'away', 'far', 'then', 'army', 'hook', 'hooked'] },
+  { me: 'man', foes: ['man'], level: 1, dull: true, options: { door: false }, tide: false, steps: ['order', 'winch', 'buy', 'away', 'far', 'then', 'army', 'hook', 'hooked'] },
   { me: 'man', foes: ['slow'], level: 1, steps: ['sum', 'winch', 'in', 'wait'] },
-  { me: 'man', foes: ['fall'], level: 1, steps: ['winch', 'fling'] },
+  { me: 'man', foes: ['fall'], level: 1, tide: { from: 2400 }, steps: ['winch', 'fling'] },
   { me: 'slow', foes: ['man'], level: 1, steps: ['circle', 'will', 'small'] },
   { me: 'fall', foes: ['man'], level: 1, steps: ['throw', 'together', 'winch', 'trio', 'home', 'arcs'] },
 ];
 /** Outside the lessons the first match with a people still shows its own hand once. */
 const OWN = { man: ['order', 'winch', 'then'], slow: ['circle', 'will', 'winch'], fall: ['throw', 'together', 'winch', 'trio', 'home', 'arcs'] };
 /** Said once; after AGAIN another way of saying it; after SHOW the ghost hand, and it goes on showing until the player has done it himself. Nothing here ever ends by a clock. */
-const AGAIN = 7000, SHOW = 12000, ROUND = 17000, WATCH = new Set(['in', 'hooked', 'arcs']), HOME = new Set(['winch', 'fling', 'throw', 'circle', 'together']);
+const AGAIN = 7000, SHOW = 12000, ROUND = 17000, WATCH = new Set(['in', 'loose', 'hooked', 'arcs']), HOME = new Set(['winch', 'fling', 'throw', 'circle', 'together']);
 
 let HAND = null;
 export class Teach {
-  constructor(app, known) { const s = app.session, L = LESSONS[app.cfg.lesson] ? app.cfg.lesson : undefined; this.app = app; this.known = known; this.done = new Set(); this.steps = L !== undefined ? LESSONS[L].steps.slice() : app.settings.hints && !s.cfg.mission && !s.cfg.watch ? OWN[s.faction].filter(k => !known[k]) : []; this.at = performance.now(); this.wait = 1600; this.cur = null; }
+  constructor(app, known) { const s = app.session, L = LESSONS[app.cfg.lesson] ? app.cfg.lesson : undefined; this.app = app; this.known = known; this.done = new Set(); this.steps = L !== undefined ? LESSONS[L].steps.slice() : app.settings.hints && !s.cfg.mission && !s.cfg.watch ? OWN[s.faction].filter(k => !known[k]) : []; if (app.tide()) this.steps = this.steps.map(k => (k === 'in' ? 'loose' : k)); /* the bright band is not there with the tide; a star that is loose is */ this.at = performance.now(); this.wait = 1600; this.cur = null; }
   know(k) { this.done.add(k); if (this.cap && k === 'order') { this.cap = null; this.app.hud.teach(null); } if (this.cur && (this.cur === k || (this.cur === 'far' && k === 'order'))) { this.app.sound('confirm'); this.next(900); } }
   /** The Falling's landing on a rival's home: three chosen, one tap, two arcs, all in one second. Missed, he is told by how much and it begins again. */
   sent(ids) { const i = this.steps.indexOf('arcs'); if (i < 0 || ids.length < 3) return; this.steps = this.steps.slice(i); this.cur = null; this.at = performance.now(); this.wait = 0; this.salvo = { ids, until: this.app.session.view.tick + 1200 }; this.app.sound('confirm'); this.app.sayOnce('turn', t('teach.turn'), true); }
@@ -48,16 +49,17 @@ export class Teach {
   far(q) { return q.unit !== 'flagship' && (q.eta || 0) >= 30; }
   /** Is there anything on the field yet to do this step with? */
   can(k) {
-    const s = this.app.session, v = s.view, L = s.mine().filter(q => q.unit !== 'flagship'); if (k === 'in' && this.app.tide()) return void this.done.add('in'); /* the bright band is not there with the tide */ if (k === 'fling') return v.me.pulled.some(p => !p.fling); if (k === 'trio') return v.cores.some(c => c.owner !== s.me && !c.out) && this.ready().length > 2; if (k === 'home' || k === 'arcs') return true; if (k === 'far') return L.some(q => this.far(q)); if (k === 'hook') return L.length > 3; if (k === 'together') return L.length > 1; if (k === 'army') return true; if (k === 'wait') return v.stars.some(o => o.state === 'falling' && o.land - v.tick > 160);
+    const s = this.app.session, v = s.view, L = s.mine().filter(q => q.unit !== 'flagship'); if (k === 'loose') return v.me.pulled.some(p => p.boundAt > v.tick); if (k === 'fling') return v.me.pulled.some(p => !p.fling); if (k === 'trio') return v.cores.some(c => c.owner !== s.me && !c.out) && this.ready().length > 2; if (k === 'home' || k === 'arcs') return true; if (k === 'far') return L.some(q => this.far(q)); if (k === 'hook') return L.length > 3; if (k === 'together') return L.length > 1; if (k === 'army') return true; if (k === 'wait') return v.stars.some(o => o.state === 'falling' && o.land - v.tick > 160);
     if (k === 'buy') return this.app.hud.cells.some(c => s.can({ type: 'buy', unit: c.u }).ok); if (k === 'winch' && s.faction === 'fall') return L.length > 0 && v.stars.some(o => o.state === 'free'); if (k === 'winch') return v.stars.some(o => o.state === 'free' && s.can({ type: 'winch', star: o.id }).ok); return L.length > 0;
   }
   /** Steps that are seen, not touched. */
-  seen(k) { const s = this.app.session, v = s.view; return k === 'trio' ? this.app.input.sel.length > 2 : k === 'army' ? s.mine().filter(q => q.unit !== 'flagship').length > 3 : k === 'away' ? s.mine().some(q => this.far(q)) : k === 'in' ? v.me.pulled.length > 0 : k === 'hooked' ? v.cores.some(c => c.owner !== s.me && (c.out || (c.hooks || []).some(h => h.owner === s.me && h.on))) : false; }
+  seen(k) { const s = this.app.session, v = s.view; return k === 'trio' ? this.app.input.sel.length > 2 : k === 'army' ? s.mine().filter(q => q.unit !== 'flagship').length > 3 : k === 'away' ? s.mine().some(q => this.far(q)) : k === 'in' ? v.me.pulled.length > 0 : k === 'loose' ? performance.now() - this.at > 6000 : k === 'hooked' ? v.cores.some(c => c.owner !== s.me && (c.out || (c.hooks || []).some(h => h.owner === s.me && h.on))) : false; }
   frame(now) {
     if (this.cap) { const n = now - this.cap.at; if (now > this.cap.until) { this.cap = null; this.app.hud.teach(null); } else if (n > 5500) this.app.hud.teach(null); return; }
     const s = this.app.session; if (this.home) { if (now > this.home) { this.home = 0; this.app.hud.teach(null); } return; }
     if (this.app.settings.hints && !(s.cfg.mission && s.cfg.mission.noTips) && s.live && !this.steps.length && !this.told && s.faction === 'man' && !this.known.retreat && !this.app.input.ptrs.size && s.mine().some(q => q.unit !== 'flagship' && q.state === 'fight' && q.hp < q.hpMax * 0.55)) { this.told = true; this.home = now + 6000; this.app.hud.teach(t('teach.retreat')); return; } // the way out of a fight, said when it is needed
     if (this.salvo && (s.view.tick > this.salvo.until || !this.salvo.ids.some(id => s.squad(id)))) this.again(null); if (this.steps[0] === 'home' && this.app.input.sel.length < 3) { this.steps.unshift('trio'); this.cur = null; this.at = now; this.wait = 600; }
+    { const T = this.app.tide(); if (T && T.on && s.cfg.lesson === 2 && !this.bars && s.live && !(this.app.radioUp && now < this.app.radioUp) && !this.app.radioQ.length && !this.app.input.ptrs.size) { this.bars = true; this.home = now + 7000; this.cur = null; this.at = now; const e = this.app.hud.e.bd; e.classList.add('look'); setTimeout(() => e.classList.remove('look'), 7000); this.app.hud.teach(t('teach.bars')); return; } } /* the two homes, the moment they appear, whatever step he is at */
     const k = this.steps[0]; if (!k || !s.live || this.app.radioUp) { if (this.cur) { this.app.hud.teach(null); this.cur = null; } return; }
     if (!this.cur) { if (now - this.at < this.wait) return; if (this.done.has(k) && k !== 'far') return this.next(300); if (!this.can(k)) return; this.cur = k; this.at = now; }
     if (this.app.cfg.lesson === undefined && now - this.at > AGAIN + 2 * ROUND && k !== 'arcs') { if (k === 'trio' || k === 'home') this.steps = [k]; return this.next(900); } /* in an ordinary match a hint is offered three times; in a lesson until it is done */

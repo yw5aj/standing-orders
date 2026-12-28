@@ -24,7 +24,7 @@ export default {
     winTorn: 'Their core broke first, by {s} s.', winFlung: 'You threw them out.', winLeft: 'They gave up.', loseTorn: 'Your core broke first, by {s} s.', loseFlung: 'You were thrown out.', loseLeft: 'You gave up.', draw: 'Both cores broke at the same moment.',
     quit: 'Keep holding: give up', quitWarn: 'Giving up counts as a loss.', fromCampaign: 'A match is not decided like the campaign. There is no day to hold out for: whose core breaks first, loses.',
     standMine: 'If hooks pull your grip to 70%, you can make a last stand: every star out, {n} squads in.', standFoe: 'If hooks pull their grip to 70%, they make a last stand: every star out, {n} squads in.',
-    until: 'Loosens in', tornYou: 'Who broke first? The light is still on its way.', foeTorn: '{f}: core broke', foeLeft: '{f}: gave up', pull: '{f} pulled {m}', pullYou: 'You pulled {m}',
+    until: 'Loosens in', gone: { torn: 'broke', left: 'gave up' }, ago: '{s} s ago', tornYou: 'Who broke first? The light is still on its way.', foeTorn: '{f}: core broke', foeLeft: '{f}: gave up', pull: '{f} pulled {m}', pullYou: 'You pulled {m}',
     quitSent: 'Order to give up: arrives in {s} s', quitOut: 'Giving up: out in {s} s', stay: 'Keep holding: play on after all', staySent: 'Order to play on: arrives in {s} s', coreHold: 'Hold: fling a star, or give up',
   },
   sum: { lastRule: 'No winner when the door closes? Whoever pulled the last star in loses. Throw out as much mass to cancel it.', lastLeft: 'Throw out {n} more to cancel it.', lastNone: 'The last star counts against nobody now.', lastYou: 'The last star counts against you now.', lastFoe: 'The last star counts against {f} now.', name: 'Total', left: 'About', any: 'any time', day: 'Day {d}', rule: 'Enough total, and the door closes', why: 'From the centre outwards, at the speed of light. Nobody inside feels it, and nothing will tell you.', sooner: 'Because of you: {t} sooner' },
@@ -43,6 +43,7 @@ export default {
     again: { name: 'Again', line: 'Land, throw again. Each squad, every 20 s.' }, shell: { name: 'Empty hull', line: 'Throw a fake. 15 energy, one every 8 s.' },
   },
   teach: {
+    loose: 'A new star is loose until it is bound.', bars: 'The shorter bar breaks first and loses.',
     l0: 'pull, hook', l1: 'the total', l2: 'look, fling', l3: 'the circle', l4: 'land together',
     retreat: 'Hold a squad: it falls back.', order: 'Drag a squad over there.', winch: 'Hold a star. Pull it in.', winch_fall: 'Land beside a star, then hold it.', buy: 'Buy a squad.', away: 'Send a squad far away.', far: 'Call it again. Far ones hear late.', then: 'Drag, pause, pick one.', army: 'Buy more: four squads.', hook: 'All squads, to their core.', hooked: 'Stay ten seconds: a hook.', sum: 'Tap the total.', in: 'The bright band moves left.', wait: 'A star is falling in. Be there.', fling: 'Hold your core, drag outwards.', circle: 'Pull outwards from a squad.', will: 'Now point.', small: 'Another one, smaller.', throw: 'Pull back, let go.', together: 'Two throws, one place.', trio: 'Pick three squads.', apart: '{n} cells apart. Aim both at one place.', turn: 'The second throw is not gone yet: drag the ring.', home: 'Tap their home.', arcs: 'Two throws each. All three land together.', late: '{s} seconds apart. Once more.',
   },

@@ -24,7 +24,7 @@ export default {
     winTorn: '对方的主星先散了，差 {s} 秒。', winFlung: '你把对方甩出去了。', winLeft: '对方认输了。', loseTorn: '你的主星先散了，差 {s} 秒。', loseFlung: '你被甩出去了。', loseLeft: '你认输了。', draw: '两家的主星同时散了。',
     quit: '再按住：认输', quitWarn: '认输这局就算你败。', fromCampaign: '对战的输赢跟战役不一样：不用守到哪一天，谁的主星先散，谁输。',
     standMine: '被索扯到七成，就能死守：星全扔，换 {n} 队。', standFoe: '他被索扯到七成就会死守：星全扔，换 {n} 队。',
-    until: '扯松还有', tornYou: '谁先散的？光还在路上。', foeTorn: '{f}的主星散了', foeLeft: '{f}认输了', pull: '{f}拉进 {m}', pullYou: '你拉进 {m}',
+    until: '扯松还有', gone: { torn: '散了', left: '认输了' }, ago: '{s} 秒前', tornYou: '谁先散的？光还在路上。', foeTorn: '{f}的主星散了', foeLeft: '{f}认输了', pull: '{f}拉进 {m}', pullYou: '你拉进 {m}',
     quitSent: '认输令在路上，{s} 秒后到', quitOut: '认输：{s} 秒后离开', stay: '再按住：不认输了', staySent: '不认输了：令在路上，{s} 秒后到', coreHold: '按住：甩掉一颗，或认输',
   },
   sum: { lastRule: '门关了还没分胜负，最后拉进星的那家输。甩出去一样重的，这颗就不算你的。', lastLeft: '再甩出去 {n}，这颗就不算了。', lastNone: '最后一颗，现在不算谁的。', lastYou: '最后一颗，现在算你的。', lastFoe: '最后一颗，现在算{f}的。', name: '总数', left: '约还有', any: '随时', day: '第 {d} 天', rule: '总数够了，门就关', why: '从正中往外关，光速。里面的人不会有感觉，也不会有提示。', sooner: '你让门早了 {t}' },
@@ -43,6 +43,7 @@ export default {
     again: { name: '连弹', line: '落地马上能再扔，每队二十秒一次。' }, shell: { name: '空壳', line: '扔个空壳骗人。十五块，八秒一个。' },
   },
   teach: {
+    loose: '刚拉来的是松的，等它收紧。', bars: '短的那条先散，先散就输。',
     l0: '拉星，挂索', l1: '总数', l2: '看清，甩出', l3: '迟：画圈', l4: '垂：同时到',
     retreat: '按住一队，它就往回撤。', order: '拖一队，去那边。', winch: '按住一颗星，拉进来。', winch_fall: '落到星旁边，再按住那颗星。', buy: '买一队。', away: '派一队去远处。', far: '再叫它。远的，听见得晚。', then: '拖过去，停住，选一条。', army: '再买两队，凑够四队。', hook: '全队，去对方主星。', hooked: '停住十秒，索就挂上。', sum: '点一下总数。', in: '看亮带，它在往左走。', wait: '有星要落，派一队去等。', fling: '按住主星，往外拖。', circle: '从一队往外拉。', will: '再指一处。', small: '再画一个，小一点。', throw: '往后拉，放手。', together: '两队，扔到同一处。', trio: '选三队。', apart: '差 {n} 格。扔同一处。', turn: '第二弹还没扔：拖亮圈能改。', home: '点对方老家。', arcs: '两道弧。三队一起到。', late: '差了 {s} 秒。再来一次。',
   },

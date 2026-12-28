@@ -33,7 +33,7 @@ export class Overlay {
 
   frame({ alpha, now }) {
     const g = this.g, s = this.app.session, v = s.view, I = this.app.input; g.setTransform(this.d, 0, 0, this.d, 0, 0); g.clearRect(0, 0, this.W, this.H); this.mine = FCOL[s.faction]; this.now = now; const old = new Map(s.prev.squads.map(q => [q.id, q])); this.plates(now);
-    this.dk = this.app.hud && this.app.hud.L ? this.app.hud.dk : null; if (this.dk && this.dk.cable) this.rope(v, s, now); this.rings(v, s); rainMarks(this, v, s); this.stars(v, s); this.cores(v, s); if (this.app.plain) this.orders(v, alpha); if (I.ring || v.me.will || v.me.will2) this.circle(v, I, alpha); if (v.me.relays && v.me.relays.length) this.relays(v, I, now); else if (this.stops) this.stops = null; this.squads(v, s, I, old, alpha); this.speak(now); if (I.aim && I.aim.pt) this.hand(I.aim, s, v, I); if (this.app.teach) this.app.teach.draw(this, now);
+    this.dk = this.app.hud && this.app.hud.L ? this.app.hud.dk : null; if (this.dk && this.dk.cable) this.rope(v, s, now); this.rings(v, s); rainMarks(this, v, s); this.stars(v, s); this.cores(v, s); if (this.app.plain) this.orders(v, alpha); if (I.ring || v.me.will || v.me.will2) this.circle(v, I, alpha); if (v.me.relays && v.me.relays.length) this.relays(v, I, now); else if (this.stops) this.stops = null; this.squads(v, s, I, old, alpha); this.times(v); this.speak(now); if (I.aim && I.aim.pt) this.hand(I.aim, s, v, I); if (this.app.teach) this.app.teach.draw(this, now);
   }
   /** The rope of this deck: tight to the star it is hauling, loose to one whose crew is on its way, else no rope at all. Let go of, it whips off in half a second. */
   rope(v, s, now) {
@@ -98,6 +98,12 @@ export class Overlay {
     const d = dist(p, q); if (d > k + 20) { g.globalAlpha = 0.4; g.lineWidth = 1; g.beginPath(); const u = (d - Math.min(d - k, 170)) / d; g.moveTo(p.x + (q.x - p.x) * k / d, p.y + (q.y - p.y) * k / d); g.lineTo(q.x + (p.x - q.x) * u, q.y + (p.y - q.y) * u); g.stroke(); g.globalAlpha = 1; }
     if (this.under(p.x, p.y)) return; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = 'rgba(4,7,13,.85)'; const s = String(Math.max(0, Math.ceil((o.land - v.tick) / 20))); g.lineWidth = 3; g.font = `500 13px ${FONT}`; g.strokeText(s, p.x, p.y); g.fillStyle = COL.paper; g.fillText(s, p.x, p.y); g.strokeText(this.app.mass(o.mass), p.x, p.y + k + 9); g.fillStyle = '#ffd6b0'; g.fillText(this.app.mass(o.mass), p.x, p.y + k + 9);
   }
+  /** How long each home still holds. Written last, on its own ground: no emblem hides it. */
+  times(v) {
+    const T = this.app.tide(), g = this.g; if (T && T.on) for (const c of v.cores) {
+      if (c.out || !c.tearAt) continue; const p = this.p(c.x, c.y), n = Math.max(0, c.tearAt - v.tick), y = p.y - 38, x = p.x + (p.x + 76 > this.W ? -52 : 52); if (p.x < -20 || p.x > this.W + 20 || y < 12 || y > this.H) continue; g.fillStyle = 'rgba(4,7,13,.86)'; g.fillRect(x - 19, y - 9, 38, 18); this.label(x, y, mmss(Math.ceil(n / 20)), 14, n < 600 ? '#ffb27a' : '#e4ebf5');
+    }
+  }
   /** Stars that are not bound yet, on every home: a ring that closes, and the seconds. The newest of his own says what it is. */
   loose(v, s) {
     const g = this.g, all = v.tide.settle || 1, L = v.stars.filter(o => o.state === 'core' && o.boundAt > v.tick), last = L.filter(o => o.by === s.me).sort((a, b) => b.boundAt - a.boundAt)[0];
@@ -112,7 +118,6 @@ export class Overlay {
     const g = this.g; for (const c of v.cores) {
       if (c.out) continue; const p = this.p(c.x, c.y); if (p.x < -60 || p.y < -60 || p.x > this.W + 60 || p.y > this.H + 60) continue; const y = p.y - 40, w = 60; if (c.grip >= c.gripMax && !(c.hooks || []).length && c.owner === s.me && !v.me.stand && !(this.app.tide() || {}).on) continue;
       g.fillStyle = 'rgba(4,7,13,.7)'; g.fillRect(p.x - w / 2 - 1, y - 1, w + 2, 6); g.fillStyle = this.col(c.owner); g.fillRect(p.x - w / 2, y, w * clamp(c.grip / Math.max(1000, c.gripMax), 0, 1), 4); if (c.slip) { g.font = `400 12px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,13,.8)'; g.strokeText(t('hud.slip'), p.x, y + 15); g.fillStyle = this.col(c.owner); g.fillText(t('hud.slip'), p.x, y + 15); }
-      { const T = this.app.tide(); if (T && T.on && c.tearAt) { const n = Math.max(0, c.tearAt - v.tick); this.label(p.x + w / 2 + 20, y + 2, mmss(Math.ceil(n / 20)), 13, n < 600 ? '#ffb27a' : '#c6d1e3'); } } /* how long this home still holds */
       this.standMark(c, p, v, s);
       (c.hooks || []).forEach((h, i) => { const x = p.x - 20 + i * 20, yy = y - 14; this.glyph('hook', x, yy, 14, h.on ? this.col(h.owner) : 'rgba(238,243,251,.5)', 2); if (!h.on) { g.lineWidth = 2; g.strokeStyle = this.col(h.owner); g.beginPath(); g.arc(x, yy, 9.5, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(h.prog / (h.progMax || 1), 0, 1)); g.stroke(); } });
     }
@@ -121,7 +126,7 @@ export class Overlay {
   sent(c, v) {
     const me = v.me, p = this.p(c.x, c.y), M = this.mine, sec = n => Math.max(0, Math.ceil((n - v.tick) / 20)), L = (me.sent || []).filter(o => o.type !== 'buy' && o.type !== 'cancel' && o.type !== 'leave' && o.at > v.tick); if (p.x < -40 || p.y < -40 || p.x > this.W + 40 || p.y > this.H + 40) return;
     if (L.length) { const at = Math.min(...L.map(o => o.at)), g = this.g, u = (this.now / 900) % 1; g.lineWidth = 2; g.strokeStyle = rgba('#ffeccb', 1 - u); g.beginPath(); g.arc(p.x, p.y, 74 - 26 * u, 0, TAU); g.stroke(); this.label(p.x + 66, p.y - 6, `${sec(at)}`, 14, '#ffeccb'); }
-    const W = me.leave; if (W && W.on) this.label(p.x, p.y + 100, W.at > v.tick ? t(this.app.tide() ? 'tide.quitSent' : 'hud.leaveSent', { s: sec(W.at) }) : t(this.app.tide() ? 'tide.quitOut' : 'hud.leaveOut', { s: sec(W.out) }), 15, '#ffb27a'); else if (W && W.at > v.tick) this.label(p.x, p.y + 100, t(this.app.tide() ? 'tide.staySent' : 'hud.staySent', { s: sec(W.at) }), 15, '#ffeccb');
+    const W = me.leave, lx = clamp(p.x, 120, this.W - 120), ly = Math.min(p.y + 100, this.floor(lx - 110) - 16, this.floor(lx + 110) - 16) /* never under the deck */; if (W && W.on) this.label(lx, ly, W.at > v.tick ? t(this.app.tide() ? 'tide.quitSent' : 'hud.leaveSent', { s: sec(W.at) }) : t(this.app.tide() ? 'tide.quitOut' : 'hud.leaveOut', { s: sec(W.out) }), 15, '#ffb27a'); else if (W && W.at > v.tick) this.label(lx, ly, t(this.app.tide() ? 'tide.staySent' : 'hud.staySent', { s: sec(W.at) }), 15, '#ffeccb');
   }
   /** From the first hook on, for both sides: how many squads will stand up at this core, and in how long its grip will be low enough. Reckoned from what is seen. */
   standMark(c, p, v, s) {
@@ -194,7 +199,11 @@ export class Overlay {
   two(i) { return i ? [{ s: `${i.crew ? t('lever.crew', { n: i.crew }) : t('lever.now', { n: i.now })}　${t('lever.per', { n: +(+i.perSec).toFixed(1) })}`, size: 18 }, ...this.both(i).map(x => ({ s: x, size: this.app.tide() ? 16 : 18 }))] : []; }
   /** What else a pull does: to the day of the door, or, with the tide, to both homes, each with its own sign. */
   both(i) {
-    if (!this.app.tide() || i.mine === undefined) return [this.sooner(i)].filter(Boolean); const n = x => Math.max(1, Math.round(Math.abs(x) / 20)), L = [!i.binds ? t('tide.noBind') : Math.abs(i.mine) < 10 ? '' : t(i.mine > 0 ? 'tide.longer' : 'tide.sooner', { s: n(i.mine) })]; if (i.sooner >= 10) L.push(t('tide.fSooner', { s: n(i.sooner) })); return L.filter(Boolean);
+    if (!this.app.tide() || i.mine === undefined) return [this.sooner(i)].filter(Boolean); return this.homes(i.mine, i.sooner, i.binds);
+  }
+  /** The same for a pull and for a throw. mine > 0: his own home lasts longer; sooner > 0: the rival's breaks sooner. Under half a second nothing is said. */
+  homes(mine, sooner, binds = true) {
+    const n = x => Math.max(1, Math.round(Math.abs(x) / 20)), L = [!binds ? t('tide.noBind') : Math.abs(mine) < 10 ? '' : t(mine > 0 ? 'tide.longer' : 'tide.sooner', { s: n(mine) })]; if (Math.abs(sooner) >= 10) L.push(t(sooner > 0 ? 'tide.fSooner' : 'tide.fLonger', { s: n(sooner) })); return L.filter(Boolean);
   }
   /** Once it could be any moment, that is all there is to say; no number may run out here. */
   sooner(i) { const S = this.app.session.view.sum; return !S || this.app.noDoor() ? '' : S.etaLo <= 0 ? t('lever.any') : t('lever.sooner', { t: mmss(i.sooner / 20) }); }
@@ -248,8 +257,9 @@ export class Overlay {
   fling(a, s, v) {
     const g = this.g, c = s.core(); if (!c) return; const p = this.p(c.x, c.y), m = a.star; this.dial(p, a.dir ? 0 : a.leave || 0, 44);
     if (a.dir) { for (let i = 0; i < 9; i++) { g.globalAlpha = 1 - i / 10; g.strokeStyle = COL.rope; g.lineWidth = 3 - i * 0.2; g.beginPath(); g.moveTo(p.x + a.dir.x * (54 + i * 34), p.y + a.dir.y * (54 + i * 34)); g.lineTo(p.x + a.dir.x * (74 + i * 34), p.y + a.dir.y * (74 + i * 34)); g.stroke(); } g.globalAlpha = 1; }
-    const lines = !m ? [{ s: t('lever.none'), col: COL.dim }] : [{ s: t(a.dir ? 'lever.fling' : 'lever.flingHow', { m: this.app.mass(m.mass) }), size: 13, col: COL.rope }, s.hides('res') ? null : { s: t('lever.less', { n: +(m.mass / 4).toFixed(1) }), size: 18 }, v.sum && !this.app.noDoor() ? { s: laterBy(v.sum, m.mass) === null ? t('lever.any') : t('lever.later', { t: mmss(laterBy(v.sum, m.mass)) }), size: 18 } : null];
-    if (m && this.app.lastStar() && v.lastStar && v.lastStar.owner === s.me) lines.push({ s: m.mass >= (v.lastStar.left ?? 0) ? t('lever.handBack') : t('lever.handPart', { n: this.app.mass(v.lastStar.left - m.mass) }), size: 14 }); /* it counts until as much mass has been thrown out since */ /* the lever's second use; the same words at every hour */
+    const giving = !a.dir && a.leave > 0.3 && this.app.tide() && !v.me.leaveAt /* held on: now it is only about giving up */, lines = giving ? [] : !m ? [{ s: t('lever.none'), col: COL.dim }] : [{ s: t(a.dir ? 'lever.fling' : 'lever.flingHow', { m: this.app.mass(m.mass) }), size: 13, col: COL.rope }, s.hides('res') ? null : { s: t('lever.less', { n: +(m.mass / 4).toFixed(1) }), size: 18 }, v.sum && !this.app.noDoor() ? { s: laterBy(v.sum, m.mass) === null ? t('lever.any') : t('lever.later', { t: mmss(laterBy(v.sum, m.mass)) }), size: 18 } : null];
+    if (m && !giving && this.app.lastStar() && v.lastStar && v.lastStar.owner === s.me) lines.push({ s: m.mass >= (v.lastStar.left ?? 0) ? t('lever.handBack') : t('lever.handPart', { n: this.app.mass(v.lastStar.left - m.mass) }), size: 14 }); /* it counts until as much mass has been thrown out since */ /* the lever's second use; the same words at every hour */
+    { const F = m && !giving && this.app.tide() && s.sim('flingInfo', v, m.id); if (F) for (const x of this.homes(F.mine, F.sooner)) lines.push({ s: x, size: 16 }); }
     if (v.canLeave && !a.dir) lines.push({ s: t(this.app.tide() ? (v.me.leaveAt ? 'tide.stay' : 'tide.quit') : v.me.leaveAt ? 'lever.stay' : 'lever.leave'), size: 14 }); if (v.canLeave && !a.dir && a.leave > 0 && !v.me.leaveAt && this.app.tide()) lines.push({ s: t('tide.quitWarn'), size: 15, col: '#ffb27a' }); this.say(p.x, p.y > 200 ? p.y - 56 : p.y + 176, lines);
   }
 }
