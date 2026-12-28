@@ -60,7 +60,7 @@ export function hurt(g, t, dmg, by, unit) { // by = player, unit = who shot (for
   if (t.dead || t.fly || dmg <= 0) return 0;
   const T = UNITS[t.unit];
   if (unit && BEATS[UNITS[unit].cls] === T.cls) dmg = idiv(dmg * MATCHUP, 100);
-  if (t.screen > g.tick) dmg = idiv(dmg * SCREEN.pct, 100);
+  if (t.screen > g.tick) dmg = idiv(dmg * (unit && UNITS[unit].faction === 'fall' ? SCREEN.land : SCREEN.pct), 100);
   if (t.close > g.tick) dmg = idiv(dmg * MIND.closeArmour, 100);
   if (t.st === 'hold' && t.ord && t.ord.type === 'hold') dmg = idiv(dmg * ORDER.holdArmour, 100);
   if (t.st === 'winch') dmg = idiv(dmg * WINCH.armour, 100);
