@@ -158,6 +158,7 @@ export class App {
       case 'land': if (e.owner === me && this.teach) this.teach.landed(e); if (e.owner === me && e.together > 1) this.know('together'), O.word(e.x, e.y, t('hud.together', { n: e.together }), '#fff'); break;
       case 'willDone': if (e.n) O.word(e.x, e.y, '×' + e.n, FCOL.slow); break;
       case 'tide': if (this.tide()) this.radioQ.unshift({ who: '', text: t('tide.starts') }); break;
+      case 'roomUp': if (e.owner === me) { O.word(e.x, e.y, t('room.got', { n: e.step }), col); this.sound('confirm'); } break;
       case 'starWind': O.wind(e, v.tick); break;
       case 'starBound': if (this.tide()) O.word(e.x, e.y, t('tide.bound'), s.colours[e.owner]); break;
       case 'starIn': if (e.owner === me && this.tide() && v.tide.settle && s.cfg.lesson === undefined) this.sayOnce('loose', t('tide.looseHow'), true); if (e.owner === me) this.know('in'); if (e.owner !== me && s.cfg.mission) this.toast(t('hud.hauled')); if (e.owner === me) O.word(e.x, e.y, '+' + Math.round(e.mass * 20), '#ffd9b0'); break;
