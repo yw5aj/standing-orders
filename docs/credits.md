@@ -44,3 +44,7 @@ National Park Service sound gallery: "The files are in the public domain and may
 # Credits: letters of the machine
 机刻体 (Datum), the Chinese letters on the deck: `python3 tools/build-datum.py 'NotoSansSC[wght].ttf'`. The middle lines of the strokes are taken from Noto Sans SC (https://github.com/google/fonts/tree/main/ofl/notosanssc, Copyright 2014-2021 Adobe, SIL Open Font License 1.1); the strokes themselves are cut anew by the script. The result is under the same licence: `css/fonts/OFL-datum.txt`. The idea of the cut comes from direction 1 of 27 December; its GlyphWiki skeletons are not used, since many of them have the Japanese form.
 镂书 (Loushu), figures and Latin: `python3 tools/build-loushu.py 'NotoSansSC[wght].ttf'`; drawn for this game, SIL OFL 1.1, `css/fonts/OFL-loushu.txt`.
+
+## Pictures
+
+All models, deck plates, icons and the title are made for this game by its own scripts; no outside picture is used.

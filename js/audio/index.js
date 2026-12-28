@@ -337,7 +337,7 @@ export function createAudio(opts = {}) {
     const gone = new Set((events || []).filter(e => e.type === 'squadLost').map(e => e.squad)), home = e => view.cores?.find(c => c.id === e.core)?.owner === me;
     const boom = (name, e, p, o = {}) => { const ok = play(name, { ...p, ...o }); if (ok && (o.own || (rule(name).boom ?? 0) > 7)) buzz(name); return ok; };
     for (const e of events || []) {
-      const who = e.owner ?? e.p ?? squad(e)?.owner, mine = who === undefined || who === me, p = at(e), my = { ...p, floor: 0.6 }, dim = { ...p, gain: 0.7 };
+      const who = e.owner ?? e.p ?? squad(e)?.owner, mine = who === me || (who === undefined && e.squad === undefined), p = at(e), my = { ...p, floor: 0.6 }, dim = { ...p, gain: 0.7 };
       switch (e.type) {
         case 'shot': { const u = unitOf(e); if (FACTION[u]) offer(`shot.${FACTION[u]}.${UNIT[u]}`, p); if (e.x1 !== undefined) offer(own.has(e.target) ? 'hull' : 'hit', { x: e.x1, y: e.y1 }); burn(p, 0.012); break; }
         case 'death': { burn(p, 0.06); if (gone.has(e.squad)) break; const n = HEAVY.has(e.unit) ? 'death.heavy' : 'death'; if (mine) boom(n, e, p, { floor: 0.7, own: true }); else offer(n, { ...p, theirs: true }); break; }
