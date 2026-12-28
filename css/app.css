@@ -131,3 +131,5 @@ input[type=range]{-webkit-appearance:none;appearance:none;width:200px;height:44p
 #hud#hud .sum .tr b{font-size:calc(13px*var(--k,1));line-height:1;font-weight:500;text-align:right;color:#fff;background:none;filter:none;text-shadow:none!important;font-family:var(--txt-face,inherit);letter-spacing:0}#hud#hud .sum .tr.first b{color:#ff8a5c}.sum .tr em{font-style:normal;font-size:calc(10.5px*var(--k,1));color:#7f8ca1;white-space:nowrap}
 .fac .want{color:var(--fc)!important}.short .fac .want~small{display:none!important}
 #hud#hud .card p.big{display:block;position:static;transform:none}#hud#hud .card p.big.two{font-size:15px;line-height:1.4}#hud#hud.tided>.radio.wide{top:calc(62px*var(--k,1))}/* a line of speech goes under the two homes, never over them */
+.card .bind{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:48px;line-height:1.25}.card .bind b{font-weight:500;font-size:16px}.card .bind small{font-size:13px}.card .bind small:empty{display:none}.card .bind.no{opacity:.6}
+#screen#screen .ttl .menu button.hot{gap:6px}#screen#screen .ttl .menu button.hot i{font-size:12px;letter-spacing:0;white-space:nowrap}

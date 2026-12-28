@@ -105,12 +105,15 @@ export class Overlay {
     }
   }
   /** Stars that are not bound yet, on every home: a ring that closes, and the seconds. The newest of his own says what it is. */
+  /** Somebody pays to bind a star: from where its ring is, it closes in a few seconds. A rival's is seen when its light comes, though it may long be tight there by then. */
+  wind(e, now) { const R = this.wound ||= new Map(), w = R.get(e.star) || {}; w.k0 = w.k ?? 0; w.t0 = now; w.end = now + Math.max(20, e.bound - e.tick); R.set(e.star, w); }
   loose(v, s) {
-    const g = this.g, all = v.tide.settle || 1, L = v.stars.filter(o => o.state === 'core' && o.boundAt > v.tick), last = L.filter(o => o.by === s.me).sort((a, b) => b.boundAt - a.boundAt)[0];
+    const g = this.g, all = v.tide.settle || 1, B = v.me.bind || {}, R = this.wound ||= new Map(), wind = s.data.TIDE.wind || 100, L = v.stars.filter(o => o.state === 'core' && (o.boundAt > v.tick || (R.get(o.id) || {}).end > v.tick)), last = L.filter(o => o.by === s.me).sort((a, b) => b.boundAt - a.boundAt)[0];
     for (const o of L) {
-      const c = s.core(o.by), at = (this.app.r.starAt && this.app.r.starAt(o.id)) || o; if (!c) continue; const p = this.p(at.x, at.y), q = this.p(c.x, c.y); if (p.x < -20 || p.y < -20 || p.x > this.W + 20 || p.y > this.H + 20) continue; const d = dist(p, q) || 1, r = clamp(d * 0.42, 6, 15), left = o.boundAt - v.tick, col = this.col(o.by), k = clamp(1 - left / all, 0, 1), x = p.x + (p.x - q.x) / d * (r + 13), y = p.y + (p.y - q.y) / d * (r + 11);
+      const c = s.core(o.by), at = (this.app.r.starAt && this.app.r.starAt(o.id)) || o; if (!c) continue; const p = this.p(at.x, at.y), q = this.p(c.x, c.y); if (p.x < -20 || p.y < -20 || p.x > this.W + 20 || p.y > this.H + 20) continue; const d = dist(p, q) || 1, r = clamp(d * 0.42, 6, 15), w = R.get(o.id) || {}, fast = w.end > v.tick, left = (fast ? w.end : o.boundAt) - v.tick, col = this.col(o.by), sent = o.by === s.me && B.star === o.id && B.until - v.tick > wind; const k = w.k = fast ? w.k0 + (1 - w.k0) * clamp((v.tick - w.t0) / Math.max(1, w.end - w.t0), 0, 1) : clamp(1 - left / all, 0, 1); R.set(o.id, w); const x = p.x + (p.x - q.x) / d * (r + 13), y = p.y + (p.y - q.y) / d * (r + 11);
       g.lineWidth = 1.2; g.setLineDash([2, 4]); g.strokeStyle = rgba(col, 0.7); g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.stroke(); g.setLineDash([]); g.lineWidth = 2.4; g.strokeStyle = '#fff'; g.beginPath(); g.arc(p.x, p.y, r, -Math.PI / 2, -Math.PI / 2 + TAU * k); g.stroke();
-      if (d < 24) continue; const n = Math.ceil(left / 20); if (o === last && all - left < 200) this.label(clamp(x, 40, this.W - 40), y, t('tide.loose', { s: n }), 13, col); else this.label(x, y, String(n), 12, col);
+      if (sent) { const u = (this.now / 700) % 1; g.lineWidth = 2; g.strokeStyle = rgba('#ffeccb', 1 - u); g.beginPath(); g.arc(p.x, p.y, r + 12 * (1 - u), 0, TAU); g.stroke(); } if (fast) { g.lineWidth = 2; g.strokeStyle = col; const a = this.now / 160; for (let i = 0; i < 6; i++) { const z = a + i * TAU / 6; g.beginPath(); g.moveTo(p.x + Math.cos(z) * (r + 3), p.y + Math.sin(z) * (r + 3)); g.lineTo(p.x + Math.cos(z + 0.25) * (r + 8), p.y + Math.sin(z + 0.25) * (r + 8)); g.stroke(); } } /* a ratchet that turns */
+      const n = Math.ceil(left / 20); if (fast) { this.label(clamp(x, 50, this.W - 50), y, t('tide.binding', { s: n }), 13, col); continue; } if (d < 24) continue; if (o === last && all - left < 200) this.label(clamp(x, 40, this.W - 40), y, t('tide.loose', { s: n }), 13, col); else this.label(x, y, String(n), 12, col);
     }
   }
   cores(v, s) {
@@ -199,11 +202,11 @@ export class Overlay {
   two(i) { return i ? [{ s: `${i.crew ? t('lever.crew', { n: i.crew }) : t('lever.now', { n: i.now })}　${t('lever.per', { n: +(+i.perSec).toFixed(1) })}`, size: 18 }, ...this.both(i).map(x => ({ s: x, size: this.app.tide() ? 16 : 18 }))] : []; }
   /** What else a pull does: to the day of the door, or, with the tide, to both homes, each with its own sign. */
   both(i) {
-    if (!this.app.tide() || i.mine === undefined) return [this.sooner(i)].filter(Boolean); return this.homes(i.mine, i.sooner, i.binds);
+    if (!this.app.tide() || i.mine === undefined) return [this.sooner(i)].filter(Boolean); return this.homes(i.mine, i.sooner, i.binds, i.mineBound > 0);
   }
   /** The same for a pull and for a throw. mine > 0: his own home lasts longer; sooner > 0: the rival's breaks sooner. Under half a second nothing is said. */
-  homes(mine, sooner, binds = true) {
-    const n = x => Math.max(1, Math.round(Math.abs(x) / 20)), L = [!binds ? t('tide.noBind') : Math.abs(mine) < 10 ? '' : t(mine > 0 ? 'tide.longer' : 'tide.sooner', { s: n(mine) })]; if (Math.abs(sooner) >= 10) L.push(t(sooner > 0 ? 'tide.fSooner' : 'tide.fLonger', { s: n(sooner) })); return L.filter(Boolean);
+  homes(mine, sooner, binds = true, paid = false) {
+    const n = x => Math.max(1, Math.round(Math.abs(x) / 20)), L = [!binds ? t(paid ? 'tide.mustPay' : 'tide.noBind') : Math.abs(mine) < 10 ? '' : t(mine > 0 ? 'tide.longer' : 'tide.sooner', { s: n(mine) })]; if (Math.abs(sooner) >= 10) L.push(t(sooner > 0 ? 'tide.fSooner' : 'tide.fLonger', { s: n(sooner) })); return L.filter(Boolean);
   }
   /** Once it could be any moment, that is all there is to say; no number may run out here. */
   sooner(i) { const S = this.app.session.view.sum; return !S || this.app.noDoor() ? '' : S.etaLo <= 0 ? t('lever.any') : t('lever.sooner', { t: mmss(i.sooner / 20) }); }

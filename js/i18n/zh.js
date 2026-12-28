@@ -24,7 +24,7 @@ export default {
     winTorn: '对方的主星先散了，差 {s} 秒。', winFlung: '你把对方甩出去了。', winLeft: '对方认输了。', loseTorn: '你的主星先散了，差 {s} 秒。', loseFlung: '你被甩出去了。', loseLeft: '你认输了。', draw: '两家的主星同时散了。',
     quit: '再按住：认输', quitWarn: '认输这局就算你败。', fromCampaign: '对战的输赢跟战役不一样：不用守到哪一天，谁的主星先散，谁输。',
     standMine: '被索扯到七成，就能死守：星全扔，换 {n} 队。', standFoe: '他被索扯到七成就会死守：星全扔，换 {n} 队。',
-    until: '扯松还有', gone: { torn: '散了', left: '认输了' }, ago: '{s} 秒前', tornYou: '谁先散的？光还在路上。', foeTorn: '{f}的主星散了', foeLeft: '{f}认输了', pull: '{f}拉进 {m}', pullYou: '你拉进 {m}',
+    bind: '收紧 · {n}', mustPay: '自己收紧来不及，得花钱', bindLittle: '现在收紧差不了多少', bindBusy: '正在收紧另一颗', bindLate: '快收紧了，不用花钱', bindSent: '收紧令在路上', binding: '正在收紧 {s}', bindHow: '花钱能早点收紧：点那颗松的星。', until: '扯松还有', gone: { torn: '散了', left: '认输了' }, ago: '{s} 秒前', tornYou: '谁先散的？光还在路上。', foeTorn: '{f}的主星散了', foeLeft: '{f}认输了', pull: '{f}拉进 {m}', pullYou: '你拉进 {m}',
     quitSent: '认输令在路上，{s} 秒后到', quitOut: '认输：{s} 秒后离开', stay: '再按住：不认输了', staySent: '不认输了：令在路上，{s} 秒后到', coreHold: '按住：甩掉一颗，或认输',
   },
   sum: { lastRule: '门关了还没分胜负，最后拉进星的那家输。甩出去一样重的，这颗就不算你的。', lastLeft: '再甩出去 {n}，这颗就不算了。', lastNone: '最后一颗，现在不算谁的。', lastYou: '最后一颗，现在算你的。', lastFoe: '最后一颗，现在算{f}的。', name: '总数', left: '约还有', any: '随时', day: '第 {d} 天', rule: '总数够了，门就关', why: '从正中往外关，光速。里面的人不会有感觉，也不会有提示。', sooner: '你让门早了 {t}' },

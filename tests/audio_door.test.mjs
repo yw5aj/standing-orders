@@ -60,3 +60,10 @@ test('the tide: his own home beats faster as it gives way; a home that tears is 
   assert.ok(!all.some(x => x[2] === 'start' && /^p\//.test(String(x[3])) && (x[4] ?? x[0]) < 114), 'the closing piece waits for the streams');
   const B = await run({ sum: { mass: 9e5, etaLo: 0, etaHi: 0 }, asks: 0, day: 5, canLeave: false }); assert.deepEqual(all, B.all, 'neither the sum nor the closing is heard');
 });
+test('a star is wound tight: the ratchet starts with the event, quickens, and stops when the star is bound or gone', async () => {
+  for (const [end, owner, late] of [['starBound', 0, 100], ['starOut', 0, 40], ['starTorn', 1, 40], ['none', 1, 100]]) {
+    const c = device(), log = [], a = createAudio({ context: c, worker: false, random: () => 0.5, log }); a.bank.delete = () => false; for (const k of allKeys()) a.bank.set(k, { key: k, duration: 0.2, length: 20 }); a.unlock(); await flush(); a.scene('match', { faction: 'man' }); a.setMood({ intensity: 0, faction: 'man' });
+    for (let t = 1; t < 400; t++) { c.currentTime = t / 20; const ev = t === 100 ? [{ type: 'starWind', star: 7, owner, tick: 60, bound: 160, x: 0, y: 0 }] : t === 100 + late && end !== 'none' ? [{ type: end, star: 7, owner, x: 0, y: 0 }] : []; a.onEvents(ev, { tick: t, me: { id: 0, faction: 'man' }, players: [{ faction: 'man' }, { faction: 'slow' }], squads: [], cores: [], mission: null }, { x: 0, y: 0, zoom: 1, halfW: 5000 }); }
+    const k = log.filter(q => q[1] === 'tide.click'), T = k.map(q => q[0]); assert.equal(T[0], 5); assert.ok(T.at(-1) < 5 + late / 20, end); assert.ok(T.length > (late === 100 ? 14 : 4), `${end} ${T.length}`); if (late === 100) assert.ok(T[1] - T[0] > 2 * (T.at(-1) - T.at(-2)) - 1e-6); assert.ok(Math.abs(k[0][2] - (owner ? 0.6 : 1) * 10 ** (-5 / 20)) < 0.01); a.dispose();
+  }
+});

@@ -149,6 +149,7 @@ export class App {
     const s = this.session, me = s.me, O = this.overlay; if (this.input && s.live) this.input.tick(); const col = FCOL[s.faction], fs = p => t('faction.' + s.players[p].faction + '.short'), heard = e => mine(e) && !(e.type === 'cutOff' && e.left) /* left behind on purpose: no loss */, mine = e => !OWN_ONLY.has(e.type) || e.owner === undefined || e.owner === me /* a foreign core that slips, a foreign thought that comes home: no alarm for me */; try { this.audio && this.audio.onEvents((v.events || []).filter(heard), v, this.tide() && this.r.beat ? Object.assign(Object.create(this.r.camera), { beat: this.r.beat(me) }) /* the home beats once, for eye and ear */ : this.r.camera); } catch (e) { if (!this.audioErr) console.warn('[so] audio', e); this.audioErr = true; }
     { const L = this.scraps.filter(q => q.at <= v.tick); if (L.length && v.tick >= this.scrapAt) { this.scrapAt = v.tick + 20; this.scraps = this.scraps.filter(q => q.at > v.tick); this.hud.gain(L.reduce((a, q) => a + q.n, 0)); } } /* at most once a second, all in one figure */
     if (v.tide && v.tick >= 20 && s.cfg.lesson === undefined && this.tide()) { if (Object.keys(progress.done).length) this.sayOnce('tideCampaign', t('tide.fromCampaign'), true); else this.sayOnce('tideRule', t(s.players.length > 2 ? 'tide.rule3' : 'tide.rule'), true); }
+    if (v.tide && v.tide.on && v.tick % 20 === 0 && s.live && !v.me.out && v.me.bind && !v.me.bind.star && v.me.pulled.some(o => o.boundAt > v.tick && s.can({ type: 'bind', star: o.id }).ok && (s.sim('bindInfo', v, o.id) || {}).mine >= 20 /* said when it is worth something */)) this.sayOnce('bind', t('tide.bindHow'), true);
     if (v.lastStar && s.cfg.lesson === undefined && this.lastStar()) this.sayOnce('lastStar', t('sum.lastRule'), true);
     if (v.tick % 20 === 0) this.mood(Math.min(1, s.mine().filter(q => q.state === 'fight').length * 0.45));
     for (const e of (v.events || []).filter(mine)) switch (e.type) {
@@ -157,6 +158,7 @@ export class App {
       case 'land': if (e.owner === me && this.teach) this.teach.landed(e); if (e.owner === me && e.together > 1) this.know('together'), O.word(e.x, e.y, t('hud.together', { n: e.together }), '#fff'); break;
       case 'willDone': if (e.n) O.word(e.x, e.y, '×' + e.n, FCOL.slow); break;
       case 'tide': if (this.tide()) this.radioQ.unshift({ who: '', text: t('tide.starts') }); break;
+      case 'starWind': O.wind(e, v.tick); break;
       case 'starBound': if (this.tide()) O.word(e.x, e.y, t('tide.bound'), s.colours[e.owner]); break;
       case 'starIn': if (e.owner === me && this.tide() && v.tide.settle && s.cfg.lesson === undefined) this.sayOnce('loose', t('tide.looseHow'), true); if (e.owner === me) this.know('in'); if (e.owner !== me && s.cfg.mission) this.toast(t('hud.hauled')); if (e.owner === me) O.word(e.x, e.y, '+' + Math.round(e.mass * 20), '#ffd9b0'); break;
       case 'hookOn': if (e.owner === me) this.toast(t('hud.hookOn')); break;

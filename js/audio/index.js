@@ -43,7 +43,7 @@ const RULE = {
   squadLost: { pr: 8, gap: 0.25, max: 2, boom: 6, dip: -7, hold: 0.8 }, 'sling.land': { pr: 7, gap: 0.1, max: 3, boom: 5, dip: -6, hold: 0.4 }, 'star.hit': { pr: 7, gap: 0.3, boom: 5, dip: -6, hold: 0.6 }, 'sling.two': { pr: 8, gap: 0.2, boom: 6, dip: -7, hold: 0.8 }, 'slow.cut': { pr: 9, gap: 0.4, boom: 7, dip: -7, hold: 1 },
   'sling.many': { pr: 10, gap: 0.3, boom: 8, dip: -9, hold: 1.2 }, 'star.torn': { pr: 10, gap: 0.5, boom: 8, dip: -8, hold: 1.4 }, 'core.stand': { pr: 11, gap: 0.5, boom: 9, dip: -9, hold: 1.4 }, 'core.out': { pr: 12, gap: 1, boom: 10, dip: -9, hold: 3.2, rel: 1.4 },
   shot: { pr: 1, gap: 0.075, max: 4 },  ui: { pr: 5, gap: 0.03, max: 3 }, ack: { pr: 5, gap: 0.3, max: 2 }, 'ack.man.here': { pr: 4, gap: 2.5, max: 2 }, 'ack.slow.here': { pr: 4, gap: 2.5, max: 2 }, 'ack.fall.here': { pr: 4, gap: 2.5, max: 2 },
-  'tide.start': { pr: 9, gap: 5 }, 'tide.beat': { pr: 6, gap: 0.3 }, 'tide.strain': { pr: 6, gap: 0.8 }, 'tide.bound': { pr: 6, gap: 0.3 }, 'tide.low': { pr: 9, gap: 5, dip: -3, hold: 1 }, 'tide.torn': { pr: 12, gap: 0.5, boom: 10, dip: -9, hold: 3.2, rel: 1.4, whole: 1 }, 'tide.run': { pr: 12, gap: 0, boom: 10, whole: 1 },
+  'tide.start': { pr: 9, gap: 5 }, 'tide.beat': { pr: 6, gap: 0.3 }, 'tide.strain': { pr: 6, gap: 0.8 }, 'tide.bound': { pr: 6, gap: 0.3 }, 'tide.click': { pr: 5, gap: 0.04 }, 'tide.low': { pr: 9, gap: 5, dip: -3, hold: 1 }, 'tide.torn': { pr: 12, gap: 0.5, boom: 10, dip: -9, hold: 3.2, rel: 1.4, whole: 1 }, 'tide.run': { pr: 12, gap: 0, boom: 10, whole: 1 },
   light: { pr: 6, gap: 0.14, max: 3 }, 'light.run': { pr: 2, gap: 0.4, max: 2 }, standing: { pr: 6, gap: 0.8 }, seen: { pr: 4, gap: 2 },
   'winch.start': { pr: 5, gap: 0.5, dip: -2, hold: 1.5 }, 'star.in': { pr: 6, gap: 0.4, dip: -3, hold: 1.2 }, 'star.fling': { pr: 7, gap: 0.5, dip: -4, hold: 1.6 }, 'star.out': { pr: 5, gap: 0.5 },
   'lamp.on': { pr: 8, gap: 1, dip: -6, hold: 2.2 }, 'sling.release': { pr: 5, gap: 0.12, max: 3 }, 'slow.think': { pr: 6, gap: 0.3 }, 'slow.act': { pr: 7, gap: 0.3, dip: -4, hold: 1 }, 'slow.weak': { pr: 6, gap: 1.5 }, 'slow.back': { pr: 6, gap: 1 },
@@ -308,7 +308,7 @@ export function createAudio(opts = {}) {
     else if (n === 'win' || n === 'lose') { if (ended && (want_ === n || want_ === 'after' || want_ === 'outside')) return; ended = true; if (mission === 'm9') outside(); else playPiece(n === 'win' && mission ? 'after' : n); }
     else { want_ = 'silence'; if (G) { quiet(0.15); stopMusic(1.5); stopPieces(0.8); toneStep = -1; toneTo({ rate: 1, level: null, tau: 1.5 }); } }
   }
-  function newMatch() { Object.assign(mood, { given: 0, heat: 0, tick: 0, state: 'calm', since: -99, fronts: [], told: 0 }); lastTick = -1; toneStep = -1; orders.clear(); runs.length = 0; foes = ''; breath = 0; fallen.clear(); Object.assign(pull, { n: 0, last: 0, low: false, asked: false }); }
+  function newMatch() { Object.assign(mood, { given: 0, heat: 0, tick: 0, state: 'calm', since: -99, fronts: [], told: 0 }); lastTick = -1; toneStep = -1; orders.clear(); runs.length = 0; foes = ''; breath = 0; fallen.clear(); winds.clear(); Object.assign(pull, { n: 0, last: 0, low: false, asked: false }); }
 
   // ------------------------------------------------------------ game events
   // The tide. Only his own home is heard, by its grip as light has brought it: it beats faster and groans louder. Nothing of the sum or the closing comes in here.
@@ -320,6 +320,14 @@ export function createAudio(opts = {}) {
     const s = Math.max(0, Math.min(1, 1 - (c.gripMax ? c.grip / c.gripMax : 1))), p = { x: c.x, y: c.y }; pull.n = cam?.beat ?? pull.n + dt / TPS / (2.4 - 1.85 * s); mood.heat = Math.max(mood.heat, 0.25 + 0.3 * s);
     const n = Math.floor(pull.n); if (n !== pull.last) { pull.last = n; play('tide.beat', { ...p, floor: 0.8, gain: db(-10 + 10 * s) }); if (s > 0.12 && n % (s > 0.65 ? 2 : 3) === 0) play('tide.strain', { ...p, floor: 0.7, gain: db(-13 + 13 * s), rate: 0.85 + 0.3 * s }); }
     if (T.mine > 600) pull.low = false; else if (T.mine > 0 && T.mine < 400 && !pull.low && now0() - (lastAt.get('grip.low') ?? -9) > 2) { pull.low = true; play('tide.low', { ...p, floor: 0.9 }); }
+  }
+  /** A loose star is being wound tight: a ratchet, tooth by tooth, faster and higher, from the moment its light tells of it until the star is bound or gone. */
+  const winds = new Map();
+  function ratchet(tick) {
+    for (const [star, w] of winds) {
+      const u = (tick - w.t0) / w.len; if (u >= 1 || ended || fallen.has(w.owner)) { winds.delete(star); continue; } if (tick < w.next) continue;
+      w.next = tick + Math.round(9 - 6 * u); play('tide.click', { ...w.o, gain: w.o.gain * db(-5 + 6 * u), rate: 0.85 + 0.45 * u });
+    }
   }
   const now0 = () => (ctx ? now() : 0);
   let cam = null, lastTick = -1; const orders = new Map(), runs = []; let foes = '';
@@ -368,19 +376,20 @@ export function createAudio(opts = {}) {
         case 'winchStart': play('winch.start', mine ? my : { ...p, gain: 0.5 }); break;
         case 'flingStop': if (mine) play('winch.stop', my); break;
         case 'starFell': play('star.fell', { ...p, floor: 0.45 }); break;
-        case 'starTorn': boom('star.torn', e, p, mine ? { floor: 0.9, own: true } : { floor: 0.65, theirs: true }); mood.heat = Math.max(mood.heat, 0.8); break;
+        case 'starTorn': winds.delete(e.star); boom('star.torn', e, p, mine ? { floor: 0.9, own: true } : { floor: 0.65, theirs: true }); mood.heat = Math.max(mood.heat, 0.8); break;
         case 'stand': boom('core.stand', e, p, { floor: mine ? 0.95 : 0.75 }); mood.heat = 1; break;
         case 'winchStop': if (mine && e.why !== 'in' && e.why !== 'done') play('winch.stop', my); break;
         case 'starIn': play('star.in', mine ? my : { ...p, gain: 0.6 }); break;
         case 'flingStart': play('winch.start', { ...my, gain: mine ? 1 : 0.6, rate: 0.75 }); break;
-        case 'starOut': if (e.torn) { boom('star.torn', e, p, mine ? { floor: 0.9, own: true } : { floor: 0.65, theirs: true }); break; } play(mine ? 'star.fling' : 'star.out', { ...p, floor: 0.7 }); break;
+        case 'starOut': winds.delete(e.star); if (e.torn) { boom('star.torn', e, p, mine ? { floor: 0.9, own: true } : { floor: 0.65, theirs: true }); break; } play(mine ? 'star.fling' : 'star.out', { ...p, floor: 0.7 }); break;
         case 'starHit': boom('star.hit', e, p, home(e) ? { floor: 0.8, own: true } : { floor: 0.4 }); burn(p, 0.2); break;
         case 'hookOn': if (home(e)) { play('hook.on', { ...p, floor: 0.9 }); mood.heat = Math.max(mood.heat, 0.65); } else play('hook.on', dim); break;
         case 'hookOff': play('hook.off', { ...p, floor: 0.5 }); break;
         case 'gripLow': if (mine) { play('grip.low', { ...p, floor: 0.95 }); buzz('grip.low'); mood.heat = 1; } else play('grip.low', { ...p, floor: 0.4, theirs: true }); break;
         case 'coreOut': if (e.how === 'torn') { if (G) hold(); if (boom('tide.torn', e, p, { floor: mine ? 1 : 0.85, own: mine })) for (const side of [-0.7, 0.7]) play('tide.run', { pan: side, gain: mine ? 1 : 0.8 }); mood.heat = Math.min(mood.heat, 0.2); break; } /* half a second of nothing, it parts, and two streams run out to both sides */ boom('core.out', e, p, { floor: mine ? 1 : 0.9 }); mood.heat = 1; break;
         case 'tide': play('tide.start', { ...p, floor: 0.9 }); break;
-        case 'starBound': play('tide.bound', mine ? my : { ...p, gain: 0.6 }); break;
+        case 'starWind': winds.set(e.star, { owner: who, t0: tick, next: tick, len: Math.max(20, Math.min(200, e.bound - e.tick || 100)), o: mine ? { ...my, gain: 1 } : { ...p, gain: 0.6 } }); break;
+        case 'starBound': winds.delete(e.star); play('tide.bound', mine ? my : { ...p, gain: 0.6 }); break;
         case 'leaveStart': play('leave.start', mine ? {} : { gain: 0.6 }); break;
         case 'lampOn': play('lamp.on', { ...p, floor: 0.6 }); break;
         case 'lampOff': play('lamp.off', { ...p, floor: 0.4 }); break;
@@ -401,7 +410,7 @@ export function createAudio(opts = {}) {
     }
     mood.heat = Math.min(1, mood.heat); // a long fight must not take a long time to be over
     for (const [name, o] of near) play(name, o.p);
-    strain(view, me, dt);
+    ratchet(tick); strain(view, me, dt);
     answers(view, me);
     update();
   }

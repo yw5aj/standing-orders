@@ -62,6 +62,7 @@ export const SAMPLES = {
   "tide.beat": [3, 0.5],
   "tide.strain": [3, 1.8],
   "tide.bound": [3, 1.05],
+  "tide.click": [3, 0.14],
   "tide.low": [2, 1.9],
   "tide.torn": [2, 4.4],
   "tide.run": [2, 4.3]
