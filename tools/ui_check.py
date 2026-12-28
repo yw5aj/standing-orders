@@ -101,7 +101,7 @@ def door(b, base):
         # the deck: both paint it anew with everything loaded and the light held still, so that what is left to differ is only what a player could see
         if os.environ.get('SKIN') == 'deck': # every people's pictures are fetched when first needed: ask for them all, and go on when the last has come
             for P in (A, B): P.js("()=>{const d=window.__so.app.hud.dk,g=document.createElement('canvas').getContext('2d');for(const [faction,unit] of [['man','picket'],['slow','mote'],['fall','shard']])d.badge(g,0,0,{unit,faction},34);STEP(1)}"); P.p.wait_for_load_state('networkidle'); P.wait(2500); P.p.wait_for_load_state('networkidle')
-        for P in (A, B): P.js("()=>{const a=window.__so.app;if(a.hud.dk){a.hud.dk.light=()=>{};a.hud.dk.clear();a.hud.place()}}"); P.wait(1500 if os.environ.get('SKIN') == 'deck' else 0)
+        for P in (A, B): P.js("()=>{const a=window.__so.app;if(a.hud.dk){const L=a.hud.L;a.hud.dk.light({x:L.W/2,y:0});a.hud.dk.light=()=>{};a.hud.dk.clear();a.hud.place()}}"); P.wait(1500 if os.environ.get('SKIN') == 'deck' else 0)
         B.js("()=>{Object.defineProperty(window.__so.app.session.game,'shutAt',{get:()=>0,set(){},enumerable:true,configurable:true})}"); diff = []; shut = None; seen = 0
         for k in range(400):
             fine = k > 0 and A.js('window.__so.app.session.view.sum.etaLo') < 1200; step = 20 if fine else 200
