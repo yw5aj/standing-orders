@@ -1,6 +1,6 @@
 // Light. What was seen (history), what is told (events), what is ordered (rings). All of it at LIGHT units per tick.
-import { SLIP, LIGHT, UNITS, CORE, FLAG, LAMP, D } from './data.js';
-import { squadOf, starOf, emit, looks, near } from './core.js';
+import { PLEDGE, SLIP, LIGHT, UNITS, CORE, FLAG, LAMP, D } from './data.js';
+import { dark, squadOf, starOf, emit, looks, near } from './core.js';
 import { idiv } from './fx.js';
 
 export const EVERY = 4, KEEP = 72; // one picture every 4 ticks, 14 s of them
@@ -22,12 +22,13 @@ function middle(g, pl) {
 export function updateEyes(g) { // circles each player sees into, every 4 ticks
   for (const pl of g.players) {
     const L = g.eyes[pl.i]; L.length = 0;
-    for (const s of g.squads) if ((s.p === pl.i || s.lent === pl.i) && !s.dead) L.push({ x: s.x, y: s.y, r: s.fly ? D(4) : UNITS[s.unit].sight });
+    for (const s of g.squads) if ((s.p === pl.i || s.lent === pl.i) && !s.dead && !s.shell) L.push({ x: s.x, y: s.y, r: s.fly ? D(4) : UNITS[s.unit].sight });
     const c = g.cores[pl.i]; if (!c.out) L.push({ x: c.x, y: c.y, r: CORE.sight });
     for (const z of g.zones) if (z.kind === 'lamp' && z.t0 <= g.tick && z.t1 > g.tick) L.push({ x: z.x, y: z.y, r: z.r });
     for (const e of pl.reveal) if (e.until > g.tick) L.push({ x: e.x, y: e.y, r: e.r });
   }
 }
+const close = (g, s) => { let m = 1 << s.p; for (const pl of g.players) if (g.eyes[pl.i].some((e) => near(e, s, Math.min(e.r, PLEDGE.near)))) m |= 1 << pl.i; return m; };
 const maskAt = (g, x, y, own) => { let m = own >= 0 && own < g.players.length ? 1 << own : 0; for (const pl of g.players) if (!(m >> pl.i & 1) && looks(g, pl.i, x, y)) m |= 1 << pl.i; return m; };
 function put(g, id, snap) { let L = g._hist.get(id); if (!L) g._hist.set(id, L = []); L.push(snap); if (L.length > KEEP) L.shift(); }
 // ---- the trail: where everything was at every single tick, 12.8 s back. Pictures (above) are full but only every 4 ticks; with the trail what is seen moves every tick, exactly as its light arrives
@@ -63,9 +64,9 @@ export function glide(g) { // every tick: what a player has in sight moves on to
 export function record(g, t = g.tick) {
   for (const s of g.squads) {
     if (s.dead) { if (!s.gone) { s.gone = true; put(g, s.id, { t, x: s.x, y: s.y, dead: true, p: s.p, m: maskAt(g, s.x, s.y, s.p) }); } continue; }
-    const fury = g.players[s.p] && g.players[s.p].fury > g.tick; const fx = (fury ? 128 : 0) | (s.screen > g.tick ? 1 : 0) | (s.close > g.tick ? 2 : 0) | (s.slow > g.tick || s.held > g.tick ? 4 : 0) | (s.pin > g.tick ? 8 : 0) | (s.think ? 16 : 0) | (lit(g, s) ? 32 : 0) | (s.sync > g.tick ? 64 : 0) | (s.fit > g.tick ? 256 : 0);
+    const hid = dark(g, s), fury = g.players[s.p] && g.players[s.p].fury > g.tick; const fx = (fury ? 128 : 0) | (s.screen > g.tick ? 1 : 0) | (s.close > g.tick ? 2 : 0) | (s.slow > g.tick || s.held > g.tick ? 4 : 0) | (s.pin > g.tick ? 8 : 0) | (s.think ? 16 : 0) | (lit(g, s) ? 32 : 0) | (s.sync > g.tick ? 64 : 0) | (s.fit > g.tick ? 256 : 0) | (hid ? 512 : 0);
     const c = s.fly || s.x * s.x + s.y * s.y < LAMP.near * LAMP.near ? 7 : 0; // whoever falls glows, and under the lamp everybody sees you
-    put(g, s.id, { t, p: s.p, unit: s.unit, n: s.n, hp: s.hp, x: s.x, y: s.y, face: s.face, st: s.fly ? 'fly' : s.st, fx, fly: s.fly ? { vx: s.fly.vx, vy: s.fly.vy, t0: s.fly.t0, t1: s.fly.t1 } : null, m: maskAt(g, s.x, s.y, s.p) | (s.from !== undefined && s.p === 3 ? 0 : 0) | (s.lent !== undefined ? 1 << s.lent : 0) | c,
+    put(g, s.id, { t, p: s.p, unit: s.unit, n: s.n, hp: s.hp, x: s.x, y: s.y, face: s.face, st: s.fly ? 'fly' : s.st, fx, fly: s.fly ? { vx: s.fly.vx, vy: s.fly.vy, t0: s.fly.t0, t1: s.fly.t1 } : null, m: (hid ? close(g, s) : maskAt(g, s.x, s.y, s.p)) | (s.from !== undefined && s.p === 3 ? 0 : 0) | (s.lent !== undefined ? 1 << s.lent : 0) | c,
       ord: s.ord ? { type: s.ord.type, x: s.ord.x, y: s.ord.y, star: s.ord.star || 0 } : null, then: s.then, star: s.star, abAt: s.abAt, chargeAt: s.chargeAt, landAt: s.landAt, care: s.care, cutT: s.cutT, then2: s.then2, againAt: s.againAt });
   }
   for (const s of g.stars) {

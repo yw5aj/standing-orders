@@ -45,7 +45,7 @@ export function view(g, p) {
   const pl = g.players[p], t = g.tick, eye = eyeOf(g, p), k = pl.know, squads = [], flying = [], stars = [], cores = [], sight = []; let power = 0;
   for (const id in k.squads) {
     const s = squadOf(g, +id), q = k.squads[id]; if (!s) continue; const own = q.p === p || s.lent === p, vis = q.vis;
-    if (own) { const U = UNITS[q.unit]; if (q.p === p) power += idiv(U.cost * q.hp, U.hp * U.n); sight.push({ x: q.x, y: q.y, r: q.st === 'fly' ? D(4) : U.sight }); }
+    if (own) { const U = UNITS[q.unit]; if (q.p === p && !s.shell) power += idiv(U.cost * q.hp, U.hp * U.n); if (!s.shell) sight.push({ x: q.x, y: q.y, r: q.st === 'fly' ? D(4) : U.sight }); }
     if (q.st === 'fly' && vis) flying.push(flyView(g, s, q, own)); if (q.st !== 'fly' || own) squads.push(squadView(g, pl, s, q, own, vis, eye));
   }
   const home = now(g, g.cores[p].id, seenAt(g, g.cores[p].id, eye), eye) || g.cores[p]; if (!k.out[p]) sight.push({ x: home.x, y: home.y, r: CORE.sight });
@@ -71,13 +71,13 @@ export function view(g, p) {
     pulled: k.stars[p].map((id) => { const w = starOf(g, id); return { id, kind: w.kind, mass: w.mass, fling: pl.flings[id] ? Math.max(1, pl.flings[id] - t) : 0, pledged: k.pledge[id] === p }; }), lines: { used: lineCount(g, p), max: linesKnown(g, p) }, sooner: pl.sooner,
     flag: pl.faction === 'man' ? { squad: pl.flag.sq || null, x: eye.x, y: eye.y, movingUntil: pl.flag.at, to: pl.flag.at ? (pl.flag.to > 0 ? pl.flag.to : null) : undefined, silentUntil: pl.flag.silent > t ? pl.flag.silent : 0 } : null,
     ear: pl.faction === 'fall' ? { squad: pl.flag.sq || null, x: eye.x, y: eye.y, movingUntil: pl.flag.at, to: pl.flag.at && pl.flag.to > 0 ? pl.flag.to : null, silentUntil: pl.flag.silent > t ? pl.flag.silent : 0 } : null,
-    will: willView(pl.will), will2: willView(pl.will2), pledge: { star: Object.keys(k.pledge).map(Number).find((id) => k.pledge[id] === p) || 0, road: k.road, next: pl.pledgeNext ? pl.pledgeNext.star : 0, roads: g.opt.pledge === false ? [] : PLEDGE.roads[pl.faction], used: !!k.sworn, from: PLEDGE.from, mass: PLEDGE.mass }, lampAt: pl.lampAt, leaveAt: pl.leaveAt, rally: (pl.rallyNext ? pl.rallyNext.at : pl.rally) && { ...(pl.rallyNext ? pl.rallyNext.at : pl.rally) }, escort: pl.escort, care: pl.care, stood: pl.stood, standN: standOf(ownMass(g, p) - pledgedMass(g, p)), canStand: !pl.stood && !k.out[p] && g.opt.stand !== false && home.grip * 100 <= home.max * STAND.grip, out: !!k.out[p], ceasefire: pl.ceasefire,
+    will: willView(pl.will), will2: willView(pl.will2), pledge: { star: Object.keys(k.pledge).map(Number).find((id) => k.pledge[id] === p) || 0, road: k.road, next: pl.pledgeNext ? pl.pledgeNext.star : 0, roads: g.opt.pledge === false ? [] : PLEDGE.roads[pl.faction], used: !!k.sworn, from: PLEDGE.from, mass: PLEDGE.mass, shellAt: pl.shellAt }, lampAt: pl.lampAt, leaveAt: pl.leaveAt, rally: (pl.rallyNext ? pl.rallyNext.at : pl.rally) && { ...(pl.rallyNext ? pl.rallyNext.at : pl.rally) }, escort: pl.escort, care: pl.care, stood: pl.stood, standN: standOf(ownMass(g, p) - pledgedMass(g, p)), canStand: !pl.stood && !k.out[p] && g.opt.stand !== false && home.grip * 100 <= home.max * STAND.grip, out: !!k.out[p], ceasefire: pl.ceasefire,
     core: { id: p + 1, x: home.x, y: home.y, grip: Math.max(0, idiv(home.grip, 20)), gripMax: idiv(home.max, 20) },
   };
   return {
     tick: t, clock: g.clock, still: g.still, day: Math.floor(g.day0 + t * DAY), field: { r: radiusAt(t + g.clock), r0: FIELD.r0, light: LIGHT }, eye: { x: eye.x, y: eye.y, squad: eye.squad }, me,
     players: g.players.map((q) => ({ faction: q.faction, team: q.team, ceasefire: q.i === p ? q.ceasefire : !!k.truce[q.i], out: !!k.out[q.i], pulled: k.stars[q.i].slice(), mass: massOfIds(g, k.stars[q.i]) })),
-    squads, stars, cores, flying: flying.concat(rainView(g, p)), links: linksOf(squads.filter((s) => s.visible && s.state !== 'fly' && s.owner < 3 && UNITS[s.unit].faction === 'slow')), zones, orders: ordersView(g, p), rings: ringsView(g), sight,
+    squads, stars, cores, flying: flying.concat(rainView(g, p)), links: linksOf(squads.filter((s) => s.visible && s.state !== 'fly' && s.owner < 3 && UNITS[s.unit].faction === 'slow'), k.road === 'long' ? p : -1), zones, orders: ordersView(g, p), rings: ringsView(g), sight,
     sum: g.opt.door && G ? { mass: G.mass, lo: G.lo, hi: G.hi, etaLo: Math.max(0, G.a - t), etaHi: Math.max(0, G.b - t), at: G.at, stale: G.stale } : null,
     oneWay: one, asks: g.asks >= 0 ? g.asks : G ? Math.max(0, Math.floor((G.at + DOOR.after - t) / (2 * one))) : 0,
     canLeave: g.opt.leave !== false && t >= LEAVE.from && !k.out[p], events: g.inbox[p].slice(), mission: g.mission ? missionView(g, p) : null, result: g.over && g.over.told[p] ? JSON.parse(JSON.stringify(g.over.result)) : null,
@@ -93,7 +93,7 @@ function squadView(g, pl, s, q, own, vis, eye) {
   const o = { id: s.id, owner: q.p, unit: q.unit, n: q.n, max: U.n, hp: Math.max(0, q.hp), hpMax: U.n * U.hp, x: pos.x, y: pos.y, face: q.face, state: q.st, age: vis ? t - q.t : 0, seen: q.t, visible: vis, fx: q.fx, tag: s.tag || null };
   if (own) {
     const fr = s.unit === 'frigate', f = U.faction, at = fr ? q.abAt : f === 'slow' ? q.chargeAt : f === 'fall' ? (pl.know.road === 'again' && (q.againAt || 0) <= t ? 0 : (q.landAt || -999) + THROW.rest) : 0;
-    Object.assign(o, { order: q.ord ? { ...q.ord, then: q.then, then2: q.then2 || null } : null, then: q.then, then2: q.then2 || null, far: s.far || 0, care: q.care, pending: pl.rings.filter((r) => r.squad === s.id).length, cd: Math.max(0, at - t), cdMax: fr ? SCREEN.cd : f === 'slow' ? MIND.strikeCd : THROW.rest, star: q.star, flag: pl.flag.sq === s.id, cutIn: q.cutT ? Math.max(1, MIND.cut - q.cutT) : 0, eta: etaTo(g, pl.i, s, eye), ally: !!s.ai, lent: s.lent === pl.i });
+    Object.assign(o, { order: q.ord ? { ...q.ord, then: q.then, then2: q.then2 || null } : null, then: q.then, then2: q.then2 || null, far: s.far || 0, shell: !!s.shell, care: q.care, pending: pl.rings.filter((r) => r.squad === s.id).length, cd: Math.max(0, at - t), cdMax: fr ? SCREEN.cd : f === 'slow' ? MIND.strikeCd : THROW.rest, star: q.star, flag: pl.flag.sq === s.id, cutIn: q.cutT ? Math.max(1, MIND.cut - q.cutT) : 0, eta: etaTo(g, pl.i, s, eye), ally: !!s.ai, lent: s.lent === pl.i });
   }
   return o;
 }

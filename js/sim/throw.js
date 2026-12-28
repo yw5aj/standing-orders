@@ -1,6 +1,6 @@
 // The Falling: a squad is thrown, falls through the pull of the dead stars, and lands where nobody can change it any more.
-import { MIND, THROW, UNITS, S, D } from './data.js';
-import { near, hostile, emit, hurt, drifter, carry, radiusAt, idiv, face32 } from './core.js';
+import { PLEDGE, MIND, THROW, UNITS, S, D } from './data.js';
+import { spawnSquad, near, hostile, emit, hurt, drifter, carry, radiusAt, idiv, face32 } from './core.js';
 // one tick of flight. f = {X, Y, vx, vy} in sixteenths of a unit; stars = [{x, y, mass}]
 export function flyStep(f, stars) {
   let ax = 0, ay = 0; const x = f.X / 16, y = f.Y / 16;
@@ -24,8 +24,11 @@ export function updateThrows(g) {
   }
 }
 // the threads of the Slow carry a blow on to the others: whoever is tied to two of its own takes less of a landing
-const shared = (g, q) => { if (UNITS[q.unit].faction !== 'slow') return false; let n = 0; for (const o of g.squads) if (o !== q && o.p === q.p && !o.dead && near(o, q, o.unit === 'root' || q.unit === 'root' ? MIND.root : MIND.link)) n++; return n > 1; };
+const shared = (g, q) => { if (UNITS[q.unit].faction !== 'slow') return false; let n = 0; for (const o of g.squads) if (o !== q && o.p === q.p && !o.dead && near(o, q, idiv((o.unit === 'root' || q.unit === 'root' ? MIND.root : MIND.link) * (g.players[q.p] && g.players[q.p].road === 'long' ? PLEDGE.long : 100), 100))) n++; return n > 1; };
+// an empty hull: it flies like the squad beside which it was made, and is nothing when it comes down
+export function shell(g, s, c) { const q = spawnSquad(g, s.p, s.unit, s.x, s.y, { n: s.n }); q.shell = true; launch(g, q, c); }
 function land(g, s, ticks) {
+  if (s.shell) { s.fly = null; s.dead = true; g.anyDead = true; emit(g, 'shell', { squad: s.id, unit: s.unit, owner: s.p, x: s.x, y: s.y }); return; }
   const U = UNITS[s.unit], t = g.tick; s.fly = null; s.home = { x: s.x, y: s.y }; s.trig = 0; s.landAt = t; s.cd = t + 8;
   let k = 0; for (const q of g.lands) if (q.p === s.p && near(q, s, THROW.r)) k++;
   g.lands.push({ t, p: s.p, x: s.x, y: s.y }); k = Math.min(2, k);
