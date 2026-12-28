@@ -58,7 +58,7 @@ const timetable = (p, small) => h('div.cm-say.tt', null, h('div.cm-tt', null, h(
 /** page: 'm3'..'m9'. only: just that day's line, as in the hour it was signed. Returns {el, sign(done)}. */
 export function ledger(page, { edge, only, press, bare } = {}) {
   const P = PAGES.indexOf(page), W = 640, HD = 58, RH = [], rows = only ? [page] : PAGES.slice(0, P + 1), N = PAGES.length; let y = HD; for (let i = 0; i < N; i++) { const k = only ? i === 0 : i === P; RH.push([y, k ? 41 : 26]); y += k ? 41 : 26; }
-  const end = y, last = page === 'm9', H = end + (last ? 1 : 46), foot = !bare && has('story.ledger.foot.' + page) ? t('story.ledger.foot.' + page) : '', pr = [], pc = [], head = arr('story.ledger.head');
+  const end = y, last = page === 'm9', foot = !bare && has('story.ledger.foot.' + page) ? t('story.ledger.foot.' + page) : '', H = end + (last || (!bare && !foot) ? 1 : 46), pr = [], pc = [], head = arr('story.ledger.head');
   const T = (x, yy, c, text, a) => s('text', { x, y: yy, class: c, 'text-anchor': a }, text); // printed: lines and words
   pr.push(T(14, 24, 'who', has('story.who.ruta') ? t('story.who.ruta') : ''), T(420, 24, 'who', t('story.signed').replace(/　/g, ' '), 'end')); pr.push(s('path', { class: 'dot', d: 'M430 27H626' }));
   head.forEach((q, i) => { const m = zh() ? null : /^(.*?) (\(.*\))$/.exec(q), cx = (X[i] + X[i + 1]) / 2; pr.push(m ? s('text', { x: cx, y: 50, class: 'th', 'text-anchor': 'middle' }, m[1], s('tspan', { class: 'un' }, ' ' + m[2])) : T(cx, 50, 'th', q, 'middle')); });
