@@ -54,7 +54,7 @@ const SIZE = { heavy: 3 / 4, far: 1, special: 1, fast: 4 / 3 };
 const UI = { retreat: 'back', cancel: 'close', cast: 'tap', strike: 'tap', tide: 'confirm', buy: 'confirm' };
 // What the hand feels: [wait, on, off, on ...] in ms, on the beats of the sound. Own losses, and the blows nobody could miss.
 const BUZZ = { death: [0, 28], 'death.heavy': [60, 55, 95, 45], squadLost: [60, 90, 40, 80], 'sling.land': [0, 45], 'star.hit': [0, 70], 'sling.two': [60, 50, 40, 90], 'sling.many': [80, 45, 25, 50, 30, 260], 'slow.cut': [0, 25, 45, 25, 35, 25, 85, 120], 'star.torn': [70, 110, 80, 220], 'core.stand': [80, 300], 'core.out': [80, 260, 80, 340, 140, 500], 'grip.low': [0, 60, 80, 60] };
-const RARE = ['core.out', 'core.stand', 'star.torn', 'star.fell', 'slow.cut', 'sling.many', 'star.fling', 'star.in', 'lamp.on', 'flag.lost', 'grip.low', 'winch.start']; // three to five of each exist, one at a time is in memory: the next is made when one has been used
+const RARE = ['core.out', 'core.stand', 'star.torn', 'star.fell', 'slow.cut', 'sling.many', 'star.fling', 'star.in', 'lamp.on', 'flag.lost', 'grip.low', 'winch.start']; // two to five of each exist, one at a time is in memory: the next is made when one has been used
 const HEAVY = new Set(['frigate', 'bulk', 'stone', 'flagship']);
 /** the effect behind a name the interface uses; null if there is none */
 export const uiEffect = name => { const n = 'ui.' + (UI[name] ?? name); return VARIANTS[n] ? n : null; };
@@ -100,8 +100,8 @@ export function createAudio(opts = {}) {
   const inWorker = key => new Promise((done, fail) => { const w = hire(); if (!w) return fail(); w.job = { key, done, fail }; w.port.postMessage({ id: ++jobId, key }); });
   async function here(key) { const d = recipe(key), g = key[0] === 's' ? renderEffect(d) : renderPiece(d); let r, t = performance.now(); for (;;) { r = g.next(); if (r.done) return r.value; const q = performance.now(); if (q - t > 5) { stats.worst = Math.max(stats.worst, q - t); await new Promise(z => setTimeout(z, 1)); t = performance.now(); } } }
   const stats = { ms: 0, worst: 0 };
-  /** a recording: fetched (from the offline copy, once installed) and decoded at 24 kHz, which is more than is in it, to keep memory down */
-  let reader = null; async function recorded(file) { const r = await fetch(new URL(`../../assets/sfx/${file}.ogg`, import.meta.url)); if (!r.ok) throw new Error(`${file} ${r.status}`); reader ??= new OfflineAudioContext(1, 1, 24000); return reader.decodeAudioData(await r.arrayBuffer()); }
+  /** a recording: fetched (from the offline copy, once installed) and decoded at 32 kHz: clear up to 16, and two thirds of the memory */
+  let reader = null; async function recorded(file) { const r = await fetch(new URL(`../../assets/sfx/${file}.ogg`, import.meta.url)); if (!r.ok) throw new Error(`${file} ${r.status}`); reader ??= new OfflineAudioContext(1, 1, 32000); return reader.decodeAudioData(await r.arrayBuffer()); }
   async function make(key) { const file = key[0] === 's' && EFFECTS[key.slice(2)]?.file; if (file) return recorded(file); let r = null; if (!noWorker) try { r = await inWorker(key); } catch (e) { /* try here */ } return buffer(r || await here(key)); }
   function want(key, pr) {
     if (bank.has(key)) return Promise.resolve(bank.get(key));
@@ -191,7 +191,7 @@ export function createAudio(opts = {}) {
     let id = list[turn++ % list.length], b = bank.get('s/' + id); if (!b) { const k = list.find(n => bank.has('s/' + n)); if (k) { if (!RARE.includes(name)) want('s/' + id, 9); b = bank.get('s/' + (id = k)); } }
     if (!b) { want('s/' + id, 1); return false; }
     if (RARE.includes(name)) want('s/' + list[(list.indexOf(id) + 1) % list.length], 3).then(n => { if (n && list.length > 1) bank.delete('s/' + id); });
-    const s = ctx.createBufferSource(), gn = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; const level = g * lift * db(TRIM['s/' + id] ?? 0); gn.gain.value = level;
+    const s = ctx.createBufferSource(), gn = ctx.createGain(); s.buffer = b; if (r.boom || fam === 'shot') rate *= 1 + (random() - 0.5) * 0.09; s.playbackRate.value = rate; /* no two bangs alike */ const level = g * lift * db(TRIM['s/' + id] ?? 0); gn.gain.value = level;
     let n = s; if (cut) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; n = n.connect(f); }
     n = n.connect(gn); if (pan) { const p = ctx.createStereoPanner(); p.pan.value = pan; n = n.connect(p); }
     n.connect(r.boom || fam === 'ui' ? G.sfx : G.small); s.onended = () => { n.disconnect(); }; s.start(t);
