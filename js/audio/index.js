@@ -379,7 +379,7 @@ export function createAudio(opts = {}) {
         case 'goalDone': play('goal'); break;
         case 'missionEvent': if (PIECES[e.key]) api.cue(e.key); else if (e.who && e.who !== 'you') play('radio'); break; // a key goes down
         case 'rejected': if (e.p === undefined || e.p === me) play('ui.deny', { gain: 0.8 }); break;
-        case 'gameOver': { if (ended) break; const w = e.winner ?? view.result?.winner, team = view.players?.[me]?.team; if (['noRecord', 'draw'].includes(e.reason ?? view.result?.reason)) scene(mission === 'm9' ? 'outside' : 'noRecord'); else scene(w === me || (team !== undefined && w === team && view.result?.winnerIsTeam) ? 'win' : 'lose'); break; }
+        case 'gameOver': { if (ended) break; const w = e.winner ?? view.result?.winner, team = view.players?.[me]?.team; if (['noRecord', 'draw'].includes(e.reason ?? view.result?.reason) && !(e.reason === 'draw' && e.tipper === me)) scene(mission === 'm9' ? 'outside' : 'noRecord'); else scene(w === me || (team !== undefined && w === team && view.result?.winnerIsTeam) ? 'win' : 'lose'); break; }
       }
     }
     mood.heat = Math.min(1, mood.heat); // a long fight must not take a long time to be over

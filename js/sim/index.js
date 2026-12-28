@@ -5,7 +5,7 @@ import { seedRng, rnd, hashState } from './fx.js';
 import { twoOf, threeOf, spawnSquad, driftAll, emit, powerOf, massOf, idiv } from './core.js';
 import { trail, wander, glide, updateEyes, record, deliverEvents, updateFlights, updateFlag, look, ownMass, EVERY } from './light.js';
 import { sidesOf, updateSquads, repair, toRally, escort } from './squads.js';
-import { tipper, stand, pledge, updateStars, updateCores, updateDoor, sumOf } from './stars.js';
+import { byLastPull, stand, pledge, updateStars, updateCores, updateDoor, sumOf } from './stars.js';
 import { updateSlow, willDelay } from './slow.js';
 import { updateThrows, trace, aim } from './throw.js';
 import { updateMail, roomAtHome, noteRoom, usedBy, apply, canDo, deliver, lost } from './commands.js';
@@ -83,11 +83,8 @@ function finish(g, winner, reason, tipped = -1) {
   const ranks = g.players.map((q) => (late ? 'noRecord' : q.i === winner || (winner >= 0 && q.team === g.players[winner].team) ? 'won' : q.gone || (q.i === tipped ? 'tipped' : reason === 'draw' ? 'draw' : reason === 'noRecord' ? 'noRecord' : 'lost')));
   g.over = { tick: g.tick, told: g.players.map(() => 0), result: { winner: late ? -1 : winner, reason: late ? 'noRecord' : reason, apparent: winner, tipper: tipped, shutAt: g.shutAt || 0, closedFor: g.shutAt ? g.tick - g.shutAt : 0, why: g.mission ? g.mission.why : '', record: { doorTick: g.shutAt || null, endTick: g.tick, base: g.m0, hidden: g.base0, sum: r.sum.slice(), mass: r.mass.slice(), power: r.power.slice(), pulls: r.pulls.slice(), outs: r.outs.slice(), firstShot: g.firstShot, flings: r.flings, hooks: r.hooks, ranks, sooner: g.players.map((q) => q.sooner), kills: g.players.map((q) => q.killed), lost: g.players.map((q) => q.lost) } } };
 }
-// The horizon has closed and more than one home still stands: whoever brought in the last star before it has lost. Of several others the one whose home is hurt least wins (whole percents), then the lighter one
-function verdict(g) {
-  const T = tipper(g), rest = g.players.filter((q) => !q.gone && T !== null && q.team !== g.players[T].team), held = (q) => idiv(g.cores[q.i].grip * 100, Math.max(1, g.cores[q.i].max)), L = rest.sort((a, b) => held(b) - held(a) || massOf(a) - massOf(b));
-  if (!L.length) return finish(g, -1, 'draw'); const even = L.length > 1 && held(L[0]) === held(L[1]) && massOf(L[0]) === massOf(L[1]); finish(g, even ? -1 : L[0].i, even ? 'draw' : 'tipped', T);
-}
+// The horizon has closed and more than one home still stands: the last pulls decide
+function verdict(g) { const { winner, tipper } = byLastPull(g); finish(g, winner, winner < 0 ? 'draw' : 'tipped', tipper); }
 function settle(g) { // who has seen the last fall by now? When all have, the match is over for good. The end of the fall itself waits for nobody
   const o = g.over, end = g.shutAt && g.tick >= g.shutAt + DOOR.after; let all = true;
   for (const q of g.players) {

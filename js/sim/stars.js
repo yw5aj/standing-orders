@@ -49,16 +49,23 @@ export function updateStars(g) {
   }
   for (const pl of g.players) for (const q of pl.pulled.slice()) if (q.at && t >= q.at) throwOut(g, pl, q);
 }
-// ---- the last star. Whoever finished the last pull holds the role; if he throws a star out, it goes back to the one before him. Told by two kinds of news that everybody sees, starIn and starOut, so each
-// can reckon it for himself out of what has reached him (know.tips), and the record out of the truth (g.tips). L = [{t, p, id, in, x, y}], gone = who has fallen
-export function lastPull(L, gone) {
-  const out = []; for (const e of L.slice().sort((a, b) => a.t - b.t || b.in - a.in || a.id - b.id)) { if (gone(e.p)) continue; if (e.in) out.push(e); else if (out.length && out[out.length - 1].p === e.p) while (out.length && out[out.length - 1].p === e.p) out.pop(); }
-  const top = out[out.length - 1] || null; let before = null; for (const e of out) if (top && e.p !== top.p) before = e; return { top, before };
+// ---- the last star. A star brought in counts against its puller until he has thrown out as much mass since then, that star itself or any others. The last one that still counts is `the last star`.
+// Told by two kinds of news that everybody sees, starIn and starOut, so each can reckon it for himself out of what has reached him (know.tips), and the record out of the truth (g.tips).
+// L = [{t, p, id, in, m, x, y}], gone = who has fallen. -> the pulls that still count, oldest first; paid = how much has been thrown out against one
+export function pullsLeft(L, gone) {
+  const own = {}; for (const e of L.slice().sort((a, b) => a.t - b.t || b.in - a.in || a.id - b.id)) {
+    if (gone(e.p)) continue; const M = own[e.p] || (own[e.p] = []); if (e.in) { M.push({ ...e, paid: 0 }); continue; }
+    let rest = e.m; while (rest > 0 && M.length) { const q = M[M.length - 1], n = Math.min(rest, q.m - q.paid); q.paid += n; rest -= n; if (q.paid >= q.m) M.pop(); }
+  }
+  return Object.values(own).flat().sort((a, b) => a.t - b.t || a.id - b.id);
 }
-const tip = (g, w, p, inn) => { if (g.opt.tips !== false) g.tips.push({ t: g.tick, p, id: w.id, in: inn, x: g.cores[p].x, y: g.cores[p].y }); };
-// both homes still stand at the end: who has lost by the last star brought in before the closing? null = it cannot be said: nobody pulled, or the two last pulls were closer than light between the homes
-export function tipper(g) {
-  const { top, before } = lastPull(g.tips.filter((e) => e.t <= g.shutAt), (p) => !!g.players[p].gone); if (!top || (before && (top.t - before.t) * LIGHT < dist(top.x, top.y, before.x, before.y))) return null; return top.p;
+const tip = (g, w, p, inn) => { if (g.opt.tips !== false) g.tips.push({ t: g.tick, p, id: w.id, in: inn, m: w.mass, x: g.cores[p].x, y: g.cores[p].y }); };
+// More than one home still stands at the end. Out of the pulls before the closing: whose last one is the oldest (or who has none) has won, whose is the newest has tipped it.
+// Two that are closer in time than light needs between the homes cannot be told apart. -> {winner, tipper}, -1 = it cannot be said
+export function byLastPull(g) {
+  const L = pullsLeft(g.tips.filter((e) => e.t <= g.shutAt), (p) => !!g.players[p].gone), A = g.players.filter((q) => !q.gone).map((q) => ({ p: q.i, e: L.filter((e) => e.p === q.i).pop() || null })).sort((a, b) => (a.e ? a.e.t : -1) - (b.e ? b.e.t : -1) || a.p - b.p);
+  const apart = (a, b) => (a.e && b.e ? !g.opt.light || (b.e.t - a.e.t) * LIGHT >= dist(a.e.x, a.e.y, b.e.x, b.e.y) : !!b.e), n = A.length, won = n > 1 && apart(A[0], A[1]);
+  return { winner: won ? A[0].p : -1, tipper: n > 1 && (n > 2 && won || apart(A[n - 2], A[n - 1])) ? A[n - 1].p : -1 };
 }
 export function starIn(g, w, s, quiet = false) {
   const p = w.by, pl = g.players[p], c = g.cores[p], before = sumOf(g), dm = w.mass - w.half;

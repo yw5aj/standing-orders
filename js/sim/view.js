@@ -3,7 +3,7 @@ import { THREE, SLIP, STAND, PLEDGE, ARRIVE, UNITS, STAR, ECON, WINCH, LEAVE, CO
 import { twoOf, threeOf, squadOf, starOf, near, radiusAt, carry, idiv, dist } from './core.js';
 import { pledgedMass, eyeOf, newest, trailAt, seenAt, delay, etaTo, ownMass, massOfIds } from './light.js';
 import { doorFrom } from './arrive.js';
-import { lastPull, rate, standOf, lineCount, linesKnown } from './stars.js';
+import { pullsLeft, rate, standOf, lineCount, linesKnown } from './stars.js';
 import { relaysView } from './relay.js';
 import { linksOf } from './slow.js';
 import { queued, usedBy } from './commands.js';
@@ -95,7 +95,7 @@ const sentView = (pl) => [...pl.mail.map((m) => ({ type: m.type, at: m.at, ...(m
 const wayOf = (pl, q, t) => { const m = pl.mail.find((z) => z.type === 'cancel' && z.k === q.k); return { sent: q.type ? Math.max(1, q.at - t) : 0, back: m ? Math.max(1, m.at - t) : 0 }; };
 const outAt = (pl, home) => Math.max(pl.leaveSaid.at + LEAVE.time, home.leaveAt || 0); // his own reckoning; hooks may hold it up, that he sees with the light
 // who, as far as he can know, brought in the last star; it goes on after the closing exactly as before
-const lastStar = (k) => { const { top } = lastPull(k.tips, (p) => !!k.out[p]); return top && { owner: top.p, star: top.id, mass: top.m, tick: top.t }; };
+const lastStar = (k) => { const top = pullsLeft(k.tips, (p) => !!k.out[p]).pop(); return top ? { owner: top.p, star: top.id, mass: top.m, left: top.m - top.paid, tick: top.t } : null; };
 const thought = (z, p) => ({ id: 900000 + z.n * 4 + p, kind: 'thought', x: z.x, y: z.y, r: z.r, t0: z.t0, t1: z.t1, owner: p });
 function ringPlace(i, t) { // the stars one has, going round one's core: eight to a ring
   const n = i % 8, a = (n / 8 + (i >> 3) / 16) * 2 * Math.PI + t / 1600, r = 590 + (i >> 3) * 230; return { x: Math.round(Math.cos(a) * r), y: Math.round(Math.sin(a) * r) };

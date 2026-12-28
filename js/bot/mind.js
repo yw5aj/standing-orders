@@ -197,7 +197,7 @@ export class Mind {
       if (winning && big && !me.pulled.some((q) => q.fling) && me.money >= big.mass * 10) this.want(74, { type: 'fling', star: big.id, ...int(r) }, () => { this.lastFling = t; });
     }
     // whoever brought in the last star loses if both homes stand at the end. Throwing one out hands that back to the other
-    if (this.L.lead >= 0.6 && this.lastBy === this.p && r && this.others.length < 2 && this.left < 60 && !P.calm && !P.home && t - this.lastFling > sec(8) && !this.no.has('fling')) {
+    if (!this.no.has('hand') && this.L.lead >= 0.6 && this.lastBy === this.p && r && this.others.length < 2 && this.left < 60 && !P.calm && !P.home && t - this.lastFling > sec(8) && !this.no.has('fling')) {
       const q = (me.pulled || []).filter((x) => !x.fling && !x.pledged).sort((x, y) => x.mass - y.mass)[0]; if (q && me.money >= q.mass * 10) this.want(90, { type: 'fling', star: q.id, ...int(r) }, () => { this.lastFling = t; }); }
     // a star for a road: never to be thrown out again, so whoever fears the door pledges late or not at all
     const J = me.pledge; if (J && J.roads.length && !J.used && !J.next && t - (this.sworn || -999) > 240 && L_(this) && !this.no.has('pledge') && this.mass >= Math.max(J.from, P.pledge === undefined ? 20 : P.pledge)) { const q = (me.pulled || []).filter((x) => x.mass >= J.mass && !x.fling && !x.pledged).sort((a, b) => a.mass - b.mass)[0]; if (q) this.want(71, { type: 'pledge', star: q.id, road: this.pickRoad(J.roads) }, () => { this.sworn = t; }); }
