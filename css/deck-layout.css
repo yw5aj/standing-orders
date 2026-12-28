@@ -12,7 +12,7 @@
 #hud.deck .cell .qn{right:auto;left:calc(var(--l) + 4px);bottom:auto;top:calc(var(--t) + 1px);font-size:13px}#hud.deck .cell .wipe{inset:auto;left:calc(var(--l) + 3px);top:calc(var(--t) + var(--h) - 4px);width:calc(var(--w) - 6px);height:3px}
 #hud.deck :is(.ab,.act,.all){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-size:12px;letter-spacing:0}#hud.deck :is(.ab,.act,.all) .ico{width:18px;height:18px}
 #hud.deck .res{display:flex;flex-direction:row;align-items:center;justify-content:space-evenly;gap:4px}#hud.deck .rw{gap:3px}#hud.deck .rw .inc{display:none}#hud.deck .rw .ico{width:12px;height:12px}
-#hud.deck .sum{display:grid;padding:2px 6px 0;column-gap:4px;grid-template-columns:1fr auto;grid-template-rows:24px 1fr}#hud.deck .sum b{font-size:15px}#hud.deck .sum .band{height:16px;margin:0}#hud.deck .sl,#hud.deck .sr{padding-top:1px;gap:5px}
+#hud.deck .sum{display:grid;padding:2px 8px 0;column-gap:2px;grid-template-columns:1fr auto;grid-template-rows:24px 1fr}#hud.deck .sum b{font-size:15px}#hud.deck .sum .band{height:16px;margin:0}#hud.deck .sl,#hud.deck .sr{padding-top:1px;gap:5px}
 #hud.deck .rv{display:grid;grid-template-columns:auto 1fr auto;padding:0 8px;height:auto}
 #hud.deck .pausebtn{display:grid;place-items:center}
 #hud.deck .queue{position:absolute;display:flex;flex-wrap:nowrap;gap:2px;align-items:flex-end;justify-content:flex-end}#hud.deck .qi{flex:0 1 44px;min-width:0;height:44px;background:none;box-shadow:none;align-items:end;padding-bottom:4px}#hud.deck .qi i{right:4px;top:auto;bottom:12px}#hud.deck.lefty .queue{justify-content:flex-start}
