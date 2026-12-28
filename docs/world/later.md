@@ -4,3 +4,7 @@ From the rules lead, 27 Dec.
 - The reserve holds three squads, about 240 to 390 energy. It does not use up idle money.
 - Refit near an own tug, root or anchor at a worse price, so that an army at the lamp can spend.
 - A lost squad's place cheaper for the side with less mass (main: only if the balance lead asks).
+
+## The first fight decides too much (27 December, 22:15)
+
+Leader at a quarter of a bot match wins 69 % at every snowball slope tried (0.4 to 0.7); target 55 to 62. It is the opening fight, not the snowball; none of the present knobs moves it. Wait for matches between people. If it holds: a cheaper or quicker first replacement after an early loss.
