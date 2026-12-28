@@ -1,0 +1,2 @@
+#!/bin/bash
+Q=/home/claude/balance_study/league; B=$Q/frozen/bots; cd $Q/frozen/tree; exec nice -n 2 node tools/experiment.mjs --design $Q/design_L1.json --out ${OUT:-$Q/runs_L1.jsonl} --n ${N:-12} --seed ${SEED:-1200000} --workers 2 --pairs "man=$B/man/best/dark.mjs:slow=$B/slow/best/stones.js,man=$B/man/best/dark.mjs:fall=$B/fall/best/g3net.js,slow=$B/slow/best/stones.js:fall=$B/fall/best/g3net.js"

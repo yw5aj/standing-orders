@@ -1,0 +1,174 @@
+diff --git a/docs/CONTRACT.md b/docs/CONTRACT.md
+index d7d0c7d..e5cdb8e 100644
+--- a/docs/CONTRACT.md
++++ b/docs/CONTRACT.md
+@@ -53,7 +53,7 @@ Everybody, once a match: `stand {}` the last stand, open when your core shows 70
+ - `flingInfo(view, star)` -> {mine, sooner} | null for one of `me.pulled`: mine = ticks my home holds longer by throwing it out (below 0: tears sooner), sooner = ticks the home of `tide.who` tears sooner by it (below 0: it holds longer). Ordered now, by the tide alone; what the star does where it hits is not in it. null: no tide, pledged, no rival home known.
+ - `options.tide` = {from: tick} begins it earlier or later in that one match (lessons).
+ 
+-**Refit.** The army cap counts living ships only (cost x n / max). A hurt squad within 8 cells of its own core gets new ships by itself for money: 6 % of a full squad a second at half price, a third as fast while a foe is within 10 cells of the core, new ships only while there is room (`REPAIR` in data.js; fx bit refit 256). Not in missions without buying.
++**Refit.** The army cap counts living ships only (cost x n / max). A hurt squad within 8 cells of its own core gets new ships by itself for money: 6 % of a full squad a second at half price, a third as fast while a foe is within 10 cells of the core, new ships only while there is room (`REPAIR` in data.js; fx bit refit 256). Not in missions without buying. **Switch, off: refit in the field** (`REPAIR.field`, 0 = off, first value 5 cells; skirmish only): a hurt squad within that distance of a tug, root or anchor of its own, away from home, gets new ships there: 4 % of a full squad a second at the full price, from 4 s after its last hit, while there is room in the army and more than 150 energy. It ends when that special squad dies, flies or moves off. The purse and the room are those that light from the mind has brought there; the bill comes back by light (event `fieldFit {squad, by, pay}`, below 0, to the owner alone). fx bit refit 256.
+ **Chores that go by themselves** (AUTO in data.js). `care {squad?, on}` (on by default): below 30 % health a squad goes home and comes back at 90 % (the Falling throw themselves home, with a stop if it is beyond their reach; event `standing`, then:'care'). A hurt squad that is sent somewhere by hand goes there; care waits until it is well. That holds too when the squad had already thrown itself when the order reached it (care or rally, which its owner could not know yet): the throw itself is dropped, since it would start from the wrong place, its owner alone hears `orderLate {squad}` by light, and once the squad has been seen to land and has rested it is thrown to the place that was meant, with a stop if need be. The second leg of a throw with a stop is not repeated. `rally {x, y}` (null = off): new and mended squads go there by themselves, those of the Falling are thrown there. The frigate raises its screen by itself below 60 % under fire; `ability` is for raising it earlier. `escort {on}` (man): the flagship keeps 8 cells behind the army until you move it yourself.  view: me.rally, me.escort, me.care, squads[].care. New squads take free places on an arc in front of the core, 2 to 3 cells apart.
+ `fall`
+ - `flag {squad|null}` an anchor that has come down becomes the ear: `view.eye` and all light are measured from there (3 s + the way of the light, as for man; lost with the anchor). `view.me.ear` {squad, x, y, movingUntil, to, silentUntil}.
+diff --git a/js/bot/fall.js b/js/bot/fall.js
+index 031c3a7..59e7dd4 100644
+--- a/js/bot/fall.js
++++ b/js/bot/fall.js
+@@ -46,6 +46,8 @@ export function fall(m) {
+   // --- the heavies again: whoever pulls one far out does not stand there alone
+   if (m.opening === 'heavies' && t < sec(50) && L.lead >= 0.6 && idle.length) { const q = m.stars.find((x) => x.mass >= 8 && x.by === m.p && x.state === 'winched' && !(m.guard && m.guard.has(x.id)) && live.filter((s) => near(s, x, 5)).length < 2); if (q) { const pl = plan(idle.filter((s) => s.state !== 'fight' && s.unit !== 'anchor' && !near(s, q, 6)), toward(q, { x: 0, y: 0 }, 1.5), 0.9); if (pl.length) { send(79, pl.slice(0, 1), 'guard'); (m.guard = m.guard || new Set()).add(q.id); } } }
+   if (!idle.length) return;
++  // --- hurt: beside the anchor there are new ones out here too. Who stands there waits, who is near enough is thrown there
++  { const calm = idle.filter((s) => s.state !== 'fight' && s.unit !== 'anchor' && s.hp < s.hpMax * 0.7 && !near(s, home, 8)), mend = calm.length ? m.mender(calm) : null; if (mend) { const r = DATA.REPAIR.field / C - 0.5, off = calm.filter((s) => !near(s, mend, r)); for (const s of calm) if (!off.includes(s)) taken(s); taken(mend); const pl = plan(off, toward(mend, home, 1.5), 0.6, 200).slice(0, 3); if (pl.length) send(78, pl, 'mended'); for (const s of off) taken(s); if (!idle.length) return; } }
+   // --- together, on somebody who cannot leave: at a rope, on a hook, or simply standing
+   if (!P.home && m.begun(m.opening === 'ambush' ? 4 : 25) && !m.miss()) {
+     const ready = idle.filter((s) => s.state !== 'fight' && !(siege && near(s, m.rival, 5))), my = ready.reduce((a, s) => a + worth(s), 0); let b = null, bv = 45;
+diff --git a/js/bot/man.js b/js/bot/man.js
+index 8b9afb2..fd3f750 100644
+--- a/js/bot/man.js
++++ b/js/bot/man.js
+@@ -35,7 +35,8 @@ export function man(m) {
+   team = team.filter((s) => !taken.has(s.id));
+   // --- ropes. Tugs first, then whoever is near
+   const end = m.ready() && m.urge() === 1;
+-  if (!P.rush) { const tugs = team.filter((s) => s.unit === 'tug'), b = (tugs.length && m.pickStar(tugs, 99, (q) => !q.land || q.mass < 6)) || (!end || m.left < 60 ? m.pickStar(team.filter((s) => s.unit !== 'flagship' || t < sec(60)), end ? 8 : 40) : null); if (b) { m.pull(82, b); team = team.filter((s) => s !== b.s); } }
++  const mend = m.mender(team.filter((s) => s.unit !== 'tug'));
++  if (!P.rush) { const tugs = mend ? [] : team.filter((s) => s.unit === 'tug'), b = (tugs.length && m.pickStar(tugs, 99, (q) => !q.land || q.mass < 6)) || (!end || m.left < 60 ? m.pickStar(team.filter((s) => (s.unit !== 'flagship' || t < sec(60)) && s !== mend), end ? 8 : 40) : null); if (b) { m.pull(82, b); team = team.filter((s) => s !== b.s); } }
+   if (!end || m.left < 60) { const b = m.heave(team, 14); if (b) team = team.filter((s) => s !== b.s); }
+   // --- eyes: one fast squad, where the news is oldest
+   if (fast.length && !raid && !end && !P.home && team.includes(fast[0]) && L.lead) {
+@@ -54,7 +55,8 @@ export function man(m) {
+     if (rest.length && main.length && (m.left > 60 || m.push)) { const enough = sum(rest) > Math.max(220, sum(main) * 0.4), at = near(mid(rest), mc, 13) || enough ? mc : toward(home, mc, Math.min(10, dist(home, mc))); go(61, rest.filter((s) => s.state !== 'fight'), at, 'fight', (enough ? 'after' : 'wait') + (t / 240 | 0), 200); team = main; }
+   }
+   // --- the rest together: the squad at one of their ropes, or the core
+-  if (team.length && !P.home) {
++  if (mend && team.length && !P.home) go(67, team.filter((s) => s.state !== 'fight'), toward(mend, mid(team), 1.5), 'fight', 'mended' + (t / 200 | 0), 200);
++  else if (team.length && !P.home) {
+     const c = mid(team), my = team.reduce((a, s) => a + worth(s), 0), u = m.urge(), big = m.foeAt(c, 13, 170); let b = null, bv = 0;
+     // a body bigger than ours is coming: not one squad after the other. Home, where the new ones stand, and then all at once
+     if (L.lead && !m.no.has('fallback') && big > my * (m.push ? 2.2 : u === 1 || t < (m.calmTill || 0) ? 1.6 : 1.2) && big > 200 && dist(c, home) > 8 && !(m.rival && dist(c, m.rival) < 10)) { go(79, team, toward(home, c, 4), 'back', 'gather' + (t / 200 | 0)); if (!(t < (m.calmTill || 0) + 200)) m.calmTill = t + 300; m.chores(toward(home, c, 5)); m.buy({ frigate: 3, lancer: 3, picket: 2 }); return; }
+diff --git a/js/bot/mind.js b/js/bot/mind.js
+index e6dc9fe..61ef795 100644
+--- a/js/bot/mind.js
++++ b/js/bot/mind.js
+@@ -192,6 +192,11 @@ export class Mind {
+     const { home, rival } = this, d = dist(c, home); if (d < 16 || this.no.has('watch')) return 12; if (rival && dist(c, rival) < 9 && rival.grip < rival.gripMax * 0.45) return 12;
+     const r = clamp(d * 0.9, 12, 27); return this.foeAt(home, r, 160) > Math.max(140, this.ourAt(home, 13) * 1.1) ? r : 12;
+   }
++  // away from home: where the hurt ones of a group should stand so that a tug, root or anchor gives them new ships, or null. Only while nobody comes, and while there is energy for it
++  mender(list) {
++    const K = DATA.REPAIR || {}; if (!K.field || !this.L.lead || this.no.has('mender') || this.urge() === 1 || this.push || this.me.money < K.fieldKeep + 80) return null; const hp = list.reduce((a, s) => a + s.hp, 0), max = list.reduce((a, s) => a + s.hpMax, 0); this.mending = max > 0 && hp < max * (this.mending ? 0.92 : 0.72); if (!this.mending) return null;
++    const c = mid(list), b = this.live.filter((s) => U(s.unit).cls === 'special' && s.state !== 'fly' && !near(s, this.home, 8)).sort((x, y) => dist(x, c) - dist(y, c))[0]; return b && dist(b, c) < 30 && this.foeAt(b, 13, 160) < 60 && this.foeAt(c, 11, 160) < 60 ? b : null;
++  }
+   // when it first goes for somebody
+   begun(late) { const { P, L, t } = this; return !P.calm && t > sec(P.begin !== undefined ? P.begin : L.lead ? late : L.from * 0.6); }
+   // what the house does by itself once it is told
+diff --git a/js/bot/slow.js b/js/bot/slow.js
+index 9c247fd..043c4ed 100644
+--- a/js/bot/slow.js
++++ b/js/bot/slow.js
+@@ -62,6 +62,7 @@ export function slow(m) {
+   if (!end && body.length && L.lead) { const q = m.race(c, 2.3, 8); if (q) { go(74, body, q, 200); return; } }
+   // --- while a rope runs, the body stays close to that limb
+   const limb = live.filter((s) => m.rope(s)); if (limb.length && !end && m.urge() < 1) { const l = mid(limb); if (dist(l, c) > 4 && body.length) go(66, body, l, 300); if (!m.stars.some((q) => q.state === 'winched' && q.by !== m.p && q.by >= 0 && near(q, l, 14))) return; }
++  const mend = !end && body.length && m.mender(all); if (mend) { go(65, body, mend, 200); return; } // beside a root wounds close out here too
+   // --- worn out: home, where wounds close
+   const full = all.reduce((a, s) => a + s.hp, 0) / (all.reduce((a, s) => a + s.hpMax, 0) || 1); m.worn = m.worn ? full < 0.85 : full < 0.5; if (m.worn && !end && body.length && L.lead && t > sec(60)) { go(64, body, toward(home, c, 4), 500); return; }
+   if (!body.length) return; if (P.home) { go(38, body, toward(home, { x: 0, y: 0 }, 3), 900); return; }
+diff --git a/js/sim/commands.js b/js/sim/commands.js
+index 69fac93..326de11 100644
+--- a/js/sim/commands.js
++++ b/js/sim/commands.js
+@@ -50,7 +50,7 @@ export function roomKnown(g, p) {
+   const pl = g.players[p], K = pl.know, room = capOf(g, p) - usedBy(g, p); if (!Object.keys(K.apart).length) return room; let own = queued(pl).filter((q) => q.unit !== 'flagship').length + pl.born.length;
+   for (const id in K.squads) if (K.squads[id].p === p && !K.apart[id] && K.squads[id].unit !== 'flagship') own++; return own < 2 ? Math.max(room, ...ROSTER[pl.faction].map((u) => UNITS[u].cost)) : room;
+ }
+-export function roomAtHome(g, p) { const R = g.players[p].rooms, since = g.tick - homeWay(g, p); let m = roomKnown(g, p); for (let i = R.length - 1; i >= 0; i--) { m = Math.min(m, R[i].v); if (R[i].t <= since) break; } return m; }
++export function roomAtHome(g, p, way = homeWay(g, p)) { const R = g.players[p].rooms, since = g.tick - way; let m = roomKnown(g, p); for (let i = R.length - 1; i >= 0; i--) { m = Math.min(m, R[i].v); if (R[i].t <= since) break; } return m; }
+ export function noteRoom(g) { for (const pl of g.players) { const v = roomKnown(g, pl.i), R = pl.rooms; if (!R.length || R[R.length - 1].v !== v) R.push({ t: g.tick, v }); while (R.length > 1 && R[1].t < g.tick - DOOR.lag - 20) R.shift(); } }
+ export function usedBy(g, p) { // room taken in the army, as far as he knows; what cut itself off still counts
+   const pl = g.players[p], K = pl.know.squads; let a = 0;
+diff --git a/js/sim/data.js b/js/sim/data.js
+index a5a718e..c4c40d3 100644
+--- a/js/sim/data.js
++++ b/js/sim/data.js
+@@ -60,7 +60,7 @@ export const THREE = { thin: [S(180), S(300), S(420)], thinTo: [100, 50, 20], dr
+ export const TIDE = { on: 0, from: S(390), at: [0, S(60), S(165), S(200)], per: [0, 6, 19, 60], mass: { 2: 165, 3: 240 }, lead: S(0.8), back: S(25), slow: 50, fast: 200, soft: S(3), settle: S(60), loose: 2, bind: 40, wind: S(5), rise: 50 };
+ export const LEAVE = { from: S(300), time: S(20), again: S(10) };
+ // refit: hurt squads in the circle of their own core get new ships for money, by themselves: thousandths of a full squad per s, at `price` percent of what they cost new; `siege` percent as fast while a foe stands within 10 cells of the core
+-export const REPAIR = { refit: 60, price: 50, siege: 33, calm: S(8), core: D(8), near: D(5), pct: 12, home: 1 }; // home: this many thousandths more for each mass pulled in // thousandths of full health per s
++export const REPAIR = { refit: 60, price: 50, siege: 33, calm: S(8), core: D(8), near: D(5), pct: 12, home: 1, field: 0, fieldRefit: 40, fieldPrice: 100, fieldCalm: S(4), fieldKeep: 150 }; // field (a switch, 0 = off, first value D(5); skirmish only): hurt squads this close to a tug, root or anchor of their own get new ships out there too, fieldRefit thousandths per s at fieldPrice percent, fieldCalm after the last hit, while the owner has more than fieldKeep energy; // home: this many thousandths more for each mass pulled in // thousandths of full health per s
+ export const MATCHUP = 125;               // fast > far > heavy > fast
+ export const BEATS = { fast: 'far', far: 'heavy', heavy: 'fast', special: '', flag: '' };
+ 
+diff --git a/js/sim/light.js b/js/sim/light.js
+index 8028d4e..8cf29f5 100644
+--- a/js/sim/light.js
++++ b/js/sim/light.js
+@@ -108,6 +108,7 @@ function learn(g, p, e) { // what a player now knows for good, and what is paid
+   if (e.type === 'flingStart') k.fling[e.star] = 1; if (e.type === 'flingStop') { delete k.fling[e.star]; if (e.owner === p) delete pl.flings[e.star]; }
+   if (e.type === 'starBurnt') off(e.star); if (e.type === 'rejected' && e.cmd === 'ignite') pl.lampAt = 0; if (e.type === 'rejected' && e.cmd === 'fling' && e.star) delete pl.flings[e.star];
+   if (e.type === 'starIn' && e.bound) (k.bound ||= {})[e.star] = e.bound;
++  if (e.type === 'fieldFit') pl.money += e.pay; // the bill comes with the light
+   if (e.type === 'starWind') (k.bound ||= {})[e.star] = e.bound; if (e.type === 'rejected' && e.cmd === 'bind' && e.star) { pl.binds--; pl.winding = null; } // it came too late: neither paid nor counted
+   if (e.type === 'starFell') { k.log.push({ t: e.tick, dm: e.dm }); k.fell[e.star] = 1; pl.fresh = true; }
+   if (e.type === 'starOut') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); k.in[e.star] = 1; pl.fresh = true; if (e.owner === p) soon(g, pl, e.dm); }
+diff --git a/js/sim/squads.js b/js/sim/squads.js
+index 1f38301..ae76ab7 100644
+--- a/js/sim/squads.js
++++ b/js/sim/squads.js
+@@ -1,7 +1,7 @@
+ // What a squad does by itself, every tick: see, decide by its standing order, march, shoot.
+ import { PLEDGE, ECON, AUTO, SCREEN, STAND, UNITS, C, ORDER, CORE, WINCH, REPAIR, MIND, STRAY, THROW, LAMP, D, S, BEATS } from './data.js';
+ import { guards, dark, costOf, squadOf, starOf, near, hostile, emit, hurt, hpMaxOf, massOf, dist, d2, idiv, face32, fac } from './core.js';
+-import { eyeOf } from './light.js';
++import { delay, eyeOf } from './light.js';
+ import { giveBack } from './stars.js';
+ import { roomAtHome } from './commands.js';
+ import { aim, launch, skyOf } from './throw.js';
+@@ -170,7 +170,17 @@ export function escort(g) { // the flagship stays behind the army, for whoever w
+     if (!n) continue; x = idiv(x, n); y = idiv(y, n);
+     const c = g.cores[pl.i], d = Math.max(1, dist(c.x, c.y, x, y)), k = Math.max(0, d - AUTO.escort) / d, tx = Math.round(c.x + (x - c.x) * k), ty = Math.round(c.y + (y - c.y) * k); if (dist(f.x, f.y, tx, ty) > D(4)) { f.ord = { type: 'go', x: tx, y: ty }; f.then = 'ignore'; } }
+ }
++// New ships away from home, beside a tug, root or anchor. It knows the purse and the room in the army only as light has brought them from the mind, less what it has itself spent since then; the bill goes back by light
++function fieldFit(g, s) {
++  const pl = g.players[s.p], M = hpMaxOf(s), t = g.tick; if (!pl || pl.gone || s.dead || s.fly || s.shell || s.hp >= M || s.unit === 'flagship' || t - s.hurtT < REPAIR.fieldCalm || near(g.cores[s.p], s, REPAIR.core)) return;
++  const by = g.squads.find((q) => q.p === s.p && q !== s && !q.dead && !q.fly && !q.shell && UNITS[q.unit].cls === 'special' && near(q, s, REPAIR.field)); if (!by) return;
++  const way = g.opt.light ? delay(eyeOf(g, s.p), by) : 0, L = pl.purse; let purse = 0; for (let i = L.length - 1; i >= 0; i--) if (L[i][0] <= t - way) { purse = L[i][1]; break; }
++  by.debts = (by.debts || []).filter((q) => q[0] > t); const have = purse - by.debts.reduce((a, q) => a + q[1], 0) - REPAIR.fieldKeep * 100, U = UNITS[s.unit], more = Math.min(idiv(M * REPAIR.fieldRefit, 1000), M - s.hp), n = idiv(s.hp + more + U.hp - 1, U.hp) - s.n, bill = Math.ceil(U.cost * REPAIR.fieldPrice * more / M);
++  if (bill > have || (n > 0 && idiv(U.cost * n, U.n) > Math.min(roomAtHome(g, s.p, way), ECON.cap + pl.capPlus + WINCH.cap * massOf(pl) - costOf(g, s.p)))) return;
++  s.hp += more; s.n = Math.min(U.n, idiv(s.hp + U.hp - 1, U.hp)); s.fit = t + 25; by.debts.push([t + 2 * way + 11, bill]); emit(g, 'fieldFit', { squad: s.id, by: by.id, pay: -bill, x: s.x, y: s.y }, { p: s.p });
++}
+ export function repair(g) { // once a second
++  if (REPAIR.field && !g._mission && g.opt.buy) { for (const pl of g.players) { (pl.purse ||= []).push([g.tick, pl.money]); if (pl.purse.length > 16) pl.purse.shift(); } for (const s of g.squads) fieldFit(g, s); }
+   for (const s of g.squads) {
+     const M = hpMaxOf(s); if (s.dead || s.fly || s.hp >= M || g.tick - s.hurtT < REPAIR.calm) continue;
+     const home = s.p === STRAY && s.from !== undefined && g.cores[s.from] && guards(g, s, g.cores[s.from]) ? s.from : s.p, c = g.cores[home]; let ok = c && !c.out && near(c, s, REPAIR.core); const pct = REPAIR.pct + (ok ? REPAIR.home * massOf(g.players[home]) : 0);
+diff --git a/tests/sim.test.mjs b/tests/sim.test.mjs
+index 01f9dba..f9d0db9 100644
+--- a/tests/sim.test.mjs
++++ b/tests/sim.test.mjs
+@@ -1,6 +1,6 @@
+ import test from 'node:test'; import assert from 'node:assert/strict';
+ import { createGame, step, view, hash, canDo, aim, trace, STAR, D, S, LIGHT, SKIRMISH_MAPS, getMap, UNITS, pullInfo, flingInfo, bindInfo, sidesOf, THROW, MIND, relay, CORE } from '../js/sim/index.js';
+-import { LEAVE, TWO, SCREEN, SLIP, LAST, TIDE } from '../js/sim/data.js'; import { COMMANDS } from '../js/sim/commands.js'; import { readFileSync } from 'node:fs';
++import { LEAVE, TWO, SCREEN, SLIP, LAST, TIDE, REPAIR } from '../js/sim/data.js'; import { COMMANDS } from '../js/sim/commands.js'; import { readFileSync } from 'node:fs';
+ import { sumOf, starIn, pullsLeft, sumAt } from '../js/sim/stars.js'; import { emit, kill, hurt, tearIn } from '../js/sim/core.js'; import { bindIfWorth } from '../js/bot/mind.js'; import { player } from '../tools/players.mjs';
+ const man2 = [{ faction: 'man' }, { faction: 'man' }], bots = (f, st, seed) => f.map((_, i) => player({ style: st[i % st.length], seed: seed * 10 + i }));
+ function run({ f = ['man', 'man'], st = ['normal'], seed = 1, look = true, each, prep, max = 20000 }) {
+@@ -531,3 +531,14 @@ test('bindIfWorth gives an order that is legal and pays, or none; pullInfo knows
+   const g = tidal(), i = g.stars.findIndex((w) => w.mass === 8); until(g, S(430)); const early = pullInfo(view(g, 0), g.stars[i].id); assert.equal(early.bindCost, 8 * TIDE.bind); assert.ok(early.mineBound > early.mine); haul(g, 0, i); run4(g, S(12)); g.players[0].money = 1e5; const c = bindIfWorth(view(g, 0)); assert.deepEqual(c, { type: 'bind', star: g.stars[i].id }); assert.ok(canDo(g, 0, c).ok); g.players[0].money = 1000; assert.equal(bindIfWorth(view(g, 0)), null); g.players[0].money = 1e5; assert.equal(bindIfWorth(view(g, 0), { worth: 99 }), null);
+   const h = tidal({ arrivals: true }, ['man', 'slow'], 4); let n = 0; until(h, S(560), () => { if (h.tick % 37) return; const v = view(h, 0); for (const c of h.cores) { const q = v.cores.find((z) => z.owner === c.p); if (!q || h.tick < 100) continue; const L = h._hist.get(c.id), t = h.tick - q.age, s = L.filter((z) => z.t <= t).pop(); if (!s || !s.loose) continue; n++; assert.equal(q.tearAt, s.t + tearIn(s.grip, s.tideU, s.t - TIDE.from, s.sumIn, 2, s.tideF, s.loose)); } }); assert.ok(n > 300, n);
+ });
++test('switch REPAIR.field: new ships beside a tug, root or anchor, at the full price, not under fire, not below the keep, and only while that squad lives; purse and bill go by light', () => {
++  assert.equal(REPAIR.field, 0, 'off as delivered'); const old = REPAIR.field; try {
++    const make = (faction, on = D(5), o = {}) => { REPAIR.field = on; const g = createGame({ seed: 5, ...(o.mission ? { mission: M_({ players: [{ faction }, { faction: 'man' }], options: { buy: true }, start: { squads: [{ p: 0, unit: 'frigate', x: D(4), y: D(16), tag: 'a' }, { p: 0, unit: 'tug', x: D(4), y: D(18), tag: 'b' }] } }) } : { players: [{ faction }, { faction: 'man' }], options: { arrivals: false, cut: false } }) }), L = g.squads.filter((q) => q.p === 0); if (faction === 'man' && !o.mission) L.find((q) => q.unit === 'frigate').unit = 'tug';
++      for (const q of g.squads) { q.keep = true; q.asleep = true; q.care = false; } const by = L.find((q) => UNITS[q.unit].cls === 'special'), s = L.find((q) => q !== by && q.unit !== 'flagship'); by.x = D(4); by.y = D(18); s.x = D(4) + D(o.d || 3); s.y = D(18); for (const q of [by, s]) { q.hp = UNITS[q.unit].hp * UNITS[q.unit].n; q.n = UNITS[q.unit].n; q.home = { x: q.x, y: q.y }; } run4(g, 260); g.players[0].money = o.money === undefined ? 1e5 : o.money; run4(g, 240); const full = UNITS[s.unit].hp * UNITS[s.unit].n; s.hp = Math.floor(full * 0.3); s.n = Math.ceil(s.hp / UNITS[s.unit].hp); s.hurtT = g.tick; return { g, s, by, full }; };
++    const grow = (q, sec_, f) => { const h = q.s.hp; run4(q.g, S(sec_), f); return (q.s.hp - h) / q.full; };
++    for (const f of ['man', 'slow', 'fall']) { const q = make(f), z = make(f, 0); q.g.players[0].money = z.g.players[0].money; REPAIR.field = D(5); let first = 0, paid = 0; const hp0 = q.s.hp, eye = () => view(q.g, 0).eye, T = q.g.tick; let healed = 0, seen = 0; for (let i = 0; i < S(12); i++) { step(q.g, []); if (!healed && q.s.hp > hp0) healed = q.g.tick; if (!seen && q.g.inbox[0].some((e) => e.type === 'fieldFit')) seen = q.g.tick; } assert.ok(healed - T >= S(4) && healed - T <= S(5) + 1, f + ' after ' + (healed - T)); const way = Math.hypot(eye().x - q.s.x, eye().y - q.s.y) / LIGHT; assert.ok(seen - healed >= way * 0.9, f + ': the bill comes after ' + (seen - healed) + ', light needs ' + way.toFixed(0)); assert.ok(q.s.hp - hp0 > q.full * 0.25, f); assert.ok(q.s.fit > 0);
++      const hp1 = q.s.hp; run4(q.g, S(12), () => { q.s.hurtT = q.g.tick; }); REPAIR.field = 0; run4(z.g, S(12)); const hz = z.s.hp; run4(z.g, S(12)); const got = (hp1 - hp0) / q.full * UNITS[q.s.unit].cost * 100, cost = z.g.players[0].money - q.g.players[0].money; assert.ok(cost > got * 0.85 && cost <= got * 1.05, f + ' paid ' + cost + ' for ' + got); assert.ok(hz - Math.floor(z.full * 0.3) < z.full * 0.1, 'off'); REPAIR.field = D(5); }
++    assert.ok(grow(make('man', D(5), { d: 7 }), 12) < 0.02, 'too far'); { const q = make('man', D(5), { money: 0 }); q.g.players[0].money = 0; let m = 0; assert.ok(grow(q, 8, () => { q.g.players[0].money = Math.min(q.g.players[0].money, REPAIR.fieldKeep * 100); m++; }) < 0.08, 'below the keep'); }
++    { const q = make('man'); assert.ok(grow(q, 10, () => { q.s.hurtT = q.g.tick; }) < 0.001, 'under fire'); } { const q = make('man'); run4(q.g, S(7)); kill(q.g, q.by, 1); run4(q.g, 2); assert.ok(grow(q, 6) < 0.001, 'the tug has gone'); } { const q = make('man', D(5), { mission: 1 }); assert.ok(grow(q, 7) < 0.001, 'mission'); }
++  } finally { REPAIR.field = old; }
++});

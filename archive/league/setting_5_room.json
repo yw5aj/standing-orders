@@ -1,0 +1,220 @@
+{
+ "knobs": {
+  "rateF": {
+   "at": [
+    "WINCH.rate.fall"
+   ],
+   "mode": "raw"
+  },
+  "rateM": {
+   "at": [
+    "WINCH.rate.man"
+   ],
+   "mode": "raw"
+  },
+  "hullS": {
+   "at": [
+    "UNITS.mote.hp",
+    "UNITS.bulk.hp",
+    "UNITS.spine.hp",
+    "UNITS.root.hp"
+   ],
+   "mode": "mul"
+  },
+  "blast": {
+   "at": [
+    "UNITS.shard.blast",
+    "UNITS.stone.blast",
+    "UNITS.needle.blast",
+    "UNITS.anchor.blast"
+   ],
+   "mode": "mul"
+  },
+  "share": {
+   "at": [
+    "MIND.share"
+   ],
+   "mode": "raw"
+  },
+  "incB": {
+   "at": [
+    "ECON.income"
+   ],
+   "mode": "raw"
+  },
+  "incM": {
+   "at": [
+    "WINCH.income"
+   ],
+   "mode": "raw"
+  },
+  "capB": {
+   "at": [
+    "ECON.cap"
+   ],
+   "mode": "raw"
+  },
+  "capM": {
+   "at": [
+    "WINCH.cap"
+   ],
+   "mode": "raw"
+  },
+  "link": {
+   "at": [
+    "MIND.link"
+   ],
+   "mode": "raw"
+  },
+  "root": {
+   "at": [
+    "MIND.root"
+   ],
+   "mode": "raw"
+  },
+  "cut": {
+   "at": [
+    "MIND.cut"
+   ],
+   "mode": "raw"
+  },
+  "door": {
+   "at": [
+    "DOOR.base.2"
+   ],
+   "mode": "raw"
+  },
+  "hook": {
+   "at": [
+    "CORE.hookRate"
+   ],
+   "mode": "raw"
+  },
+  "rateS": {
+   "at": [
+    "WINCH.rate.slow"
+   ],
+   "mode": "raw"
+  },
+  "tide": {
+   "at": [
+    "TIDE.on"
+   ],
+   "mode": "set"
+  },
+  "hullF": {
+   "at": [
+    "UNITS.shard.hp",
+    "UNITS.stone.hp",
+    "UNITS.needle.hp",
+    "UNITS.anchor.hp"
+   ],
+   "mode": "mul"
+  },
+  "bind": {
+   "at": [
+    "TIDE.bind"
+   ],
+   "mode": "set"
+  },
+  "settle": {
+   "at": [
+    "TIDE.settle"
+   ],
+   "mode": "set"
+  },
+  "room": {
+   "at": [
+    "ROOM.step"
+   ],
+   "mode": "set"
+  },
+  "guardFree": {
+   "at": [
+    "MIND.guardFree"
+   ],
+   "mode": "set"
+  }
+ },
+ "factors": {
+  "rateM": [
+   122,
+   129,
+   136
+  ],
+  "rateF": [
+   74,
+   80,
+   86
+  ],
+  "hullS": [
+   0.8,
+   0.86,
+   0.92
+  ],
+  "slope": [
+   0.4,
+   0.55,
+   0.7
+  ],
+  "blast": [
+   1.0,
+   1.15,
+   1.32
+  ],
+  "share": [
+   15,
+   23,
+   31
+  ],
+  "threads": [
+   7,
+   7.4,
+   7.8
+  ],
+  "door": [
+   40,
+   50,
+   60
+  ],
+  "hook": [
+   10,
+   13,
+   16
+  ],
+  "rateS": [
+   85,
+   95,
+   106
+  ]
+ },
+ "settings": [
+  {
+   "id": 601,
+   "shift": 0,
+   "rateM": 140,
+   "rateS": 100,
+   "rateF": 78,
+   "hullS": 1.0,
+   "slope": 0.57,
+   "blast": 1.03,
+   "share": 5,
+   "threads": 8.0,
+   "door": 48,
+   "hook": 13,
+   "incB": 560,
+   "incM": 15,
+   "capB": 682,
+   "capM": 8,
+   "link": 2048,
+   "root": 3584,
+   "cut": 240,
+   "tide": 1,
+   "hullF": 0.92,
+   "bind": 40,
+   "settle": 1200,
+   "room": 60,
+   "guardFree": 0
+  }
+ ]
+}

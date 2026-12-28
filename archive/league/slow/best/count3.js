@@ -1,0 +1,1 @@
+import { over } from './hand.js'; export const createBot = over({ stock: true, house: 1, dodge: 1, commit: 1, siege: 1, crew: 1, off: ['leave'], opening: 'centre', persona: 'careful', guess: 0.9, tight: 8, shy: 1.15, haul: { spine: 12, mote: 8, bulk: 4, root: -8 }, man: { mix: { mote: 3, spine: 3, bulk: 0.6 } }, tide: 1 });
