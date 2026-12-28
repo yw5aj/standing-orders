@@ -58,7 +58,7 @@ export function spawnSquad(g, p, unit, x, y, o = {}) {
 }
 export function hurt(g, t, dmg, by, unit) { // by = player, unit = who shot (for the triangle)
   if (t.dead || t.fly || dmg <= 0) return 0;
-  const T = UNITS[t.unit];
+  const T = UNITS[t.unit]; if (g.N === 3 && by >= 0 && by < 3) dmg = idiv(dmg * ({ man: 100, slow: 100, fall: 100 })[fac(g, by)], 100);
   if (unit && BEATS[UNITS[unit].cls] === T.cls) dmg = idiv(dmg * MATCHUP, 100);
   if (t.screen > g.tick) dmg = idiv(dmg * SCREEN.pct, 100);
   if (t.close > g.tick) dmg = idiv(dmg * MIND.closeArmour, 100);
