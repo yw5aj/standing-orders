@@ -36,7 +36,7 @@ export class Screens {
     const foot = h('div.foot', null, a.updateReady ? (K ? this.updateHeld() : [h('span', { text: t('app.update') }), this.b('u', t('app.updateGo'), () => a.applyUpdate())]) : a.offlineReady ? h('span', { text: t('app.offline') }) : null, this.b('lnk.apb', t('title.appendix'), () => this.show('appendix')));
     if (Camp.lampOut()) { const d = Camp.darkTitle(cv); this.stop = () => d.stop(); } else this.scene(cv, true); return h('div.scr.ttl', null, cv, h('div.col', null, h('h1', { text: t('app.name') }), h('p', { text: t('app.sub') }), menu), this.b('lnk.lang', settings.lang === 'zh' ? 'English' : '中文', () => a.setLang(settings.lang === 'zh' ? 'en' : 'zh')), foot);
   }
-  appendix() { return h('div.scr', null, this.head(t('title.appendix'), () => this.show('title')), h('div.list.apx', null, [1, 2, 3, 4, 5, 6].map(i => h('p', { text: t('apx.' + i) })))); }
+  appendix() { return h('div.scr', null, this.head(t('title.appendix'), () => this.show('title')), h('div.list.apx', null, [1, 2, 3, 7, 4, 5, 6] /* in the order they are read; the numbers shown are counted by the style sheet */.map(i => h('p', { text: t('apx.' + i) })))); }
 
   setup() {
     const a = this.app, S = progress.setup, save = () => { saveProgress(); this.redraw(); }, n = S.foes.length; if (a.audio && a.audio.prepare) a.audio.prepare(S.me);

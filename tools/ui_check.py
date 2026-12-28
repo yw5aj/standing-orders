@@ -228,6 +228,7 @@ def fit(b, base):
             def look(k): P.wait(120); r = P.js(FIT); P.shot(f'{tag}_{k}'); ok(not r, f'{tag} {k}: {r[:5]}')
             look('title')
             for s in ('setup', 'campaign', 'options', 'appendix'): P.js(f"()=>{A}.screens.show('{s}','title')"); look(s)
+            P.js(f"()=>{A}.screens.show('appendix','title')"); P.wait(200); r = P.js("()=>{const L=document.querySelector('.apx');L.scrollTop=1e6;const p=L.lastElementChild,q=document.createRange();q.selectNodeContents(p);const a=q.getBoundingClientRect(),b=L.getBoundingClientRect();return [L.children.length,Math.round(b.bottom-a.bottom)]}"); ok(r[0] == 7 and r[1] >= 38, f'{tag} appendix: seven parts, the last line comes clear of the fading edge {r}')
             P.js("()=>{const S=window.__so.progress.setup;S.foes=['fall','man'];S.me='slow';window.__so.app.screens.show('setup')}"); look('three')
             for f, foes in (('man', 'slow'), ('slow', 'fall,man'), ('fall', 'man')):
                 match(P, f'?skirmish={f},{foes},1&seed=7'); P.js(f"()=>{{const a={A},s=a.session;for(let i=0;i<700;i++)s.tick();a.input.send({{type:'buy',unit:s.roster()[0]}});a.input.select(s.mine().slice(1,2).map(q=>q.id));a.hud.teach(a.hud.root.ownerDocument.defaultView.T||'{'拖过去，停住，选一条。' if lang == 'zh' else 'Three squads, beside their core.'}');if(s.faction==='slow')a.input.ringAll()}}"); P.wait(300); look(f)

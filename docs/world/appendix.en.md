@@ -20,6 +20,12 @@
 
 A match uses the same solution, dropped from 90 light days, at 0.6 days a second. Each star you pull in, it is worked out again with the new sum.
 
+## Why equally far, and on the same day
+
+The three circle one another. If one side pulls in more, its orbit gives it away, so the others pull too, and all three end up about the same weight. A lamp stays put only in the middle, so they are all about as far from it. Every few decades all three swing out to their farthest and slowest on the same day, and that is when letting go is cheapest. They bring their stars because the stars are where they live.
+
+That it comes to one light year is a gift from the story. The circling is not in the dates, and it holds only because the tugs keep it steady.
+
 ## Made up
 
 One thing: **the winch**, a machine that moves momentum between two dead stars across empty space. The three civilisations are, of course, a story. One star on the screen is the one in front of a few hundred million. The winch shares its pull among the whole crowd; drag only the first, and the rest would not follow.
