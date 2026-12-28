@@ -9,19 +9,24 @@ import { Films, LENGTH, wide } from './films.js';
 const C = 256, PITCH = 55 * Math.PI / 180, SP = Math.sin(PITCH), FOV = 26, TAN = Math.tan(FOV * Math.PI / 360), ROWS = 22, TIERS = { low: 0, med: 1, mid: 1, medium: 1, high: 2, auto: 2 }, MAXR = [1.25, 1.75, 2.25], clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
 export function createRenderer(canvas, { quality = 'auto' } = {}) {
-  let tier = TIERS[quality] ?? 1, auto = quality === 'auto', ratio = 9, W = 1, H = 1, lost = false, disposed = false, frames = 0, ema = 16, slow = 0, fast = 0, args = null, films = null, limit = 48, titleT = 0;
+  let tier = TIERS[quality] ?? 1, auto = quality === 'auto', ratio = 9, W = 1, H = 1, lost = false, disposed = false, frames = 0, ix = 0, iy = 0, sk = 1, ema = 16, slow = 0, fast = 0, args = null, films = null, limit = 48, titleT = 0;
   const gl = new T.WebGLRenderer({ canvas, antialias: tier === 0, alpha: false, powerPreference: 'high-performance', stencil: false }), portraits = new Map(); gl.setClearColor(0x000000, 1); gl.outputColorSpace = T.LinearSRGBColorSpace; gl.toneMapping = T.NoToneMapping; gl.info.autoReset = false;
 
   // ---------------------------------------------------------------- camera
   const camera = { x: 0, y: 0, zoom: 1, minZoom: .27, maxZoom: 3, panBy(dx, dy) { const k = ppc(); camera.x -= dx / k * C; camera.y -= dy / (k * SP) * C; keep(); }, jumpTo(x, y) { camera.x = x; camera.y = y; keep(); }, update() { keep(); } };
   const ppc = () => H / ROWS * camera.zoom, dist = () => H / ppc() / 2 / TAN;
   function keep() { camera.zoom = clamp(camera.zoom || 1, camera.minZoom, camera.maxZoom); const d = Math.hypot(camera.x, camera.y), m = limit * C; if (d > m) { camera.x *= m / d; camera.y *= m / d; } }
-  function place() { keep(); const d = dist(), c = st.cam; c.fov = FOV; c.aspect = W / H; c.near = Math.max(1, d * .35); c.far = d * 2.2 + 170; c.up.set(0, 1, 0); c.position.set(camera.x / C, SP * d, camera.y / C + Math.cos(PITCH) * d); c.rotation.set(-PITCH, 0, 0); st.camDone(); }
+  function place() { keep(); const d = dist(), c = st.cam; c.fov = FOV; c.aspect = W / H; c.near = Math.max(1, d * .35); c.far = d * 2.2 + 170; c.up.set(0, 1, 0); c.position.set(camera.x / C, SP * d, camera.y / C + Math.cos(PITCH) * d); c.rotation.set(-PITCH, 0, 0); st.shift(ix, iy, W, H); sk = 1; st.camDone(); }
+  /** What the interface covers, CSS px: camera.x, camera.y then lies in the middle of what is left. The angle and the zoom stay. Title and films do not move. */
+  function setInset({ left = 0, top = 0, right = 0, bottom = 0 } = {}) { ix = (left - right) / 2; iy = (top - bottom) / 2; }
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; const _r = new T.Vector3();
   function screenToWorld(sx, sy) { place(); const o = st.cam.position; _r.set(sx / W * 2 - 1, 1 - sy / H * 2, .5).unproject(st.cam).sub(o); const t = o.y / Math.max(1e-4, -_r.y); return { x: Math.round((o.x + _r.x * t) * C), y: Math.round((o.z + _r.z * t) * C) }; }
   /** Points far off or behind the camera come out on the correct side of the picture, never mirrored. */
-  function toScreen(X, Y, Z) { _r.set(X, Y, Z).applyMatrix4(st.cam.matrixWorldInverse); const dep = -_r.z, near = dist() * .3, k = H / 2 / TAN / Math.max(dep, near), x = W / 2 + _r.x * k, y = dep < near ? H * 1.5 : H / 2 - _r.y * k; return { x, y, on: dep > 0, inside: dep > near && x >= 0 && y >= 0 && x <= W && y <= H }; }
-  const worldToScreen = (x, y, up = 0) => { place(); return toScreen(x / C, up, y / C); }, sees = (x, z, m = 2) => battle.far || Math.abs(x - camera.x / C) < W / ppc() * .56 + m && Math.abs(z - camera.y / C) < H / ppc() / SP * .58 + m;
+  function toScreen(X, Y, Z) { _r.set(X, Y, Z).applyMatrix4(st.cam.matrixWorldInverse); const dep = -_r.z, near = dist() * .3, k = H / 2 / TAN / Math.max(dep, near), x = W / 2 + ix * sk + _r.x * k, y = dep < near ? H * 1.5 : H / 2 + iy * sk - _r.y * k; return { x, y, on: dep > 0, inside: dep > near && x >= 0 && y >= 0 && x <= W && y <= H }; }
+  const worldToScreen = (x, y, up = 0) => { place(); return toScreen(x / C, up, y / C); }, sees = (x, z, m = 2) => battle.far || Math.abs(x - camera.x / C) < (W * .56 + Math.abs(ix)) / ppc() + m && Math.abs(z - camera.y / C) < (H * .58 + Math.abs(iy)) / ppc() / SP + m;
+  const _l = { x: 0, y: 0, k: 0 };
+  /** Where the lamp stands in the picture last drawn (CSS px, also outside it) and how much of its light arrives in the middle, 0..1. The same object every time. */
+  function lampDir() { const c = st.cam, L = st.sh.uLamp.value, f = H / 2 / Math.tan(c.fov * Math.PI / 360), v = c.view; _r.set(L.x, 0, L.z).applyMatrix4(c.matrixWorldInverse); const d = Math.max(.5, -_r.z); _l.x = W / 2 + _r.x * f / d - (v ? v.offsetX : 0); _l.y = H / 2 - _r.y * f / d - (v ? v.offsetY : 0); const m = Math.hypot(L.x - camera.x / C, L.z - camera.y / C) / st.sh.uLampR.value; _l.k = clamp(L.w / 8 / (1 + (films ? 0 : m * m)), 0, 1); return _l; }
 
   let st, badges, battle; function build() { st = new Stage(gl, tier); badges = new Badges(st.sh); battle = new Battle(st, badges, { camera, sees, toScreen }); } build();
   function tear() { if (films) films.dispose(); films = null; battle.dispose(); st.dispose(); badges.dispose(); }
@@ -38,7 +43,7 @@ export function createRenderer(canvas, { quality = 'auto' } = {}) {
   function setGame() { battle.reset(); args = null; }
   function frame(a = {}) {
     if (disposed || lost || !a.view) return; args = a; const dt = clamp(a.dt ?? 1 / 60, 0, .25); if (films) { films.dispose(); films = null; battle.reset(); } frames++; if (auto) pace(a.real ?? dt); if (a.camera && a.camera !== camera) { camera.x = a.camera.x; camera.y = a.camera.y; camera.zoom = a.camera.zoom ?? camera.zoom; }
-    limit = Math.max(12, a.view.field ? a.view.field.r / C + 2 : 48); st.begin(Math.max(0, (a.view.tick - 1 + (a.alpha ?? 1)) / 20)); place(); const w = battle.wide(a.view); if (w > 0) { const c = st.cam, d = dist(); wide(st, w, { p: c.position.toArray(), l: [camera.x / C, 0, camera.y / C], f: FOV }); battle.far = true; } else battle.far = false; battle.draw({ ...a, calm: a.calm ?? still }, dt); const k = battle.kick; if (k[0] || k[1]) { const c = st.cam, q = dist() / 26 * .32; c.position.x += k[0] * q; c.position.z += k[1] * q; st.camDone(); } st.end({ vig: .55 }); badges.draw(gl, ratio, dt);
+    limit = Math.max(12, a.view.field ? a.view.field.r / C + 2 : 48); st.begin(Math.max(0, (a.view.tick - 1 + (a.alpha ?? 1)) / 20)); place(); const w = battle.wide(a.view); if (w > 0) { const c = st.cam, d = dist(); wide(st, w, { p: c.position.toArray(), l: [camera.x / C, 0, camera.y / C], f: FOV }); sk = 1 - w; st.shift(ix * sk, iy * sk, W, H); st.camDone(); battle.far = true; } else battle.far = false; battle.draw({ ...a, calm: a.calm ?? still }, dt); const k = battle.kick; if (k[0] || k[1]) { const c = st.cam, q = dist() / 26 * .32; c.position.x += k[0] * q; c.position.z += k[1] * q; st.camDone(); } st.end({ vig: .55 }); badges.draw(gl, ratio, dt);
   }
 
   // ---------------------------------------------------------------- portraits: the same models in the same light
@@ -56,6 +61,6 @@ export function createRenderer(canvas, { quality = 'auto' } = {}) {
 
   const onLost = e => { e.preventDefault(); lost = true; }, onBack = () => { lost = false; frames = 0; st.pipe.baked = null; st.pipe.t2 = null; st.pipe.bake(); size(); if (args && !films) frame({ ...args, dt: 0 }); };
   canvas.addEventListener('webglcontextlost', onLost, false); canvas.addEventListener('webglcontextrestored', onBack, false); resize();
-  return { setGame, setTerrain() {}, frame, title, titleReset() { titleT = 0; }, cinema, cinemaPrepare: n => !!LENGTH[n], cinemaLength: LENGTH, screenToWorld, worldToScreen, camera, resize, portrait, setQuality(q) { auto = q === 'auto'; setTier(TIERS[q] ?? 1); }, labels: () => battle.labels, badgeAt: id => battle.badgePos.get(id), squadBox: id => battle.box(id), stats: () => ({ calls: gl.info.render.calls, tris: gl.info.render.triangles, ratio, ms: ema, tier }), get lost() { return lost; }, native: { badges: true, lines: true, circles: true, strikes: true, field: true }, debug: { gl, get st() { return st; }, get battle() { return battle; } },
+  return { setGame, setTerrain() {}, frame, title, titleReset() { titleT = 0; }, cinema, cinemaPrepare: n => !!LENGTH[n], cinemaLength: LENGTH, screenToWorld, worldToScreen, setInset, lampDir, camera, resize, portrait, setQuality(q) { auto = q === 'auto'; setTier(TIERS[q] ?? 1); }, labels: () => battle.labels, badgeAt: id => battle.badgePos.get(id), squadBox: id => battle.box(id), stats: () => ({ calls: gl.info.render.calls, tris: gl.info.render.triangles, ratio, ms: ema, tier }), get lost() { return lost; }, native: { badges: true, lines: true, circles: true, strikes: true, field: true }, debug: { gl, get st() { return st; }, get battle() { return battle; } },
     dispose() { disposed = true; canvas.removeEventListener('webglcontextlost', onLost); canvas.removeEventListener('webglcontextrestored', onBack); tear(); gl.dispose(); } };
 }
