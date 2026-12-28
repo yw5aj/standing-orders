@@ -1,11 +1,11 @@
 // The simulation of All Nominal. Integers, no DOM, no clock: the same seed and commands give the same bits everywhere.
-import { THREE, FACTIONS, UNITS, STAR, CORE, DOOR, ECON, START, START_AT, FIELD, D } from './data.js';
+import { TIDE, THREE, FACTIONS, UNITS, STAR, CORE, DOOR, ECON, START, START_AT, FIELD, D } from './data.js';
 import { getMap, MAPS, SKIRMISH_MAPS } from './maps.js';
 import { seedRng, rnd, hashState } from './fx.js';
-import { twoOf, threeOf, spawnSquad, driftAll, emit, powerOf, massOf, idiv } from './core.js';
+import { tearIn, twoOf, threeOf, spawnSquad, driftAll, emit, powerOf, massOf, idiv } from './core.js';
 import { trail, wander, glide, updateEyes, record, deliverEvents, updateFlights, updateFlag, look, ownMass, EVERY } from './light.js';
 import { sidesOf, updateSquads, repair, toRally, escort } from './squads.js';
-import { byLastPull, stand, pledge, updateStars, updateCores, updateDoor, sumOf } from './stars.js';
+import { sumAt, byLastPull, stand, pledge, updateStars, updateCores, updateDoor, sumOf } from './stars.js';
 import { updateSlow, willDelay } from './slow.js';
 import { updateThrows, trace, aim } from './throw.js';
 import { updateMail, roomAtHome, noteRoom, usedBy, apply, canDo, deliver, lost } from './commands.js';
@@ -28,12 +28,13 @@ export function createGame({ seed = 1, map, players, options = {}, mission = nul
     m0: DOOR.base[N], off: DOOR.off[N], base: 0, prog: 0, shutAt: 0, firstShot: 0, anyDead: false, dirtySum: true, oneWay: 0, asks: -1,
     rec: { sum: [], mass: [], power: [], pulls: [], outs: [], flings: 0, hooks: 0 }, tips: [], over: null, result: null, mission: null, _sq: new Map(), _star: new Map(), _hist: new Map(), _trail: new Map(), _mission: mission,
   };
+  g.opt.tide = !mission && !!(options.tide === undefined ? TIDE.on : options.tide);
   for (let i = 0; i < 5; i++) rnd(g, 9); g.base = g.m0 - g.off + rnd(g, 2 * g.off + 1); // nobody is told
   players.forEach((q, i) => {
     g.inbox.push([]); g.eyes.push([]);
     g.players.push({ i, faction: q.faction, controller: q.controller || 'bot', team: q.team === undefined ? i : q.team, money: ECON.start * 100, capPlus: 0, incomePlus: 0, queue: [], reserve: [], mail: [], sends: 0, rooms: [], items: 0, careHome: true, leaveSaid: { on: false, at: 0 }, tails: [], standAt: 0, pulled: [], sooner: 0, lampAt: 0, leaveAt: 0, gone: '', ceasefire: false, reveal: [], will: null, rings: [], born: [], seq: 25, fresh: false, leaveWait: 0, stood: 0, fury: 0, relays: [], auto: [], casts: {}, late: [], thought: 0, will2: null, pledged: 0, road: '', shellAt: 0, pledgeNext: null, mid: null, flings: {}, rally: null, rallyNext: null, escort: false, care: true,
       flag: { sq: 0, to: 0, at: 0, silent: 0 }, dealt: 0, killed: 0, lost: 0, orders: 0, guess: null, know: { at: 0, sum: g.m0, lo: 0, hi: 0, log: [], in: {}, out: {}, apart: {}, tips: [], road: '', sworn: 0, pledge: {}, stands: {}, truce: {}, fling: {}, fell: {}, stood: {}, sent: {}, stars: Array.from({ length: N }, () => []), seen: {}, squads: {} } });
-    const c = m.cores[i]; g.cores.push({ id: i + 1, p: i, x: c.x, y: c.y, grip: CORE.grip * 20, max: CORE.grip * 20, calm: -1000, last: -1, torn: 0, slipT: 0, siege: false, fine: 0, tight: threeOf(g), fell: null, hooks: [], hurtBy: [], out: false });
+    const c = m.cores[i]; g.cores.push({ id: i + 1, p: i, x: c.x, y: c.y, grip: CORE.grip * 20, max: CORE.grip * 20, calm: -1000, last: -1, torn: 0, slipT: 0, siege: false, fine: 0, tight: threeOf(g) && !g.opt.tide, fell: null, hooks: [], hurtBy: [], out: false, ...(g.opt.tide && { tided: 0, tideU: 0, tideF: 0, tideV: 0, sumIn: g.m0 }) });
   });
   g.addStar = (q) => { const id = ++g.starSeq, T = STAR[q.kind]; g.stars.push({ id, kind: q.kind, mass: q.mass || T.mass, max: T.time * 100, x: q.x, y: q.y, home: q.home === undefined ? -1 : q.home, half: 0, out: null, land: 0, st: q.falling ? 'falling' : 'free', by: -1, prog: q.prog === undefined ? T.time * (T.roped || 0) : q.prog, sq: 0, pay: 0, idle: 0, since: 0 }); g.stars[g.stars.length - 1].roped = g.stars[g.stars.length - 1].prog; if (!q.falling) for (const pl of g.players) pl.know.seen[id] = { t: g.tick, x: q.x, y: q.y, st: 'free', by: -1, prog: g.stars[g.stars.length - 1].prog }; return g.stars[g.stars.length - 1]; };
   scatter(g, m).forEach(g.addStar);
@@ -79,14 +80,17 @@ function raise(g, pl, unit) { // a new squad takes the first free place
 function sample(g) { g.rec.power.push([g.tick, ...g.players.map((q) => powerOf(g, q.i))]); }
 // It is decided. But nobody may know before the light of the last fall has reached him: until then everything goes on, and the record is closed as of now.
 function finish(g, winner, reason, tipped = -1) {
-  if (g.over) return; const r = g.rec, late = g.opt.tips === false && g.shutAt > 0 && reason !== 'mission'; sample(g); if (winner < 0 && reason !== 'mission' && !late) reason = 'draw';
+  if (g.over) return; const r = g.rec, late = g.opt.tips === false && !g.opt.tide && g.shutAt > 0 && reason !== 'mission'; sample(g); if (winner < 0 && reason !== 'mission' && !late) reason = 'draw';
   const ranks = g.players.map((q) => (late ? 'noRecord' : q.i === winner || (winner >= 0 && q.team === g.players[winner].team) ? 'won' : q.gone || (q.i === tipped ? 'tipped' : reason === 'draw' ? 'draw' : reason === 'noRecord' ? 'noRecord' : 'lost')));
-  g.over = { tick: g.tick, told: g.players.map(() => 0), result: { winner: late ? -1 : winner, reason: late ? 'noRecord' : reason, apparent: winner, tipper: tipped, shutAt: g.shutAt || 0, closedFor: g.shutAt ? g.tick - g.shutAt : 0, why: g.mission ? g.mission.why : '', record: { doorTick: g.shutAt || null, endTick: g.tick, base: g.m0, hidden: g.base0, sum: r.sum.slice(), mass: r.mass.slice(), power: r.power.slice(), pulls: r.pulls.slice(), outs: r.outs.slice(), firstShot: g.firstShot, flings: r.flings, hooks: r.hooks, ranks, sooner: g.players.map((q) => q.sooner), kills: g.players.map((q) => q.killed), lost: g.players.map((q) => q.lost) } } };
+  g.over = { tick: g.tick, told: g.players.map(() => 0), result: { winner: late ? -1 : winner, reason: late ? 'noRecord' : reason, apparent: winner, tipper: tipped, shutAt: g.shutAt || 0, closedFor: g.shutAt ? g.tick - g.shutAt : 0, why: g.mission ? g.mission.why : '', record: { doorTick: g.shutAt || null, endTick: g.tick, base: g.m0, hidden: g.base0, sum: r.sum.slice(), mass: r.mass.slice(), power: r.power.slice(), pulls: r.pulls.slice(), outs: r.outs.slice(), firstShot: g.firstShot, flings: r.flings, hooks: r.hooks, ranks, ...(g.opt.tide && { apart: reason === 'torn' ? apart(g) : 0, shutAt: g.shutAt || null }), sooner: g.players.map((q) => q.sooner), kills: g.players.map((q) => q.killed), lost: g.players.map((q) => q.lost) } } };
 }
+const looseAt = (g, c) => g.players[c.p].pulled.filter((q) => q.bound > g.tick).map((q) => [q.bound - g.tick, q.mass]);
+// so many ticks later the home that still stands would have torn, the tide alone at work
+const apart = (g) => Math.min(...g.cores.filter((c) => !c.out).map((c) => tearIn(c.grip, c.tideU, g.tick + g.clock - TIDE.from, c.sumIn, g.N, c.tideF, looseAt(g, c))));
 // The horizon has closed and more than one home still stands: the last pulls decide
 function verdict(g) { const { winner, tipper } = byLastPull(g); finish(g, winner, winner < 0 ? 'draw' : 'tipped', tipper); }
 function settle(g) { // who has seen the last fall by now? When all have, the match is over for good. The end of the fall itself waits for nobody
-  const o = g.over, end = g.shutAt && g.tick >= g.shutAt + DOOR.after; let all = true;
+  const o = g.over, end = !g.opt.tide && g.shutAt && g.tick >= g.shutAt + DOOR.after; let all = true;
   for (const q of g.players) {
     if (o.told[q.i]) continue;
     if (!end && g.pend.some((z) => z.mask >> q.i & 1 && z.e.type === 'coreOut' && z.e.tick <= o.tick)) { all = false; continue; }
@@ -108,7 +112,8 @@ export function step(g, commands) {
   for (const pl of g.players) if (pl.standAt && t >= pl.standAt) { pl.standAt = 0; if (!pl.gone && !pl.stood) stand(g, pl.i); }
   for (const pl of g.players) if (pl.pledgeNext && t >= pl.pledgeNext.t) pledge(g, pl);
   { const T = g.opt.thin === false ? null : twoOf(g); if (T && t + g.clock === T.start) for (const pl of g.players) emit(g, 'loosening', { from: t, steps: tightSteps(g), x: g.cores[pl.i].x, y: g.cores[pl.i].y }, pl.i); }
-  if (threeOf(g) && t + g.clock === THREE.thin[0]) for (const pl of g.players) if (!Object.keys(pl.know.out).length) emit(g, 'oneTooMany', { from: t, steps: tightSteps(g), x: g.cores[pl.i].x, y: g.cores[pl.i].y }, pl.i); // the clock tells everybody, except who knows that one has fallen
+  if (g.opt.tide && t + g.clock === TIDE.from) for (const pl of g.players) if (!pl.know.out[pl.i]) emit(g, 'tide', { from: t, x: g.cores[pl.i].x, y: g.cores[pl.i].y }, pl.i); // by the clock, which everybody has
+  if (threeOf(g) && !g.opt.tide && t + g.clock === THREE.thin[0]) for (const pl of g.players) if (!Object.keys(pl.know.out).length) emit(g, 'oneTooMany', { from: t, steps: tightSteps(g), x: g.cores[pl.i].x, y: g.cores[pl.i].y }, pl.i); // the clock tells everybody, except who knows that one has fallen
   if (t % 20 === 0) { repair(g); escort(g); }
   for (const z of g.zones) if (z.kind === 'lamp' && z.t0 === t) emit(g, 'lampOn', { owner: z.owner, x: z.x, y: z.y }, 'all'); // seen when it burns, not when it was ordered
   if (g.zones.length) g.zones = g.zones.filter((z) => { if (z.t1 > t) return true; if (z.kind === 'lamp') emit(g, 'lampOff', { x: z.x, y: z.y }, 'all'); return false; });
@@ -120,7 +125,7 @@ export function step(g, commands) {
   if (!g.over && !g._mission) {
     const live = new Set(g.players.filter((q) => !q.gone).map((q) => q.team));
     if (live.size <= 1) { const w = g.players.find((q) => !q.gone); finish(g, w ? w.i : -1, (g.rec.outs[g.rec.outs.length - 1] || {}).how || 'left'); }
-    else if (g.shutAt && t >= g.shutAt + DOOR.after) { if (g.opt.tips === false) finish(g, -1, 'noRecord'); else verdict(g); }
+    else if (!g.opt.tide && g.shutAt && t >= g.shutAt + DOOR.after) { if (g.opt.tips === false) finish(g, -1, 'noRecord'); else verdict(g); }
   }
   trail(g); wander(g); if (t % EVERY === 0) { record(g); look(g); for (const q of g.players) if (q.born.length) q.born = q.born.filter((b) => !q.know.squads[b.id] && g._sq.has(b.id)); } glide(g);
   deliverEvents(g); if (g.over) settle(g);

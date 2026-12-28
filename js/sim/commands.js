@@ -96,7 +96,7 @@ export function canDo(g, p, c) {
     case 'rally': return c.x === null || c.x === undefined || num(c.x, c.y) ? { ok: true } : no('noTarget');
     case 'escort': return { ok: true };
     case 'care': return s || c.squad === undefined ? { ok: true } : no('noSquad');
-    case 'stand': { if (pl.stood) return no('cooldown'); if (pl.standAt) return no('busy'); if (g.opt.stand === false) return no('off'); const h = seenAt(g, g.cores[p].id, eyeOf(g, p)); return h && h.grip * 100 <= h.max * STAND.grip ? { ok: true, eta: delay(eyeOf(g, p), g.cores[p]) } : no('early'); }
+    case 'stand': { if (pl.stood) return no('cooldown'); if (pl.standAt) return no('busy'); if (g.opt.stand === false) return no('off'); const h = seenAt(g, g.cores[p].id, eyeOf(g, p)); return h && (h.held === undefined ? h.grip : h.held) * 100 <= h.max * STAND.grip ? { ok: true, eta: delay(eyeOf(g, p), g.cores[p]) } : no('early'); }
     case 'ceasefire': return no('off'); // only a mission makes peace; it would hold everywhere at once
     case 'answer': return M ? { ok: true } : no('off');
     case 'move': if (!num(c.x, c.y) || (c.then && !THEN.includes(c.then)) || (c.then2 && !THEN.includes(c.then2))) return no('noTarget'); if (c.then2 && pl.know.road !== 'double') return no('off'); if (c.squads) return c.squads.some((id) => known(g, p, id)) ? { ok: true } : no('noSquad'); return s ? { ok: true, eta: etaTo(g, p, real) } : no('noSquad');

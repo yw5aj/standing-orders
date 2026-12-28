@@ -1,5 +1,5 @@
 // State helpers shared by all rules: the falling field, who is whose enemy, events, damage.
-import { TWO, THREE, PLEDGE, LAMP, FIELD, UNITS, BEATS, MATCHUP, ORDER, SCREEN, MIND, CORE, WINCH, STRAY } from './data.js';
+import { TIDE, SLIP, TWO, THREE, PLEDGE, LAMP, FIELD, UNITS, BEATS, MATCHUP, ORDER, SCREEN, MIND, CORE, WINCH, STRAY } from './data.js';
 import { d2, dist, isqrt, clamp, idiv, face32, rnd } from './fx.js';
 
 export const squadOf = (g, id) => g._sq.get(+id) || null;
@@ -38,6 +38,7 @@ export function driftAll(g) {
 export function emit(g, type, data, how = 'at') {
   const e = { tick: g.tick, type, ...data };
   if (typeof how === 'number') { if (how >= 0 && how < g.players.length) g.inbox[how].push(e); return; }
+  if ((SLIP.mc || g.opt.tide) && !g._mission && how === 'all' && (data.dm || type === 'coreOut')) (g.sums ||= []).push({ t: g.tick, x: data.x, y: data.y, dm: type === 'coreOut' ? -data.mass : data.dm }); // for the slipping cores: every change of the sum, and from where its light starts
   let mask = 0; if (typeof how === 'object') { g.pend.push({ e, mask: 1 << how.p, x: e.x, y: e.y }); return; } // {p}: to him alone, but by light
   for (const pl of g.players) if (how === 'all' || (how === 'others' && data.owner !== pl.i && looks(g, pl.i, e.x, e.y)) || (how === 'at' && (data.owner === pl.i || data.to === pl.i || looks(g, pl.i, e.x, e.y)))) mask |= 1 << pl.i;
   if (mask) g.pend.push({ e, mask, x: e.x, y: e.y });
@@ -74,7 +75,7 @@ export function hurt(g, t, dmg, by, unit, landing = false) { // by = player, uni
 }
 export function dropRelay(pl, ids) { for (const r of pl.relays) r.sq = r.sq.filter((q) => !ids.includes(q.id)); pl.relays = pl.relays.filter((r) => r.sq.length); }
 // the evenly loosening grip of two seats: its table for this match, or null. options.loosen = {start, every, step, floor} switches it on for one match, false off
-export const twoOf = (g) => (g.N === 2 && g.opt.loosen !== false && (g.opt.loosen || TWO.on) ? { ...TWO, ...(typeof g.opt.loosen === 'object' ? g.opt.loosen : null) } : null);
+export const twoOf = (g) => (g.N === 2 && !g.opt.tide && g.opt.loosen !== false && (g.opt.loosen || TWO.on) ? { ...TWO, ...(typeof g.opt.loosen === 'object' ? g.opt.loosen : null) } : null);
 export const loosen = (T, t) => Math.max(T.floor, 100 - Math.max(0, t - T.start) * T.step / T.every);
 export const threeOf = (g) => g.N === 3 && g.opt.three !== false;
 export function kill(g, s, by = -1, quiet = false) {
@@ -92,6 +93,19 @@ export const massOf = (pl) => pl.pulled.reduce((a, q) => a + q.mass, 0);
 export const powerOf = (g, p) => { let a = 0; for (const s of g.squads) if (s.p === p && !s.dead && !s.shell) { const U = UNITS[s.unit]; a += idiv(U.cost * s.hp, U.hp * U.n); } return a; };
 export const liveCost = (unit, n) => idiv(UNITS[unit].cost * n, UNITS[unit].n); // only ships that live take room
 export const costOf = (g, p) => { let a = 0; for (const s of g.squads) if ((s.p === p || (s.p === STRAY && s.from === p)) && !s.dead && !s.shell && s.unit !== 'flagship') a += liveCost(s.unit, s.n); for (const q of g.players[p].queue) a += UNITS[q.unit].cost; return a; };
+// ---- the tide. u = its clock at one home, in thousandths of a tick. -> thousandths of grip per s (which is the same as thousandths of c.grip per tick)
+export const tideRate = (u) => { const A = TIDE.at, P = TIDE.per, x = idiv(u, 1000); let i = A.length - 1; if (x >= A[i]) return P[i] * 1000; i = 0; while (x >= A[i + 1]) i++; return P[i] * 1000 + idiv((P[i + 1] - P[i]) * 1000 * (x - A[i]), A[i + 1] - A[i]); };
+// one tick of it. since = ticks since the tide began, sum = what has reached this home, wild = its loose mass. -> [how far the clock goes on, what the tide takes, in thousandths of c.grip]
+export function tideStep(u, since, sum, seats, wild = 0) { const n = Math.max(TIDE.slow * 10, Math.min(TIDE.fast * 10, 1000 + idiv((since + Math.max(-TIDE.back, TIDE.lead * (sum - TIDE.mass[seats]))) * 1000 - u, TIDE.soft))); return [n, idiv(idiv(tideRate(u + n) * n, 1000) * (100 + TIDE.loose * wild), 100)]; }
+// in how many ticks a home with this grip (in twentieths) tears if nothing else happens to it. rest = the fraction already due, since < 0 = the tide has not begun, loose = [[ticks until it is bound, mass]], add = a star that comes in after add.at ticks
+export function tearIn(grip, u, since, sum, seats, rest = 0, loose = [], add = null) {
+  let left = grip * 1000 - rest, n = 0; const L = loose.map((q) => q.slice()); if (add) L.push([add.at + TIDE.settle, add.mass, add.at]);
+  if (!L.length && since < 0) { n = -since - 1; since = -1; }
+  while (n < 30000) {
+    n++; since++; let wild = 0; for (const q of L) if (q[1]) { if (n >= q[0]) { left += CORE.perMass * q[1] * 20000; q[1] = 0; } else if (!q[2] || n >= q[2]) wild += q[1]; } if (since < 0) continue;
+    const [a, b] = tideStep(u, since, sum + (add && n >= add.at ? add.dm : 0), seats, wild); u += a; left -= b; if (left <= 0) return n;
+  } return n;
+}
 export function thin(t, T = CORE.thin, P = CORE.thinTo) { // percent of the grip that is left at this time
   let i = T.length - 1; // any number of steps
   if (t <= T[0]) return P[0]; if (t >= T[i]) return P[i];

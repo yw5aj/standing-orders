@@ -35,7 +35,9 @@ export const CORE = {
 };
 // Nobody is pulled to pieces slowly: where the besiegers at a core are `odds` times what defends it for `after`, hooks pull `times` as hard and cannot be scratched off.
 // from: in a skirmish the 6 s are not counted before this tick, 0 = always (a switch: S(90) = no core slips before 1:36). Missions know nothing of it
-export const SLIP = { r: D(10), odds: 3, after: S(6), times: 3, from: 0 };
+// mc: 0 = off, always `times`. Else (a switch, skirmish only, first value 135) the more mass there is, the less a core is held: a slipping core is pulled 1 / (1 - S / mc) times as hard, `times` at most.
+// S = the sum as light has brought it to that core, from the known start on, never the true one. 135: at 40 it is 1.4, at 60 1.8, at 75 2.25, from 90 on 3
+export const SLIP = { r: D(10), odds: 3, after: S(6), times: 3, from: 0, mc: 0 };
 // What pays for one's own pulls when the last star is reckoned. ring 0 = every star thrown out, also one that lies on the field; 1 (a switch) = only stars out of one's own ring, by a throw or in the last stand
 export const LAST = { ring: 0 };
 // The last stand, once a match, open below `grip` percent: all one's stars are let go at once. For every `mass` of them a squad stands up, everybody strikes harder for `time`, all hooks are torn off, and the stars going out hit every besieger within `blowR` with `blow` for each mass.
@@ -49,6 +51,12 @@ export const PLEDGE = { from: 12, mass: 4, roads: { man: ['double', 'dark'], slo
 // Only with two seats, and not in missions; `on` switches it. Instead of CORE.thin all grips loosen evenly: from `start` on by `step` percent every `every`, down to `floor`. Everybody loses the same percentage, whatever he has left
 export const TWO = { on: false, start: S(300), every: S(60), step: 10, floor: 20 };
 export const THREE = { thin: [S(180), S(300), S(420)], thinTo: [100, 50, 20], drop: 60, dropFall: 120 };
+// The tide (a switch, 0 = off; one match: options.tide; not in missions). The closer everything falls, the harder all homes are pulled apart: from TIDE.from on every home loses the same amount of grip, faster and faster,
+// and whose home tears first has lost. It takes the place of CORE.thin, THREE.thin, TWO and of the last pull; the closing of the horizon decides nothing any more. No grip mends by itself while it runs.
+// at, per: grip per s at so many ticks of the clock of the tide, in between evenly, after the last one as there. That clock is the time since TIDE.from, put forward by lead ticks for every mass above mass (by number of seats) and back
+// for every one below (at most TIDE.back): a pull is a fast forward for all homes, a throw winds back. It never jumps: it runs at slow to fast percent and makes up a difference in about soft ticks. Each home goes by the sum as light has brought it to that home.
+// settle: a star just pulled in is loose for so long: it pays and makes room at once, but gives its grip only when it is bound, and while the tide runs it tears its home loose percent faster for every mass. 0 = stars hold at once
+export const TIDE = { on: 0, from: S(390), at: [0, S(60), S(165), S(200)], per: [0, 6, 19, 60], mass: { 2: 165, 3: 240 }, lead: S(0.8), back: S(25), slow: 50, fast: 200, soft: S(3), settle: S(60), loose: 2 };
 export const LEAVE = { from: S(300), time: S(20), again: S(10) };
 // refit: hurt squads in the circle of their own core get new ships for money, by themselves: thousandths of a full squad per s, at `price` percent of what they cost new; `siege` percent as fast while a foe stands within 10 cells of the core
 export const REPAIR = { refit: 60, price: 50, siege: 33, calm: S(8), core: D(8), near: D(5), pct: 12, home: 1 }; // home: this many thousandths more for each mass pulled in // thousandths of full health per s

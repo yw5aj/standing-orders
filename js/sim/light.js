@@ -74,7 +74,7 @@ export function record(g, t = g.tick) {
     if (s.st === 'core') { if (!s.told) { s.told = true; put(g, s.id, { t, x: s.x, y: s.y, st: 'core', by: s.by, m: 7 }); } continue; }
     s.told = false; put(g, s.id, { t, x: s.x, y: s.y, st: s.st, by: s.by, on: !!s.sq, prog: s.prog, vx: s.vx || 0, vy: s.vy || 0, tx: s.tx || 0, ty: s.ty || 0, m: s.st === 'fling' || s.st === 'falling' || t - s.land < 9 ? 7 : maskAt(g, s.x, s.y, s.by) });
   }
-  for (const c of g.cores) put(g, c.id, { t, x: c.x, y: c.y, grip: c.grip, max: c.max, slip: c.slipT >= SLIP.after, hooks: c.hooks.map((h) => ({ ...h })), out: c.out, leaveAt: g.players[c.p].leaveAt, m: 7 });
+  for (const c of g.cores) put(g, c.id, { t, x: c.x, y: c.y, grip: c.grip, max: c.max, slip: c.slipT >= SLIP.after, ...(c.slipBy && { slipBy: c.slipBy }), ...(g.opt.tide && { held: c.grip + c.tided, tided: c.tided, tideU: c.tideU, tideF: c.tideF, tideV: c.tideV, sumIn: c.sumIn, loose: g.players[c.p].pulled.filter((q) => q.bound > t).map((q) => [q.bound - t, q.mass]) }), hooks: c.hooks.map((h) => ({ ...h })), out: c.out, leaveAt: g.players[c.p].leaveAt, m: 7 });
 }
 const lit = (g, s) => g.zones.some((z) => z.kind === 'lamp' && z.t0 <= g.tick && z.t1 > g.tick && near(z, s, z.r));
 // the newest picture of a thing whose light has reached the eye
@@ -104,9 +104,10 @@ export function deliverEvents(g) {
 function learn(g, p, e) { // what a player now knows for good, and what is paid when the news comes
   const pl = g.players[p], k = pl.know, off = (id) => { for (const L of k.stars) { const i = L.indexOf(id); if (i >= 0) L.splice(i, 1); } delete k.fling[id]; delete pl.flings[id]; };
   if (e.type === 'starIn') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); k.stars[e.owner].push(e.star); k.in[e.star] = 1; pl.fresh = true; if (e.owner === p) { pl.money += e.pay || 0; soon(g, pl, e.dm); } }
-  if (g.opt.tips !== false && (e.type === 'starIn' || (e.type === 'starOut' && !e.torn && !e.field))) k.tips.push({ t: e.tick, p: e.owner, id: e.star, in: e.type === 'starIn' ? 1 : 0, m: e.mass });
+  if (g.opt.tips !== false && !g.opt.tide && (e.type === 'starIn' || (e.type === 'starOut' && !e.torn && !e.field))) k.tips.push({ t: e.tick, p: e.owner, id: e.star, in: e.type === 'starIn' ? 1 : 0, m: e.mass });
   if (e.type === 'flingStart') k.fling[e.star] = 1; if (e.type === 'flingStop') { delete k.fling[e.star]; if (e.owner === p) delete pl.flings[e.star]; }
   if (e.type === 'starBurnt') off(e.star); if (e.type === 'rejected' && e.cmd === 'ignite') pl.lampAt = 0; if (e.type === 'rejected' && e.cmd === 'fling' && e.star) delete pl.flings[e.star];
+  if (e.type === 'starIn' && e.bound) (k.bound ||= {})[e.star] = e.bound;
   if (e.type === 'starFell') { k.log.push({ t: e.tick, dm: e.dm }); k.fell[e.star] = 1; pl.fresh = true; }
   if (e.type === 'starOut') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); k.in[e.star] = 1; pl.fresh = true; if (e.owner === p) soon(g, pl, e.dm); }
   if (e.type === 'starTorn') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); delete k.in[e.star]; k.seen[e.star] = { t: e.tick, x: e.x, y: e.y, st: 'free', by: -1, on: false, prog: 0 }; pl.fresh = true; if (e.owner === p) soon(g, pl, e.dm); }

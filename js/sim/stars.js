@@ -1,8 +1,8 @@
 // Dead stars, the winch, the sum, the door, the cores and their hooks.
-import { LAST, THREE, LIGHT, SLIP, STAND, UNITS, ARRIVE, START, WINCH, FLING, DOOR, CORE, ECON, STRAY, S, D } from './data.js';
+import { TIDE, LAST, THREE, LIGHT, SLIP, STAND, UNITS, ARRIVE, START, WINCH, FLING, DOOR, CORE, ECON, STRAY, S, D } from './data.js';
 import { ownMass } from './light.js';
 import { drop } from './slow.js';
-import { twoOf, loosen, hpMaxOf, squadOf, starOf, near, hostile, emit, hurt, kill, massOf, linesOf, thin, radiusAt, idiv, isqrt, dist, fac } from './core.js';
+import { tideStep, twoOf, loosen, hpMaxOf, squadOf, starOf, near, hostile, emit, hurt, kill, massOf, linesOf, thin, radiusAt, idiv, isqrt, dist, fac } from './core.js';
 
 export const sumOf = (g) => { let m = g.base; for (const pl of g.players) if (!pl.gone) m += massOf(pl); return m; };
 export const FULL = DOOR.time * DOOR.unit;
@@ -59,7 +59,7 @@ export function pullsLeft(L, gone) {
   }
   return Object.values(own).flat().sort((a, b) => a.t - b.t || a.id - b.id);
 }
-const tip = (g, w, p, inn) => { if (g.opt.tips !== false) g.tips.push({ t: g.tick, p, id: w.id, in: inn, m: w.mass, x: g.cores[p].x, y: g.cores[p].y }); };
+const tip = (g, w, p, inn) => { if (g.opt.tips !== false && !g.opt.tide) g.tips.push({ t: g.tick, p, id: w.id, in: inn, m: w.mass, x: g.cores[p].x, y: g.cores[p].y }); };
 // More than one home still stands at the end. Out of the pulls before the closing: whose last one is the oldest (or who has none) has won, whose is the newest has tipped it.
 // Two that are closer in time than light needs between the homes cannot be told apart. -> {winner, tipper}, -1 = it cannot be said
 export function byLastPull(g) {
@@ -70,13 +70,13 @@ export function byLastPull(g) {
 export function starIn(g, w, s, quiet = false) {
   const p = w.by, pl = g.players[p], c = g.cores[p], before = sumOf(g), dm = w.mass - w.half;
   g.base -= w.half; w.half = 0;
-  w.st = 'core'; w.sq = 0; w.prog = w.max; pl.pulled.push({ id: w.id, kind: w.kind, mass: w.mass, at: 0, tx: 0, ty: 0 });
+  const bound = g.opt.tide && TIDE.settle ? g.tick + TIDE.settle : 0; w.st = 'core'; w.sq = 0; w.prog = w.max; pl.pulled.push({ id: w.id, kind: w.kind, mass: w.mass, at: 0, tx: 0, ty: 0, ...(bound && { bound }) });
   if (s) { s.ord = null; s.star = 0; s.home = { x: s.x, y: s.y }; }
   if (quiet) return; tip(g, w, p, 1);
-  c.grip += CORE.perMass * w.mass * 20;
+  if (!bound) c.grip += CORE.perMass * w.mass * 20;
   const soon = ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before + dm);
   g.rec.pulls.push({ tick: g.tick, p, star: w.id, mass: w.mass, kind: 'in', sooner: soon });
-  emit(g, 'starIn', { star: w.id, owner: p, mass: w.mass, dm, pay: w.land ? 0 : WINCH.now * w.mass * 100, x: w.x, y: w.y }, 'all'); g.dirtySum = true;
+  emit(g, 'starIn', { star: w.id, owner: p, mass: w.mass, dm, pay: w.land ? 0 : WINCH.now * w.mass * 100, ...(bound && { bound }), x: w.x, y: w.y }, 'all'); g.dirtySum = true;
   if (w.land) { w.crew = Math.max(1, Math.round(w.mass * ARRIVE.crew / 100)); for (let i = 0; i < w.crew; i++) g.raise(pl, s ? s.unit : START[pl.faction][1], i); } // whoever lived on it comes along, room in the army or not, and is of the kind that fetched them
 }
 // the order has reached the core: that star is bound for good. Its owner and everybody else learn it when the light comes; which road he took is told to him alone
@@ -94,7 +94,7 @@ function throwOut(g, pl, q) {
 }
 // thrown out from where it lies, without ever having been pulled in
 function heave(g, w, s) {
-  const free = LAST.ring && g.opt.tips !== false; if (!free) tip(g, w, w.by, 0); const o = w.out, d = Math.max(1, dist(w.x, w.y, o.x, o.y)), before = sumOf(g); s.ord = null; s.star = 0; s.home = { x: s.x, y: s.y };
+  const free = LAST.ring && !g.opt.tide && g.opt.tips !== false; if (!free) tip(g, w, w.by, 0); const o = w.out, d = Math.max(1, dist(w.x, w.y, o.x, o.y)), before = sumOf(g); s.ord = null; s.star = 0; s.home = { x: s.x, y: s.y };
   const dm = -w.half; g.base -= w.half; w.half = 0; w.sq = 0; w.st = 'fling'; w.out = null; w.vx = idiv((o.x - w.x) * FLING.speed, d); w.vy = idiv((o.y - w.y) * FLING.speed, d); w.hitList = []; w.tx = o.x; w.ty = o.y; g.rec.flings++;
   g.rec.pulls.push({ tick: g.tick, p: w.by, star: w.id, mass: w.mass, kind: 'out', sooner: ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before + dm) });
   emit(g, 'starOut', { star: w.id, owner: w.by, mass: w.mass, dm, ...(free && { field: 1 }), x: w.x, y: w.y }, 'all'); /* field: it pays for nothing */ g.dirtySum = true;
@@ -120,33 +120,39 @@ function pull(g, c, by, amount) {
   const b = c.grip; c.grip -= amount; c.calm = g.tick; c.last = by; if (by < g.players.length) c.hurtBy.push({ t: g.tick, p: by, a: amount });
   for (const f of [50, 25]) if (b * 100 > c.max * f && c.grip * 100 <= c.max * f) emit(g, 'gripLow', { core: c.id, pct: f, x: c.x, y: c.y, owner: c.p }, 'at');
 }
+// how hard a hook pulls at a slipping core: the more mass there is, the less it is held. Reckoned from what has reached this core by light, so it betrays neither the true sum nor anything sooner than light
+export const sumAt = (g, c) => { let m = g.m0; for (const q of g.sums || []) if (!g.opt.light || (q.x - c.x) ** 2 + (q.y - c.y) ** 2 <= ((g.tick - q.t) * LIGHT) ** 2) m += q.dm; return m; };
+const slipRate = (g, c) => { const most = CORE.hookRate * SLIP.times; if (!SLIP.mc || g._mission || !g.opt.door) return most; const free = SLIP.mc - Math.max(0, sumAt(g, c)); return free <= 0 ? most : Math.min(most, Math.round(CORE.hookRate * SLIP.mc / free)); };
 export function updateCores(g) {
   const t = g.tick;
   for (const c of g.cores) {
     if (c.out) continue; const pl = g.players[c.p];
-    const whole = (CORE.grip + CORE.perMass * massOf(pl)) * 20, old = c.max;
+    let wild = 0; if (g.opt.tide) for (const q of pl.pulled) if (q.bound) { if (t >= q.bound) { q.bound = 0; c.grip += CORE.perMass * q.mass * 20; emit(g, 'starBound', { star: q.id, owner: c.p, mass: q.mass, x: c.x, y: c.y }, 'all'); } else wild += q.mass; }
+    const whole = (CORE.grip + CORE.perMass * (massOf(pl) - wild)) * 20, old = c.max;
     const loose = c.tight && g.cores.some((q) => q.fell && (!g.opt.light || dist(c.x, c.y, q.fell.x, q.fell.y) <= (t - q.fell.t) * LIGHT)); if (loose) c.tight = false; // it has seen one fall
     const two = g.opt.thin === false ? null : twoOf(g), pct = two && loosen(two, t + g.clock);
-    c.max = Math.round(whole * (two ? pct : g.opt.thin === false ? 100 : c.tight ? thin(t + g.clock, THREE.thin, THREE.thinTo) : thin(t + g.clock)) / 100);
+    const tide = g.opt.tide, run = tide && t + g.clock >= TIDE.from; if (tide) c.sumIn = sumAt(g, c);
+    c.max = Math.round(whole * (tide ? 100 : two ? pct : g.opt.thin === false ? 100 : c.tight ? thin(t + g.clock, THREE.thin, THREE.thinTo) : thin(t + g.clock)) / 100);
     if (two) { const was = loosen(two, t - 1 + g.clock); if (was !== pct) { const m = Math.round((c.grip * 1000 + c.fine) * pct / was); c.grip = idiv(m, 1000); c.fine = m - c.grip * 1000; } } // fine: thousandths, or the rounding of every tick would add up
     if (loose) c.grip = Math.min(c.max, Math.round(c.grip * c.max / Math.max(1, old))); // the limit leaps up, the share that is held stays: nothing is torn off by it
     for (const s of g.squads) if (!s.dead && !s.fly && s.p !== STRAY && hostile(g, c.p, s.p) && near(c, s, CORE.hookR) && c.hooks.length < CORE.hooks && !c.hooks.some((h) => h.squad === s.id) && !(s.ord && s.ord.type === 'back') && s.unit !== 'flagship' && !(s.hookWait > t)) c.hooks.push({ squad: s.id, owner: s.p, prog: 0, cut: 0, on: false });
     if (t % 10 === 0) { let own = 0, foe = 0; for (const s of g.squads) if (!s.dead && !s.fly && near(c, s, SLIP.r)) { const v = UNITS[s.unit].cost * s.hp / hpMaxOf(s); if (s.p === c.p) own += v; else if (s.p !== STRAY && hostile(g, c.p, s.p)) foe += v; } c.siege = foe > 0; c.slipT = c.hooks.length && foe >= own * SLIP.odds && (!SLIP.from || g._mission || t + g.clock >= SLIP.from) ? c.slipT + 10 : 0; }
-    const slip = c.slipT >= SLIP.after;
+    const slip = c.slipT >= SLIP.after, by = slip ? slipRate(g, c) : CORE.hookRate; if (SLIP.mc && !g._mission) c.slipBy = idiv(by * 100, CORE.hookRate);
     c.hooks = c.hooks.filter((h) => {
       const s = squadOf(g, h.squad), off = !s || s.dead || s.fly || !near(c, s, CORE.hookR + D(0.5));
       if (!off) { if (t - s.hurtT < 30 && !slip) { if (++h.cut >= CORE.hookCut) { if (h.on) emit(g, 'hookOff', { core: c.id, squad: h.squad, owner: h.owner, x: c.x, y: c.y }); s.hookWait = t + CORE.hookWait; return false; } } else if (h.cut > 0) h.cut--; }
       if (off) { if (h.on) emit(g, 'hookOff', { core: c.id, squad: h.squad, owner: h.owner, x: c.x, y: c.y }); return false; }
       if (!h.on && ++h.prog >= CORE.hookTime) { h.on = true; g.rec.hooks++; emit(g, 'hookOn', { core: c.id, squad: h.squad, owner: h.owner, x: c.x, y: c.y }); }
-      if (h.on) pull(g, c, h.owner, CORE.hookRate * (slip ? SLIP.times : 1));
+      if (h.on) pull(g, c, h.owner, by);
       return true;
     });
     if (pl.leaveAt && c.hooks.some((h) => h.on)) pl.leaveAt++; // nobody walks out while he is on the hook
-    if (c.torn < CORE.tear.length && c.grip * 100 <= c.max * CORE.tear[c.torn] && pl.threw !== t) { c.torn++; tear(g, c); } // one in a tick, and none in the tick of a throw: a mission counts them by their events
+    if (c.torn < CORE.tear.length && (c.grip + (c.tided || 0)) * 100 <= c.max * CORE.tear[c.torn] && pl.threw !== t) { c.torn++; tear(g, c); } // one in a tick, and none in the tick of a throw: a mission counts them by their events
     if (t % 100 === 0 && c.hurtBy.length) c.hurtBy = c.hurtBy.filter((h) => t - h.t <= S(20));
-    if (t - c.calm > CORE.calm) c.grip += CORE.regen;
-    c.grip = Math.min(c.grip, c.max); if (c.torn && c.grip * 100 >= c.max * (CORE.tear[c.torn - 1] + 10)) c.torn--;
-    if (c.grip <= 0) out(g, c.p, 'flung', c.last);
+    if (t - c.calm > CORE.calm && !run) c.grip += CORE.regen;
+    c.grip = Math.min(c.grip, c.max - (c.tided || 0)); if (run) { const [a, b] = tideStep(c.tideU, t + g.clock - TIDE.from, c.sumIn, g.N, wild), q = c.tideF + b, n = idiv(q, 1000); c.tideU += a; c.tideV = idiv(b * 20, 1000); c.tideF = q - n * 1000; c.tided += n; c.grip -= n; } // tided: what the tide has taken. Without it, everything that hooks do stays as it was: tearing stars off, the last stand, what a star is worth
+    if (c.torn && (c.grip + (c.tided || 0)) * 100 >= c.max * (CORE.tear[c.torn - 1] + 10)) c.torn--;
+    if (c.grip <= 0) { if (tide && c.calm !== t) out(g, c.p, 'torn', -1); else out(g, c.p, 'flung', c.last); }
     else if (pl.leaveAt && t >= pl.leaveAt) out(g, c.p, 'left', -1);
   }
 }
