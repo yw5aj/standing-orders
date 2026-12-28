@@ -67,6 +67,10 @@ export function bindIfWorth(v, { worth: k = 0.7, keep = 200 } = {}) {
   const me = v.me; if (!v.tide || !me.bind || me.bind.star || v.tick < v.tide.from - sec(40)) return null; const spare = me.money - (me.used > me.cap - 90 ? 60 : keep); let b = null, bv = 0;
   for (const q of me.pulled) { if (!q.bindCost || q.bindCost > spare || q.fling) continue; const I = bindInfo(v, q.id); if (I && I.mine / TPS >= k * I.cost / 100 && I.mine > bv) { bv = I.mine; b = q; } } return b && { type: 'bind', star: b.id };
 }
+// Room in the army for energy: the order {type: 'room'} or null. For any bot, like bindIfWorth. times: so many times the price must lie in the purse; gap: full = less than this left under the cap; till: not in the last seconds before a home tears
+export function roomIfFull(v, { times = 2, gap = 90, till = 60 } = {}) {
+  const me = v.me, r = me.room; if (!r || !r.cost || me.money < r.cost * times || me.used + gap <= me.cap || (me.sent || []).some((q) => q.type === 'room') || (v.tide && Math.min(v.tide.mine, v.tide.his) < sec(till))) return null; return { type: 'room' };
+}
 export class Mind {
   constructor({ faction, level = 2, persona, style, opening, seed = 1, apm, off = [] }) {
     let r = (Math.imul(seed | 0, 2654435761) ^ 0x5bd1e995) | 0 || 1;
@@ -202,6 +206,7 @@ export class Mind {
   }
   lever() {
     const { P, me, t } = this, spite = P.spite >= 1 && this.behind(), r = this.rival; if (this.tide && this.level > 1 && !this.no.has('bind')) { const c = bindIfWorth(this.v); if (c) this.want(78, c); }
+    if (this.level > 1 && !this.no.has('room')) { const c = roomIfFull(this.v); if (c) this.want(76, c); }
     if (!spite && !this.tide && P.save && this.left < P.save && (me.pulled || []).length && t - this.lastFling > sec(20) && r && !this.no.has('fling')) { // winning, and the day is too short: throw one out, at the rival
       const big = me.pulled.filter((q) => !q.fling).sort((a, b) => b.mass - a.mass)[0], winning = this.power > this.foePower(r.owner) * 0.8 || r.grip < r.gripMax * 0.6;
       if (winning && big && !me.pulled.some((q) => q.fling) && me.money >= big.mass * 10) this.want(74, { type: 'fling', star: big.id, ...int(r) }, () => { this.lastFling = t; });

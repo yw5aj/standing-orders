@@ -1,6 +1,6 @@
 // What one player may legally know. Bots, HUD and renderer see the match only through this.
-import { TIDE, FLING, THREE, SLIP, STAND, PLEDGE, ARRIVE, UNITS, STAR, ECON, WINCH, LEAVE, CORE, DOOR, STALE, LIGHT, FIELD, SCREEN, MIND, THROW, D } from './data.js';
-import { bindCost, tideFrom, tearIn, twoOf, threeOf, squadOf, starOf, near, radiusAt, carry, idiv, dist } from './core.js';
+import { ROOM, TIDE, FLING, THREE, SLIP, STAND, PLEDGE, ARRIVE, UNITS, STAR, ECON, WINCH, LEAVE, CORE, DOOR, STALE, LIGHT, FIELD, SCREEN, MIND, THROW, D } from './data.js';
+import { roomCost, bindCost, tideFrom, tearIn, twoOf, threeOf, squadOf, starOf, near, radiusAt, carry, idiv, dist } from './core.js';
 import { pledgedMass, eyeOf, newest, trailAt, seenAt, delay, etaTo, ownMass, massOfIds } from './light.js';
 import { doorFrom } from './arrive.js';
 import { pullsLeft, rate, standOf, lineCount, linesKnown } from './stars.js';
@@ -9,7 +9,7 @@ import { linksOf } from './slow.js';
 import { queued, usedBy } from './commands.js';
 import { missionView, ringsView } from './mission.js';
 
-export const capOf = (g, p) => ECON.cap + g.players[p].capPlus + WINCH.cap * ownMass(g, p);
+export const capOf = (g, p) => ECON.cap + g.players[p].capPlus + (g.players[p].know.extra || 0) + WINCH.cap * ownMass(g, p);
 export const incomeOf = (g, p) => ECON.income + g.players[p].incomePlus + WINCH.income * (ownMass(g, p) - pledgedMass(g, p)); // hundredths per second
 export const DAY = 0.3; // tenths of a day per tick
 
@@ -71,7 +71,7 @@ export function view(g, p) {
   const G = pl.guess, one = g.fall ? g.oneWay : Math.ceil(radiusAt(t + g.clock) / LIGHT);
   const me = {
     id: p, faction: pl.faction, money: idiv(pl.money, 100), income: incomeOf(g, p) / 100, power, used: usedBy(g, p), cap: capOf(g, p), reserve: queued(pl, true).map((q) => ({ unit: q.unit, cost: UNITS[q.unit].cost, ...wayOf(pl, q, t) })), sent: sentView(pl), leave: pl.leaveSaid.at ? { on: pl.leaveSaid.on, at: pl.leaveSaid.at, out: pl.leaveSaid.on ? outAt(pl, home) : 0 } : null, reserveMax: ECON.reserve, queue: queued(pl).map((q) => { const w = wayOf(pl, q, t); return { unit: q.unit, ticksLeft: w.sent ? UNITS[q.unit].time + w.sent : q.at ? Math.max(0, q.at - t) : UNITS[q.unit].time, on: !w.sent && !!q.at, ...w }; }),
-    pulled: k.stars[p].map((id) => { const w = starOf(g, id); return { id, kind: w.kind, mass: w.mass, fling: pl.flings[id] ? Math.max(1, pl.flings[id] - t) : 0, pledged: k.pledge[id] === p, ...(g.opt.tide && { boundAt: boundOf(k, id, t), bindCost: boundOf(k, id, t) ? bindCost(pl.binds || 0, w.mass, boundOf(k, id, t) - t) : 0 }) }; }), ...(g.opt.tide && TIDE.bind && { bind: { used: pl.binds || 0, star: pl.winding && pl.winding.until > t ? pl.winding.star : 0, until: pl.winding && pl.winding.until > t ? pl.winding.until : 0 } }), lines: { used: lineCount(g, p), max: linesKnown(g, p) }, sooner: pl.sooner,
+    pulled: k.stars[p].map((id) => { const w = starOf(g, id); return { id, kind: w.kind, mass: w.mass, fling: pl.flings[id] ? Math.max(1, pl.flings[id] - t) : 0, pledged: k.pledge[id] === p, ...(g.opt.tide && { boundAt: boundOf(k, id, t), bindCost: boundOf(k, id, t) ? bindCost(pl.binds || 0, w.mass, boundOf(k, id, t) - t) : 0 }) }; }), ...(g.opt.tide && ROOM.step && { room: { used: pl.steps || 0, most: ROOM.most, step: ROOM.step, cost: roomCost(pl.steps || 0), have: k.extra || 0 } }), ...(g.opt.tide && TIDE.bind && { bind: { used: pl.binds || 0, star: pl.winding && pl.winding.until > t ? pl.winding.star : 0, until: pl.winding && pl.winding.until > t ? pl.winding.until : 0 } }), lines: { used: lineCount(g, p), max: linesKnown(g, p) }, sooner: pl.sooner,
     flag: pl.faction === 'man' ? { squad: pl.flag.sq || null, x: eye.x, y: eye.y, movingUntil: pl.flag.at, to: pl.flag.at ? (pl.flag.to > 0 ? pl.flag.to : null) : undefined, silentUntil: pl.flag.silent > t ? pl.flag.silent : 0 } : null,
     ear: pl.faction === 'fall' ? { squad: pl.flag.sq || null, x: eye.x, y: eye.y, movingUntil: pl.flag.at, to: pl.flag.at && pl.flag.to > 0 ? pl.flag.to : null, silentUntil: pl.flag.silent > t ? pl.flag.silent : 0 } : null,
     relays: relaysView(pl), will: willView(pl.will), will2: willView(pl.will2), pledge: { star: Object.keys(k.pledge).map(Number).find((id) => k.pledge[id] === p) || 0, road: k.road, next: pl.pledgeNext ? pl.pledgeNext.star : 0, roads: g.opt.pledge === false ? [] : PLEDGE.roads[pl.faction], used: !!k.sworn, from: PLEDGE.from, mass: PLEDGE.mass, shellAt: pl.shellAt }, lampAt: pl.lampAt, leaveAt: pl.leaveSaid.on ? outAt(pl, home) : 0, rally: (pl.rallyNext ? pl.rallyNext.at : pl.rally) && { ...(pl.rallyNext ? pl.rallyNext.at : pl.rally) }, escort: pl.escort, care: pl.care, stood: pl.stood, standN: standOf(ownMass(g, p) - pledgedMass(g, p)), stand: pl.standAt ? { n: standOf(ownMass(g, p) - pledgedMass(g, p)), at: pl.standAt } : null, canStand: !pl.stood && !pl.standAt && !k.out[p] && g.opt.stand !== false && (home.held === undefined ? home.grip : home.held) * 100 <= home.max * STAND.grip, out: !!k.out[p], ceasefire: pl.ceasefire,

@@ -58,6 +58,8 @@ export const THREE = { thin: [S(180), S(300), S(420)], thinTo: [100, 50, 20], dr
 // settle: a star just pulled in is loose for so long: it pays and makes room at once, but gives its grip only when it is bound, and while the tide runs it tears its home loose percent faster for every mass. 0 = stars hold at once
 // bind: the order to wind a loose star tight costs so much energy for every mass, times the share of the binding time that is left, and rise percent more for every time one has done it (0 = no such order). wind: so long it takes from when the order is there
 export const TIDE = { on: 0, from: S(390), at: [0, S(60), S(165), S(200)], per: [0, 6, 19, 60], mass: { 2: 165, 3: 240 }, lead: S(0.8), back: S(25), slow: 50, fast: 200, soft: S(3), settle: S(60), loose: 2, bind: 40, wind: S(5), rise: 50 };
+// Room in the army for energy, for the rest of the match (only with the tide): step = so much more on the cap, 0 = off (a switch, first value 60); cost of the first one, rise percent of that more for every next one, most = how often
+export const ROOM = { step: 0, cost: 300, rise: 50, most: 5 };
 export const LEAVE = { from: S(300), time: S(20), again: S(10) };
 // refit: hurt squads in the circle of their own core get new ships for money, by themselves: thousandths of a full squad per s, at `price` percent of what they cost new; `siege` percent as fast while a foe stands within 10 cells of the core
 export const REPAIR = { refit: 60, price: 50, siege: 33, calm: S(8), core: D(8), near: D(5), pct: 12, home: 1 }; // home: this many thousandths more for each mass pulled in // thousandths of full health per s
@@ -101,7 +103,8 @@ export const FLAG = { board: S(3), silent: S(3) };
 // share: percent of a landing's blow that a squad takes which is tied to two others of its own
 // body: a thought to go keeps the shape of the body, drawn together to 3/5, but nobody ends up further than this from the place that was meant (hooks reach 5 cells)
 // guard: a part left behind on purpose within this distance of its own core defends it against the slip and is refitted there like the body itself, on its owner's money (0 = off; skirmish only)
-export const MIND = { guard: D(8), body: D(4), share: 30, stay: S(60), link: D(8), root: D(14), cut: S(12), weak: S(4), back: S(5), backR: D(6), sync: 3, syncDmg: 130, strike: 27, strikeReach: D(3), strikeR: D(2.5), strikeCd: S(12), close: S(6), closeArmour: 60, slowR: D(4), slowPct: 65 }; // strike: tenths of a volley
+// guardFree (a switch, 0 = off, first value 2): so many of these parts, the dearest, take no room in the army: what stays behind is no longer you
+export const MIND = { guardFree: 0, guard: D(8), body: D(4), share: 30, stay: S(60), link: D(8), root: D(14), cut: S(12), weak: S(4), back: S(5), backR: D(6), sync: 3, syncDmg: 130, strike: 27, strikeReach: D(3), strikeR: D(2.5), strikeCd: S(12), close: S(6), closeArmour: 60, slowR: D(4), slowPct: 65 }; // strike: tenths of a volley
 // reach: no throw goes further. From core to core it takes a stop on the way, in sight, at the start of a match
 // feed: the Falling live on what drops: landing beside a dead star (or at home) gives back this many percent of full health, twice that at a heavy one; less after a short fall
 export const THROW = { min: V(4), max: V(8), reach: D(52), minTicks: S(2.5), maxTicks: S(12), rest: S(5), r: D(3), full: S(5), wind: S(1), more: [100, 150, 200], feed: 10, feedR: D(4), holdT: S(8), holdR: D(4), g: 170000, soft: D(2) * D(2) };

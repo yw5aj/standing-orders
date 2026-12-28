@@ -1,5 +1,5 @@
 // Light. What was seen (history), what is told (events), what is ordered (rings). All of it at LIGHT units per tick.
-import { STAND, PLEDGE, SLIP, LIGHT, UNITS, CORE, FLAG, LAMP, D } from './data.js';
+import { MIND, STAND, PLEDGE, SLIP, LIGHT, UNITS, CORE, FLAG, LAMP, D } from './data.js';
 import { dropRelay, dark, squadOf, starOf, emit, looks, near } from './core.js';
 import { idiv } from './fx.js';
 
@@ -108,10 +108,12 @@ function learn(g, p, e) { // what a player now knows for good, and what is paid 
   if (e.type === 'flingStart') k.fling[e.star] = 1; if (e.type === 'flingStop') { delete k.fling[e.star]; if (e.owner === p) delete pl.flings[e.star]; }
   if (e.type === 'starBurnt') off(e.star); if (e.type === 'rejected' && e.cmd === 'ignite') pl.lampAt = 0; if (e.type === 'rejected' && e.cmd === 'fling' && e.star) delete pl.flings[e.star];
   if (e.type === 'starIn' && e.bound) (k.bound ||= {})[e.star] = e.bound;
+  if (e.type === 'roomUp') k.extra = (k.extra || 0) + e.step;
   if (e.type === 'starWind') (k.bound ||= {})[e.star] = e.bound; if (e.type === 'rejected' && e.cmd === 'bind' && e.star) { pl.binds--; pl.winding = null; } // it came too late: neither paid nor counted
   if (e.type === 'starFell') { k.log.push({ t: e.tick, dm: e.dm }); k.fell[e.star] = 1; pl.fresh = true; }
   if (e.type === 'starOut') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); k.in[e.star] = 1; pl.fresh = true; if (e.owner === p) soon(g, pl, e.dm); }
   if (e.type === 'starTorn') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); delete k.in[e.star]; k.seen[e.star] = { t: e.tick, x: e.x, y: e.y, st: 'free', by: -1, on: false, prog: 0 }; pl.fresh = true; if (e.owner === p) soon(g, pl, e.dm); }
+  if (MIND.guardFree && !g._mission && e.type === 'cutOff' && e.owner === p) { const L = k.stay ||= {}; delete L[e.squad]; if (e.left && near(e, g.cores[p], MIND.guard)) L[e.squad] = 1; }
   if (e.type === 'cutOff' && e.owner === p) k.apart[e.squad] = e.unit; if ((e.type === 'tookBack' && e.owner === p) || e.type === 'apartLost') delete k.apart[e.squad]; // they still take room in the army, seen or not
   if (e.type === 'stand') { k.stood[e.owner] = 1; k.stands[e.owner] = { n: e.n, mass: e.mass, at: e.tick, until: e.tick + STAND.time }; pl.fresh = true; }
   if (e.type === 'coreOut') { k.log.push({ t: e.tick, dm: -e.mass }); k.out[e.owner] = 1; k.stars[e.owner] = []; if (e.owner === p) pl.flings = {}; pl.fresh = true; }

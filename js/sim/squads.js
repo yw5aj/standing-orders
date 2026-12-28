@@ -178,7 +178,7 @@ export function repair(g) { // once a second
     if (!ok) continue; let add = idiv(M * pct, 1000); const pl = g.players[home], U = UNITS[s.unit];
     if (g.opt.buy && pl && !pl.gone && near(c, s, REPAIR.core)) { // new ships for money, as long as there is room for them
       const k = idiv(REPAIR.refit * (c.siege ? REPAIR.siege : 100), 100), more = Math.min(idiv(M * k, 1000), M - s.hp - add), n = idiv(s.hp + add + more + U.hp - 1, U.hp) - s.n, bill = more > 0 ? Math.ceil(U.cost * REPAIR.price * more / M) : 0;
-      if (more > 0 && pl.money >= bill && (n <= 0 || s.unit === 'flagship' || idiv(U.cost * n, U.n) <= Math.min(roomAtHome(g, home), ECON.cap + pl.capPlus + WINCH.cap * massOf(pl) - costOf(g, home)))) { pl.money -= bill; add += more; s.fit = g.tick + 25; }
+      if (more > 0 && pl.money >= bill && (n <= 0 || s.unit === 'flagship' || idiv(U.cost * n, U.n) <= Math.min(roomAtHome(g, home), ECON.cap + pl.capPlus + (pl.extra || 0) + WINCH.cap * massOf(pl) - costOf(g, home)))) { pl.money -= bill; add += more; s.fit = g.tick + 25; }
     }
     s.hp = Math.min(M, s.hp + add); s.n = Math.min(UNITS[s.unit].n, idiv(s.hp + UNITS[s.unit].hp - 1, UNITS[s.unit].hp));
   }

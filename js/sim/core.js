@@ -1,5 +1,5 @@
 // State helpers shared by all rules: the falling field, who is whose enemy, events, damage.
-import { TIDE, SLIP, TWO, THREE, PLEDGE, LAMP, FIELD, UNITS, BEATS, MATCHUP, ORDER, SCREEN, MIND, CORE, WINCH, STRAY } from './data.js';
+import { ROOM, TIDE, SLIP, TWO, THREE, PLEDGE, LAMP, FIELD, UNITS, BEATS, MATCHUP, ORDER, SCREEN, MIND, CORE, WINCH, STRAY } from './data.js';
 import { d2, dist, isqrt, clamp, idiv, face32, rnd } from './fx.js';
 
 export const squadOf = (g, id) => g._sq.get(+id) || null;
@@ -94,9 +94,10 @@ export const linesOf = (pl) => WINCH.lines.filter((m) => massOf(pl) >= m).length
 export const massOf = (pl) => pl.pulled.reduce((a, q) => a + q.mass, 0);
 export const powerOf = (g, p) => { let a = 0; for (const s of g.squads) if (s.p === p && !s.dead && !s.shell) { const U = UNITS[s.unit]; a += idiv(U.cost * s.hp, U.hp * U.n); } return a; };
 export const liveCost = (unit, n) => idiv(UNITS[unit].cost * n, UNITS[unit].n); // only ships that live take room
-export const costOf = (g, p) => { let a = 0; for (const s of g.squads) if ((s.p === p || (s.p === STRAY && s.from === p)) && !s.dead && !s.shell && s.unit !== 'flagship') a += liveCost(s.unit, s.n); for (const q of g.players[p].queue) a += UNITS[q.unit].cost; return a; };
+export const costOf = (g, p) => { let a = 0; for (const s of g.squads) if ((s.p === p || (s.p === STRAY && s.from === p)) && !s.dead && !s.shell && s.unit !== 'flagship') a += liveCost(s.unit, s.n); for (const q of g.players[p].queue) a += UNITS[q.unit].cost; if (MIND.guardFree) a -= g.squads.filter((s) => !s.dead && guards(g, s, g.cores[p])).map((s) => liveCost(s.unit, s.n)).sort((x, y) => y - x).slice(0, MIND.guardFree).reduce((x, y) => x + y, 0); return a; };
 // ---- the tide. u = its clock at one home, in thousandths of a tick. -> thousandths of grip per s (which is the same as thousandths of c.grip per tick)
 export const tideRate = (u) => { const A = TIDE.at, P = TIDE.per, x = idiv(u, 1000); let i = A.length - 1; if (x >= A[i]) return P[i] * 1000; i = 0; while (x >= A[i + 1]) i++; return P[i] * 1000 + idiv((P[i + 1] - P[i]) * 1000 * (x - A[i]), A[i + 1] - A[i]); };
+export const roomCost = (used) => (ROOM.step && used < ROOM.most ? idiv(ROOM.cost * (100 + ROOM.rise * used), 100) : 0);
 export const bindCost = (used, mass, left) => (TIDE.bind && TIDE.settle ? Math.ceil(TIDE.bind * mass * Math.min(left, TIDE.settle) * (100 + TIDE.rise * used) / (TIDE.settle * 100)) : 0);
 export const tideFrom = (g) => (g.opt.tideFrom === undefined ? TIDE.from : g.opt.tideFrom); // one match may begin it earlier: options.tide = {from}
 // one tick of it. since = ticks since the tide began, sum = what has reached this home, wild = its loose mass. -> [how far the clock goes on, what the tide takes, in thousandths of c.grip]
