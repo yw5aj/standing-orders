@@ -2,7 +2,7 @@
 // If the server is half way through a deploy, a checksum fails, the install is dropped and the old release keeps running whole.
 // The list is written by: node tools/build-sw.mjs   (run it as the last step before every deploy)
 /*BEGIN*/
-const VERSION = '2f85dad7a7', FILES = {
+const VERSION = 'b21aabf0bb', FILES = {
  "index.html": "76c51c896f6949fc",
  "manifest.webmanifest": "bc6c4ef718cee45b",
  "assets/sfx/ack.fall.back-0.ogg": "ddebe0e95b440777",
@@ -280,7 +280,7 @@ const VERSION = '2f85dad7a7', FILES = {
  "js/bot/mind.js": "812aac98ad37130c",
  "js/bot/slow.js": "446b211a8b62a88f",
  "js/i18n/en.js": "16a215217c799d30",
- "js/i18n/zh.js": "6e1b1d0829c18296",
+ "js/i18n/zh.js": "b9a0586b28e080a1",
  "js/render/badges.js": "d9fc6e51c3124d3b",
  "js/render/battle.js": "e608f05502bd3334",
  "js/render/blasts.js": "5a2d6acc19d38c3d",
@@ -362,7 +362,7 @@ const VERSION = '2f85dad7a7', FILES = {
  "js/ui/teach.js": "b3448c6415bc60b7",
  "js/ui/theme.js": "e0ca8dd250a97c9f",
  "js/ui/tips.js": "c2b7fbc3bddaa7e7",
- "js/ui/version.js": "33561d12794f7ad0",
+ "js/ui/version.js": "b3ed7e51d8756758",
  "js/ui/when.js": "662e44b1bbcc15c5",
  "vendor/three.core.js": "f84ae785ebe5b5de",
  "vendor/three.module.js": "a8894a2da424bbce"
