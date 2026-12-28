@@ -103,3 +103,4 @@ html[lang=en] .short #screen.deck .opt .seg button{--bw:9px 5px}
 #screen.deck .pan{position:relative}#screen.deck .pgoals{width:min(300px,42vw)}
 /* a lone key needs no window around it */
 #screen.deck .seg:has(>.copy){border-image:none;background:none!important}#screen.deck .seg:has(>.copy):before{display:none}
+#screen.deck .seg button.copy{border-image:url(skin/menu/key.webp) 38 fill/var(--e12,12px)}
