@@ -43,6 +43,8 @@ export const STAND = { grip: 70, mass: 4, most: 6, blow: 8, blowMax: 200, blowR:
 export const PLEDGE = { from: 12, mass: 4, roads: { man: ['double', 'dark'], slow: ['twin', 'long'], fall: ['again', 'shell'] }, circle: D(6), again: S(20), quiet: S(4), near: D(4), long: 150, shell: { cost: 15, wait: S(8) } };
 // Only with three seats, and not in missions. One too many: as long as nobody has fallen every grip thins by this table instead of CORE.thin (percent at those ticks); a core goes back to CORE.thin
 // when it sees the first one fall. What two waste, the third picks up: when one player destroys a squad of another, the third is paid `drop` percent of its price, the Falling `dropFall`
+// Only with two seats, and not in missions; `on` switches it. Instead of CORE.thin all grips loosen evenly: from `start` on by `step` percent every `every`, down to `floor`. Everybody loses the same percentage, whatever he has left
+export const TWO = { on: false, start: S(300), every: S(60), step: 10, floor: 20 };
 export const THREE = { thin: [S(180), S(300), S(420)], thinTo: [100, 50, 20], drop: 60, dropFall: 120 };
 export const LEAVE = { from: S(300), time: S(20), again: S(10) };
 // refit: hurt squads in the circle of their own core get new ships for money, by themselves: thousandths of a full squad per s, at `price` percent of what they cost new; `siege` percent as fast while a foe stands within 10 cells of the core

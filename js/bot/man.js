@@ -51,13 +51,13 @@ export function man(m) {
   if (team.length > 2 && !P.home && !P.rush && L.lead && !m.no.has('mass')) {
     let core = null, bv = 0; for (const s of team) { const k = m.ourAt(s, 9); if (k > bv) { bv = k; core = s; } }
     const main = team.filter((s) => near(s, core, 9)), rest = team.filter((s) => !main.includes(s)), sum = (l) => l.reduce((a, s) => a + worth(s), 0), mc = mid(main);
-    if (rest.length && main.length && m.left > 60) { const enough = sum(rest) > Math.max(220, sum(main) * 0.4), at = near(mid(rest), mc, 13) || enough ? mc : toward(home, mc, Math.min(10, dist(home, mc))); go(61, rest.filter((s) => s.state !== 'fight'), at, 'fight', (enough ? 'after' : 'wait') + (t / 240 | 0), 200); team = main; }
+    if (rest.length && main.length && (m.left > 60 || m.push)) { const enough = sum(rest) > Math.max(220, sum(main) * 0.4), at = near(mid(rest), mc, 13) || enough ? mc : toward(home, mc, Math.min(10, dist(home, mc))); go(61, rest.filter((s) => s.state !== 'fight'), at, 'fight', (enough ? 'after' : 'wait') + (t / 240 | 0), 200); team = main; }
   }
   // --- the rest together: the squad at one of their ropes, or the core
   if (team.length && !P.home) {
     const c = mid(team), my = team.reduce((a, s) => a + worth(s), 0), u = m.urge(), big = m.foeAt(c, 13, 170); let b = null, bv = 0;
     // a body bigger than ours is coming: not one squad after the other. Home, where the new ones stand, and then all at once
-    if (L.lead && !m.no.has('fallback') && big > my * (u === 1 || t < (m.calmTill || 0) ? 1.6 : 1.2) && big > 200 && dist(c, home) > 8 && !(m.rival && dist(c, m.rival) < 10)) { go(79, team, toward(home, c, 4), 'back', 'gather' + (t / 200 | 0)); if (!(t < (m.calmTill || 0) + 200)) m.calmTill = t + 300; m.chores(toward(home, c, 5)); m.buy({ frigate: 3, lancer: 3, picket: 2 }); return; }
+    if (L.lead && !m.no.has('fallback') && big > my * (m.push ? 2.2 : u === 1 || t < (m.calmTill || 0) ? 1.6 : 1.2) && big > 200 && dist(c, home) > 8 && !(m.rival && dist(c, m.rival) < 10)) { go(79, team, toward(home, c, 4), 'back', 'gather' + (t / 200 | 0)); if (!(t < (m.calmTill || 0) + 200)) m.calmTill = t + 300; m.chores(toward(home, c, 5)); m.buy({ frigate: 3, lancer: 3, picket: 2 }); return; }
     if (m.begun(30)) ({ b, bv } = m.prey(c, my));
     if (u !== 1 && L.lead) { const q = m.race(c, 2.6); if (q) { const k = 34 + q.mass * 2 - dist(q, c) * 0.4; if (k > bv) { bv = k; b = q; } } }
     if (m.rival && m.ready()) { const r = m.rival, g = m.foeAt(r, 12), k = (u === 1 ? 200 : 32) + 40 * (1 - r.grip / r.gripMax) - dist(r, c) * 0.3 - Math.max(0, g - my) * (u === 1 ? 0 : 0.4); if (k > bv) { bv = k; b = r; } }

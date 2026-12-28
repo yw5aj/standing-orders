@@ -17,11 +17,11 @@ export function slow(m) {
   const sumOf = (l) => l.reduce((a, s) => a + worth(s), 0); lumps.sort((a, b) => sumOf(b) - sumOf(a));
   const all = lumps[0], body = all.filter((s) => !m.rope(s)), c = mid(all), my = sumOf(all), end = m.ready() && m.urge() === 1;
   const thrown = m.rival && m.v.players[m.rival.owner].faction === 'fall' && t > sec(100) && L.lead && !P.rush && false; // tried: a guard at home against the thrown ones. It only made the body smaller (Slow v Fall 36 -> 14 %) // they come out of the sky, and to an empty house if there is one
-  m.chores(thrown ? toward(home, c, 4) : toward(c, home, 2)); // the young ones walk to where the body is
+  m.chores(thrown || m.push ? toward(home, c, 5) : toward(c, home, 2)); // the young ones walk to where the body is
   // --- a thread is fraying: draw together before that part starts to think for itself
   const fray = live.filter((s) => s.cutIn > 0 && s.cutIn < CUT * 15).sort((a, b) => a.cutIn - b.cutIn)[0];
   if (fray && t - (m.job(fray).back || -999) > 120) { const lump = lumps.find((l) => l.includes(fray)).filter((s) => !m.rope(s) || s.cutIn < 120), near1 = live.filter((s) => s !== fray).sort((a, b) => dist(a, fray) - dist(b, fray))[0]; if (lump.length && near1 && say(94, lump, 'go', toward(near1, fray, 5))) m.job(fray).back = t; }
-  else { const far = lumps.slice(1).filter((l) => !l.some((s) => m.rope(s)) && dist(mid(l), c) > 9 && !(thrown && near(mid(l), home, 11) && sumOf(l) < Math.max(230, my * 0.45)))[0]; if (far && t - m.job(far[0]).at > 160) say(72, far, 'go', c); }
+  else { const far = lumps.slice(1).filter((l) => !l.some((s) => m.rope(s)) && dist(mid(l), c) > 9 && !((thrown || m.push) && near(mid(l), home, 11) && sumOf(l) < Math.max(230, my * 0.45)))[0]; if (far && t - m.job(far[0]).at > 160) say(72, far, 'go', c); }
   // --- we are about to go far: one part stays behind on purpose and guards the house by its own mind
   if (!m.stayed && L.lead && !P.rush && !P.home && !m.no.has('stay') && m.urge() > 0 && live.length >= 6 && dist(c, home) < 22 && t > sec(150)) {
     const g = live.filter((s) => near(s, home, 13) && !m.rope(s) && s.hp > s.hpMax * 0.6 && s.unit !== 'root' && !live.some((x) => x !== s && near(x, s, 1.7))).sort((a, b) => priceOf(b.unit) - priceOf(a.unit))[0]; if (g && say(73, [g], 'hold', g)) m.stayed = true; }
@@ -45,6 +45,8 @@ export function slow(m) {
   }
   const go = (w, list, to, again = 220) => { if (!list.length) return false; const o = mid(list); if (list.length > 2 && L.lead && dist(o, to) > 12) { if (ring(list).r > 8.5 && !list.some((s) => s.state === 'fight')) return say(w, list, 'go', o); to = toward(o, to, 10); again = Math.min(again, 110); } // in steps: the quick ones must not run ahead of the heavy ones
     const stale = list.filter((s) => { const j = m.job(s); return !(j.to && j.sig === 'go' && near(j.to, to, 2.5) && t - j.at < again); }); if (stale.length < Math.max(1, list.length * 0.5) || list.every((s) => near(s, to, 2.6))) return false; return say(w, list, 'go', to); };
+  // --- finishing: the whole body to his home, in steps, and what is young stays and guards ours
+  if (m.push && body.length > 1 && !m.danger()) { go(90, body, toward(m.rival, c, 2), 120); return; }
   // --- somebody at our core or at a rope
   const wide = m.watch(c), post = [home, ...m.stars.filter((q) => q.by === m.p && q.state === 'winched')].map((h) => ({ h, f: m.foeAt(h, h === home ? wide : 8, 200) })).filter((q) => q.f > 25).sort((a, b) => b.f - a.f)[0];
   // --- ropes cost no thought, but whoever holds one is a limb: only what the body can keep in reach

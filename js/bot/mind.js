@@ -87,6 +87,7 @@ export class Mind {
     for (const [id, f] of this.foes) if (this.t - f.at > 1500) this.foes.delete(id);
     for (const e of v.events) {
       if (e.type === 'squadLost') { this.foes.delete(e.squad); if (e.by === this.p) this.kills++; if (e.owner === this.p) { this.graves.push({ x: e.x, y: e.y, t: this.t }); if (this.graves.length > 10) this.graves.shift(); } }
+      if (e.type === 'starIn' && e.owner >= 0 && e.owner < 3) this.lastBy = e.owner;
       if (e.type === 'rejected') this.bad.set(e.cmd, { t: this.t, why: e.reason });
       if (e.type === 'hookOn' && e.owner !== this.p) this.hooked.set(e.owner, (this.hooked.get(e.owner) || 0) + 1);
     }
@@ -130,6 +131,7 @@ export class Mind {
   mayPull(mass = 2, landed = false) { // a star that fell in by itself is free, and half of it counts already
     const { P, me } = this, lines = me.lines || { used: 0, max: 2 }; if (this.no.has('winch') || lines.used >= Math.min(lines.max, this.L.lines) || me.money < (mass >= 8 || landed ? 0 : mass * 10)) return false; // old ropes hang on the heavy ones: they cost nothing
     if (this.runs && !landed && this.t < sec(38) && this.v.stars.some((q) => q.land === this.first && (q.state === 'falling' || q.state === 'free') || this.t < sec(6)) && lines.used >= lines.max - 1) return false; // a hand stays free for the first star that comes down
+    if (this.others.length < 2 && this.L.lead >= 0.6 && P.spite < 1 && this.v.sum && this.v.sum.etaLo < sec(50)) return false; // too late to be the last one who pulled
     if (P.spite >= 1 && this.behind()) return true; const quota = P.quota === 99 ? 999 : P.quota === 0 ? 0 : (P.copies ? this.theirs : Math.max(6, this.theirs)) + P.quota;
     if (landed && this.level === 1 && this.mass >= (this.rival && this.v.players[this.rival.owner].faction === 'man' ? 22 : 12)) return false; // a beginner's rival leaves most of what comes down to him
     if (landed) return P.quota > 0 && this.left > Math.min(P.floor, 70) * 0.6 + mass * 2 && this.mass + mass * 0.5 <= quota + 14;
@@ -194,6 +196,9 @@ export class Mind {
       const big = me.pulled.filter((q) => !q.fling).sort((a, b) => b.mass - a.mass)[0], winning = this.power > this.foePower(r.owner) * 0.8 || r.grip < r.gripMax * 0.6;
       if (winning && big && !me.pulled.some((q) => q.fling) && me.money >= big.mass * 10) this.want(74, { type: 'fling', star: big.id, ...int(r) }, () => { this.lastFling = t; });
     }
+    // whoever brought in the last star loses if both homes stand at the end. Throwing one out hands that back to the other
+    if (this.L.lead >= 0.6 && this.lastBy === this.p && r && this.others.length < 2 && this.left < 60 && !P.calm && !P.home && t - this.lastFling > sec(8) && !this.no.has('fling')) {
+      const q = (me.pulled || []).filter((x) => !x.fling && !x.pledged).sort((x, y) => x.mass - y.mass)[0]; if (q && me.money >= q.mass * 10) this.want(90, { type: 'fling', star: q.id, ...int(r) }, () => { this.lastFling = t; }); }
     // a star for a road: never to be thrown out again, so whoever fears the door pledges late or not at all
     const J = me.pledge; if (J && J.roads.length && !J.used && !J.next && t - (this.sworn || -999) > 240 && L_(this) && !this.no.has('pledge') && this.mass >= Math.max(J.from, P.pledge === undefined ? 20 : P.pledge)) { const q = (me.pulled || []).filter((x) => x.mass >= J.mass && !x.fling && !x.pledged).sort((a, b) => a.mass - b.mass)[0]; if (q) this.want(71, { type: 'pledge', star: q.id, road: this.pickRoad(J.roads) }, () => { this.sworn = t; }); }
     // the last stand: while there are still stars to burn and somebody close enough to be hit by it
@@ -212,7 +217,16 @@ export class Mind {
   // somebody is beaten and does not know it yet: finish him before he has bought himself new squads
   open() { const r = this.rival, L = this.L; return !!r && !this.P.calm && L.lead > 0 && this.t > sec(90) && this.power > 250 && this.foePower(r.owner) < this.power * 0.4 && (this.fresh(r.owner) || r.grip < r.gripMax * 0.8); }
   fresh(owner) { let k = 0; for (const f of this.foes.values()) if (f.owner === owner && this.t - f.at < 400) k++; return k > 0 || this.graves.length + this.kills > 2; } // have we looked lately
-  ready() { const r = this.rival, u = this.urge(); if (!r || !u) return false; if (u === 1) return true; return this.power > Math.max(this.foePower(r.owner), this.power * 0.5) * this.P.bold * this.L.bold; }
+  // Finishing. Clearly stronger and past the middle of the match: everything goes for his home and does not turn round for every squad that lands at ours.
+  // And if both still stand at the end, whoever finished the last pull has lost: so he has to come, and the other one only has to stand. All from what light has told, never from the true day
+  settle() { const DARE = 1.3;
+    if (this.v.lastStar !== undefined) this.lastBy = this.v.lastStar ? this.v.lastStar.owner : -1; const r = this.rival; this.push = this.push || false; this.hold = false; if (!r || this.others.length > 1 || this.P.home || this.P.calm || this.P.rush || this.L.lead < 0.6 || this.no.has('push')) { this.push = false; return; }
+    const w = this.power / Math.max(150, this.foePower(r.owner)), must = this.lastBy === this.p && this.left < 75, soft = r.grip < r.gripMax * 0.35;
+    this.push = this.push ? w > 0.75 || must || soft : this.t > sec(370) && this.power > 200 && (w > (this.faction === 'slow' ? DARE : 1.3) || must || (soft && w > 0.8));
+    this.hold = !this.push && this.lastBy === r.owner && this.left < 60;
+  }
+  danger() { const h = this.home; return h.slip || h.grip < h.gripMax * 0.45 || this.foeAt(h, 9, 160) > Math.max(260, this.ourAt(h, 11) * 1.6); } // home cannot wait
+  ready() { if (this.push) return true; if (this.hold) return false; const r = this.rival, u = this.urge(); if (!r || !u) return false; if (u === 1) return true; return this.power > Math.max(this.foePower(r.owner), this.power * 0.5) * this.P.bold * this.L.bold; }
   // ------------------------------------------------------------ hands
   want(w, cmd, tag, at) { this.wish.push({ w, cmd, tag, at }); }
   miss() { return this.L.slip > 0 && this.rnd() < this.L.slip; }
@@ -224,7 +238,7 @@ export class Mind {
     out.push(...this.flush(t));
     if (v.result || this.me.out || t - this.last < L.every) return out;
     this.last = t; this.wish = []; if (L.idle && this.rnd() < L.idle) return out;
-    this.lever(); plan(this);
+    this.settle(); this.lever(); plan(this);
     this.wish.sort((a, b) => b.w - a.w); const used = new Set();
     for (const q of this.wish) {
       if (this.tokens < 1) break;

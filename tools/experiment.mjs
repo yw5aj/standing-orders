@@ -15,7 +15,7 @@ export function apply(knobs, setting) { // sets the numbers, gives back the way 
 }
 if (!isMainThread) parentPort.on('message', (j) => {
   if (!j) { process.exit(0); return; } let r; const undo = apply(j.knobs, j.setting);
-  try { const g = playGame(j.job), a = j.first; r = { s: j.setting.id, pair: j.pair, i: j.i, seed: j.job.seed, map: j.job.map, side: a, pa: g.personas[a], pb: g.personas[1 - a], oa: g.opens[a], ob: g.opens[1 - a], w: g.winner < 0 ? null : g.winner === a ? 1 : 0, why: g.reason, tick: g.tick, door: g.door, first: g.first, ahead: g.ahead === null ? null : g.ahead === a ? 1 : 0, dec: g.tick - g.open, behind: g.behind, idle: [g.idle[a], g.idle[1 - a]], course: [g.course[a], g.course[1 - a]] }; } catch (e) { r = { crash: String(e.stack).slice(0, 400), s: j.setting.id, pair: j.pair, i: j.i }; }
+  try { const g = playGame(j.job), a = j.first; r = { s: j.setting.id, pair: j.pair, i: j.i, seed: j.job.seed, map: j.job.map, side: a, pa: g.personas[a], pb: g.personas[1 - a], oa: g.opens[a], ob: g.opens[1 - a], w: g.winner < 0 ? null : g.winner === a ? 1 : 0, why: g.reason, tick: g.tick, door: g.door, first: g.first, fh: g.firstHook, outs: g.outs, last: g.tipper < 0 ? null : g.tipper === a ? 1 : 0, by: g.by, ahead: g.ahead === null ? null : g.ahead === a ? 1 : 0, dec: g.tick - g.open, behind: g.behind, idle: [g.idle[a], g.idle[1 - a]], course: [g.course[a], g.course[1 - a]] }; } catch (e) { r = { crash: String(e.stack).slice(0, 400), s: j.setting.id, pair: j.pair, i: j.i }; }
   undo(); parentPort.postMessage(r);
 });
 if (isMainThread && process.argv[1] && process.argv[1].endsWith('experiment.mjs')) {

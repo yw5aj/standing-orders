@@ -1,9 +1,9 @@
 // What one player may legally know. Bots, HUD and renderer see the match only through this.
 import { THREE, SLIP, STAND, PLEDGE, ARRIVE, UNITS, STAR, ECON, WINCH, LEAVE, CORE, DOOR, STALE, LIGHT, FIELD, SCREEN, MIND, THROW, D } from './data.js';
-import { threeOf, squadOf, starOf, near, radiusAt, carry, idiv, dist } from './core.js';
+import { twoOf, threeOf, squadOf, starOf, near, radiusAt, carry, idiv, dist } from './core.js';
 import { pledgedMass, eyeOf, newest, trailAt, seenAt, delay, etaTo, ownMass, massOfIds } from './light.js';
 import { doorFrom } from './arrive.js';
-import { rate, standOf, lineCount, linesKnown } from './stars.js';
+import { lastPull, rate, standOf, lineCount, linesKnown } from './stars.js';
 import { relaysView } from './relay.js';
 import { linksOf } from './slow.js';
 import { queued, usedBy } from './commands.js';
@@ -43,7 +43,7 @@ export const ghostOf = (g, m, t) => (g.still ? { x: m.x, y: m.y } : { x: carry(m
 // a picture of a thrown star or a core, moved on to the newest light
 const now = (g, id, a, eye) => { const n = a && !a.out ? newest(g, id, a.t - 1, eye) : -1; if (n < 0) return a; const q = trailAt(g, id, n, eye); return { ...a, t: n, x: q.x, y: q.y, ...(a.grip === undefined ? null : { grip: q.v }) }; };
 // [[tick, percent]..] of the grips while three stand; a clock that everybody can read, it has nothing to do with the sum
-export const tightSteps = (g) => THREE.thin.map((t, i) => [t - g.clock, THREE.thinTo[i]]);
+export const tightSteps = (g) => { const T = twoOf(g); if (T) return [[T.start - g.clock, 100], [T.start + Math.ceil((100 - T.floor) * T.every / T.step) - g.clock, T.floor]]; return THREE.thin.map((t, i) => [t - g.clock, THREE.thinTo[i]]); };
 export function view(g, p) {
   const pl = g.players[p], t = g.tick, eye = eyeOf(g, p), k = pl.know, squads = [], flying = [], stars = [], cores = [], sight = []; let power = 0;
   for (const id in k.squads) {
@@ -83,7 +83,8 @@ export function view(g, p) {
     squads, stars, cores, flying: flying.concat(rainView(g, p)), links: linksOf(squads.filter((s) => s.visible && s.state !== 'fly' && s.owner < 3 && UNITS[s.unit].faction === 'slow'), k.road === 'long' ? p : -1), zones, orders: ordersView(g, p), rings: ringsView(g), sight,
     sum: g.opt.door && G ? { mass: G.mass, lo: G.lo, hi: G.hi, etaLo: Math.max(0, G.a - t), etaHi: Math.max(0, G.b - t), at: G.at, stale: G.stale } : null,
     oneWay: one, asks: g.asks >= 0 ? g.asks : G ? Math.max(0, Math.floor((G.at + DOOR.after - t) / (2 * one))) : 0,
-    tight: threeOf(g) && g.opt.thin !== false && !Object.keys(k.out).length ? { on: t + g.clock >= THREE.thin[0], steps: tightSteps(g) } : null,
+    tight: threeOf(g) && g.opt.thin !== false && !Object.keys(k.out).length ? { on: t + g.clock >= THREE.thin[0], steps: tightSteps(g) } : twoOf(g) && g.opt.thin !== false ? { on: t + g.clock >= twoOf(g).start, steps: tightSteps(g) } : null,
+    lastStar: lastStar(k),
     stands: Object.keys(k.stands).map((o) => ({ owner: +o, ...k.stands[o] })),
     canLeave: g.opt.leave !== false && t >= LEAVE.from && !k.out[p], events: g.inbox[p].slice(), mission: g.mission ? missionView(g, p) : null, result: g.over && g.over.told[p] ? JSON.parse(JSON.stringify(g.over.result)) : null,
   };
@@ -93,6 +94,8 @@ const willView = (w) => (w ? { x: w.x, y: w.y, r: w.r, act: w.act, tx: w.tx, ty:
 const sentView = (pl) => [...pl.mail.map((m) => ({ type: m.type, at: m.at, ...(m.unit && { unit: m.unit }), ...(m.star && { star: m.star }), ...(m.on !== undefined && { on: m.on }), ...(m.x !== undefined && { x: m.x, y: m.y }) })), ...(pl.pledgeNext ? [{ type: 'pledge', at: pl.pledgeNext.t, star: pl.pledgeNext.star }] : []), ...(pl.rallyNext ? [{ type: 'rally', at: pl.rallyNext.t }] : []), ...(pl.standAt ? [{ type: 'stand', at: pl.standAt }] : [])].sort((a, b) => a.at - b.at);
 const wayOf = (pl, q, t) => { const m = pl.mail.find((z) => z.type === 'cancel' && z.k === q.k); return { sent: q.type ? Math.max(1, q.at - t) : 0, back: m ? Math.max(1, m.at - t) : 0 }; };
 const outAt = (pl, home) => Math.max(pl.leaveSaid.at + LEAVE.time, home.leaveAt || 0); // his own reckoning; hooks may hold it up, that he sees with the light
+// who, as far as he can know, brought in the last star; it goes on after the closing exactly as before
+const lastStar = (k) => { const { top } = lastPull(k.tips, (p) => !!k.out[p]); return top && { owner: top.p, star: top.id, mass: top.m, tick: top.t }; };
 const thought = (z, p) => ({ id: 900000 + z.n * 4 + p, kind: 'thought', x: z.x, y: z.y, r: z.r, t0: z.t0, t1: z.t1, owner: p });
 function ringPlace(i, t) { // the stars one has, going round one's core: eight to a ring
   const n = i % 8, a = (n / 8 + (i >> 3) / 16) * 2 * Math.PI + t / 1600, r = 590 + (i >> 3) * 230; return { x: Math.round(Math.cos(a) * r), y: Math.round(Math.sin(a) * r) };

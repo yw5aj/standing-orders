@@ -1,5 +1,5 @@
 // State helpers shared by all rules: the falling field, who is whose enemy, events, damage.
-import { THREE, PLEDGE, LAMP, FIELD, UNITS, BEATS, MATCHUP, ORDER, SCREEN, MIND, CORE, WINCH, STRAY } from './data.js';
+import { TWO, THREE, PLEDGE, LAMP, FIELD, UNITS, BEATS, MATCHUP, ORDER, SCREEN, MIND, CORE, WINCH, STRAY } from './data.js';
 import { d2, dist, isqrt, clamp, idiv, face32, rnd } from './fx.js';
 
 export const squadOf = (g, id) => g._sq.get(+id) || null;
@@ -73,6 +73,9 @@ export function hurt(g, t, dmg, by, unit) { // by = player, unit = who shot (for
   return dmg;
 }
 export function dropRelay(pl, ids) { for (const r of pl.relays) r.sq = r.sq.filter((q) => !ids.includes(q.id)); pl.relays = pl.relays.filter((r) => r.sq.length); }
+// the evenly loosening grip of two seats: its table for this match, or null. options.loosen = {start, every, step, floor} switches it on for one match, false off
+export const twoOf = (g) => (g.N === 2 && g.opt.loosen !== false && (g.opt.loosen || TWO.on) ? { ...TWO, ...(typeof g.opt.loosen === 'object' ? g.opt.loosen : null) } : null);
+export const loosen = (T, t) => Math.max(T.floor, 100 - Math.max(0, t - T.start) * T.step / T.every);
 export const threeOf = (g) => g.N === 3 && g.opt.three !== false;
 export function kill(g, s, by = -1, quiet = false) {
   if (s.dead) return;

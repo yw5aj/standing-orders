@@ -21,6 +21,13 @@ export function fall(m) {
     m.opened = true; const d = (DATA.START_AT[v.players[m.rival.owner].faction] || 800) / C, pl = plan(idle.slice(), toward(m.rival, home, d), 1, 400); if (pl.length) { send(99, pl, 'core'); return; } }
   // --- out of a losing fight: up and away
   for (const s of idle.slice()) { if (s.state !== 'fight' || P.rush || near(s, home, 6) || m.miss()) continue; const f = m.foeAt(s, 6, 140), o = m.ourAt(s, 6); if (f > 60 && (o < f * 0.5 || s.hp < s.hpMax * 0.3)) { const q = shot(s, toward(home, { x: 0, y: 0 }, 3), 1); if (q) send(90, [q], 'away'); } }
+  // --- finishing: one order for all of them, as a player's group throw. The way there with its stops and the common second of landing are the game's own (sim/relay.js)
+  if (m.push && !m.danger()) {
+    const r = m.rival, sum = (l) => l.reduce((a, s) => a + worth(s), 0), under = new Set((me.relays || []).map((q) => q.squad)), men = live.filter((s) => !near(s, r, 5) && !(s.state === 'fight' && near(s, home, 9)) && !under.has(s.id)), on = sum(live.filter((s) => under.has(s.id) || near(s, r, 5)));
+    if (men.length && men.some((s) => idle.includes(s)) && t - (m.massed || -999) > 200 && (sum(men) + on > m.foeAt(r, 9) * 0.8 || m.left < 45)) {
+      const l = men.sort((a, b) => dist(a, r) - dist(b, r)).slice(0, 12), c = mid(l), to = toward(r, c, 2); m.want(89, { type: 'launch', squads: l.map((s) => s.id), x: Math.round(to.x), y: Math.round(to.y) }, () => { m.massed = t; for (const s of l) { const j = m.job(s); j.sig = 'core'; j.at = t; j.rope = 0; } }); }
+    for (const s of idle.slice()) if (under.has(s.id) || near(s, r, 5) || men.includes(s)) idle.splice(idle.indexOf(s), 1);
+  }
   // --- they hang on our core or stand at our rope: land on their heads
   const posts = [home, ...m.stars.filter((q) => q.by === m.p && q.state === 'winched')].map((h) => ({ h, f: m.foeAt(h, h === home ? 9 : 6, 180) })).filter((q) => q.f > 25).sort((a, b) => b.f - a.f);
   for (const { h, f } of posts) { const x = foes.filter((q) => near(q, h, 9)).sort((a, b) => worth(b) - worth(a))[0], l = idle.filter((s) => !(s.state === 'fight') && (!x || !near(s, x, 3))); if (!x || !l.length) continue; const pl = plan(l, m.where(x, 50), 1, 120).slice(0, f > 180 ? 3 : 2); if (pl.length) { send(87, pl, 'defend'); break; } }

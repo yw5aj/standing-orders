@@ -2,7 +2,7 @@
 import { THREE, LIGHT, SLIP, STAND, UNITS, ARRIVE, START, WINCH, FLING, DOOR, CORE, ECON, STRAY, S, D } from './data.js';
 import { ownMass } from './light.js';
 import { drop } from './slow.js';
-import { hpMaxOf, squadOf, starOf, near, hostile, emit, hurt, kill, massOf, linesOf, thin, radiusAt, idiv, isqrt, dist, fac } from './core.js';
+import { twoOf, loosen, hpMaxOf, squadOf, starOf, near, hostile, emit, hurt, kill, massOf, linesOf, thin, radiusAt, idiv, isqrt, dist, fac } from './core.js';
 
 export const sumOf = (g) => { let m = g.base; for (const pl of g.players) if (!pl.gone) m += massOf(pl); return m; };
 export const FULL = DOOR.time * DOOR.unit;
@@ -49,12 +49,23 @@ export function updateStars(g) {
   }
   for (const pl of g.players) for (const q of pl.pulled.slice()) if (q.at && t >= q.at) throwOut(g, pl, q);
 }
+// ---- the last star. Whoever finished the last pull holds the role; if he throws a star out, it goes back to the one before him. Told by two kinds of news that everybody sees, starIn and starOut, so each
+// can reckon it for himself out of what has reached him (know.tips), and the record out of the truth (g.tips). L = [{t, p, id, in, x, y}], gone = who has fallen
+export function lastPull(L, gone) {
+  const out = []; for (const e of L.slice().sort((a, b) => a.t - b.t || b.in - a.in || a.id - b.id)) { if (gone(e.p)) continue; if (e.in) out.push(e); else if (out.length && out[out.length - 1].p === e.p) while (out.length && out[out.length - 1].p === e.p) out.pop(); }
+  const top = out[out.length - 1] || null; let before = null; for (const e of out) if (top && e.p !== top.p) before = e; return { top, before };
+}
+const tip = (g, w, p, inn) => { if (g.opt.tips !== false) g.tips.push({ t: g.tick, p, id: w.id, in: inn, x: g.cores[p].x, y: g.cores[p].y }); };
+// both homes still stand at the end: who has lost by the last star brought in before the closing? null = it cannot be said: nobody pulled, or the two last pulls were closer than light between the homes
+export function tipper(g) {
+  const { top, before } = lastPull(g.tips.filter((e) => e.t <= g.shutAt), (p) => !!g.players[p].gone); if (!top || (before && (top.t - before.t) * LIGHT < dist(top.x, top.y, before.x, before.y))) return null; return top.p;
+}
 export function starIn(g, w, s, quiet = false) {
   const p = w.by, pl = g.players[p], c = g.cores[p], before = sumOf(g), dm = w.mass - w.half;
   g.base -= w.half; w.half = 0;
   w.st = 'core'; w.sq = 0; w.prog = w.max; pl.pulled.push({ id: w.id, kind: w.kind, mass: w.mass, at: 0, tx: 0, ty: 0 });
   if (s) { s.ord = null; s.star = 0; s.home = { x: s.x, y: s.y }; }
-  if (quiet) return;
+  if (quiet) return; tip(g, w, p, 1);
   c.grip += CORE.perMass * w.mass * 20;
   const soon = ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before + dm);
   g.rec.pulls.push({ tick: g.tick, p, star: w.id, mass: w.mass, kind: 'in', sooner: soon });
@@ -69,14 +80,14 @@ export function pledge(g, pl) {
 }
 function throwOut(g, pl, q) {
   const w = starOf(g, q.id), c = g.cores[pl.i], before = sumOf(g), d = Math.max(1, dist(c.x, c.y, q.tx, q.ty));
-  pl.threw = g.tick; pl.pulled = pl.pulled.filter((z) => z !== q); w.st = 'fling'; w.by = pl.i; w.x = c.x; w.y = c.y; w.vx = idiv((q.tx - c.x) * FLING.speed, d); w.vy = idiv((q.ty - c.y) * FLING.speed, d); w.hitList = []; w.tx = q.tx; w.ty = q.ty;
+  tip(g, starOf(g, q.id), pl.i, 0); pl.threw = g.tick; pl.pulled = pl.pulled.filter((z) => z !== q); w.st = 'fling'; w.by = pl.i; w.x = c.x; w.y = c.y; w.vx = idiv((q.tx - c.x) * FLING.speed, d); w.vy = idiv((q.ty - c.y) * FLING.speed, d); w.hitList = []; w.tx = q.tx; w.ty = q.ty;
   const soon = ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before - q.mass); g.rec.flings++;
   g.rec.pulls.push({ tick: g.tick, p: pl.i, star: q.id, mass: q.mass, kind: 'out', sooner: soon });
   emit(g, 'starOut', { star: q.id, owner: pl.i, mass: q.mass, dm: -q.mass, x: c.x, y: c.y }, 'all'); g.dirtySum = true;
 }
 // thrown out from where it lies, without ever having been pulled in
 function heave(g, w, s) {
-  const o = w.out, d = Math.max(1, dist(w.x, w.y, o.x, o.y)), before = sumOf(g); s.ord = null; s.star = 0; s.home = { x: s.x, y: s.y };
+  tip(g, w, w.by, 0); const o = w.out, d = Math.max(1, dist(w.x, w.y, o.x, o.y)), before = sumOf(g); s.ord = null; s.star = 0; s.home = { x: s.x, y: s.y };
   const dm = -w.half; g.base -= w.half; w.half = 0; w.sq = 0; w.st = 'fling'; w.out = null; w.vx = idiv((o.x - w.x) * FLING.speed, d); w.vy = idiv((o.y - w.y) * FLING.speed, d); w.hitList = []; w.tx = o.x; w.ty = o.y; g.rec.flings++;
   g.rec.pulls.push({ tick: g.tick, p: w.by, star: w.id, mass: w.mass, kind: 'out', sooner: ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before + dm) });
   emit(g, 'starOut', { star: w.id, owner: w.by, mass: w.mass, dm, x: w.x, y: w.y }, 'all'); g.dirtySum = true;
@@ -108,7 +119,9 @@ export function updateCores(g) {
     if (c.out) continue; const pl = g.players[c.p];
     const whole = (CORE.grip + CORE.perMass * massOf(pl)) * 20, old = c.max;
     const loose = c.tight && g.cores.some((q) => q.fell && (!g.opt.light || dist(c.x, c.y, q.fell.x, q.fell.y) <= (t - q.fell.t) * LIGHT)); if (loose) c.tight = false; // it has seen one fall
-    c.max = Math.round(whole * (g.opt.thin === false ? 100 : c.tight ? thin(t + g.clock, THREE.thin, THREE.thinTo) : thin(t + g.clock)) / 100);
+    const two = g.opt.thin === false ? null : twoOf(g), pct = two && loosen(two, t + g.clock);
+    c.max = Math.round(whole * (two ? pct : g.opt.thin === false ? 100 : c.tight ? thin(t + g.clock, THREE.thin, THREE.thinTo) : thin(t + g.clock)) / 100);
+    if (two) { const was = loosen(two, t - 1 + g.clock); if (was !== pct) { const m = Math.round((c.grip * 1000 + c.fine) * pct / was); c.grip = idiv(m, 1000); c.fine = m - c.grip * 1000; } } // fine: thousandths, or the rounding of every tick would add up
     if (loose) c.grip = Math.min(c.max, Math.round(c.grip * c.max / Math.max(1, old))); // the limit leaps up, the share that is held stays: nothing is torn off by it
     for (const s of g.squads) if (!s.dead && !s.fly && s.p !== STRAY && hostile(g, c.p, s.p) && near(c, s, CORE.hookR) && c.hooks.length < CORE.hooks && !c.hooks.some((h) => h.squad === s.id) && !(s.ord && s.ord.type === 'back') && s.unit !== 'flagship' && !(s.hookWait > t)) c.hooks.push({ squad: s.id, owner: s.p, prog: 0, cut: 0, on: false });
     if (t % 10 === 0) { let own = 0, foe = 0; for (const s of g.squads) if (!s.dead && !s.fly && near(c, s, SLIP.r)) { const v = UNITS[s.unit].cost * s.hp / hpMaxOf(s); if (s.p === c.p) own += v; else if (s.p !== STRAY && hostile(g, c.p, s.p)) foe += v; } c.siege = foe > 0; c.slipT = c.hooks.length && foe >= own * SLIP.odds ? c.slipT + 10 : 0; }
@@ -146,7 +159,7 @@ export function stand(g, p) { // everything on one throw
   const pl = g.players[p], c = g.cores[p], kept = pl.pulled.filter((q) => q.pledged), m = massOf(pl) - kept.reduce((a, q) => a + q.mass, 0), before = sumOf(g), R = Math.max(1, dist(c.x, c.y, 0, 0)), n = standOf(m);
   for (const h of c.hooks) { const s = squadOf(g, h.squad); if (s) s.hookWait = g.tick + STAND.free; if (h.on) emit(g, 'hookOff', { core: c.id, squad: h.squad, owner: h.owner, x: c.x, y: c.y }); } c.hooks = []; c.slipT = 0; // the stars going out tear every rope along
   pl.stood = g.tick; pl.fury = g.tick + STAND.time;
-  for (const q of pl.pulled) { if (q.pledged) continue; const w = starOf(g, q.id); w.st = 'fling'; w.x = c.x; w.y = c.y; w.vx = idiv(c.x * FLING.speed, R); w.vy = idiv(c.y * FLING.speed, R); w.hitList = []; w.tx = c.x * 2; w.ty = c.y * 2; emit(g, 'starOut', { star: q.id, owner: p, mass: q.mass, dm: -q.mass, x: c.x, y: c.y }, 'all'); }
+  for (const q of pl.pulled) { if (q.pledged) continue; const w = starOf(g, q.id); tip(g, w, p, 0); w.st = 'fling'; w.x = c.x; w.y = c.y; w.vx = idiv(c.x * FLING.speed, R); w.vy = idiv(c.y * FLING.speed, R); w.hitList = []; w.tx = c.x * 2; w.ty = c.y * 2; emit(g, 'starOut', { star: q.id, owner: p, mass: q.mass, dm: -q.mass, x: c.x, y: c.y }, 'all'); }
   const hit = Math.min(STAND.blowMax, m * STAND.blow); if (hit) for (const s of g.squads) if (!s.dead && !s.fly && hostile(g, p, s.p) && near(c, s, STAND.blowR)) hurt(g, s, hit, p, null);
   pl.pulled = kept; if (m) g.rec.pulls.push({ tick: g.tick, p, star: 0, mass: m, kind: 'out', sooner: ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before - m) }); g.dirtySum = true;
   for (let i = 0; i < n; i++) g.raise(pl, pl.liked || START[pl.faction][1], i); emit(g, 'stand', { owner: p, n, mass: m, kept: kept.length ? kept[0].id : 0, x: c.x, y: c.y }, 'all');

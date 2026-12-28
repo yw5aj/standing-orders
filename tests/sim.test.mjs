@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { createGame, step, view, hash, canDo, aim, trace, STAR, D, S, LIGHT, SKIRMISH_MAPS, getMap, UNITS, pullInfo, sidesOf, THROW, MIND, relay, CORE } from '../js/sim/index.js';
-import { LEAVE } from '../js/sim/data.js'; import { COMMANDS } from '../js/sim/commands.js'; import { readFileSync } from 'node:fs';
-import { sumOf } from '../js/sim/stars.js'; import { kill } from '../js/sim/core.js'; import { player } from '../tools/players.mjs';
+import { LEAVE, TWO } from '../js/sim/data.js'; import { COMMANDS } from '../js/sim/commands.js'; import { readFileSync } from 'node:fs';
+import { sumOf, starIn, lastPull } from '../js/sim/stars.js'; import { kill } from '../js/sim/core.js'; import { player } from '../tools/players.mjs';
 const man2 = [{ faction: 'man' }, { faction: 'man' }], bots = (f, st, seed) => f.map((_, i) => player({ style: st[i % st.length], seed: seed * 10 + i }));
 function run({ f = ['man', 'man'], st = ['normal'], seed = 1, look = true, each, prep, max = 20000 }) {
   const g = createGame({ seed, map: f.length === 3 ? 'three' : 'pair', players: f.map((faction) => ({ faction })) }), B = bots(f, st, seed); if (prep) prep(g);
@@ -10,7 +10,7 @@ function run({ f = ['man', 'man'], st = ['normal'], seed = 1, look = true, each,
 }
 for (const f of [['man', 'slow'], ['fall', 'man'], ['man', 'slow', 'fall']]) test(`the closing shows nowhere: ${f}`, () => {
   const seen = []; const a = run({ f, st: ['peace', 'peace'], seed: 5, each: (g, V) => { if (g.tick % 3 === 0 || g.shutAt) seen.push([g.tick, JSON.stringify(V)]); } });
-  assert.ok(a.shutAt, 'this match should reach the closing'); assert.equal(a.result.reason, 'noRecord');
+  assert.ok(a.shutAt, 'this match should reach the closing'); assert.ok(['tipped', 'draw'].includes(a.result.reason), a.result.reason); assert.equal(a.result.shutAt, a.shutAt);
   let i = 0; run({ f, st: ['peace', 'peace'], seed: 5, max: a.tick - 1, prep: (g) => { g.prog = -1e13; }, each: (g, V) => { if (seen[i] && seen[i][0] === g.tick) { assert.equal(JSON.stringify(V), seen[i][1], 'tick ' + g.tick); i++; } } });
   assert.ok(i > seen.length - 3);
 });
@@ -103,10 +103,10 @@ test('the last core is seen falling before anybody is told that it is over; its 
   run4(g, 220, () => { const v = view(g, 0); if (v.events.some((e) => e.type === 'coreOut')) { seen ||= g.tick; assert.ok(v.events.some((e) => e.type === 'gameOver')); } assert.equal(!!v.result, !!seen); assert.equal(v.cores.length, seen ? 1 : 2); });
   assert.ok(seen - at0 >= wait - 1 && seen - at0 < wait + 6, `${seen - at0} for ${wait}`); assert.equal(g.result.winner, 0); assert.equal(g.result.reason, 'flung'); assert.equal(g.result.record.endTick, at0); assert.equal(g.result.record.doorTick, null);
 });
-test('a fall just before the closing counts even if its light comes later; one after it does not, and until the light comes nothing shows either way', () => {
+test('a home that is flung out has lost, before the closing and after it, and until the light comes nothing shows either way', () => {
   const a = last(), b = last(true); let n = 0; const strip = (v) => JSON.stringify({ ...v, sum: 0, asks: 0 });
   assert.ok(b.shutAt && !a.shutAt); for (let i = 0; i < 230 && !b.result; i++) { step(a, []); step(b, []); if (!a.result) { n++; assert.ok(strip(view(a, 0)) === strip(view(b, 0)), 'differs at tick ' + a.tick); } if (i === 2) a.prog = 1e13; }
-  assert.ok(n > 90); assert.equal(a.result.reason, 'flung'); assert.deepEqual([b.result.reason, b.result.winner, b.result.apparent], ['noRecord', -1, 0]);
+  assert.ok(n > 90); assert.equal(a.result.reason, 'flung'); assert.deepEqual([b.result.reason, b.result.winner, b.result.shutAt > 0, a.result.shutAt], ['flung', 0, true, 0]); assert.equal(b.result.closedFor, b.result.record.endTick - b.shutAt);
 });
 test('missions have no last stand, unless they ask for one', () => {
   for (const stand of [undefined, true]) { const g = createGame({ seed: 1, mission: M_({ options: { door: false, ...(stand && { stand }) } }) }); g.cores[0].grip = Math.floor(g.cores[0].max / 2); run4(g, 40, () => { g.cores[0].calm = g.tick; }); assert.equal(view(g, 0).me.canStand, !!stand); assert.equal(canDo(g, 0, { type: 'stand' }).ok, !!stand); }
@@ -391,4 +391,29 @@ test('the Slow cannot lock itself out: whoever leaves everybody behind can still
   const g = createGame({ seed: 5, players: [{ faction: 'slow' }, { faction: 'man' }], options: { arrivals: false } }), pl = g.players[0], own = () => g.squads.filter((s) => s.p === 0 && !s.dead); for (const s of g.squads) if (s.p) s.asleep = true; run4(g, 40); pl.capPlus = view(g, 0).me.used - 500 + 20; pl.money = 1e5; const buy = { p: 0, type: 'buy', unit: 'mote' }; step(g, [buy, buy, buy]); run4(g, 40); assert.equal(view(g, 0).me.reserve.length, 3); const n = own().length, e = view(g, 0).eye; step(g, [{ p: 0, type: 'will', act: 'hold', x: e.x, y: e.y, r: D(30), tx: e.x, ty: e.y }]); let none = 0, two = 0, most = 0; run4(g, 1400, () => { const k = own().length; if (!k) none ||= g.tick; if (none && k >= 2) two ||= g.tick; if (none) most = Math.max(most, k); }); assert.ok(none && two, `none ${none}, two ${two}`); assert.equal(most, 2, 'two and no more'); assert.ok(two - none < S(30), `${(two - none) / 20} s`); assert.equal(view(g, 0).me.reserve.length, 1);
   const k0 = own(); const a = g.squads.find((s) => s.p === 3); k0.forEach((s, i) => { s.x = a.x + D(2); s.y = a.y + i * 300; s.home = { x: s.x, y: s.y }; s.ord = null; }); run4(g, 300); assert.ok(own().length > 2 && n >= 4, 'taken back');
   const m = crowd('man'); step(m, []); assert.ok(canDo(m, 0, { type: 'buy', unit: 'picket' }).reserve, 'nothing changes for the others');
+});
+const haul = (g, p, i) => { const w = g.stars[i]; w.by = p; w.st = 'winched'; starIn(g, w, null); }, calmTwo = (o = {}) => { const g = createGame({ seed: 1, players: man2, options: { arrivals: false, ...o } }); for (const s of g.squads) s.asleep = true; run4(g, 4); return g; }, close = (g) => { g.prog = 1e13; step(g, []); assert.ok(g.shutAt); return g; }, toEnd = (g) => { run4(g, S(44)); return g.result; };
+test('both still stand after the closing: whoever brought in the last star before it has lost, and what comes after it no longer counts', () => {
+  const g = calmTwo(); haul(g, 0, 0); run4(g, 300); haul(g, 1, 7); run4(g, 300); close(g); step(g, []); haul(g, 0, 1); const r = toEnd(g); assert.deepEqual([r.winner, r.reason, r.tipper, r.shutAt], [0, 'tipped', 1, g.shutAt]); assert.deepEqual(r.record.ranks, ['won', 'tipped']); assert.equal(r.closedFor, S(43)); assert.equal(view(g, 0).lastStar.owner, 0, 'the mark goes on');
+  const n = toEnd(close(calmTwo())); assert.deepEqual([n.winner, n.reason, n.tipper], [-1, 'draw', -1], 'nobody pulled'); assert.deepEqual(n.record.ranks, ['draw', 'draw']);
+  const way = (h) => Math.hypot(h.cores[0].x - h.cores[1].x, h.cores[0].y - h.cores[1].y) / LIGHT; for (const [d, want] of [[-4, 'draw'], [4, 'tipped']]) { const h = calmTwo(); haul(h, 0, 0); run4(h, Math.floor(way(h)) + d); haul(h, 1, 7); run4(h, 20); assert.equal(toEnd(close(h)).reason, want, `${d} ticks from the way of the light`); }
+  const l = calmTwo(); haul(l, 0, 0); run4(l, 300); close(l); run4(l, 100); l.players[1].leaveAt = l.tick + 1; const q = toEnd(l); assert.deepEqual([q.winner, q.reason], [0, 'left'], 'to let go after the closing is to lose as well');
+});
+test('throwing a star out hands the role back to the one before; a star that is torn off does not; the mission table is untouched', () => {
+  const g = calmTwo(); haul(g, 0, 0); run4(g, 300); haul(g, 1, 7); run4(g, 40); haul(g, 1, 8); run4(g, 200); assert.equal(view(g, 0).lastStar.owner, 1); g.players[1].money = 1e5; step(g, [{ p: 1, type: 'fling', star: g.stars[7].id, x: D(60), y: 0 }]); let was = 0; run4(g, 600, () => { if (!was && view(g, 0).lastStar.owner === 0) was = g.tick; }); const o = g.rec.pulls.find((q) => q.kind === 'out'), e = view(g, 0).eye; assert.ok(o && was - o.tick >= Math.hypot(e.x - g.cores[1].x, e.y - g.cores[1].y) * 0.95 / LIGHT, `known after ${was - o.tick}`); assert.deepEqual([toEnd(close(g)).winner, g.result.tipper], [1, 0]);
+  const h = calmTwo(); haul(h, 0, 0); run4(h, 300); haul(h, 1, 7); run4(h, 10); h.cores[1].grip = Math.floor(h.cores[1].max * 0.7); h.cores[1].calm = h.tick; run4(h, 3); assert.equal(h.players[1].pulled.length, 0, 'torn off'); assert.equal(toEnd(close(h)).tipper, 1);
+  assert.equal(lastPull([], () => false).top, null); const L = [{ t: 9, p: 1, id: 3, in: 1 }, { t: 5, p: 0, id: 1, in: 1 }, { t: 12, p: 1, id: 3, in: 0 }]; assert.equal(lastPull(L, () => false).top.p, 0, 'in whatever order the news came'); assert.equal(lastPull(L.slice(0, 2), (p) => p === 1).top.p, 0, 'who has fallen does not count');
+  const m = createGame({ seed: 1, mission: M_({ options: { door: true, thin: false } }) }); run4(m, 4); m.prog = 1e13; step(m, []); assert.ok(m.shutAt); assert.equal(m.tips.length, 0); assert.equal(view(m, 0).lastStar, null);
+});
+test('the mark of the last star comes by light to each, and is the same whether the horizon has closed or not', () => {
+  const a = calmTwo(), b = calmTwo(); for (const g of [a, b]) { haul(g, 0, 0); run4(g, 200); } a.prog = 1e13; const strip = (v) => JSON.stringify({ ...v, sum: 0, asks: 0 }); let at1 = 0; for (let i = 0; i < 400; i++) { step(a, []); step(b, []); if (i === 100) { haul(a, 1, 7); haul(b, 1, 7); } for (const p of [0, 1]) assert.ok(strip(view(a, p)) === strip(view(b, p)), `player ${p}, tick ${a.tick}`); if (!at1 && view(a, 0).lastStar.owner === 1) at1 = i - 100; } assert.ok(a.shutAt && !b.shutAt); const e = view(a, 0).eye, w = a.stars[7]; assert.ok(at1 >= Math.hypot(w.x - e.x, w.y - e.y) / LIGHT - 6, `after ${at1}`);
+});
+test('three seats: a home flung out counts always; at the end the last to pull has lost, and of the others the least hurt wins, then the lighter', () => {
+  const make = (f) => { const g = three(); for (const s of g.squads) s.asleep = true; run4(g, 4); haul(g, 0, 0); haul(g, 1, 7); haul(g, 2, 14); run4(g, 300); haul(g, 0, 1); run4(g, 20); close(g); f(g); for (let i = 0; i < S(44) && !g.result; i++) { f(g); step(g, []); } return g.result; }, share = (g, p, x) => { g.cores[p].grip = Math.floor(g.cores[p].max * x); g.cores[p].calm = g.tick; };
+  const a = make((g) => { share(g, 1, 0.8); share(g, 2, 0.9); }); assert.deepEqual([a.winner, a.reason, a.tipper], [2, 'tipped', 0]); assert.deepEqual(a.record.ranks, ['tipped', 'lost', 'won']); const b = make((g) => { share(g, 1, 0.9); share(g, 2, 0.9); g.players[2].pulled.length = 0; }); assert.equal(b.winner, 2, 'the lighter one'); const c = make((g) => { share(g, 1, 0.9); share(g, 2, 0.9); g.players[1].pulled.length = g.players[2].pulled.length = 0; }); assert.deepEqual([c.winner, c.reason, c.tipper], [-1, 'draw', 0]);
+  const d = make((g) => { for (const p of [0, 1]) if (g.tick > g.shutAt + 40 + p * 100) { g.cores[p].grip = 0; g.cores[p].calm = g.tick; } }); assert.deepEqual([d.winner, d.reason], [2, 'flung']);
+});
+test('two seats, switched on by data: all grips loosen evenly, by the same percentage, down to the floor; it is announced, and off it is off', () => {
+  const T = { start: 200, every: 100, step: 10, floor: 40 }, g = calmTwo({ loosen: T }), off = calmTwo(); let told = 0; const v0 = view(g, 0).tight; assert.deepEqual([v0.on, v0.steps], [false, [[200, 100], [800, 40]]]); g.cores[1].grip = Math.floor(g.cores[1].max * 0.82); for (const q of [g]) q.cores[1].torn = 0; let last_ = 1e9, drop = 0; const full = g.cores[0].max;
+  for (let i = 0; i < 1000; i++) { g.cores[1].calm = g.tick; step(g, []); step(off, []); for (const L of g.inbox) if (L.some((e) => e.type === 'loosening')) told++; const m = g.cores[0].max; assert.ok(m <= last_); if (last_ < 1e9) drop = Math.max(drop, last_ - m); last_ = m; assert.ok(Math.abs(g.cores[1].grip / g.cores[1].max - 0.82) < 0.004, 'the share stays'); assert.ok(g.cores[0].grip >= m - 2, 'whole stays whole'); } assert.equal(told, 2); assert.equal(Math.round(100 * last_ / full), 40); assert.ok(drop <= full * 0.0011, 'no steps'); assert.ok(view(g, 0).tight.on); assert.equal(off.cores[0].max, full); assert.equal(view(off, 0).tight, null); assert.equal(TWO.on, false);
 });
