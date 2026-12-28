@@ -58,7 +58,7 @@ export function spawnSquad(g, p, unit, x, y, o = {}) {
 }
 export function hurt(g, t, dmg, by, unit) { // by = player, unit = who shot (for the triangle)
   if (t.dead || t.fly || dmg <= 0) return 0;
-  const T = UNITS[t.unit];
+  const T = UNITS[t.unit]; if (g.N === 3 && by >= 0 && by < 3) dmg = idiv(dmg * ({ man: 100, slow: 82, fall: 118 })[fac(g, by)], 100);
   if (unit && BEATS[UNITS[unit].cls] === T.cls) dmg = idiv(dmg * MATCHUP, 100);
   if (t.screen > g.tick) dmg = idiv(dmg * SCREEN.pct, 100);
   if (t.close > g.tick) dmg = idiv(dmg * MIND.closeArmour, 100);
@@ -86,6 +86,8 @@ export const massOf = (pl) => pl.pulled.reduce((a, q) => a + q.mass, 0);
 export const powerOf = (g, p) => { let a = 0; for (const s of g.squads) if (s.p === p && !s.dead && !s.shell) { const U = UNITS[s.unit]; a += idiv(U.cost * s.hp, U.hp * U.n); } return a; };
 export const liveCost = (unit, n) => idiv(UNITS[unit].cost * n, UNITS[unit].n); // only ships that live take room
 export const costOf = (g, p) => { let a = 0; for (const s of g.squads) if ((s.p === p || (s.p === STRAY && s.from === p)) && !s.dead && !s.shell && s.unit !== 'flagship') a += liveCost(s.unit, s.n); for (const q of g.players[p].queue) a += UNITS[q.unit].cost; return a; };
+const T3 = [3600,6000,8400], P3 = [100,50,20];
+export function thin3(t) { if (t <= T3[0]) return P3[0]; if (t >= T3[T3.length - 1]) return P3[P3.length - 1]; let i = 0; while (t >= T3[i + 1]) i++; return P3[i] - (P3[i] - P3[i + 1]) * (t - T3[i]) / (T3[i + 1] - T3[i]); }
 export function thin(t) { // percent of the grip that is left at this time
   const T = CORE.thin, P = CORE.thinTo; let i = T.length - 1; // any number of steps
   if (t <= T[0]) return P[0]; if (t >= T[i]) return P[i];
