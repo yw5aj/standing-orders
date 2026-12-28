@@ -98,6 +98,8 @@ def door(b, base):
         for P in (A, B): match(P, f'?skirmish={me},{foe},1&seed=11'); P.js('()=>{const a=window.__so.app;cancelAnimationFrame(a.raf)}')
         # both start again from the same first tick, with the same clock; in B the door never closes. Nobody may win early: the hooks are blunt in both
         for P in (A, B): P.js("async()=>{const a=window.__so.app;await a.start({...a.cfg,seed:11})}"); P.js(FREEZE); P.js("()=>{const g=window.__so.app.session.game;for(const c of g.cores){let v=c.grip;Object.defineProperty(c,'grip',{get:()=>v,set:x=>{v=Math.max(x,400)},enumerable:true,configurable:true})}}")
+        # the deck: both paint it anew with everything loaded and the light held still, so that what is left to differ is only what a player could see
+        for P in (A, B): P.wait(2500 if os.environ.get('SKIN') == 'deck' else 0); P.js("()=>{const a=window.__so.app;if(a.hud.dk){a.hud.dk.light=()=>{};a.hud.dk.clear();a.hud.place()}}"); P.wait(1500 if os.environ.get('SKIN') == 'deck' else 0)
         B.js("()=>{Object.defineProperty(window.__so.app.session.game,'shutAt',{get:()=>0,set(){},enumerable:true,configurable:true})}"); diff = []; shut = None; seen = 0
         for k in range(400):
             fine = k > 0 and A.js('window.__so.app.session.view.sum.etaLo') < 1200; step = 20 if fine else 200

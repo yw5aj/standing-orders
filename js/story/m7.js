@@ -6,7 +6,7 @@ const A = ['la', 'lb', 'lc'], F = ['fa', 'fb'], M = ['marit', 'first', 'second',
 // Told in days, 0.6 a second. The cease-fire leaves on day 2165, before the player can give any order, and is there on 2265; nothing he sends can overtake it.
 // Out there it is always 97 days earlier than here: what the glass shows of the Seventh Boats at second s happened on day(s) - 97. So an order to them is obeyed on the glass 328 s after it left (`far`).
 const day = (s) => 2165 + s * 0.6, ROAD = 100 / 0.6, FAR = (100 + 97) / 0.6, SEEN = (2360 - 2165) / 0.6, POST = [30, 30], THEIRS = 2; // THEIRS: the star the Seventh Boats hold, and Largo's winch is to pull from
-const there = (q) => Math.round(day(q.tick / 20) - 97), PICKS = ['fight', 'hold', 'surround', 'back'], hung = (q) => PICKS.find((k) => q.flags['eng_' + k]) || 'fight';
+const there = (q) => Math.round(day(q.tick / 20) - 97), PICKS = ['fight', 'hold', 'surround', 'back'], picked = (F) => PICKS.find((k) => F['eng_' + k]) || 'fight', hung = (q) => picked(q.flags);
 const STONES = [ // [second, x, y]: on places where somebody stands, or will have been moved to
   [80, 12, -10], [92, -10, 6], [104, 14, 9], [115, 12, -10], [126, -6, -8], [137, 17, 4], [148, 9, 2], [158, -10, 6], [168, 20, -6], [178, 5, 10], [188, 14, 9],
   [198, -6, -8], [208, 12, -10], [218, 4, -4], [228, 17, 4], [238, -13, -2], [248, 9, 2], [258, 20, -6], [268, -2, 9], [279, 14, 9], [290, 5, 10], [302, 12, -10],
@@ -20,8 +20,7 @@ A.forEach((tag) => triggers.push({ id: 'here_' + tag, if: { event: { type: 'orde
 STONES.forEach(([s]) => triggers.push({ id: 'walk' + s, if: { at: sec(s + 3) }, do: (q) => Object.entries(PLACE).filter(([tag]) => !(q.tick - (q.flags['here_' + tag] || -1e9) < sec(12))).map(([tag, [x, y]]) => ({ order: { tag, type: 'move', ...P(x, y), then: 'ignore' } })) }));
 T('drift', { at: sec(97) }, [say('ding', 'drift', { ...P(12, -10) })]);
 
-triggers.push({ id: 'peace', do: [truce(0), truce(1), truce(2), { lend: [...A, ...F].map((tag) => ({ tag, to: 0 })) }, { reveal: { p: 0, x: 0, y: 0, r: U(70) } },
-  (q) => ({ order: { tag: 'seven', type: 'move', ...P(...POST), then: hung(q) } })] }); // for once all three look at the same map
+triggers.push({ id: 'peace', do: [truce(0), truce(1), truce(2), { lend: [...A, ...F].map((tag) => ({ tag, to: 0 })) }, { reveal: { p: 0, x: 0, y: 0, r: U(70) } }] }); // for once all three look at the same map
 talk('start', { at: sec(1) }, [[0, { ring: { id: 'truce', ticks: sec(ROAD), x: 0, y: 0, max: U(Math.hypot(...POST)) } }, say('ding', 'sent')], [1, 'largo', 'me', { ...P(14, 0), look: true }], [0.6, 'feng', 'years'], [0.8, 'largo', 'scatter'], [0.6, 'ruta', 'sum'], [0.6, 'feng', 'two', { ...P(...POST), look: true }]]);
 T('salt', { at: sec(165) }, [say('luo', 'letter', { kind: 'letter', ms: 8000 })]);
 // it is there; and the light of it sets out for us
@@ -72,7 +71,7 @@ const exported = {
     still: true, day: 21650, fall: true, deny: ['winch', 'fling', 'ignite', 'leave', 'buy', 'ceasefire'], flags: { stones: 0, hit: 0 }, flag: 'flag',
     squads: [
       at(0, 'flagship', -17, 0, { tag: 'flag', then: 'hold' }), at(0, 'picket', -6, -8, { tag: 'marit' }), at(0, 'frigate', -10, 6, { tag: 'first' }), at(0, 'lancer', -13, -2, { tag: 'second' }), at(0, 'frigate', -2, 9, { tag: 'third' }),
-      at(0, 'lancer', ...POST, { tag: 'seven', then: 'fight', far: sec(FAR), wild: true }),
+      at(0, 'lancer', ...POST, { tag: 'seven', then: picked, far: sec(FAR), wild: true }),
       at(2, 'mote', 12, -10, { tag: 'la' }), at(2, 'spine', 14, 9, { tag: 'lb' }), at(2, 'bulk', 9, 2, { tag: 'lc' }), at(2, 'root', 44, 10, { tag: 'lwinch', hpPct: 40, then: 'ignore', wild: true }),
       at(1, 'shard', 17, 4, { tag: 'fa' }), at(1, 'needle', 20, -6, { tag: 'fb' }),
     ],
