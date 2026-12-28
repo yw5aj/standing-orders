@@ -144,7 +144,7 @@ def life(b, base):
     # B the ending
     P=Phone(b,base,740,360,store=store(done={f'm{i}':1 for i in range(1,10)},flags={'signed':1,'rest_free':1})); P.go('?fake=render,audio'); P.wait(300); P.shot('title_owed'); ok(P.js(f"{A}.endingOwed()"),'owed'); P.tap_el('.menu .hot'); P.wait(300); P.shot('cut'); t0=time.time()
     P.js(HIDE,True); P.wait(3000); ok(P.js(f"{A}.screens.cur")!='ending','hidden: the black waits'); P.js(HIDE,False); P.p.wait_for_function(f"{A}.screens.cur==='ending'",timeout=5000); P.wait(2600); k=P.js("document.querySelectorAll('.cm-log p').length"); P.js(HIDE,True); P.wait(12000); k2=P.js("document.querySelectorAll('.cm-log p').length"); ok(k==k2 and k>0,f'12 s hidden: no line passes {k} {k2}'); P.js(HIDE,False); P.wait(500); P.shot('ending')
-    P.go('?fake=render,audio'); P.wait(300); ok(P.js(f"{A}.endingOwed()"),'killed in the middle: still owed'); P.js(f"{A}.screens.show('campaign')"); P.wait(100); P.shot('campaign_owed'); P.js("[...document.querySelectorAll('.mis')][8].click()"); P.p.wait_for_function(f"{A}.screens.cur==='ending'", timeout=60000); ok(P.js(f"{A}.screens.cur")=='ending','row 9 opens it')
+    P.go('?fake=render,audio'); P.wait(300); ok(P.js(f"{A}.endingOwed()"),'killed in the middle: still owed'); P.js(f"{A}.screens.show('campaign')"); P.wait(100); P.shot('campaign_owed'); P.js("(()=>{[...document.querySelectorAll('.mis')][8].click();const g=document.querySelector('.brief .go');g&&g.click()})()"); P.p.wait_for_function(f"{A}.screens.cur==='ending'", timeout=60000); ok(P.js(f"{A}.screens.cur")=='ending','row 9 opens it')
     for i in range(200):
         if P.js("!!document.querySelector('.cm-last button')"): break
         if P.js("!!document.querySelector('.cm-go')"): P.shot('record'); P.tap_el('.cm-go')

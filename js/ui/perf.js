@@ -31,7 +31,7 @@ export class Perf {
   /** Shaders are being built, a new map is up: slow frames mean nothing for a moment. */
   grace(ms) { this.graceTo = Math.max(this.graceTo, performance.now() + ms); this.win = []; this.last = 0; }
   frame(now) {
-    const dt = this.last ? now - this.last : 0; this.last = now; if (dt <= 0) return; if (document.hidden || !document.hasFocus() || dt > 220) { this.graceTo = Math.max(this.graceTo, performance.now() + 3000); this.win = []; this.good = 0; return; }
+    const dt = this.last ? now - this.last : 0; this.last = now; if (dt <= 0) return; if (document.hidden || !document.hasFocus() || dt > 600) { this.graceTo = Math.max(this.graceTo, performance.now() + 3000); this.win = []; this.good = 0; return; }
     this.win.push([now, dt]); while (this.win.length && now - this.win[0][0] > HOLD) this.win.shift(); const span = this.win.reduce((a, x) => a + x[1], 0), one = this.win.filter(x => now - x[0] < 1000), s1 = one.reduce((a, x) => a + x[1], 0); this.fps = Math.round(one.length * 1000 / Math.max(1, s1));
     const b = this.bucket; b.t += dt; b.n++; b.worst = Math.max(b.worst, dt); if (b.t >= 10000) { this.hist.push([Math.round(b.n * 1000 / b.t), Math.round(b.worst), this.tier[0] + (this.level[1] < 1 ? Math.round(this.level[1] * 100) : '')]); if (this.hist.length > 90) this.hist.shift(); this.bucket = { t: 0, n: 0, worst: 0 }; this.save(); }
     if (settings.quality !== 'auto' || performance.now() < this.graceTo || span < HOLD * 0.95) return; if (now - (this.judged || 0) < 250) return; const gone = Math.min(1000, now - (this.judged || now)); this.judged = now; const v = judge(this.win.map(x => x[1])), i = this.lv;

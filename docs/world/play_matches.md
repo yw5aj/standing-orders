@@ -188,7 +188,7 @@ Mac not reachable, so headless Chrome here, real renderer on low, 915x412, real 
 - 1:05 to 1:20 took the upper heavy star back with frigates in front and pickets round the side. Proud.
 - 2:24 three dark pickets to their home; the whole body stood there. Regret.
 - 2:55 their body came out to the star at the top, my dark pickets went in behind: three hooks begun, half of the body had to turn round, the other half lost its star. **Proud: the second road made a plan that would not exist without it.**
-- 4:20 eleven squads broke theirs, 4:50 seven hooks, "slipping". **4:58 last stand: eight of my squads dead at once, ten fresh ones for them, 48 to 6.** I had broken the army and the home and had less than they had 5 s later. The stars flew off to the far side, so I could take none.
+- 4:20 eleven squads broke theirs, 4:50 seven hooks, "slipping". **4:58 last stand: some eight of my squads lost within half a minute, a fresh army for them, 48 to 6.** (I wrote ten new squads at first; the rule in this copy gives six at most, so I counted others in.) I had broken the army and the home and was the weaker one a moment later. The stars flew off to the far side, so I could take none.
 - 5:35 to 8:40 I had 53 mass against 12 to 24, 2000 money, and could not finish: five in the queue, three built at a time, 8 s each. Four more attacks. Two dark pickets round the south at 7:35 brought them down to 78 % and "slipping" with a minute left. Best minute of the evening.
 - 9:05 door. 9:42 flung out.
 **Unfair**: the last stand at 48 mass. It is the largest swing of the match, belongs to the side that lost the fight, and nothing told me how large it would be. **Fair and great**: that the door then took the win from me.
@@ -197,3 +197,58 @@ Mac not reachable, so headless Chrome here, real renderer on low, 915x412, real 
 **Could not understand**: why at zoomed-out view a squad stands 80 px from its emblem, tied by a hair line: with 12 squads I grabbed by guess. Which star goes when I fling: it said 4, I wanted the 12.
 **Good**: "Door about 0:02 later" on the fling; refit at home; counted cards; the grey -5s over my own far pickets.
 **Another match?** Yes, at once, and angry. That is the right feeling.
+
+## 8. slow (me) v man, level 2, seed 24: **won at 7:59, about a minute before the door**. 42 : 0 (his 54 went out in the last stand).
+(A first try, seed 23, given up at 1:38: my test driver swallowed quick taps on the build plates. The driver's fault, not the game's.)
+- 0:33 two motes to the lower heavy star, the root as the link behind them. Good.
+- 1:06 greedy for the falling six: a mote and a spine against two lancers and a frigate. Lost both. Regret.
+- 1:28 pledge (from the console again): **Two minds**. It changed how I play this people: spines from the left, motes from the right, in the same second. Before it, "Still on the last thought" was the sentence of the match.
+- 2:36 the whole body to their core with one circle. The front arrived 5 s before the tail, and died first. **First time that the price of a big circle bit.** I came home with four.
+- 4:20 four lancer squads at my home, I had three motes and a queue. Seven motes later they were gone. Proud.
+- 5:10 three ropes at the lamp at once, then lost two of the pullers. Greedy, half right.
+- 6:05 their four frigates died at my home, their own was empty. Eight motes there in 20 s, three hooks, "slipping". **6:47 last stand at 54 mass: all eight hurt at one blow (6 to 62 % left), six new pickets, and seven of the eight died on the way out.** The second match in a row with exactly this turn. This time 2000 money and three bulks at once turned it in 50 s, because I knew what would come and what to build against it.
+**Could not understand**
+- A squad that thinks for itself: in the first try a mote sent for a star of 2 at the edge of my own home was lost to me after half a minute; here the bulk at 4:05 while the body was elsewhere. The warning is a thin arc round an emblem; I noticed it once in five. "Two beside it for five seconds, and it is taken back" stands nowhere; I found it in the code. Later seven motes stood what looked like close by the bulk for ten seconds and nothing happened; I could not see how near is near.
+- "Whole" takes in only who stands inside one circle on the screen; strays look the same but for the yellow.
+- Which of the two heavy stars that lie on each other ("14" and "12" printed on top of each other) I am holding.
+**Money** 1000 to 1900 idle from 3:50 to the end. The cap line loses its "/1130" when four figures stand before it: "1158" of what?
+**Bored**: 0:09 to 0:22 (11 energy, five squads, one rope).
+**Another match?** Yes. The Slow is now my second favourite, with two minds; without it, no.
+
+## 9. Three-way: fall (me) v man v slow, level 2, seed 25: **no record**. Door 10:02; I was flung out 27 s after it with 70 mass and 6700 money.
+(From about 9:20 on I gave no more orders and let it run, so that last minute says nothing about strength.)
+- 0:00 to 1:00 calm, rich: heavy star, the six in the lamp, nobody near. A little dull: two ropes, and five taps on stars refused because both were busy.
+- 1:15 the Slow lands on my shard at the lamp, Mankind on both. Good.
+- 1:28 his pickets and lancers at my home. **I was afraid for the first time in the whole test.** Good.
+- 2:08 the Slow's army stands in the middle, its home is empty: four squads by relay, "4 land together", hooks, slipping, its last stand at 28 mass. Proud.
+- 3:20 a frigate hook on my own core. Real alarm.
+- 3:40 six at the Slow again, who has no last stand left: **"The Slow: flung out" in large letters at 4:31.** Best moment; in the last round this was one word in a corner.
+- 4:40 to 9:00 five landings on Mankind (62 mass): 5, 3, 6, 8, 8 squads. Every time three hooks, "slipping", his army back after 8 to 12 s, my squads dead or gone "to mend". He never fell below about 70 %. From the third on it was the same minute again and again.
+- 5:16 a stone hit something at the lamp: the largest light I have seen in this game.
+**Bored**: 0:15 to 0:27, 0:42 to 0:55 (ropes), and from about 6:30 to 9:00.
+**The wait of a relay throw (18 to 26 s)**: here it was good while there was something else to do in it: buy, pull a star, look home. It is dull as soon as the plan is only "once more".
+**Could not do**
+1. **A group can be thrown at an enemy home and at nothing else.** I had three to five squads picked and the enemy army or a star before me: a tap there opens a reading card. Every other target means one drag for each squad.
+2. **Squads that lie on one spot share one emblem ("x7"), and a drag always takes the same one**: "Busy" for the second and third. One has to wait until the first has left. Seven stones could not be brought to the lamp in any reasonable time.
+3. Taking three emblems in a fight: they slide while I tap; twice I ended with nobody selected and saw it only because no line appeared.
+4. A squad that has been thrown stays selected. The next group silently has one more in it.
+5. Four stars on one another at the lamp, numbers on numbers (6, 10, 12, 14): I never knew which I held.
+**Felt cheap or unfair**: money. 3000 at 5:00, 5100 at 8:58, 6700 at the end, "Army is full" at every tap. Half of my economy did nothing.
+**Another match?** Yes for the first five minutes, no for the last three.
+
+# Second round: verdict
+Lesson five twice, and four matches: level 1 won easily, one won (Slow), two without a record. The aborted seed 23 is not counted.
+**Would I start another match? Yes, at once, 1 v 1 against level 2.** In the first round I said: ends before the idea begins. That is repaired. 9:42 and 7:59, the door in my neck both times, bots that take the middle, come to my home and turn round when theirs is hit.
+
+| | What is left, worst first | Owner |
+|---|---|---|
+| 1 | The last stand. Three matches in a row the winner of the fight lost most of the force that stood there (about 8, 7 of 8, 4 of 7 squads, within half a minute) to a side that was beaten (48, 54 and 28 mass), although it is already capped at six squads. Nothing on the screen says that it is coming or how large it will be | rules |
+| 2 | Money dead at the cap: 2200 to 6700 at the end of every match | rules |
+| 3 | The Falling can throw a group only at a home; a stack gives up only one squad at a time | interface, rules |
+| 4 | Lesson five cannot be failed, and says nothing useful when the first pair misses | story, interface |
+| 5 | The main button has no label (Let go, Again). The style sheet has a rule for it now; I have not seen it drawn | interface |
+| 6 | Pledge could not be reached from the screen in this copy (hud.js sends it since; not tried). With it, Mankind and above all the Slow are better peoples | interface |
+| 7 | Relay throw: nothing to decide on the way | rules |
+| 8 | Cut-off squads of the Slow: seen too late, and nobody says how to get them back | interface |
+| 9 | Stars on one another, numbers on one another | picture, interface |
+| 10 | Hints of the lesson come back through a whole match ("Pick three squads", more than ten times in match 9, also after I had done it) | interface |
