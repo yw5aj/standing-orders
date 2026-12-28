@@ -11,7 +11,7 @@ const OTHER = {}; const load = async (src) => { if (src && !OTHER[src]) OTHER[sr
 
 export function playGame(job, onTick) {
   const g = createGame({ seed: job.seed, map: job.map, players: job.p.map((q, i) => ({ faction: q.f, controller: 'bot', team: i })), options: job.options || {} });
-  const bots = job.p.map((q, i) => (q.new ? newcomer(q.f, job.seed * 3 + i) : (q.src ? OTHER[q.src] : createBot)({ faction: q.f, level: q.level || 3, persona: q.persona, opening: q.opening, seed: job.seed * 3 + i, apm: q.apm, off: q.off || [] })));
+  const bots = job.p.map((q, i) => (q.new ? newcomer(q.f, job.seed * 3 + i) : (q.src ? OTHER[q.src] : createBot)({ faction: q.f, level: q.level || 4, persona: q.persona, opening: q.opening, seed: job.seed * 3 + i, apm: q.apm, off: q.off || [] })));
   const n = job.p.length, cmds = Array(n).fill(0), early = Array(n).fill(0), used = job.p.map(() => ({})), rej = job.p.map(() => ({})), idle = Array(n).fill(0), lastCmd = Array(n).fill(0), gaps = job.p.map(() => []), t0 = Date.now(); let v = [], shot = 0; const held = Array.from({ length: n }, () => []); // news waits until the bot thinks again: a view for every tick would cost half the match
   while (!g.result && g.tick < LIMIT) {
     const out = [], put = (p, L) => { for (const c of L) { out.push({ ...c, p }); cmds[p]++; { const G = gaps[p], a = lastCmd[p]; for (let k = Math.floor(a / 1200); k <= Math.floor(g.tick / 1200); k++) G[k] = Math.max(G[k] || 0, Math.min(g.tick, k * 1200 + 1200) - Math.max(a, k * 1200)); lastCmd[p] = g.tick; } if (g.tick < 1200) early[p]++; if (c.type === 'pledge') g.players[p].road0 = c.road; const k = c.type === 'will' ? 'will ' + c.act : c.type === 'move' && c.then ? 'move ' + c.then : c.type === 'buy' ? 'buy ' + c.unit : c.type; used[p][k] = (used[p][k] || 0) + 1; } };
@@ -53,14 +53,14 @@ export function report(res, log = console.log) {
   log('refused per game: ' + Object.entries(rj).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => k + ' ' + (v / n[k.split(' ')[0]]).toFixed(1)).join(', '));
 }
 if (isMainThread && process.argv[1] && process.argv[1].endsWith('balance.mjs')) {
-  const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; }, n = +arg('n', 10), mode = arg('mode', 'mix'), level = +arg('level', 3), seed0 = +arg('seed', 1000), jobs = [];
+  const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; }, n = +arg('n', 10), mode = arg('mode', 'mix'), level = +arg('level', 4), seed0 = +arg('seed', 1000), jobs = [];
   const seats = (id) => getMap(id).seats || 2, maps = arg('maps', SKIRMISH_MAPS.filter((id) => seats(id) === (mode === 'three' ? 3 : 2)).join(',')).split(','), pairs = arg('pairs', 'man:slow,man:fall,slow:fall').split(',').map((s) => s.split(':'));
   const add = (a, b, i) => jobs.push({ seed: seed0 + i * 37 + F3.indexOf(a.f) * 3 + F3.indexOf(b.f), map: maps[(i >> 1) % maps.length], p: i & 1 ? [b, a] : [a, b] });
   const cross = arg('pairs') ? pairs : []; if (!cross.length) for (const a of F3) for (const b of F3) if (a !== b) cross.push([a, b]); const nas = arg('nasty', Object.keys(NASTY).join(',')).split(',');
   if (mode === 'mix') for (let i = 0; i < n; i++) for (const [a, b] of pairs) add({ f: a, level, persona: arg('pa') }, { f: b, level, persona: arg('pb') }, i);
   if (mode === 'personas') for (let i = 0; i < n; i++) for (const x of Object.keys(PERSONAS)) for (const y of Object.keys(PERSONAS)) if (x !== y) { const [a, b] = cross[i % cross.length]; add({ f: a, level, persona: x }, { f: b, level, persona: y }, i); }
   if (mode === 'nasty') for (let i = 0; i < n; i++) for (const x of nas) for (const [a, b] of cross) add({ f: a, level, persona: x, k: x }, { f: b, level }, i);
-  if (mode === 'level') for (let i = 0; i < n; i++) for (const [hi, lo] of [[3, 2], [2, 1]]) for (const [a, b] of cross) add({ f: a, level: hi, k: `L${hi} v L${lo}` }, { f: b, level: lo }, i);
+  if (mode === 'level') for (let i = 0; i < n; i++) for (const [hi, lo] of [[4, 3], [3, 2], [2, 1]]) for (const [a, b] of cross) add({ f: a, level: hi, k: `L${hi} v L${lo}` }, { f: b, level: lo }, i);
   if (mode === 'newcomer') for (let i = 0; i < n; i++) for (const lv of [1, 2]) for (const [a, b] of cross) add({ f: a, new: 1, k: 'newcomer v L' + lv }, { f: b, level: lv }, i);
   if (mode === 'person') for (let i = 0; i < n; i++) for (const lv of [2, 3]) for (const [a, b] of cross) add({ f: a, level: 'person', k: 'person v L' + lv }, { f: b, level: lv }, i);
   if (mode === 'vs') for (let i = 0; i < n; i++) for (const a of F3) add({ f: a, level, k: 'new ' + a }, { f: a, level, src: arg('old') }, i);
