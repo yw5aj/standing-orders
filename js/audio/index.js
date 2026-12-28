@@ -164,6 +164,8 @@ export function createAudio(opts = {}) {
   const voices = [], lastAt = new Map(), heat = new Map(); let turn = 0;
   const quiet = tau => { const t = now(); for (const v of voices) { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, tau); try { v.s.stop(t + tau * 7); } catch (e) { /* ended */ } } voices.length = 0; }; // no bang rings on into the silence that follows the campaign
   function stopVoice(v) { const t = now(); v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, 0.008); try { v.s.stop(t + 0.05); } catch (e) { /* ended */ } v.end = 0; }
+  // Three blasts at once: the older ones give up their tails (after their last beat, never before), the biggest keeps its own. Otherwise the ends run together into fog.
+  function thin(t) { const B = voices.filter(v => v.boom > 2 && v.end > t); if (B.length < 3) return; const top = B.reduce((a, b) => b.boom >= a.boom ? b : a); for (const v of B) { if (v === top || v === B[B.length - 1] || v.cut) continue; const at = Math.max(t + 0.03, v.t0 + v.tail); if (at > v.end - 0.15) continue; v.cut = at; v.g.gain.setTargetAtTime(0, at, 0.11); try { v.s.stop(at + 0.8); } catch (e) { /* ended */ } v.end = Math.min(v.end, at + 0.8); } }
   function play(name, { x, y, gain = 1, rate = 1, floor = 0, pan = 0, theirs = false } = {}) {
     if (!G || suspended || (!opts.context && ctx.state !== 'running')) return false;
     const list = VARIANTS[name]; if (!list) return false;
@@ -183,7 +185,7 @@ export function createAudio(opts = {}) {
     const same = voices.filter(v => v.fam === fam); if (r.max && same.length >= r.max) { if (r.pr < 4 && same[0].gain > g * 1.6) return false; stopVoice(same[0]); }
     if (r.boom) { // the biggest wins
       const loud = voices.filter(v => v.boom && t - v.t0 < 0.12 + 0.09 * v.boom); if (loud.some(v => v.boom > r.boom + 1)) g *= 0.4;
-      for (const v of voices) if (v.boom && v.boom < r.boom && v.end > t) v.g.gain.setTargetAtTime(v.level * (r.boom - v.boom > 2 ? 0.2 : 0.45), t, 0.012);
+      for (const v of voices) if (v.boom && v.boom < r.boom && v.end > t && !(v.cut <= t)) v.g.gain.setTargetAtTime(v.level * (r.boom - v.boom > 2 ? 0.2 : 0.45), t, 0.012);
     }
     const lift = r.boom || fam === 'shot' ? 1 : mood.state === 'battle' ? db(3) : mood.state === 'fury' ? db(5) : 1; // one raises one's voice when it is loud
     const live = voices.filter(v => v.end > t);
@@ -195,7 +197,7 @@ export function createAudio(opts = {}) {
     let n = s; if (cut) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; n = n.connect(f); }
     n = n.connect(gn); if (pan) { const p = ctx.createStereoPanner(); p.pan.value = pan; n = n.connect(p); }
     n.connect(r.boom || fam === 'ui' ? G.sfx : G.small); s.onended = () => { n.disconnect(); }; s.start(t);
-    lastAt.set(name, t); voices.push({ s, g: gn, fam, pr: r.pr, gain: g, boom: r.boom || 0, level, t0: t, end: t + b.duration / rate });
+    lastAt.set(name, t); voices.push({ s, g: gn, fam, pr: r.pr, gain: g, boom: r.boom || 0, level, t0: t, end: t + b.duration / rate, tail: (BEATS[name]?.at(-1) ?? 0) / 1000 / rate + 0.25 }); if (r.boom > 2) thin(t);
     if (r.dip) dip(r.dip * Math.min(1, g + 0.2), r.hold, r.rel, 0.02, g > 0.5 && r.boom > 4 ? (BEATS[name]?.[0] ?? 0) / 1000 : 0);
     log?.push([+t.toFixed(3), name, +g.toFixed(3), +pan.toFixed(2)]);
     return true;
