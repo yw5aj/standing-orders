@@ -42,10 +42,11 @@ export function canDo(g, p, c) {
     case 'buy': {
       const U = UNITS[c.unit]; if (!g.opt.buy || !U || !(ROSTER[pl.faction].includes(c.unit) || (c.unit === 'flagship' && pl.faction === 'man'))) return no('off');
       if (c.unit === 'flagship' && (Object.values(pl.know.squads).some((q) => q.p === p && q.unit === 'flagship') || pl.born.some((q) => q.unit === 'flagship') || pl.queue.some((q) => q.unit === 'flagship'))) return no('busy');
-      if (pl.queue.length >= ECON.queue) return no('queue'); if (c.unit !== 'flagship' && usedBy(g, p) + U.cost > capOf(g, p)) return no('cap', { cost: U.cost });
+      const full = c.unit !== 'flagship' && usedBy(g, p) + U.cost > capOf(g, p); if (full && pl.reserve.length >= ECON.reserve) return no('cap', { cost: U.cost }); if (!full && pl.queue.length >= ECON.queue) return no('queue');
+      if (full) return pl.money < U.cost * 100 ? no('money', { cost: U.cost }) : { ok: true, cost: U.cost, reserve: true }; // paid now, built when there is room
       return pl.money < U.cost * 100 ? no('money', { cost: U.cost }) : { ok: true, cost: U.cost };
     }
-    case 'cancel': return pl.queue[c.i || 0] ? { ok: true } : no('noTarget');
+    case 'cancel': return (c.reserve ? pl.reserve : pl.queue)[c.i || 0] ? { ok: true } : no('noTarget');
     case 'winch': case 'fling': {
       if (c.type === 'fling' && mine(pl, c.star)) return flingOwn(g, pl, c);
       if (c.type === 'fling' && !num(c.x, c.y)) return no('noTarget');
@@ -65,7 +66,7 @@ export function canDo(g, p, c) {
     case 'rally': return c.x === null || c.x === undefined || num(c.x, c.y) ? { ok: true } : no('noTarget');
     case 'escort': return { ok: true };
     case 'care': return s || c.squad === undefined ? { ok: true } : no('noSquad');
-    case 'stand': { if (pl.stood) return no('cooldown'); if (g.opt.stand === false) return no('off'); const h = seenAt(g, g.cores[p].id, eyeOf(g, p)); return h && h.grip * 100 <= h.max * STAND.grip ? { ok: true } : no('early'); }
+    case 'stand': { if (pl.stood) return no('cooldown'); if (pl.standAt) return no('busy'); if (g.opt.stand === false) return no('off'); const h = seenAt(g, g.cores[p].id, eyeOf(g, p)); return h && h.grip * 100 <= h.max * STAND.grip ? { ok: true, eta: delay(eyeOf(g, p), g.cores[p]) } : no('early'); }
     case 'ceasefire': return M ? { ok: true } : no('off');
     case 'answer': return M ? { ok: true } : no('off');
     case 'move': if (!num(c.x, c.y) || (c.then && !THEN.includes(c.then)) || (c.then2 && !THEN.includes(c.then2))) return no('noTarget'); if (c.then2 && pl.know.road !== 'double') return no('off'); if (c.squads) return c.squads.some((id) => known(g, p, id)) ? { ok: true } : no('noSquad'); return s ? { ok: true, eta: etaTo(g, p, real) } : no('noSquad');
@@ -100,15 +101,15 @@ export function apply(g, p, c, free = false, auto = false) { // free = by a miss
   if (!free && !auto && c.type === 'launch' && r.squads) { setRelay(g, pl, r.squads, c); return true; }
   if (!auto && OTHER[c.type]) { const ids = c.squads || [c.squad || r.squad], was = !free && c.type === 'recall' && pl.faction === 'fall' ? ids.filter((id) => waits(pl, { squad: id })) : null; if (!c.shell) dropRelay(pl, ids); if (was) { for (const id of was) emit(g, 'recalled', { squad: id, late: false, x: pl.know.squads[id].x, y: pl.know.squads[id].y }, p); return true; } } // what has not been sent needs no light to be taken back
   switch (c.type) {
-    case 'buy': pl.money -= UNITS[c.unit].cost * 100; pl.queue.push({ unit: c.unit, at: 0, paid: UNITS[c.unit].cost * 100 }); break;
-    case 'cancel': { const [q] = pl.queue.splice(c.i || 0, 1); if (q) pl.money += q.paid; break; }
+    case 'buy': pl.money -= UNITS[c.unit].cost * 100; (r.reserve ? pl.reserve : pl.queue).push({ unit: c.unit, at: 0, paid: UNITS[c.unit].cost * 100 }); break;
+    case 'cancel': { const [q] = (c.reserve ? pl.reserve : pl.queue).splice(c.i || 0, 1); if (q) pl.money += q.paid; break; }
     case 'pledge': pl.pledgeNext = { star: c.star, road: c.road, t: t + (free ? 0 : delay(eyeOf(g, p), g.cores[p])) }; break;
     case 'unfling': { const q = pl.pulled.find((z) => z.id === c.star); delete pl.flings[c.star]; if (q && q.at) { q.at = 0; const h = g.cores[p]; giveBack(g, h, FLING.cost * q.mass * 50, p); emit(g, 'flingStop', { star: q.id, owner: p, x: h.x, y: h.y }, 'all'); } break; }
     case 'leave': { const h = g.cores[p]; pl.leaveAt = c.on === false ? 0 : t + LEAVE.time; pl.leaveWait = t + LEAVE.again; emit(g, pl.leaveAt ? 'leaveStart' : 'leaveStop', { owner: p, x: h.x, y: h.y }, 'all'); break; }
     case 'rally': pl.rallyNext = { t: t + (free ? 0 : delay(eyeOf(g, p), g.cores[p])), at: num(c.x, c.y) ? { x: Math.round(c.x), y: Math.round(c.y) } : null }; break;
     case 'escort': pl.escort = c.on !== false; break;
     case 'care': if (c.squad === undefined) { pl.care = c.on !== false; for (const id in pl.know.squads) if (known(g, p, id)) sendOrder(g, squadOf(g, id), { type: 'care', on: pl.care }, p); } else sendOrder(g, squadOf(g, c.squad), { type: 'care', on: c.on !== false }, p); break;
-    case 'stand': stand(g, p); break;
+    case 'stand': { const d = free ? 0 : delay(eyeOf(g, p), g.cores[p]); if (d < 2) stand(g, p); else pl.standAt = t + d; break; } // the order has to reach the core
     case 'ceasefire': { pl.ceasefire = c.on !== false; const h = g.cores[p]; emit(g, 'truce', { owner: p, on: pl.ceasefire, x: h.x, y: h.y }, 'all'); break; }
     case 'answer': g.mission.flags[c.id] = 1; if (g.mission.ask) { g.mission.flags[g.mission.ask.id] = c.id; g.mission.ask = null; } emit(g, 'answered', { id: c.id }, p); break;
     case 'flag': pl.flag.to = c.squad || -1; pl.flag.at = t + (c.squad ? boarding(g, p, c.squad) : FLAG.board + delay(eyeOf(g, p), g.cores[p])); emit(g, 'flagMoving', { squad: c.squad || null, at: pl.flag.at }, p); break;

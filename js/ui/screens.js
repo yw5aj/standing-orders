@@ -19,7 +19,7 @@ export function mark(f, size = 30) {
 
 export class Screens {
   constructor(app, root) { this.app = app; this.root = root; this.cur = null; }
-  show(name, arg) { this.stop && this.stop(); this.stop = null; this.cur = name; this.arg = arg; this.root.classList.toggle('deck', deckOn()); this.root.replaceChildren(); if (name) this.root.append(this[name](arg)); const f = this.root.querySelector('[autofocus]'); if (f && this.app.keyboard) f.focus(); this.app.light(); }
+  show(name, arg) { this.stop && this.stop(); this.stop = null; this.cur = name; this.arg = arg; this.root.classList.toggle('deck', deckOn()); { const d = devicePixelRatio || 1; for (const n of [11, 12, 13, 14, 15, 24, 26]) this.root.style.setProperty('--e' + n, Math.round(n * d) / d + 'px'); } /* nine slices meet on whole pixels */ this.root.replaceChildren(); if (name) this.root.append(this[name](arg)); const f = this.root.querySelector('[autofocus]'); if (f && this.app.keyboard) f.focus(); this.app.light(); }
   redraw() { if (this.cur) { const l = this.root.querySelector('.list'), y = l ? l.scrollTop : 0; this.show(this.cur, this.arg); const n = this.root.querySelector('.list'); if (n) n.scrollTop = y; } }
   b(c, kids, go, extra) { return h('button.' + c, { type: 'button', on: { click: () => { this.app.sound('tap'); go(); } }, ...extra }, kids); }
   head(title, back) { return h('div.head', null, h('button.lnk', { type: 'button', on: { click: () => { this.app.sound('back'); back(); } } }, icon('prev', 20), t('setup.back')), h('h1', { text: title }), h('span.hs')); }

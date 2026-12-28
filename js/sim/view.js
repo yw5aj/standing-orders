@@ -70,11 +70,11 @@ export function view(g, p) {
   for (const z of g.thoughts) if (z.p !== p && lit(z, z.t0) && !lit(z, z.end) && into(z)) zones.push(thought(z, z.p)); // it is over, but nobody has seen that here
   const G = pl.guess, one = g.fall ? g.oneWay : Math.ceil(radiusAt(t + g.clock) / LIGHT);
   const me = {
-    id: p, faction: pl.faction, money: idiv(pl.money, 100), income: incomeOf(g, p) / 100, power, used: usedBy(g, p), cap: capOf(g, p), queue: pl.queue.map((q) => ({ unit: q.unit, ticksLeft: q.at ? Math.max(0, q.at - t) : UNITS[q.unit].time, on: !!q.at })),
+    id: p, faction: pl.faction, money: idiv(pl.money, 100), income: incomeOf(g, p) / 100, power, used: usedBy(g, p), cap: capOf(g, p), reserve: pl.reserve.map((q) => ({ unit: q.unit, cost: UNITS[q.unit].cost })), reserveMax: ECON.reserve, queue: pl.queue.map((q) => ({ unit: q.unit, ticksLeft: q.at ? Math.max(0, q.at - t) : UNITS[q.unit].time, on: !!q.at })),
     pulled: k.stars[p].map((id) => { const w = starOf(g, id); return { id, kind: w.kind, mass: w.mass, fling: pl.flings[id] ? Math.max(1, pl.flings[id] - t) : 0, pledged: k.pledge[id] === p }; }), lines: { used: lineCount(g, p), max: linesKnown(g, p) }, sooner: pl.sooner,
     flag: pl.faction === 'man' ? { squad: pl.flag.sq || null, x: eye.x, y: eye.y, movingUntil: pl.flag.at, to: pl.flag.at ? (pl.flag.to > 0 ? pl.flag.to : null) : undefined, silentUntil: pl.flag.silent > t ? pl.flag.silent : 0 } : null,
     ear: pl.faction === 'fall' ? { squad: pl.flag.sq || null, x: eye.x, y: eye.y, movingUntil: pl.flag.at, to: pl.flag.at && pl.flag.to > 0 ? pl.flag.to : null, silentUntil: pl.flag.silent > t ? pl.flag.silent : 0 } : null,
-    relays: relaysView(pl), will: willView(pl.will), will2: willView(pl.will2), pledge: { star: Object.keys(k.pledge).map(Number).find((id) => k.pledge[id] === p) || 0, road: k.road, next: pl.pledgeNext ? pl.pledgeNext.star : 0, roads: g.opt.pledge === false ? [] : PLEDGE.roads[pl.faction], used: !!k.sworn, from: PLEDGE.from, mass: PLEDGE.mass, shellAt: pl.shellAt }, lampAt: pl.lampAt, leaveAt: pl.leaveAt, rally: (pl.rallyNext ? pl.rallyNext.at : pl.rally) && { ...(pl.rallyNext ? pl.rallyNext.at : pl.rally) }, escort: pl.escort, care: pl.care, stood: pl.stood, standN: standOf(ownMass(g, p) - pledgedMass(g, p)), canStand: !pl.stood && !k.out[p] && g.opt.stand !== false && home.grip * 100 <= home.max * STAND.grip, out: !!k.out[p], ceasefire: pl.ceasefire,
+    relays: relaysView(pl), will: willView(pl.will), will2: willView(pl.will2), pledge: { star: Object.keys(k.pledge).map(Number).find((id) => k.pledge[id] === p) || 0, road: k.road, next: pl.pledgeNext ? pl.pledgeNext.star : 0, roads: g.opt.pledge === false ? [] : PLEDGE.roads[pl.faction], used: !!k.sworn, from: PLEDGE.from, mass: PLEDGE.mass, shellAt: pl.shellAt }, lampAt: pl.lampAt, leaveAt: pl.leaveAt, rally: (pl.rallyNext ? pl.rallyNext.at : pl.rally) && { ...(pl.rallyNext ? pl.rallyNext.at : pl.rally) }, escort: pl.escort, care: pl.care, stood: pl.stood, standN: standOf(ownMass(g, p) - pledgedMass(g, p)), stand: pl.standAt ? { n: standOf(ownMass(g, p) - pledgedMass(g, p)), at: pl.standAt } : null, canStand: !pl.stood && !pl.standAt && !k.out[p] && g.opt.stand !== false && home.grip * 100 <= home.max * STAND.grip, out: !!k.out[p], ceasefire: pl.ceasefire,
     core: { id: p + 1, x: home.x, y: home.y, grip: Math.max(0, idiv(home.grip, 20)), gripMax: idiv(home.max, 20) },
   };
   return {
@@ -84,6 +84,7 @@ export function view(g, p) {
     sum: g.opt.door && G ? { mass: G.mass, lo: G.lo, hi: G.hi, etaLo: Math.max(0, G.a - t), etaHi: Math.max(0, G.b - t), at: G.at, stale: G.stale } : null,
     oneWay: one, asks: g.asks >= 0 ? g.asks : G ? Math.max(0, Math.floor((G.at + DOOR.after - t) / (2 * one))) : 0,
     tight: threeOf(g) && g.opt.thin !== false && !Object.keys(k.out).length ? { on: t + g.clock >= THREE.thin[0], steps: tightSteps(g) } : null,
+    stands: Object.keys(k.stands).map((o) => ({ owner: +o, ...k.stands[o] })),
     canLeave: g.opt.leave !== false && t >= LEAVE.from && !k.out[p], events: g.inbox[p].slice(), mission: g.mission ? missionView(g, p) : null, result: g.over && g.over.told[p] ? JSON.parse(JSON.stringify(g.over.result)) : null,
   };
 }

@@ -26,7 +26,7 @@ export const WINCH = { near: D(4), stand: D(2.2), cost: 10, now: 20, income: 25,
 // open: before all these one single star, seen from 0:05, down at 0:30, half way between the homes: go for it, or pull at home?
 export const ARRIVE = { open: { land: S(30), seen: S(25), mass: 6 }, first: S(70), every: S(40), seen: S(30), mass0: 6, grow: 1, most: 16, pull: S(3), crew: 25, out: 2 };
 export const FLING = { time: S(12), cost: 10, speed: V(6), r: D(1.3), dmg: 55, grip: 12, coreR: D(2) };
-export const ECON = { start: 100, income: 400, cap: 500, queue: 5, reward: 200, yards: [0, 14, 30] }; // yards: a second and a third squad are built at the same time from this mass on
+export const ECON = { start: 100, income: 400, cap: 500, queue: 5, reserve: 3, reward: 200, yards: [0, 14, 30] }; // reserve: so many squads may be paid for and wait while the army is full; the first that finds room is built. yards: a second and a third squad are built at the same time from this mass on
 export const CORE = {
   r: D(1.6), grip: 1300, perMass: 10, calm: S(8), regen: 6, hookR: D(5), hookTime: S(10), hookRate: 10, hooks: 3, hookCut: S(3), hookWait: S(3), sight: D(12), at: D(38),
   thin: [S(360), S(600), S(840)], thinTo: [100, 50, 25], // percent of the grip at those times

@@ -139,7 +139,7 @@ export function out(g, p, how, by) {
   if (how === 'flung') for (const k in share) { const a = idiv(ECON.reward * 100 * share[k], all); emit(g, 'reward', { amount: idiv(a, 100), pay: a, why: 'out', x: c.x, y: c.y, to: +k }, { p: +k }); }
   for (const s of g.squads) if (s.p === p) kill(g, s, -1);
   for (const w of g.stars) if (w.by === p) { if (w.st === 'core') w.st = 'gone'; else if (w.st === 'winched') { w.sq = 0; w.by = -1; w.pay = 0; w.prog = w.roped; w.st = 'free'; } }
-  pl.queue = []; drop(g, p); drop(g, p, 'will2'); g.flights = g.flights.filter((f) => f.p !== p);
+  pl.queue = []; pl.reserve = []; pl.standAt = 0; drop(g, p); drop(g, p, 'will2'); g.flights = g.flights.filter((f) => f.p !== p);
 }
 export const standOf = (m) => Math.max(1, Math.min(STAND.most, idiv(m, STAND.mass))); // so many squads stand up for this mass
 export function stand(g, p) { // everything on one throw

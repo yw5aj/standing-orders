@@ -18,12 +18,17 @@ export class Teach {
   constructor(app, known) { const s = app.session, L = LESSONS[app.cfg.lesson] ? app.cfg.lesson : undefined; this.app = app; this.known = known; this.done = new Set(); this.steps = L !== undefined ? LESSONS[L].steps.slice() : app.settings.hints && !s.cfg.mission && !s.cfg.watch ? OWN[s.faction].filter(k => !known[k]) : []; this.at = performance.now(); this.wait = 1600; this.cur = null; }
   know(k) { this.done.add(k); if (this.cap && k === 'order') { this.cap = null; this.app.hud.teach(null); } if (this.cur && (this.cur === k || (this.cur === 'far' && k === 'order'))) { this.app.sound('confirm'); this.next(900); } }
   /** The Falling's landing on a rival's home: three chosen, one tap, two arcs, all in one second. Missed, he is told by how much and it begins again. */
-  sent(ids) { const i = this.steps.indexOf('arcs'); if (i < 0 || ids.length < 3) return; this.steps = this.steps.slice(i); this.cur = null; this.at = performance.now(); this.wait = 0; this.salvo = { ids, until: this.app.session.view.tick + 1200 }; this.app.sound('confirm'); }
+  sent(ids) { const i = this.steps.indexOf('arcs'); if (i < 0 || ids.length < 3) return; this.steps = this.steps.slice(i); this.cur = null; this.at = performance.now(); this.wait = 0; this.salvo = { ids, until: this.app.session.view.tick + 1200 }; this.app.sound('confirm'); this.app.sayOnce('turn', t('teach.turn'), true); }
   relayIn(e) {
     if (!this.salvo) return; const s = this.app.session; if (!e.squads.some(id => this.salvo.ids.includes(id)) || !s.view.cores.some(c => c.owner !== s.me && dist(c, e) < 3000)) return; this.salvo = null; const late = e.n >= 3 && e.spread > 20;
     if (e.n >= 3 && !late) { this.steps = []; this.cur = null; this.app.hud.teach(null); for (const k of ['trio', 'home', 'arcs']) this.app.know(k); this.app.input.buzz([30, 40, 90]); this.app.sound('strike'); this.app.radioQ.push({ who: this.app.who('plumb'), text: t('story.fallHome') }); return; } this.again(late ? t('teach.late', { s: (e.spread / 20).toFixed(1) }) : null);
   }
-  again(text) { this.salvo = null; this.steps = ['trio', 'home', 'arcs']; this.cur = null; this.at = performance.now(); this.wait = 1500; if (text) { this.home = performance.now() + 5000; this.app.hud.teach(text); } else this.app.hud.teach(null); }
+  /** Two throws that did not meet: what was wrong, in one line. */
+  landed(e) {
+    if (this.steps[0] !== 'together') { this.lastLand = null; return; } const L = this.lastLand, now = this.app.session.view.tick; this.lastLand = e.together > 1 ? null : { x: e.x, y: e.y, tick: now }; if (!L || e.together > 1) return; const d = dist(L, e) / 256, s = (now - L.tick) / 20; if (s > 14) return;
+    this.lastLand = null; this.cur = null; this.at = performance.now(); this.wait = 0; this.home = performance.now() + 5000; this.app.hud.teach(d > 2.5 ? t('teach.apart', { n: Math.round(d) }) : t('teach.late', { s: s.toFixed(1) }));
+  }
+  again(text) { if (this.app.cfg.lesson === undefined && (this.rounds = (this.rounds || 0) + 1) > 1) { this.salvo = null; this.steps = []; this.cur = null; this.app.hud.teach(null); for (const k of ['trio', 'home', 'arcs']) this.app.know(k); return; } /* in an ordinary match it is offered twice */ this.salvo = null; this.steps = ['trio', 'home', 'arcs']; this.cur = null; this.at = performance.now(); this.wait = 1500; if (text) { this.home = performance.now() + 5000; this.app.hud.teach(text); } else this.app.hud.teach(null); }
   /** Squads of his that lie ready to be thrown. */
   ready() { const s = this.app.session; return s.mine().filter(q => !q.pending && s.can({ type: 'launch', squad: q.id, vx: 1000, vy: 0, ticks: 60 }).ok); }
   /** A mission shows something itself: one line and the ghost finger from one place to another. */

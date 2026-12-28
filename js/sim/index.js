@@ -5,11 +5,11 @@ import { seedRng, rnd, hashState } from './fx.js';
 import { threeOf, spawnSquad, driftAll, emit, powerOf, massOf, idiv } from './core.js';
 import { trail, wander, glide, updateEyes, record, deliverEvents, updateFlights, updateFlag, look, ownMass, EVERY } from './light.js';
 import { sidesOf, updateSquads, repair, toRally, escort } from './squads.js';
-import { pledge, updateStars, updateCores, updateDoor, sumOf } from './stars.js';
+import { stand, pledge, updateStars, updateCores, updateDoor, sumOf } from './stars.js';
 import { updateSlow, willDelay } from './slow.js';
 import { updateThrows, trace, aim } from './throw.js';
-import { apply, canDo, deliver, lost } from './commands.js';
-import { tightSteps, view, updateGuess, incomeOf, shipsOf, pullInfo } from './view.js';
+import { usedBy, apply, canDo, deliver, lost } from './commands.js';
+import { capOf, tightSteps, view, updateGuess, incomeOf, shipsOf, pullInfo } from './view.js';
 import { relay, updateRelays } from './relay.js';
 import { updateArrivals } from './arrive.js';
 import { setupMission, updateMission, updateRain } from './mission.js';
@@ -31,8 +31,8 @@ export function createGame({ seed = 1, map, players, options = {}, mission = nul
   for (let i = 0; i < 5; i++) rnd(g, 9); g.base = g.m0 - g.off + rnd(g, 2 * g.off + 1); // nobody is told
   players.forEach((q, i) => {
     g.inbox.push([]); g.eyes.push([]);
-    g.players.push({ i, faction: q.faction, controller: q.controller || 'bot', team: q.team === undefined ? i : q.team, money: ECON.start * 100, capPlus: 0, incomePlus: 0, queue: [], pulled: [], sooner: 0, lampAt: 0, leaveAt: 0, gone: '', ceasefire: false, reveal: [], will: null, rings: [], born: [], seq: 25, fresh: false, leaveWait: 0, stood: 0, fury: 0, relays: [], auto: [], thought: 0, will2: null, pledged: 0, road: '', shellAt: 0, pledgeNext: null, mid: null, flings: {}, rally: null, rallyNext: null, escort: false, care: true,
-      flag: { sq: 0, to: 0, at: 0, silent: 0 }, dealt: 0, killed: 0, lost: 0, orders: 0, guess: null, know: { at: 0, sum: g.m0, lo: 0, hi: 0, log: [], in: {}, out: {}, apart: {}, road: '', sworn: 0, pledge: {}, truce: {}, fling: {}, fell: {}, stood: {}, sent: {}, stars: Array.from({ length: N }, () => []), seen: {}, squads: {} } });
+    g.players.push({ i, faction: q.faction, controller: q.controller || 'bot', team: q.team === undefined ? i : q.team, money: ECON.start * 100, capPlus: 0, incomePlus: 0, queue: [], reserve: [], standAt: 0, pulled: [], sooner: 0, lampAt: 0, leaveAt: 0, gone: '', ceasefire: false, reveal: [], will: null, rings: [], born: [], seq: 25, fresh: false, leaveWait: 0, stood: 0, fury: 0, relays: [], auto: [], thought: 0, will2: null, pledged: 0, road: '', shellAt: 0, pledgeNext: null, mid: null, flings: {}, rally: null, rallyNext: null, escort: false, care: true,
+      flag: { sq: 0, to: 0, at: 0, silent: 0 }, dealt: 0, killed: 0, lost: 0, orders: 0, guess: null, know: { at: 0, sum: g.m0, lo: 0, hi: 0, log: [], in: {}, out: {}, apart: {}, road: '', sworn: 0, pledge: {}, stands: {}, truce: {}, fling: {}, fell: {}, stood: {}, sent: {}, stars: Array.from({ length: N }, () => []), seen: {}, squads: {} } });
     const c = m.cores[i]; g.cores.push({ id: i + 1, p: i, x: c.x, y: c.y, grip: CORE.grip * 20, max: CORE.grip * 20, calm: -1000, last: -1, torn: 0, slipT: 0, siege: false, tight: threeOf(g), fell: null, hooks: [], hurtBy: [], out: false });
   });
   g.addStar = (q) => { const id = ++g.starSeq, T = STAR[q.kind]; g.stars.push({ id, kind: q.kind, mass: q.mass || T.mass, max: T.time * 100, x: q.x, y: q.y, home: q.home === undefined ? -1 : q.home, half: 0, out: null, land: 0, st: q.falling ? 'falling' : 'free', by: -1, prog: q.prog === undefined ? T.time * (T.roped || 0) : q.prog, sq: 0, pay: 0, idle: 0, since: 0 }); g.stars[g.stars.length - 1].roped = g.stars[g.stars.length - 1].prog; if (!q.falling) for (const pl of g.players) pl.know.seen[id] = { t: g.tick, x: q.x, y: q.y, st: 'free', by: -1, prog: g.stars[g.stars.length - 1].prog }; return g.stars[g.stars.length - 1]; };
@@ -57,6 +57,7 @@ function produce(g) {
   for (const pl of g.players) {
     if (pl.gone) continue; pl.acc = (pl.acc || 0) + incomeOf(g, pl.i); const add = idiv(pl.acc, 20); pl.acc -= add * 20; pl.money += add;
     const m = ownMass(g, pl.i), yards = ECON.yards.filter((y) => m >= y).length;
+    for (const q of pl.reserve.slice()) if (pl.queue.length < ECON.queue && usedBy(g, pl.i) + UNITS[q.unit].cost <= capOf(g, pl.i)) { pl.reserve.splice(pl.reserve.indexOf(q), 1); pl.queue.push(q); } // room as far as he knows: the light of a loss has to come first
     pl.queue.forEach((q, i) => { if (i < yards && !q.at) q.at = g.tick + UNITS[q.unit].time; });
     for (const q of pl.queue.filter((z) => z.at && g.tick >= z.at)) {
       pl.queue = pl.queue.filter((z) => z !== q); if (q.unit !== 'flagship') pl.liked = q.unit; raise(g, pl, q.unit);
@@ -102,6 +103,7 @@ export function step(g, commands) {
   if (t % EVERY === 0) updateEyes(g);
   updateSquads(g); updateThrows(g); updateRain(g); updateArrivals(g); updateStars(g); updateCores(g); produce(g);
   for (const pl of g.players) if (pl.rallyNext && t >= pl.rallyNext.t) { pl.rally = pl.rallyNext.at; pl.rallyNext = null; }
+  for (const pl of g.players) if (pl.standAt && t >= pl.standAt) { pl.standAt = 0; if (!pl.gone && !pl.stood) stand(g, pl.i); }
   for (const pl of g.players) if (pl.pledgeNext && t >= pl.pledgeNext.t) pledge(g, pl);
   if (threeOf(g) && t + g.clock === THREE.thin[0]) for (const pl of g.players) if (!Object.keys(pl.know.out).length) emit(g, 'oneTooMany', { from: t, steps: tightSteps(g), x: g.cores[pl.i].x, y: g.cores[pl.i].y }, pl.i); // the clock tells everybody, except who knows that one has fallen
   if (t % 20 === 0) { repair(g); escort(g); }

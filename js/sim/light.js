@@ -1,5 +1,5 @@
 // Light. What was seen (history), what is told (events), what is ordered (rings). All of it at LIGHT units per tick.
-import { PLEDGE, SLIP, LIGHT, UNITS, CORE, FLAG, LAMP, D } from './data.js';
+import { STAND, PLEDGE, SLIP, LIGHT, UNITS, CORE, FLAG, LAMP, D } from './data.js';
 import { dropRelay, dark, squadOf, starOf, emit, looks, near } from './core.js';
 import { idiv } from './fx.js';
 
@@ -109,7 +109,7 @@ function learn(g, p, e) { // what a player now knows for good, and what is paid 
   if (e.type === 'starOut') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); k.in[e.star] = 1; pl.fresh = true; if (e.owner === p) soon(g, pl, e.dm); }
   if (e.type === 'starTorn') { off(e.star); k.log.push({ t: e.tick, dm: e.dm }); delete k.in[e.star]; k.seen[e.star] = { t: e.tick, x: e.x, y: e.y, st: 'free', by: -1, on: false, prog: 0 }; pl.fresh = true; if (e.owner === p) soon(g, pl, e.dm); }
   if (e.type === 'cutOff' && e.owner === p) k.apart[e.squad] = e.unit; if ((e.type === 'tookBack' && e.owner === p) || e.type === 'apartLost') delete k.apart[e.squad]; // they still take room in the army, seen or not
-  if (e.type === 'stand') { k.stood[e.owner] = 1; pl.fresh = true; }
+  if (e.type === 'stand') { k.stood[e.owner] = 1; k.stands[e.owner] = { n: e.n, mass: e.mass, at: e.tick, until: e.tick + STAND.time }; pl.fresh = true; }
   if (e.type === 'coreOut') { k.log.push({ t: e.tick, dm: -e.mass }); k.out[e.owner] = 1; k.stars[e.owner] = []; if (e.owner === p) pl.flings = {}; pl.fresh = true; }
   if (e.type === 'pledge') k.pledge[e.star] = e.owner; if (e.type === 'road') { k.road = e.road; k.sworn = 1; }
   if ((e.type === 'starTorn' || e.type === 'starOut') && k.pledge[e.star] !== undefined) { delete k.pledge[e.star]; if (e.owner === p) k.road = ''; }
