@@ -196,9 +196,9 @@ export class Mind {
       const big = me.pulled.filter((q) => !q.fling).sort((a, b) => b.mass - a.mass)[0], winning = this.power > this.foePower(r.owner) * 0.8 || r.grip < r.gripMax * 0.6;
       if (winning && big && !me.pulled.some((q) => q.fling) && me.money >= big.mass * 10) this.want(74, { type: 'fling', star: big.id, ...int(r) }, () => { this.lastFling = t; });
     }
-    // whoever brought in the last star loses if both homes stand at the end. Throwing one out hands that back to the other
-    if (!this.no.has('hand') && this.L.lead >= 0.6 && this.lastBy === this.p && r && this.others.length < 2 && this.left < 60 && !P.calm && !P.home && t - this.lastFling > sec(8) && !this.no.has('fling')) {
-      const q = (me.pulled || []).filter((x) => !x.fling && !x.pledged).sort((x, y) => x.mass - y.mass)[0]; if (q && me.money >= q.mass * 10) this.want(90, { type: 'fling', star: q.id, ...int(r) }, () => { this.lastFling = t; }); }
+    // whoever brought in the last star loses if both homes stand at the end, until as much mass is thrown out again. Only for somebody who cannot win at the other's home, and only with one throw: it costs, and measured it is no better than fighting
+    const L0 = this.v.lastStar; if (this.L.lead >= 0.6 && L0 && L0.owner === this.p && r && this.others.length < 2 && this.left < 60 && !P.calm && !P.home && t - this.lastFling > sec(8) && this.power < this.foePower(r.owner) && !this.no.has('hand')) {
+      const need = L0.left === undefined ? L0.mass : L0.left, q = (me.pulled || []).filter((x) => !x.fling && !x.pledged && x.mass >= need).sort((x, y) => x.mass - y.mass)[0]; if (q && me.money >= q.mass * 10) this.want(90, { type: 'fling', star: q.id, ...int(r) }, () => { this.lastFling = t; }); }
     // a star for a road: never to be thrown out again, so whoever fears the door pledges late or not at all
     const J = me.pledge; if (J && J.roads.length && !J.used && !J.next && t - (this.sworn || -999) > 240 && L_(this) && !this.no.has('pledge') && this.mass >= Math.max(J.from, P.pledge === undefined ? 20 : P.pledge)) { const q = (me.pulled || []).filter((x) => x.mass >= J.mass && !x.fling && !x.pledged).sort((a, b) => a.mass - b.mass)[0]; if (q) this.want(71, { type: 'pledge', star: q.id, road: this.pickRoad(J.roads) }, () => { this.sworn = t; }); }
     // the last stand: while there are still stars to burn and somebody close enough to be hit by it

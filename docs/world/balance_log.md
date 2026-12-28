@@ -136,3 +136,17 @@ Maps: with the repaired bot no pairing depends on the map beyond the error (4 to
 | base sum of the horizon 40-60 | 0 | +4 | -2 | -6 (M v S), 0, -2 | +0.2 to +0.4 |
 | pull of a hook 10-16 | 0 | 0 | -3 | -1 to -4 | 0 to -0.2 |
 Points per half range, standard error about 2. Half-time shares (above 90 % / 75-90 / closer): slope 0.4: 10 / 32 / 58, 0.55: 9 / 39 / 52, 0.7: 24 / 33 / 42. Leader wins at 1/4, 1/2, 3/4: 69 / 74 / 85 at 0.4, 69 / 75 / 86 at 0.7. So slope 0.7; the first quarter is decided by the opening fight, not by the snowball.
+
+## 13. Matches without a winner (27 Dec, 22:30 to 23:30; numbers of setting 300, 48 a pair, same seeds)
+| | man v Slow | man v Falling | Slow v Falling | all |
+|---|---|---|---|---|
+| old bots, old end rules: nobody | 10 % | 33 % | 42 % | 28 % |
+| finishing bots, old end rules | 10 % | 27 % | 10 % | 16 % |
+| finishing bots, first form of the new end rules | 0 % | 4 % | 2 % | 2 % |
+| the same, frozen copy Z6 (a star counts until as much mass is out) | 2 % | 2 % | 0 % | 1 % |
+
+**Why nobody finished.** The Falling had 2 to 3 times the army and threw it in one squad at a time: its own staging needed an order for each squad, and 40 orders a minute is one every 1.5 s. Now it uses the group throw, one order. The Slow stood at home with everything as soon as one squad landed nearby. Now whoever is clearly stronger (1.3 times what it believes of the other) after 6:10 marches until the ratio is under 0.75; whoever brought in the last star has to march in the last 75 s, the other one stays at home and no longer pulls in the last 50 s.
+**How it ends now** (144): core before the closing 103, let go 27, last star 9, core after the closing 3, draw 2. Median 8.3 min.
+**Loosening grips by the clock (H1): no.** 6:00 to 25 % at about 8:00: 0 without a winner; 5:30 by 20 % a minute to 25 %: 1; without: 2. The half-time leader wins 58, 52, 59 %; first hook at 4.3 min in all three.
+**Abuse**, 60 mirror matches each against ordinary bots, under the first form of the rule: spite 26:34, sits at home 9:49 (2 draws), only pulls 10:47 (3), stops early and sits 20:31 (9). Throwing out the smallest star to be rid of the role: the side without the trick won 33:26.
+**What it cost:** with bots that finish the Falling is too strong at setting 300: man v Slow 27:20, man v Falling 19:28, Slow v Falling 9:39. The fit of runs 1 to 4 was made with bots that did not finish, and does not hold.
