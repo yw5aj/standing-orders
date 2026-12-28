@@ -2,7 +2,7 @@
 import { TIDE, LAST, THREE, LIGHT, SLIP, STAND, UNITS, ARRIVE, START, WINCH, FLING, DOOR, CORE, ECON, STRAY, S, D } from './data.js';
 import { ownMass } from './light.js';
 import { drop } from './slow.js';
-import { tideFrom, tideStep, twoOf, loosen, hpMaxOf, squadOf, starOf, near, hostile, emit, hurt, kill, massOf, linesOf, thin, radiusAt, idiv, isqrt, dist, fac } from './core.js';
+import { guards, tideFrom, tideStep, twoOf, loosen, hpMaxOf, squadOf, starOf, near, hostile, emit, hurt, kill, massOf, linesOf, thin, radiusAt, idiv, isqrt, dist, fac } from './core.js';
 
 export const sumOf = (g) => { let m = g.base; for (const pl of g.players) if (!pl.gone) m += massOf(pl); return m; };
 export const FULL = DOOR.time * DOOR.unit;
@@ -136,7 +136,7 @@ export function updateCores(g) {
     if (two) { const was = loosen(two, t - 1 + g.clock); if (was !== pct) { const m = Math.round((c.grip * 1000 + c.fine) * pct / was); c.grip = idiv(m, 1000); c.fine = m - c.grip * 1000; } } // fine: thousandths, or the rounding of every tick would add up
     if (loose) c.grip = Math.min(c.max, Math.round(c.grip * c.max / Math.max(1, old))); // the limit leaps up, the share that is held stays: nothing is torn off by it
     for (const s of g.squads) if (!s.dead && !s.fly && s.p !== STRAY && hostile(g, c.p, s.p) && near(c, s, CORE.hookR) && c.hooks.length < CORE.hooks && !c.hooks.some((h) => h.squad === s.id) && !(s.ord && s.ord.type === 'back') && s.unit !== 'flagship' && !(s.hookWait > t)) c.hooks.push({ squad: s.id, owner: s.p, prog: 0, cut: 0, on: false });
-    if (t % 10 === 0) { let own = 0, foe = 0; for (const s of g.squads) if (!s.dead && !s.fly && near(c, s, SLIP.r)) { const v = UNITS[s.unit].cost * s.hp / hpMaxOf(s); if (s.p === c.p) own += v; else if (s.p !== STRAY && hostile(g, c.p, s.p)) foe += v; } c.siege = foe > 0; c.slipT = c.hooks.length && foe >= own * SLIP.odds && (!SLIP.from || g._mission || t + g.clock >= SLIP.from) ? c.slipT + 10 : 0; }
+    if (t % 10 === 0) { let own = 0, foe = 0; for (const s of g.squads) if (!s.dead && !s.fly && near(c, s, SLIP.r)) { const v = UNITS[s.unit].cost * s.hp / hpMaxOf(s); if (s.p === c.p || guards(g, s, c)) own += v; else if (s.p !== STRAY && hostile(g, c.p, s.p)) foe += v; } c.siege = foe > 0; c.slipT = c.hooks.length && foe >= own * SLIP.odds && (!SLIP.from || g._mission || t + g.clock >= SLIP.from) ? c.slipT + 10 : 0; }
     const slip = c.slipT >= SLIP.after, by = slip ? slipRate(g, c) : CORE.hookRate; if (SLIP.mc && !g._mission) c.slipBy = idiv(by * 100, CORE.hookRate);
     c.hooks = c.hooks.filter((h) => {
       const s = squadOf(g, h.squad), off = !s || s.dead || s.fly || !near(c, s, CORE.hookR + D(0.5));

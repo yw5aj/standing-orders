@@ -5,6 +5,8 @@ import { d2, dist, isqrt, clamp, idiv, face32, rnd } from './fx.js';
 export const squadOf = (g, id) => g._sq.get(+id) || null;
 export const starOf = (g, id) => { const M = g._star; if (M.size !== g.stars.length) { M.clear(); for (const s of g.stars) M.set(s.id, s); } return M.get(+id) || null; }; // _star: a memo, not state
 export const near = (a, b, r) => { const x = a.x - b.x, y = a.y - b.y; return x * x + y * y <= r * r; };
+// a part of the Slow that was left at home on purpose (not one that was cut off). stayT is set only by the thought `hold`
+export const guards = (g, s, c) => MIND.guard > 0 && !g._mission && s.p === STRAY && s.stayT > 0 && s.from === c.p && !c.out && near(c, s, MIND.guard);
 // a picket with its lights out (the road `dark`): nobody sees it from further than PLEDGE.near, unless a lamp shines on it
 export const dark = (g, s) => s.unit === 'picket' && !!g.players[s.p] && g.players[s.p].road === 'dark' && g.tick - s.shotT >= PLEDGE.quiet && s.x * s.x + s.y * s.y >= LAMP.near * LAMP.near && !g.zones.some((z) => z.kind === 'lamp' && z.t0 <= g.tick && z.t1 > g.tick && near(z, s, z.r));
 export const fac = (g, p) => (p === STRAY ? 'slow' : p >= 0 && g.players[p] ? g.players[p].faction : '');

@@ -1,6 +1,6 @@
 // What a squad does by itself, every tick: see, decide by its standing order, march, shoot.
 import { PLEDGE, ECON, AUTO, SCREEN, STAND, UNITS, C, ORDER, CORE, WINCH, REPAIR, MIND, STRAY, THROW, LAMP, D, S, BEATS } from './data.js';
-import { dark, costOf, squadOf, starOf, near, hostile, emit, hurt, hpMaxOf, massOf, dist, d2, idiv, face32, fac } from './core.js';
+import { guards, dark, costOf, squadOf, starOf, near, hostile, emit, hurt, hpMaxOf, massOf, dist, d2, idiv, face32, fac } from './core.js';
 import { eyeOf } from './light.js';
 import { giveBack } from './stars.js';
 import { roomAtHome } from './commands.js';
@@ -173,12 +173,12 @@ export function escort(g) { // the flagship stays behind the army, for whoever w
 export function repair(g) { // once a second
   for (const s of g.squads) {
     const M = hpMaxOf(s); if (s.dead || s.fly || s.hp >= M || g.tick - s.hurtT < REPAIR.calm) continue;
-    const c = g.cores[s.p]; let ok = c && !c.out && near(c, s, REPAIR.core); const pct = REPAIR.pct + (ok ? REPAIR.home * massOf(g.players[s.p]) : 0);
+    const home = s.p === STRAY && s.from !== undefined && g.cores[s.from] && guards(g, s, g.cores[s.from]) ? s.from : s.p, c = g.cores[home]; let ok = c && !c.out && near(c, s, REPAIR.core); const pct = REPAIR.pct + (ok ? REPAIR.home * massOf(g.players[home]) : 0);
     if (!ok) for (const q of g.squads) if (q.p === s.p && !q.dead && !q.fly && q !== s && (q.unit === 'tug' || q.unit === 'root') && near(q, s, REPAIR.near)) { ok = true; break; }
-    if (!ok) continue; let add = idiv(M * pct, 1000); const pl = g.players[s.p], U = UNITS[s.unit];
+    if (!ok) continue; let add = idiv(M * pct, 1000); const pl = g.players[home], U = UNITS[s.unit];
     if (g.opt.buy && pl && !pl.gone && near(c, s, REPAIR.core)) { // new ships for money, as long as there is room for them
       const k = idiv(REPAIR.refit * (c.siege ? REPAIR.siege : 100), 100), more = Math.min(idiv(M * k, 1000), M - s.hp - add), n = idiv(s.hp + add + more + U.hp - 1, U.hp) - s.n, bill = more > 0 ? Math.ceil(U.cost * REPAIR.price * more / M) : 0;
-      if (more > 0 && pl.money >= bill && (n <= 0 || s.unit === 'flagship' || idiv(U.cost * n, U.n) <= Math.min(roomAtHome(g, s.p), ECON.cap + pl.capPlus + WINCH.cap * massOf(pl) - costOf(g, s.p)))) { pl.money -= bill; add += more; s.fit = g.tick + 25; }
+      if (more > 0 && pl.money >= bill && (n <= 0 || s.unit === 'flagship' || idiv(U.cost * n, U.n) <= Math.min(roomAtHome(g, home), ECON.cap + pl.capPlus + WINCH.cap * massOf(pl) - costOf(g, home)))) { pl.money -= bill; add += more; s.fit = g.tick + 25; }
     }
     s.hp = Math.min(M, s.hp + add); s.n = Math.min(UNITS[s.unit].n, idiv(s.hp + UNITS[s.unit].hp - 1, UNITS[s.unit].hp));
   }
