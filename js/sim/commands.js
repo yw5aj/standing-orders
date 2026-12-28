@@ -4,7 +4,7 @@ import { hpMaxOf, liveCost, squadOf, starOf, emit, idiv, dist } from './core.js'
 import { etaTo, sendOrder, eyeOf, seenAt, delay, gap } from './light.js';
 import { stand, roped, lineCount, linesKnown, letGo, giveBack } from './stars.js';
 import { think, drop, willDelay, inCircle } from './slow.js';
-import { launch, hangs, trace, skyOf, SPOT } from './throw.js';
+import { shell, launch, hangs, trace, skyOf, SPOT } from './throw.js';
 import { depart, screenUp, sidesOf } from './squads.js';
 import { capOf } from './view.js';
 
@@ -22,7 +22,7 @@ function guardFor(g, p, c) { // which squad goes to that star
 }
 export function usedBy(g, p) { // room taken in the army, as far as he knows; what cut itself off still counts
   const pl = g.players[p], K = pl.know.squads; let a = 0;
-  for (const id in K) if (K[id].unit !== 'flagship' && K[id].p === p && !pl.know.apart[id]) a += liveCost(K[id].unit, K[id].n);
+  for (const id in K) if (K[id].unit !== 'flagship' && K[id].p === p && !pl.know.apart[id] && !(squadOf(g, +id) && squadOf(g, +id).shell)) a += liveCost(K[id].unit, K[id].n);
   for (const id in pl.know.apart) a += UNITS[pl.know.apart[id]].cost;
   for (const q of pl.queue) if (q.unit !== 'flagship') a += UNITS[q.unit].cost;
   return a + pl.born.reduce((x, q) => x + UNITS[q.unit].cost, 0);
@@ -74,7 +74,7 @@ export function canDo(g, p, c) {
     case 'will': if (!num(c.x, c.y, c.r) || !ACTS.includes(c.act) || c.r <= 0) return no('noTarget'); if (pl.will && (pl.will2 || pl.know.road !== 'twin')) return no('thinking'); { const w = pl.will || pl.will2; if (w && Math.max(w.r, c.r) > PLEDGE.circle) return no('thinking'); } return inCircle(g, p, c).length ? { ok: true, eta: willDelay(c.r, gap(eyeOf(g, p), c)) } : no('noSquad');
     case 'unwill': return pl.will || pl.will2 ? { ok: true } : no('off');
     case 'launch': {
-      if (!s) return no('noSquad'); if (!num(c.vx, c.vy, c.ticks)) return no('noTarget'); if (s.st === 'fly' || pl.rings.some((r) => r.squad === c.squad)) return no('busy'); if ((s.landAt || -999) + THROW.rest > t && !(pl.know.road === 'again' && (s.againAt || 0) <= t)) return no('cooldown');
+      if (!s) return no('noSquad'); if (!num(c.vx, c.vy, c.ticks)) return no('noTarget'); if (c.shell) { if (pl.know.road !== 'shell') return no('off'); if (pl.shellAt > t) return no('cooldown'); if (pl.money < PLEDGE.shell.cost * 100) return no('money', { cost: PLEDGE.shell.cost }); } if (s.st === 'fly' || pl.rings.some((r) => r.squad === c.squad)) return no('busy'); if (!c.shell && (s.landAt || -999) + THROW.rest > t && !(pl.know.road === 'again' && (s.againAt || 0) <= t)) return no('cooldown');
       const v = Math.sqrt(c.vx * c.vx + c.vy * c.vy) / 16; if (v > THROW.max * 1.4 || hangs(c.vx, c.vy, c.ticks) || c.ticks < THROW.minTicks || c.ticks > THROW.maxTicks || v * c.ticks > THROW.reach * 1.1) return no('tooFar'); if (v < THROW.min * 0.7) { const T = trace(skyOf(g, pl, c.squad, s), c); if (!T || dist(T.x, T.y, s.x, s.y) < SPOT / 2) return no('tooFar', { near: true }); } // near: it would come down where it stands
       return { ok: true, eta: etaTo(g, p, real) };
     }
@@ -118,7 +118,7 @@ export function apply(g, p, c, free = false) { // free = by a mission: at once, 
       L.forEach((q, i) => { const cmd = { type: 'move', x: Math.round(c.x + cl(at[i].x - mx)), y: Math.round(c.y + cl(at[i].y - my)), then: c.then || at[i].then, then2: c.then2 || '', side: side[q.id] || 0, ax: mx, ay: my }; if (free) deliver(g, q, cmd); else sendOrder(g, q, cmd, p); }); break;
     }
     case 'recall': for (const id of c.squads || [c.squad]) { const q = squadOf(g, id); if (q && (free || known(g, p, id))) { if (free) deliver(g, q, { type: 'recall' }); else { delete pl.know.sent[Object.keys(pl.know.sent).find((w) => pl.know.sent[w].sq === id)]; sendOrder(g, q, { type: 'recall' }, p); } } } break;
-    case 'retreat': case 'ability': case 'launch': { const s = squadOf(g, c.squad); if (free) deliver(g, s, c); else sendOrder(g, s, { ...c }, p); break; }
+    case 'retreat': case 'ability': case 'launch': { const s = squadOf(g, c.squad); if (free) deliver(g, s, c); else { if (c.shell) { pl.money -= PLEDGE.shell.cost * 100; pl.shellAt = t + PLEDGE.shell.wait; } sendOrder(g, s, { ...c, ...(c.shell && { paid: PLEDGE.shell.cost * 100 }) }, p); } break; }
     default:
   }
   return true;
@@ -126,7 +126,7 @@ export function apply(g, p, c, free = false) { // free = by a mission: at once, 
 const boarding = (g, p, id) => FLAG.board + delay(eyeOf(g, p), g.players[p].know.squads[id] || squadOf(g, id));
 export function lost(g, f, s) { if (f.cmd.paid) giveBack(g, s || f, f.cmd.paid, f.p); } // an order that found nobody
 export function deliver(g, s, c) { // the light has arrived
-  if (c.type === 'care') { s.care = c.on; return; }
+  if (c.type === 'care') { s.care = c.on; return; } if (c.type === 'launch' && c.shell) { shell(g, s, c); return; }
   s.sick = false; if (c.type !== 'ability') s.then2 = ''; if (s.hp * 100 < hpMaxOf(s) * AUTO.low) s.bid = true; /* whoever is sent by hand although he is hurt, goes */ if (s.unit === 'flagship' && c.type === 'move') g.players[s.p].escort = false;
   if (c.type === 'recall') { // take back the last order: whoever still carries it out stops and holds. A fight that has begun goes on
     const o = s.ord, w = s.star && starOf(g, s.star), late = !!s.trig || s.st === 'fight' || s.st === 'hook' || !o || o.type === 'hold' || o.type === 'back';

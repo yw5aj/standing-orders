@@ -65,7 +65,7 @@ export function starIn(g, w, s, quiet = false) {
 export function pledge(g, pl) {
   const n = pl.pledgeNext, c = g.cores[pl.i], q = pl.pulled.find((z) => z.id === n.star); pl.pledgeNext = null; if (pl.gone) return;
   if (!q || q.at || pl.pledged) { emit(g, 'rejected', { cmd: 'pledge', reason: 'noTarget', squad: 0, star: n.star, x: c.x, y: c.y }, { p: pl.i }); return; }
-  q.pledged = true; pl.pledged = q.id; emit(g, 'pledge', { star: q.id, owner: pl.i, mass: q.mass, x: c.x, y: c.y }, 'all'); emit(g, 'road', { star: q.id, road: n.road, x: c.x, y: c.y }, { p: pl.i });
+  q.pledged = true; pl.pledged = q.id; pl.road = n.road; emit(g, 'pledge', { star: q.id, owner: pl.i, mass: q.mass, x: c.x, y: c.y }, 'all'); emit(g, 'road', { star: q.id, road: n.road, x: c.x, y: c.y }, { p: pl.i });
 }
 function throwOut(g, pl, q) {
   const w = starOf(g, q.id), c = g.cores[pl.i], before = sumOf(g), d = Math.max(1, dist(c.x, c.y, q.tx, q.ty));
@@ -92,7 +92,7 @@ function fly(g, w) {
 function tear(g, c) {
   const pl = g.players[c.p], q = pl.pulled.filter((z) => !z.pledged).pop() || pl.pulled[0]; if (!q) return; // the pledged one last
   const w = starOf(g, q.id), before = sumOf(g), R = Math.max(1, dist(c.x, c.y, 0, 0)), k = CORE.tearAt;
-  pl.pulled = pl.pulled.filter((z) => z !== q); w.st = 'free'; w.told = false; if (w.land) { w.half = idiv(w.mass, 2); g.base += w.half; } w.by = -1; w.prog = 0; w.roped = 0; w.pay = 0; w.x = c.x - idiv(c.x * k, R); w.y = c.y - idiv(c.y * k, R);
+  pl.pulled = pl.pulled.filter((z) => z !== q); if (q.pledged) pl.road = ''; w.st = 'free'; w.told = false; if (w.land) { w.half = idiv(w.mass, 2); g.base += w.half; } w.by = -1; w.prog = 0; w.roped = 0; w.pay = 0; w.x = c.x - idiv(c.x * k, R); w.y = c.y - idiv(c.y * k, R);
   const soon = ticksFor(g, g.prog, before) - ticksFor(g, g.prog, before - q.mass + w.half), lost = !g.opt.winch;
   g.rec.pulls.push({ tick: g.tick, p: c.p, star: q.id, mass: q.mass, kind: 'torn', sooner: soon }); g.dirtySum = true;
   if (lost) { w.st = 'fling'; w.by = c.p; w.vx = idiv(c.x * FLING.speed, R); w.vy = idiv(c.y * FLING.speed, R); w.hitList = []; w.tx = c.x * 2; w.ty = c.y * 2; emit(g, 'starOut', { star: q.id, owner: c.p, mass: q.mass, dm: w.half - q.mass, torn: 1, x: w.x, y: w.y }, 'all'); return; } // nobody has a rope here to catch it: it is gone, as if thrown out

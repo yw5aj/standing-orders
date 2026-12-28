@@ -5,7 +5,7 @@
            sum (base mass), clock: ticks (how far the field has already shrunk), still:true (no drift), day: tenths of a day at tick 0, fall:true (oneWay and asks from the campaign's one clock, fall.js),
            flags, timers:[TIMER], flag: tag, deny:[command types], may:[command types of another people the hero may use]
    SQUAD   { p, unit, x, y, tag, n, hpPct, then, order: COMMAND without squad, ai: AI, asleep, keep }     unit may be of any people. p:3 = the stray part. then: also (flags) => name
-           far: ticks = every order to it takes that long, whatever the distance on the glass, and the UI leaves it out of "all"; wild:true = it fights other peoples' wild squads, cease-fire or not. ACTION wild:{tag, on}
+           far: ticks = every order to it takes that long, whatever the distance on the glass, until it has come within 12 cells of the eye, and the UI leaves it out of "all"; wild:true = it fights other peoples' wild squads, cease-fire or not. ACTION wild:{tag, on}
    AI      { mode:'guard' } stays | { mode:'path', path:[{x,y}..], loop } | { mode:'hunt' } nearest enemy | { mode:'core', p } goes for that core | { mode:'follow', tag }      obeys nobody but triggers
    TIMER   { id, ticks, key }
    TRIGGER { id, if, do, delay, repeat, times, until }
@@ -23,6 +23,7 @@
 import { CORE, UNITS, STRAY, THROW, LIGHT, D } from './data.js';
 import { squadOf, spawnSquad, emit, starOf, near, radiusAt, kill, hurt, hpMaxOf, hostile, massOf, idiv, dist } from './core.js';
 import { apply } from './commands.js';
+import { eyeOf } from './light.js';
 import { starIn, sumOf, out } from './stars.js';
 import { makeFall, at as fallAt } from './fall.js';
 
@@ -134,6 +135,7 @@ export function updateMission(g) {
   const m = g._mission, M = g.mission; if (!m || g.over) return;
   if (g.fall && g.tick % 10 === 0) wayAt(g);
   if (g.tick % 10 === 0) runAi(g);
+  if (g.tick % 10 === 0) for (const q of g.squads) if (q.far && !q.dead && g.players[q.p] && near(eyeOf(g, q.p), q, D(12))) q.far = 0; // it has come home: from here on only its light counts
   list(m.triggers).forEach((q, i) => {
     if (g.over) return; const id = q.id || 't' + i;
     if (M.due[id]) { if (g.tick >= M.due[id]) { M.due[id] = 0; for (const a of list(q.do)) act(g, a); } return; }

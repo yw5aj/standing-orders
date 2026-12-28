@@ -23,7 +23,8 @@ export const WINCH = { near: D(4), stand: D(2.2), cost: 10, now: 20, income: 25,
 // Everything falls: all match long more dead stars come in from the rim. `first` = when the first one lands, `every` = from one to the next, `seen` = how long before
 // its landing it crosses the rim, for everybody to see. mass0 + grow x number; every second time two of half that mass, one on each side. pull: ticks per mass.
 // Half of its mass counts from the landing on, whoever has it; the other half when it is pulled in. crew: energy worth of squads that come with each mass.
-export const ARRIVE = { first: S(70), every: S(40), seen: S(30), mass0: 6, grow: 1, most: 16, pull: S(3), crew: 25, out: 2 };
+// open: before all these one single star, seen from 0:05, down at 0:30, half way between the homes: go for it, or pull at home?
+export const ARRIVE = { open: { land: S(30), seen: S(25), mass: 6 }, first: S(70), every: S(40), seen: S(30), mass0: 6, grow: 1, most: 16, pull: S(3), crew: 25, out: 2 };
 export const FLING = { time: S(12), cost: 10, speed: V(6), r: D(1.3), dmg: 55, grip: 12, coreR: D(2) };
 export const ECON = { start: 100, income: 400, cap: 500, queue: 5, reward: 200, yards: [0, 14, 30] }; // yards: a second and a third squad are built at the same time from this mass on
 export const CORE = {
@@ -38,7 +39,8 @@ export const SLIP = { r: D(10), odds: 3, after: S(6), times: 3 };
 export const STAND = { grip: 70, mass: 4, most: 6, blow: 8, blowMax: 200, blowR: D(7), dmg: 140, time: S(25), free: S(8) };
 // The pledge, once a match: from `from` pulled mass on, one star of `mass` or more. It keeps its room and its grip, pays nothing any more and can never be thrown out; it is torn off last, and with it the road is lost.
 // double: an order to go carries a second standing order. twin: two thoughts at once, circles of `circle` at most. again: thrown again right after a landing, once in `again` for a squad
-export const PLEDGE = { from: 12, mass: 4, roads: { man: ['double'], slow: ['twin'], fall: ['again'] }, circle: D(6), again: S(20) };
+// dark: pickets that have not fired for `quiet` are seen within `near` only, or in the light of a lamp. long: threads `long` percent as long. shell: an empty hull is thrown that looks like the squad until it comes down
+export const PLEDGE = { from: 12, mass: 4, roads: { man: ['double', 'dark'], slow: ['twin', 'long'], fall: ['again', 'shell'] }, circle: D(6), again: S(20), quiet: S(5), near: D(5), long: 150, shell: { cost: 15, wait: S(8) } };
 export const LEAVE = { from: S(300), time: S(20), again: S(10) };
 // refit: hurt squads in the circle of their own core get new ships for money, by themselves: thousandths of a full squad per s, at `price` percent of what they cost new; `siege` percent as fast while a foe stands within 10 cells of the core
 export const REPAIR = { refit: 60, price: 50, siege: 33, calm: S(8), core: D(8), near: D(5), pct: 12, home: 1 }; // home: this many thousandths more for each mass pulled in // thousandths of full health per s
@@ -83,5 +85,5 @@ export const MIND = { share: 50, stay: S(60), link: D(8), root: D(14), cut: S(12
 // reach: no throw goes further. From core to core it takes a stop on the way, in sight, at the start of a match
 // feed: the Falling live on what drops: landing beside a dead star (or at home) gives back this many percent of full health, twice that at a heavy one; less after a short fall
 export const THROW = { min: V(4), max: V(8), reach: D(52), minTicks: S(2.5), maxTicks: S(12), rest: S(5), r: D(3), full: S(5), wind: S(1), more: [100, 150, 200], feed: 10, feedR: D(4), holdT: S(8), holdR: D(4), g: 170000, soft: D(2) * D(2) };
-export const UNIT_FX = { screen: 1, armour: 2, slowed: 4, pincer: 8, thinking: 16, lit: 32, sync: 64, stand: 128, refit: 256 };
+export const UNIT_FX = { screen: 1, armour: 2, slowed: 4, pincer: 8, thinking: 16, lit: 32, sync: 64, stand: 128, refit: 256, dark: 512 };
 export const STALE = S(15);

@@ -1,10 +1,12 @@
 // State helpers shared by all rules: the falling field, who is whose enemy, events, damage.
-import { FIELD, UNITS, BEATS, MATCHUP, ORDER, SCREEN, MIND, CORE, WINCH, STRAY } from './data.js';
+import { PLEDGE, LAMP, FIELD, UNITS, BEATS, MATCHUP, ORDER, SCREEN, MIND, CORE, WINCH, STRAY } from './data.js';
 import { d2, dist, isqrt, clamp, idiv, face32, rnd } from './fx.js';
 
 export const squadOf = (g, id) => g._sq.get(+id) || null;
 export const starOf = (g, id) => { const M = g._star; if (M.size !== g.stars.length) { M.clear(); for (const s of g.stars) M.set(s.id, s); } return M.get(+id) || null; }; // _star: a memo, not state
 export const near = (a, b, r) => { const x = a.x - b.x, y = a.y - b.y; return x * x + y * y <= r * r; };
+// a picket with its lights out (the road `dark`): nobody sees it from further than PLEDGE.near, unless a lamp shines on it
+export const dark = (g, s) => s.unit === 'picket' && !!g.players[s.p] && g.players[s.p].road === 'dark' && g.tick - s.shotT >= PLEDGE.quiet && s.x * s.x + s.y * s.y >= LAMP.near * LAMP.near && !g.zones.some((z) => z.kind === 'lamp' && z.t0 <= g.tick && z.t1 > g.tick && near(z, s, z.r));
 export const fac = (g, p) => (p === STRAY ? 'slow' : p >= 0 && g.players[p] ? g.players[p].faction : '');
 export function hostile(g, a, b) {
   if (a === b || a < 0 || b < 0) return false;
@@ -49,7 +51,7 @@ export const hpMaxOf = (s) => UNITS[s.unit].hp * UNITS[s.unit].n;
 export function spawnSquad(g, p, unit, x, y, o = {}) {
   const U = UNITS[unit], own = g.players[p], id = own ? ++own.seq * 4 + p : ++g.seq * 4 + 3, dx = -x, dy = -y;
   const s = { id, p, unit, n: o.n || U.n, hp: (o.n || U.n) * U.hp, x, y, face: face32(dx, dy), ord: null, then: 'fight', home: { x, y }, st: 'idle', tgt: 0, cd: 0, abAt: 0, star: 0,
-    screen: 0, pin: 0, side: 0, ax: 0, ay: 0, met: [], sync: 0, close: 0, slow: 0, held: 0, hurtT: -1000, hurtBy: -1, cutT: 0, backT: 0, trig: 0, then2: '', hp0: 0, againAt: 0, chargeAt: 0, care: true, sick: false, bid: false, fly: null, moved: 0, dead: false, keep: false };
+    screen: 0, pin: 0, side: 0, ax: 0, ay: 0, met: [], sync: 0, close: 0, slow: 0, held: 0, hurtT: -1000, hurtBy: -1, cutT: 0, backT: 0, trig: 0, then2: '', hp0: 0, shotT: -1000, shell: false, againAt: 0, chargeAt: 0, care: true, sick: false, bid: false, fly: null, moved: 0, dead: false, keep: false };
   if (o.then) s.then = o.then;
   g.squads.push(s); g._sq.set(id, s);
   return s;
@@ -81,9 +83,9 @@ export function kill(g, s, by = -1, quiet = false) {
 }
 export const linesOf = (pl) => WINCH.lines.filter((m) => massOf(pl) >= m).length;
 export const massOf = (pl) => pl.pulled.reduce((a, q) => a + q.mass, 0);
-export const powerOf = (g, p) => { let a = 0; for (const s of g.squads) if (s.p === p && !s.dead) { const U = UNITS[s.unit]; a += idiv(U.cost * s.hp, U.hp * U.n); } return a; };
+export const powerOf = (g, p) => { let a = 0; for (const s of g.squads) if (s.p === p && !s.dead && !s.shell) { const U = UNITS[s.unit]; a += idiv(U.cost * s.hp, U.hp * U.n); } return a; };
 export const liveCost = (unit, n) => idiv(UNITS[unit].cost * n, UNITS[unit].n); // only ships that live take room
-export const costOf = (g, p) => { let a = 0; for (const s of g.squads) if ((s.p === p || (s.p === STRAY && s.from === p)) && !s.dead && s.unit !== 'flagship') a += liveCost(s.unit, s.n); for (const q of g.players[p].queue) a += UNITS[q.unit].cost; return a; };
+export const costOf = (g, p) => { let a = 0; for (const s of g.squads) if ((s.p === p || (s.p === STRAY && s.from === p)) && !s.dead && !s.shell && s.unit !== 'flagship') a += liveCost(s.unit, s.n); for (const q of g.players[p].queue) a += UNITS[q.unit].cost; return a; };
 export function thin(t) { // percent of the grip that is left at this time
   const T = CORE.thin, P = CORE.thinTo; let i = T.length - 1; // any number of steps
   if (t <= T[0]) return P[0]; if (t >= T[i]) return P[i];

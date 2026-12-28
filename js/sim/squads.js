@@ -1,11 +1,11 @@
 // What a squad does by itself, every tick: see, decide by its standing order, march, shoot.
-import { ECON, AUTO, SCREEN, STAND, UNITS, C, ORDER, CORE, WINCH, REPAIR, MIND, STRAY, THROW, LAMP, D, S, BEATS } from './data.js';
-import { costOf, squadOf, starOf, near, hostile, emit, hurt, hpMaxOf, massOf, dist, d2, idiv, face32, fac } from './core.js';
+import { PLEDGE, ECON, AUTO, SCREEN, STAND, UNITS, C, ORDER, CORE, WINCH, REPAIR, MIND, STRAY, THROW, LAMP, D, S, BEATS } from './data.js';
+import { dark, costOf, squadOf, starOf, near, hostile, emit, hurt, hpMaxOf, massOf, dist, d2, idiv, face32, fac } from './core.js';
 import { eyeOf } from './light.js';
 import { giveBack } from './stars.js';
 import { aim, launch, skyOf } from './throw.js';
 
-const enemy = (g, s, q) => !q.dead && !q.fly && (hostile(g, s.p, q.p) || (s.wild && q.wild && s.p !== q.p)) && !(s.p < 3 && q.p === STRAY && fac(g, s.p) === 'slow') && !(s.p === STRAY && fac(g, q.p) === 'slow');
+const enemy = (g, s, q) => !q.dead && !q.fly && !(!near(s, q, PLEDGE.near) && dark(g, q)) && (hostile(g, s.p, q.p) || (s.wild && q.wild && s.p !== q.p)) && !(s.p < 3 && q.p === STRAY && fac(g, s.p) === 'slow') && !(s.p === STRAY && fac(g, q.p) === 'slow');
 const contact = (g, s) => Math.max(UNITS[s.unit].sight, rangeOf(g, s));
 const wary = (s) => s.then === 'hold' || s.then === 'back';
 // An order to march beats the standing order. Whoever is in contact when it arrives has not been "met": with hold or back nothing counts until the squad has got clear of them all;
@@ -36,7 +36,7 @@ function step(g, s, x, y, pct = 100) {
 export function rangeOf(g, s) { const U = UNITS[s.unit]; let r = U.range; if (U.cls === 'far' && U.faction === 'man') for (const z of g.zones) if (z.kind === 'lamp' && z.owner === s.p && z.t0 <= g.tick && z.t1 > g.tick && near(z, s, z.r)) { r += LAMP.range; break; } return r; }
 function fire(g, s, t) {
   const U = UNITS[s.unit]; if (s.cd > g.tick || !t || t.dead) return;
-  s.cd = g.tick + U.cd; s.face = face32(t.x - s.x, t.y - s.y);
+  s.cd = g.tick + U.cd; s.shotT = g.tick; s.face = face32(t.x - s.x, t.y - s.y);
   let dmg = s.n * U.dmg;
   if (s.pin > g.tick) dmg = idiv(dmg * ORDER.pincerDmg, 100);
   if (s.sync > g.tick) { dmg = idiv(dmg * MIND.syncDmg, 100); s.sync = 0; }

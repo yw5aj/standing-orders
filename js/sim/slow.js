@@ -1,10 +1,11 @@
 // The Slow: one thought at a time, the same instant for everybody, and what is too far away becomes somebody else.
-import { MIND, LIGHT, UNITS, STRAY, BEATS, S } from './data.js';
+import { PLEDGE, MIND, LIGHT, UNITS, STRAY, BEATS, S } from './data.js';
 import { eyeOf, gap } from './light.js';
 import { depart } from './squads.js';
 import { giveBack } from './stars.js';
 import { squadOf, near, hostile, emit, hurt, dist, d2, idiv } from './core.js';
 // light has to cross the circle, and before that to come from the middle of the body to its far side. far = distance from view.eye to the centre of the circle
+const reachOf = (long) => (long ? PLEDGE.long : 100);
 export const willDelay = (r, far = 0) => Math.ceil(Math.max(2 * r, far + r) / LIGHT);
 // whom the circle takes in, as the mind believes them to stand
 export const inCircle = (g, p, q) => { const pl = g.players[p], K = pl.know.squads, busy = [pl.will, pl.will2].flatMap((w) => (w ? w.ids : [])); return Object.keys(K).filter((id) => K[id].p === p && near(K[id], q, q.r)).map(Number).filter((id) => !busy.includes(id)); }; // nobody is in two thoughts
@@ -50,7 +51,7 @@ export function updateSlow(g) {
       continue;
     }
     if (g.players[s.p].faction !== 'slow' || UNITS[s.unit].faction !== 'slow' || g.opt.cut === false || s.ai) continue;
-    const R = (q) => (s.unit === 'root' || (q && q.unit === 'root') ? MIND.root : MIND.link), c = g.cores[s.p];
+    const R = (q) => idiv((s.unit === 'root' || (q && q.unit === 'root') ? MIND.root : MIND.link) * reachOf(g.players[s.p].road === 'long'), 100), c = g.cores[s.p];
     const safe = near(c, s, R(null)) || g.squads.some((q) => q !== s && q.p === s.p && !q.dead && near(q, s, R(q)));
     if (safe) { s.cutT = 0; continue; }
     s.cutT += 10; if (s.cutT === MIND.weak) emit(g, 'linkWeak', { squad: s.id, ticksLeft: MIND.cut - s.cutT, x: s.x, y: s.y }, s.p);
@@ -58,8 +59,8 @@ export function updateSlow(g) {
   }
 }
 function cutOff(g, s, left) { s.from = s.p; s.p = STRAY; s.stayT = left ? g.tick + MIND.stay : 0; s.backT = 0; s.trig = 0; s.ord = null; s.star = 0; s.cutT = 0; s.think = false; s.home = { x: s.x, y: s.y }; emit(g, 'cutOff', { squad: s.id, owner: s.from, unit: s.unit, left: !!left, x: s.x, y: s.y }, 'at'); }
-export function linksOf(squads) { // the threads, for the eye: each body to its nearest two
-  const out = [], seen = new Set(), R = (a, b) => (a.unit === 'root' || b.unit === 'root' ? MIND.root : MIND.link);
+export function linksOf(squads, own = -1) { // own = whose threads are known to be long // the threads, for the eye: each body to its nearest two
+  const out = [], seen = new Set(), R = (a, b) => idiv((a.unit === 'root' || b.unit === 'root' ? MIND.root : MIND.link) * reachOf(a.owner === own), 100);
   for (const s of squads) {
     const L = squads.filter((q) => q.id !== s.id && q.owner === s.owner).map((q) => ({ q, d: dist(q.x, q.y, s.x, s.y) })).filter((o) => o.d <= R(s, o.q)).sort((a, b) => a.d - b.d || a.q.id - b.q.id).slice(0, 2);
     for (const { q, d } of L) { const k = Math.min(s.id, q.id) * 100000 + Math.max(s.id, q.id); if (seen.has(k)) continue; seen.add(k); out.push({ a: s.id, b: q.id, x0: s.x, y0: s.y, x1: q.x, y1: q.y, weak: L.length < 2 && d > R(s, q) * 0.8, owner: s.owner }); }
